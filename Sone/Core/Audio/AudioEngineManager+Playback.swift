@@ -1,0 +1,148 @@
+import Foundation
+
+/// Starts and ends the voices on the decks, and gives them their level.
+extension AudioEngineManager {
+    // MARK: - Playback
+
+    /// Starts the current track at `basePosition`.
+    func start() {
+        guard let item = loaded else { return }
+        haltVoices()
+
+        if case .stream(let decoder, _) = item.source.content, primedPosition != basePosition {
+            prime(decoder)
+            return
+        }
+        primedPosition = nil
+
+        do {
+            try session.activate()
+        } catch {
+            fail(.session)
+            return
+        }
+        let deck = graph.deck(for: item.source.format)
+        do {
+            graph.connect(deck, format: item.source.format)
+            try graph.start(sampleRate: session.outputInfo.sampleRate)
+        } catch {
+            fail(.engine)
+            return
+        }
+
+        let voice = Voice(item, on: deck, start: basePosition, level: level(of: item))
+        schedule(voice)
+        deck.volume = voice.level
+        deck.play()
+        self.voice = voice
+        outputInfo = session.outputInfo
+        state = .playing
+        beginListening()
+        updateNowPlaying()
+        startMonitor()
+    }
+
+    func schedule(_ voice: Voice) {
+        voice.schedule { [weak self, weak voice] in
+            Task { @MainActor [weak self, weak voice] in
+                guard let voice else { return }
+                self?.didFinish(voice)
+            }
+        }
+    }
+
+    /// Silences everything and remembers the position.
+    func suspend(as newState: PlaybackState) {
+        basePosition = currentTime
+        saveListening()
+        haltVoices()
+        state = newState
+        updateNowPlaying()
+    }
+
+    /// Save `basePosition` first if it matters. `next` stays usable.
+    func haltVoices() {
+        monitor?.cancel()
+        monitor = nil
+        transition?.voice.halt()
+        transition = nil
+        outgoing?.voice.halt()
+        outgoing = nil
+        voice?.halt()
+        voice = nil
+    }
+
+    func didFinish(_ finished: Voice) {
+        guard finished === voice, state == .playing else { return }
+        if transition != nil {
+            advance()
+        } else {
+            playFollowing()
+        }
+    }
+
+    /// The current track is over and nothing is lined up behind it.
+    private func playFollowing() {
+        endListening()
+        haltVoices()
+        guard !stopsAfterTrack, let place = queue.following else {
+            graph.pause()
+            basePosition = 0
+            state = .paused
+            updateNowPlaying()
+            if stopsAfterTrack { onStopAfterTrack?() }
+            return
+        }
+
+        queue.move(to: place)
+        if case .ready(let item)? = next, item.track.id == queue.current?.id {
+            next = nil
+            show(item)
+            basePosition = 0
+            start()
+        } else {
+            loadCurrent()
+        }
+    }
+
+    func show(_ item: LoadedTrack) {
+        loaded = item
+        sourceInfo = item.source.info
+        if currentTrack != item.track { currentTrack = item.track }
+    }
+
+    func fail(_ error: PlaybackError) {
+        saveListening()
+        haltVoices()
+        graph.pause()
+        state = .failed(error)
+        updateNowPlaying()
+    }
+
+    // MARK: - Sound
+
+    func apply(_ equalizer: EqualizerSettings, _ enhancements: PlaybackEnhancements) {
+        graph.apply(equalizer.active)
+        guard enhancements != self.enhancements else { return }
+        self.enhancements = enhancements
+        disarm()
+        measureGain()
+    }
+
+    /// The factor that brings a track to the common level.
+    func level(of item: LoadedTrack) -> Double {
+        enhancements.normalization ? pow(10, (item.gain ?? 0) / 20) : 1
+    }
+
+    /// The track plays at its own level until the result is there, then it glides to the common one.
+    func measureGain() {
+        guard enhancements.normalization, let item = loaded, item.gain == nil, let url = item.source.fileURL
+        else { return }
+        measureTask?.cancel()
+        measureTask = Task {
+            let gain = await LoudnessMeter.gain(of: item.track, at: url)
+            guard !Task.isCancelled else { return }
+            item.gain = gain
+        }
+    }
+}

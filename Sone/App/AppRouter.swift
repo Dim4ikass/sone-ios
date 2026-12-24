@@ -7,12 +7,6 @@ enum AppTab: Hashable, CaseIterable {
     case library
 }
 
-/// Leads to the page of an artist. The number is known when the link comes from Deezer.
-struct ArtistLink: Hashable {
-    let name: String
-    var deezerID: Int64? = nil
-}
-
 /// Every screen that can be opened on top of a tab, see `RouteView`.
 enum AppRoute: Hashable {
     case stats, recents, updates, settings
@@ -42,6 +36,13 @@ final class AppRouter: ObservableObject {
     @Published var isPlayerPresented = false
     @Published var isDrawerOpen = false
     @Published var quickAdd: QuickAddPage?
+    /// The screen that was opened from the menu of the profile. It covers the tabs together with their bar.
+    @Published private(set) var menuRoot: AppRoute?
+    /// What is open on top of `menuRoot`.
+    @Published var menuPath: [AppRoute] = []
+
+    /// Only the first screen of a tab can be swiped to the side.
+    var isAtFirstScreen: Bool { menuRoot == nil && paths[tab, default: []].isEmpty }
 
     /// What is open on top of a tab, for its `NavigationStack`.
     subscript(path tab: AppTab) -> [AppRoute] {
@@ -51,6 +52,7 @@ final class AppRouter: ObservableObject {
 
     /// A tap on the current tab leads back to its first screen.
     func select(_ tab: AppTab) {
+        closeMenuScreen()
         if tab == self.tab {
             if paths[tab]?.isEmpty == false { paths[tab] = [] }
         } else {
@@ -58,13 +60,46 @@ final class AppRouter: ObservableObject {
         }
     }
 
-    /// Opens a screen on the current tab. Whatever covers the tab makes way for it.
+    /// Opens a screen above the one that is shown. The player and the sheets make way for it.
     func open(_ route: AppRoute) {
         isPlayerPresented = false
         isDrawerOpen = false
         quickAdd = nil
         // Two quick taps must not open the same screen twice.
-        guard paths[tab]?.last != route else { return }
-        paths[tab, default: []].append(route)
+        if let menuRoot {
+            guard (menuPath.last ?? menuRoot) != route else { return }
+            menuPath.append(route)
+        } else {
+            guard paths[tab]?.last != route else { return }
+            paths[tab, default: []].append(route)
+        }
+    }
+
+    func openPlaylist(_ id: String) {
+        if tab != .library { select(.library) }
+        open(.playlist(id))
+    }
+
+    /// The first screen of the app, with nothing on top of it.
+    func reset() {
+        closeMenuScreen()
+        paths = [:]
+        tab = .home
+        isPlayerPresented = false
+        isDrawerOpen = false
+        quickAdd = nil
+    }
+
+    /// Opens a screen from the menu of the profile. The menu stays open below it until it is covered.
+    func openMenuScreen(_ route: AppRoute) {
+        guard menuRoot == nil else { return }
+        menuPath = []
+        menuRoot = route
+    }
+
+    func closeMenuScreen() {
+        guard menuRoot != nil else { return }
+        menuRoot = nil
+        menuPath = []
     }
 }

@@ -13,11 +13,14 @@ final class AppContainer: ObservableObject {
     let recommendations = RecommendationStore()
     let search = SearchStore()
     let sound = SoundStore()
+    let sleepTimer = SleepTimer()
     let explore = ExploreService()
     let stats = ListeningStatsService()
     let updates = UpdatesService()
     let profile = UserProfileStore()
     let layout = LibraryLayoutStore()
+    let downloads = OfflineDownloadManager()
+    let reset = DataResetService()
     let router = AppRouter()
 
     private var cancellables = Set<AnyCancellable>()
@@ -38,12 +41,17 @@ final class AppContainer: ObservableObject {
         sound.onChange = { [audio] equalizer, enhancements in audio.apply(equalizer, enhancements) }
         Task { [sound] in await sound.load() }
 
+        sleepTimer.onEnd = { [audio] in audio.pause() }
+        sleepTimer.onEndOfTrack = { [audio] isOn in audio.stopsAfterTrack = isOn }
+        audio.onStopAfterTrack = { [sleepTimer] in sleepTimer.trackDidEnd() }
+
         // A backup brings its own equalizer and its own taste.
         library.$summary
             .compactMap { $0 }
-            .sink { [sound, recommendations, updates] summary in
+            .sink { [sound, recommendations, updates, downloads] summary in
                 updates.add(.backupImported(playlists: summary.playlists, favorites: summary.favorites))
                 Task {
+                    await downloads.synchronize()
                     await sound.load()
                     await recommendations.refresh()
                 }
@@ -54,8 +62,16 @@ final class AppContainer: ObservableObject {
         appearance.$accent
             .sink { [theme] accent in theme.wallpaperAccent = accent }
             .store(in: &cancellables)
+        // And a cover lends its colors to the wallpaper.
+        theme.$cover
+            .sink { [appearance] cover in appearance.show(cover?.tones) }
+            .store(in: &cancellables)
 
         connectUpdates()
+
+        library.onCovers = { [audio] covers in audio.show(covers: covers) }
+        downloads.onChange = { [library] in await library.reloadDownloads() }
+        reset.work = { [weak self] in await self?.resetEverything() }
 
         audio.$currentTrack
             .removeDuplicates()

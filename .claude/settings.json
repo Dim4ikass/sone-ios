@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "deny": [
+      "Read(/Sone/Assets.xcassets/**)",
+      "Read(/Sone/Wallpapers/**)",
+      "Read(**/*.png)",
+      "Read(**/*.jpg)",
+      "Read(**/*.ipa)"
+    ]
+  }
+}

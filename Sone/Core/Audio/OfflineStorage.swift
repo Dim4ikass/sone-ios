@@ -1,0 +1,170 @@
+import AVFoundation
+
+/// Songs that the user wants to keep on the device, in `Application Support/OfflineTracks`.
+///
+/// `AudioStreamCache` deletes what was not played for long. Nothing here goes away before the user says so.
+/// The file is the truth, the library only remembers it: `cached_path` holds "offline:" and the name.
+actor OfflineStorage {
+    static let shared = OfflineStorage()
+
+    private static let folder = URL.applicationSupportDirectory
+        .appendingPathComponent("OfflineTracks", isDirectory: true)
+    private static let formats = ["m4a", "mp3"]
+    private static let partSuffix = ".part"
+    private static let pieceSize: Int64 = 512 * 1024
+
+    private var isPrepared = false
+
+    private init() {}
+
+    // MARK: - Reading
+
+    /// Nil unless the whole song is here.
+    static func file(for track: Track) -> URL? {
+        guard let name = track.storageName else { return nil }
+        return formats.map { folder.appendingPathComponent("\(name).\($0)") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
+    static func contains(file name: String) -> Bool {
+        FileManager.default.fileExists(atPath: folder.appendingPathComponent(name).path)
+    }
+
+    static func size(of url: URL) -> Int64 {
+        Int64((try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+    }
+
+    /// All songs in the folder.
+    static func files() -> [URL] {
+        ((try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? [])
+            .filter { formats.contains($0.pathExtension) }
+    }
+
+    /// Names of the songs, such as "youtube:abc".
+    static func storedKeys() -> [String] { files().compactMap(key) }
+
+    static func key(of url: URL) -> String? { url.deletingPathExtension().lastPathComponent.removingPercentEncoding }
+
+    // MARK: - Writing
+
+    /// Returns when the song is on disk.
+    /// - Parameter onProgress: Receives the share that has arrived, from 0 to 1.
+    func save(_ track: Track, onProgress: @Sendable (Double) -> Void) async throws -> URL {
+        try prepare()
+        if let url = Self.file(for: track) { return url }
+        guard let name = track.storageName else { throw OnlineFailure.unavailable }
+        let part = Self.folder.appendingPathComponent(UUID().uuidString + Self.partSuffix)
+        defer { try? FileManager.default.removeItem(at: part) }
+
+        let format: String
+        if let cached = await AudioStreamCache.shared.storedFile(for: track) {
+            // Played before, so nothing has to be loaded again.
+            try FileManager.default.copyItem(at: cached, to: part)
+            format = cached.pathExtension
+        } else {
+            format = try await load(track, into: part, onProgress: onProgress)
+        }
+        try Task.checkCancellation()
+        let url = Self.folder.appendingPathComponent("\(name).\(format)")
+        try? FileManager.default.removeItem(at: url)
+        try FileManager.default.moveItem(at: part, to: url)
+        // Only a file that plays counts as downloaded.
+        guard let audio = try? AVAudioFile(forReading: url), audio.length > 0 else {
+            try? FileManager.default.removeItem(at: url)
+            throw PlaybackError.unreadableSource
+        }
+        return url
+    }
+
+    /// Returns the extension of the file.
+    private func load(_ track: Track, into part: URL, onProgress: @Sendable (Double) -> Void) async throws -> String {
+        var audio = try await SongResolver.audio(for: track)
+        try Data().write(to: part)
+        let handle = try FileHandle(forWritingTo: part)
+        defer { try? handle.close() }
+        var start: Int64 = 0
+        while start < audio.size {
+            try Task.checkCancellation()
+            let end = min(start + Self.pieceSize, audio.size)
+            try handle.write(contentsOf: try await audio.load(start..<end))
+            start = end
+            onProgress(Double(start) / Double(audio.size))
+        }
+        return audio.fileExtension
+    }
+
+    func remove(_ track: Track) {
+        if let url = Self.file(for: track) { remove(url) }
+    }
+
+    func remove(_ url: URL) { try? FileManager.default.removeItem(at: url) }
+
+    func clear() {
+        try? FileManager.default.removeItem(at: Self.folder)
+        isPrepared = false
+    }
+
+    /// Removes the remains of downloads that ended with the app.
+    private func prepare() throws {
+        guard !isPrepared else { return }
+        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
+        for file in try FileManager.default.contentsOfDirectory(at: Self.folder, includingPropertiesForKeys: nil)
+        where file.lastPathComponent.hasSuffix(Self.partSuffix) {
+            try? FileManager.default.removeItem(at: file)
+        }
+        // The songs can be loaded again, they must not fill the iCloud storage of the user.
+        var folder = Self.folder
+        var values = URLResourceValues()
+        values.isExcludedFromBackup = true
+        try? folder.setResourceValues(values)
+        isPrepared = true
+    }
+}
+
+extension LibraryDatabase {
+    private static let mark = "offline:"
+
+    /// IDs of the downloaded songs, newest first.
+    func downloads() throws -> [String] {
+        try open().rows("""
+        SELECT id FROM tracks WHERE cached_path GLOB 'offline:*' ORDER BY last_accessed_at DESC,id DESC
+        """).compactMap { $0["id"] }
+    }
+
+    /// Whatever is kept on the device belongs to the library.
+    func saveDownload(_ url: URL, of id: String) throws {
+        try open().rows("""
+        UPDATE tracks SET cached_path=?,cached_size_bytes=CAST(? AS INTEGER),last_accessed_at=unixepoch(),preview=0
+        WHERE id=? AND source!='local'
+        """, [Self.mark + url.lastPathComponent, String(OfflineStorage.size(of: url)), id])
+    }
+
+    func removeDownload(of id: String) throws {
+        try open().rows("""
+        UPDATE tracks SET cached_path=NULL,cached_size_bytes=0,last_accessed_at=NULL WHERE id=? AND source!='local'
+        """, [id])
+    }
+
+    /// Brings the library in line with the files. A restored device has no files, a restored backup knows nothing
+    /// about them. Returns files that belong to no song of the library.
+    func synchronizeDownloads() throws -> [URL] {
+        let db = try open()
+        return try db.transaction {
+            var known: Set<String> = []
+            for row in try db.rows("SELECT id,cached_path FROM tracks WHERE cached_path GLOB 'offline:*'") {
+                guard let id = row["id"], let path = row["cached_path"] else { continue }
+                let name = String(path.dropFirst(Self.mark.count))
+                if OfflineStorage.contains(file: name) { known.insert(name) } else { try removeDownload(of: id) }
+            }
+            return try OfflineStorage.files().filter { url in
+                guard !known.contains(url.lastPathComponent) else { return false }
+                let parts = (OfflineStorage.key(of: url) ?? "").split(separator: ":", maxSplits: 1).map(String.init)
+                guard parts.count == 2, let id = try db.rows(
+                    "SELECT id FROM tracks WHERE source=? AND external_id=?", parts
+                ).first?["id"] else { return true }
+                try saveDownload(url, of: id)
+                return false
+            }
+        }
+    }
+}

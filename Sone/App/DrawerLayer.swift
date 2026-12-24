@@ -1,0 +1,81 @@
+import SwiftUI
+
+/// The menu of the profile while the finger moves it. The swipe that opens it belongs to the tabs.
+@MainActor
+final class DrawerPull: ObservableObject {
+    /// 0 is closed, 1 is open. Nil while no finger moves the menu.
+    @Published private(set) var progress: CGFloat?
+
+    static let width: CGFloat = 312
+    /// Reaches a little further, so that the shadow is gone as well.
+    static let distance = width + 24
+
+    func open(by translation: CGFloat) {
+        progress = min(1, max(0, translation / Self.distance))
+    }
+
+    func close(by translation: CGFloat) {
+        progress = min(1, max(0, 1 + translation / Self.distance))
+    }
+
+    /// Goes to the end where the movement leads. Without a value it goes back to where it came from.
+    func release(_ value: PanValue?, router: AppRouter) {
+        let current = progress ?? 0
+        let velocity = value?.velocity.x ?? 0
+        let isOpen = value == nil
+            ? router.isDrawerOpen
+            : Motion.projected(current * Self.distance, velocity: velocity) > Self.distance / 2
+        let animation = Motion.release(velocity: velocity, distance: ((isOpen ? 1 : 0) - current) * Self.distance)
+        withAnimation(animation) {
+            progress = nil
+            router.isDrawerOpen = isOpen
+        }
+    }
+}
+
+/// Slides the menu of the profile over the app, which stays where it is and only gets darker.
+struct DrawerLayer: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var pull: DrawerPull
+
+    init(pull: DrawerPull) {
+        self.pull = pull
+    }
+
+    private var progress: CGFloat { pull.progress ?? (router.isDrawerOpen ? 1 : 0) }
+
+    var body: some View {
+        ZStack(alignment: .leading) {
+            Color.black
+                .opacity(0.45 * progress)
+                .ignoresSafeArea()
+                .contentShape(Rectangle())
+                .onTapGesture(perform: close)
+                .accessibilityElement()
+                .accessibilityLabel(localization[.closeMenu])
+                .accessibilityAddTraits(.isButton)
+
+            ProfileDrawerView()
+                .frame(width: DrawerPull.width)
+                .shadow(color: .black.opacity(0.3), radius: 12)
+                .offset(x: reduceMotion ? 0 : -DrawerPull.distance * (1 - progress))
+                .opacity(reduceMotion ? progress : 1)
+                .accessibilityAction(.escape, close)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .gesture(DirectionalPan(
+            axis: .horizontal,
+            canBegin: { value, _ in router.isDrawerOpen && value.velocity.x < 0 },
+            onChange: { pull.close(by: $0.translation.x) },
+            onEnd: { pull.release($0, router: router) }
+        ))
+        .allowsHitTesting(router.isDrawerOpen)
+        .accessibilityHidden(!router.isDrawerOpen)
+    }
+
+    private func close() {
+        withAnimation(Motion.smooth) { router.isDrawerOpen = false }
+    }
+}

@@ -1,0 +1,169 @@
+import SwiftUI
+
+/// Equal cells with a glass lens over the chosen one. A tap chooses at once. A finger that moves along the bar takes
+/// the lens with it and chooses when it is lifted.
+struct LensBar<Item: Hashable, Cell: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private let items: [Item]
+    private let selection: Item?
+    private let height: CGFloat
+    private let lean: CGFloat
+    private let isEnabled: (Item) -> Bool
+    private let onSelect: (Item) -> Void
+    private let cell: (Item, Bool) -> Cell
+
+    /// Middle of the lens under the finger, in cells. Nil while no finger moves it.
+    @State private var hold: CGFloat?
+    /// The lens stays at its last place while it fades out of a bar without a selection.
+    @State private var lastPlace: CGFloat = 0
+    @State private var width: CGFloat = 0
+    @State private var dropCount = 0
+
+    private static var padding: CGFloat { 4 }
+
+    /// - Parameters:
+    ///   - selection: Nil for a bar of buttons. Their lens shows only under a moving finger.
+    ///   - lean: How far the lens is away from the selection, in cells, because something else moves it.
+    ///   - cell: The content of a cell. The second value tells whether the lens lies over it.
+    init(
+        items: [Item], selection: Item?, height: CGFloat, lean: CGFloat = 0,
+        isEnabled: @escaping (Item) -> Bool = { _ in true }, onSelect: @escaping (Item) -> Void,
+        @ViewBuilder cell: @escaping (Item, Bool) -> Cell
+    ) {
+        self.items = items
+        self.selection = selection
+        self.height = height
+        self.lean = lean
+        self.isEnabled = isEnabled
+        self.onSelect = onSelect
+        self.cell = cell
+    }
+
+    var body: some View {
+        HStack(spacing: 0) {
+            ForEach(items, id: \.self) { item in
+                Button { onSelect(item) } label: {
+                    cell(item, item == marked)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.pressable)
+                .disabled(!isEnabled(item))
+                .accessibilityAddTraits(item == selection ? .isSelected : [])
+            }
+        }
+        .background(alignment: .leading) { lens }
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            geometry.size.width
+        } action: { newWidth in
+            width = newWidth
+        }
+        .padding(Self.padding)
+        .frame(height: height)
+        .contentShape(Capsule())
+        .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: follow, onEnd: drop))
+        .sensoryFeedback(.selection, trigger: marked) { _, new in hold != nil && new != nil }
+        .sensoryFeedback(.impact(weight: .light), trigger: dropCount)
+        .accessibilityElement(children: .contain)
+    }
+
+    private var lens: some View {
+        let isHeld = hold != nil
+        return Lens(isHeld: isHeld)
+            .frame(width: cellWidth)
+            .scaleEffect(isHeld && !reduceMotion ? 1.1 : 1)
+            .offset(x: (hold ?? selectedPlace.map { $0 + lean } ?? lastPlace) * cellWidth)
+            .opacity(isHeld || selection != nil ? 1 : 0)
+            .animation(Motion.snappy, value: selection)
+            .allowsHitTesting(false)
+    }
+
+    private var cellWidth: CGFloat { items.isEmpty ? 0 : width / CGFloat(items.count) }
+
+    private var selectedPlace: CGFloat? {
+        selection.flatMap { items.firstIndex(of: $0) }.map { CGFloat($0) }
+    }
+
+    /// The item that would be chosen if the finger was lifted now, otherwise the selection.
+    private var marked: Item? {
+        guard let hold, !items.isEmpty else { return selection }
+        return items[min(items.count - 1, max(0, Int(hold.rounded())))]
+    }
+
+    // MARK: - Finger
+
+    private func follow(_ value: PanValue) {
+        guard cellWidth > 0 else { return }
+        let place = (value.location.x - Self.padding) / cellWidth - 0.5
+        let last = CGFloat(items.count - 1)
+        // At the ends it gives way a little instead of stopping hard.
+        let soft = place < 0 ? place * 0.12 : place > last ? last + (place - last) * 0.12 : place
+        if hold == nil { lastPlace = soft }
+        withAnimation(Motion.follow) {
+            hold = soft
+            lastPlace = soft
+        }
+    }
+
+    private func drop(_ value: PanValue?) {
+        let item = value == nil ? nil : marked
+        withAnimation(reduceMotion ? Motion.snappy : Motion.bouncy) { hold = nil }
+        guard let item, isEnabled(item) else { return }
+        dropCount += 1
+        // Choosing the current item again is a tap, not a movement.
+        if item != selection { onSelect(item) }
+    }
+}
+
+/// Drawn instead of real glass, because glass must not lie on glass.
+private struct Lens: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    let isHeld: Bool
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        Capsule()
+            .fill(Color.primary.opacity(isHeld ? 0.09 : 0.13))
+            .overlay {
+                // Light gathers at the upper edge and a little at the lower one.
+                Capsule().strokeBorder(
+                    LinearGradient(
+                        stops: [
+                            Gradient.Stop(color: .white.opacity(isDark ? 0.55 : 0.95), location: 0),
+                            Gradient.Stop(color: .white.opacity(0.08), location: 0.5),
+                            Gradient.Stop(color: .white.opacity(isDark ? 0.3 : 0.7), location: 1)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 1
+                )
+                .opacity(isHeld ? 1 : 0.35)
+            }
+            .shadow(color: .black.opacity(isHeld ? 0.22 : 0), radius: 8, y: 3)
+    }
+}
+
+/// Replaces the segmented picker on panels: one choice out of a few short words.
+struct LensPicker<Item: Hashable>: View {
+    let title: String
+    @Binding var selection: Item
+    let items: [Item]
+    let name: (Item) -> String
+
+    var body: some View {
+        LensBar(items: items, selection: selection, height: Metrics.touchTarget, onSelect: { selection = $0 }) { item, isMarked in
+            Text(name(item))
+                .font(.subheadline.weight(isMarked ? .semibold : .medium))
+                .foregroundStyle(isMarked ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, 6)
+        }
+        .insetSurface(in: Capsule())
+        .sensoryFeedback(.selection, trigger: selection)
+        .accessibilityLabel(title)
+    }
+}

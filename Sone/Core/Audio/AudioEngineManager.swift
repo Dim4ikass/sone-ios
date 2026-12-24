@@ -1,0 +1,211 @@
+import AVFoundation
+import Combine
+
+/// Plays the queue through `AudioGraph` and keeps the lock screen in sync.
+///
+/// The next track is opened a few seconds before the current one ends. Without a crossfade it is
+/// lined up behind the current track, with one it starts on the second deck while the first fades out.
+///
+/// The parts are in `AudioEngineManager+….swift`. They share the members below, so these cannot be private.
+/// Everything outside of the engine only reads them and calls the functions for transport, queue and sound.
+@MainActor
+final class AudioEngineManager: ObservableObject {
+    @Published var state: PlaybackState = .idle
+    @Published var currentTrack: Track?
+    @Published var queue = PlaybackQueue()
+    /// Together with `state` and `outputInfo` everything about the engine. Never missing, only incomplete.
+    @Published var sourceInfo = SourceInfo()
+    @Published var outputInfo = OutputInfo()
+    /// Grows with every jump, so that a paused progress bar redraws.
+    @Published private(set) var seekCount = 0
+    /// False when the user pressed pause while the track was still loading.
+    @Published var startsWhenReady = false
+    /// Set by the sleep timer. The queue does not go on by itself then.
+    var stopsAfterTrack = false {
+        didSet { if stopsAfterTrack, !oldValue { disarm() } }
+    }
+
+    /// Supplies localized texts and artwork for the lock screen.
+    var presentation: ((Track) -> TrackPresentation)?
+    /// Receives the same session again with more seconds while the track plays on.
+    var onListen: ((ListeningSession) -> Void)?
+    /// The music has ended because of `stopsAfterTrack`.
+    var onStopAfterTrack: (() -> Void)?
+
+    enum NextTrack {
+        case loading
+        case ready(LoadedTrack)
+        case failed
+    }
+
+    /// The next track is on a deck and starts by itself when the current one reaches `time`.
+    struct Transition {
+        let voice: Voice
+        let place: Int
+        let time: TimeInterval
+        let fade: TimeInterval
+    }
+
+    static let frame = 1.0 / 60
+    static let idleDelay = 0.5
+
+    let session = AudioSessionController()
+    let nowPlaying = NowPlayingController()
+    let graph = AudioGraph()
+    var enhancements = PlaybackEnhancements()
+
+    var loaded: LoadedTrack? {
+        didSet { primedPosition = nil }
+    }
+    /// The current track while it sounds.
+    var voice: Voice?
+    /// Position of the current track while it does not sound.
+    var basePosition: TimeInterval = 0
+    /// Position for which a stream has its first buffers ready.
+    var primedPosition: TimeInterval?
+
+    var next: NextTrack?
+    var transition: Transition?
+    /// The previous track during a crossfade.
+    var outgoing: (voice: Voice, fade: TimeInterval)?
+
+    var listening: ListeningSession?
+    var audibleSince: TimeInterval?
+    var lastTick: TimeInterval = 0
+
+    var loadTask: Task<Void, Never>?
+    var nextTask: Task<Void, Never>?
+    var measureTask: Task<Void, Never>?
+    var shuffleTask: Task<Void, Never>?
+    var monitor: Task<Void, Never>?
+
+    init() {
+        outputInfo = session.outputInfo
+        session.onEvent = { [weak self] event in self?.handle(event) }
+        nowPlaying.onCommand = { [weak self] command in self?.handle(command) }
+    }
+
+    // MARK: - State for the interface
+
+    var isPlaying: Bool { state == .playing }
+
+    /// Play or about to play. Drives the play/pause button, so it reacts at once while a file loads.
+    var isActive: Bool { state == .playing || (state == .preparing && startsWhenReady) }
+
+    var duration: TimeInterval { loaded?.source.duration ?? currentTrack?.duration ?? 0 }
+
+    var currentTime: TimeInterval {
+        guard let voice else { return basePosition }
+        guard duration > 0 else { return voice.position }
+        return min(voice.position, duration)
+    }
+
+    var canSkipForward: Bool { queue.skipTarget != nil }
+
+    var canSkipToPrevious: Bool { queue.index > 0 }
+
+    // MARK: - Transport
+
+    func play(_ track: Track, in tracks: [Track]) {
+        if let position = tracks.firstIndex(where: { $0.id == track.id }) {
+            queue.start(tracks, at: position)
+        } else {
+            queue.start([track], at: 0)
+        }
+        load(track)
+        requestSmartOrder()
+    }
+
+    func togglePlayPause() {
+        if isActive { pause() } else { resume() }
+    }
+
+    func resume() {
+        switch state {
+        case .playing:
+            return
+        case .preparing:
+            startsWhenReady = true
+        case .idle, .paused, .interrupted, .failed:
+            if loaded != nil {
+                start()
+            } else if let track = currentTrack {
+                load(track, at: basePosition)
+            }
+        }
+    }
+
+    func pause() {
+        switch state {
+        case .playing:
+            suspend(as: .paused)
+            graph.pause()
+        case .preparing:
+            startsWhenReady = false
+        case .interrupted:
+            state = .paused
+            updateNowPlaying()
+        case .idle, .paused, .failed:
+            return
+        }
+    }
+
+    func stop() {
+        loadTask?.cancel()
+        shuffleTask?.cancel()
+        endListening()
+        haltVoices()
+        disarm()
+        graph.pause()
+        loaded = nil
+        sourceInfo = SourceInfo()
+        currentTrack = nil
+        queue.clear()
+        basePosition = 0
+        state = .idle
+        nowPlaying.clear()
+    }
+
+    func seek(to time: TimeInterval) {
+        guard loaded != nil else { return }
+        basePosition = min(max(0, time), duration)
+        seekCount += 1
+        if isActive {
+            start()
+        } else {
+            updateNowPlaying()
+        }
+    }
+
+    func skipForward() {
+        guard let place = queue.skipTarget else { return }
+        queue.move(to: place)
+        loadCurrent()
+    }
+
+    /// Goes to the previous track, or back to the start if the track has been playing for a while.
+    func skipBack() {
+        if !canSkipToPrevious || currentTime > 3 {
+            seek(to: 0)
+        } else {
+            skipToPrevious()
+        }
+    }
+
+    /// Always changes the track, unlike `skipBack`.
+    func skipToPrevious() {
+        guard canSkipToPrevious else { return }
+        queue.move(to: queue.index - 1, isBack: true)
+        loadCurrent()
+    }
+
+    /// Call after a file was deleted.
+    func remove(_ track: Track) {
+        if currentTrack?.id == track.id {
+            stop()
+        } else {
+            queue.remove(track.id)
+            followingChanged()
+        }
+    }
+}

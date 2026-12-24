@@ -1,0 +1,83 @@
+import SwiftUI
+
+/// The one background behind every screen: the wallpaper, on request in the colors of the current cover. All screens
+/// show the same picture, so a change of the tab leaves it untouched.
+struct AppBackground: View {
+    var body: some View {
+        WallpaperView()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Behind the player and the lyrics: a slowly moving gradient in the colors of the cover, whatever the settings say.
+/// Without a cover the wallpaper is shown.
+struct PlayerBackdrop: View {
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        Crossfade(theme.coverTones) { tones in
+            if let tones {
+                BackdropMesh(
+                    colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark),
+                    isMoving: scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                )
+            } else {
+                WallpaperView()
+            }
+        }
+        .ignoresSafeArea()
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+/// A mesh blends its colors by itself, so it needs no blur, which would cost far more.
+private struct BackdropMesh: View {
+    let colors: [Color]
+    let isMoving: Bool
+
+    var body: some View {
+        // The light drifts slowly. More frames would cost power and not be visible.
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isMoving)) { context in
+            MeshGradient(
+                width: 3, height: 3,
+                points: Self.points(at: context.date.timeIntervalSinceReferenceDate),
+                colors: colors
+            )
+        }
+    }
+
+    /// Never brighter than the middle of the curve in the dark theme and never darker than its first third in
+    /// the light one, so that text stays readable on any cover.
+    static func colors(of curve: ToneCurve, isDark: Bool) -> [Color] {
+        let places = [
+            0.34, 0.48, 0.3,
+            0.24, 0.36, 0.44,
+            0.06, 0.2, 0.1
+        ]
+        return places.map { curve.color(at: isDark ? $0 : $0 + 0.4).rgb.color }
+    }
+
+    /// The corners stay in place, the points between them wander on slow, uneven waves.
+    private static func points(at time: TimeInterval) -> [SIMD2<Float>] {
+        func wave(_ middle: Double, _ size: Double, period: Double, phase: Double) -> Float {
+            Float(middle + size * sin(time * 2 * .pi / period + phase))
+        }
+        let top = wave(0.5, 0.24, period: 17, phase: 0)
+        let left = wave(0.45, 0.18, period: 15, phase: 1)
+        let centerX = wave(0.5, 0.24, period: 13, phase: 2)
+        let centerY = wave(0.48, 0.18, period: 16, phase: 4)
+        let right = wave(0.42, 0.18, period: 21, phase: 3)
+        let bottom = wave(0.5, 0.24, period: 19, phase: 5)
+        return [
+            SIMD2(0, 0), SIMD2(top, 0), SIMD2(1, 0),
+            SIMD2(0, left), SIMD2(centerX, centerY), SIMD2(1, right),
+            SIMD2(0, 1), SIMD2(bottom, 1), SIMD2(1, 1)
+        ]
+    }
+}

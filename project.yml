@@ -22,8 +22,8 @@ targets:
       - sdk: libsqlite3.tbd
     sources:
       - path: Sone
-        excludes: ["Database/*.sql"]
-      - path: Sone/Database
+        excludes: ["Core/Database/*.sql"]
+      - path: Sone/Core/Database
         includes: ["*.sql"]
         buildPhase: resources
     # XcodeGen writes this file on every `xcodegen generate`, so it is not committed.
