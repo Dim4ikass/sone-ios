@@ -1,57 +1,41 @@
 import SwiftUI
 
-/// The one background behind every screen: the chosen wallpaper, or a slowly moving gradient in the colors
-/// of the current cover. It follows the clock, so all screens show the same picture at the same moment and
-/// a change of the tab leaves it untouched.
+/// The one background behind every screen: the wallpaper, on request in the colors of the current cover. All screens
+/// show the same picture, so a change of the tab leaves it untouched.
 struct AppBackground: View {
-    @EnvironmentObject private var appearance: AppearanceStore
-    @EnvironmentObject private var theme: ThemeManager
-    @Environment(\.isActiveTab) private var isActiveTab
-
     var body: some View {
-        CoverBackdrop(tones: appearance.isAdaptive ? theme.coverTones : nil, isMoving: isActiveTab)
+        WallpaperView()
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
-/// Behind the player and the lyrics. Follows the cover, whatever the settings say.
+/// Behind the player and the lyrics: a slowly moving gradient in the colors of the cover, whatever the settings say.
+/// Without a cover the wallpaper is shown.
 struct PlayerBackdrop: View {
     @EnvironmentObject private var theme: ThemeManager
-
-    var body: some View {
-        CoverBackdrop(tones: theme.coverTones, isMoving: true)
-    }
-}
-
-/// Without a cover the wallpaper is shown.
-private struct CoverBackdrop: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
-    let tones: CoverTones?
-    let isMoving: Bool
-
     var body: some View {
-        ZStack {
-            // Always there, otherwise two covers would shine through each other while they change.
-            WallpaperView()
+        let isDark = colorScheme == .dark
+        Crossfade(theme.coverTones) { tones in
             if let tones {
                 BackdropMesh(
-                    colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: colorScheme == .dark), isDark: colorScheme == .dark),
-                    isMoving: isMoving && scenePhase == .active && !reduceMotion
-                        && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                    colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark),
+                    isMoving: scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
                 )
-                .id(tones)
-                .transition(.opacity)
+            } else {
+                WallpaperView()
             }
         }
-        .animation(Motion.backdrop, value: tones)
         .ignoresSafeArea()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 }
-
 /// A mesh blends its colors by itself, so it needs no blur, which would cost far more.
 private struct BackdropMesh: View {
     let colors: [Color]

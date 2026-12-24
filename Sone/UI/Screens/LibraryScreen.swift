@@ -13,7 +13,7 @@ struct LibraryScreen: View {
     private static let recentLimit = 40
 
     var body: some View {
-        TabScaffold(title: localization[.library]) {
+        TabScaffold(.library, title: localization[.library]) {
             actions
         } content: {
             CategoryList(isEditing: isEditing, isDragging: $isDragging)

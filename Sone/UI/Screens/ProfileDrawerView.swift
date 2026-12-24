@@ -66,7 +66,12 @@ struct ProfileDrawerView: View {
 
     private func row(_ title: L10nKey, symbolName: String, route: AppRoute, count: Int = 0) -> some View {
         Button {
-            router.open(route)
+            // The menu stays below until the screen has covered it. Closing it at the same time would move twice as much.
+            withAnimation(Motion.smooth) {
+                router.openMenuScreen(route)
+            } completion: {
+                router.isDrawerOpen = false
+            }
         } label: {
             HStack(spacing: Metrics.gap) {
                 Image(systemName: symbolName)

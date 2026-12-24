@@ -86,6 +86,12 @@ actor YouTube {
         )
     }
 
+    /// The day of the upload as YYYY-MM-DD.
+    func published(_ id: String) async throws -> String? {
+        let answer = try await post("player", ["videoId": id], as: Self.web)
+        return answer["microformat"]["playerMicroformatRenderer"]["publishDate"].string.map { String($0.prefix(10)) }
+    }
+
     // MARK: - Playlists
 
     func playlist(_ id: String, key: String) async throws -> ImportedPlaylist {

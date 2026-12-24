@@ -77,8 +77,15 @@ struct EqualizerSettings: Equatable {
 
 /// How tracks follow each other.
 struct PlaybackEnhancements: Equatable {
-    /// Seconds. The Windows version stops at 10.
-    static let crossfadeRange: ClosedRange<Double> = 0...12
+    /// Seconds a crossfade can last. 0 stands for none and is not part of the slider.
+    static let crossfadeRange: ClosedRange<Double> = 0.5...5
+    static let crossfadeStep = 0.1
+
+    /// A length that the slider can show, or 0.
+    static func crossfade(_ seconds: Double) -> Double {
+        guard seconds > 0 else { return 0 }
+        return ((seconds * 10).rounded() / 10).clamped(to: crossfadeRange)
+    }
 
     var normalization = false
     var crossfade: TimeInterval = 0

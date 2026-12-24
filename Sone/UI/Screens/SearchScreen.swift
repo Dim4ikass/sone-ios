@@ -20,7 +20,7 @@ struct SearchScreen: View {
     private var isIdle: Bool { search.query.allSatisfy(\.isWhitespace) }
 
     var body: some View {
-        TabScaffold(title: localization[.search]) {
+        TabScaffold(.search, title: localization[.search]) {
             ProfileButton()
         } content: {
             SearchField(text: $search.query)

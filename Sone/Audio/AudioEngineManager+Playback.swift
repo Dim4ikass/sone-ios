@@ -85,11 +85,12 @@ extension AudioEngineManager {
     private func playFollowing() {
         endListening()
         haltVoices()
-        guard let place = queue.following else {
+        guard !stopsAfterTrack, let place = queue.following else {
             graph.pause()
             basePosition = 0
             state = .paused
             updateNowPlaying()
+            if stopsAfterTrack { onStopAfterTrack?() }
             return
         }
 

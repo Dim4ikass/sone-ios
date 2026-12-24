@@ -31,13 +31,7 @@ struct SoundSection: View {
                 isOn: $sound.isNormalizationOn
             )
             Divider()
-            ValueSlider(
-                title: localization[.crossfade],
-                valueText: localization.seconds(sound.enhancements.crossfade),
-                hint: localization[.crossfadeHint],
-                value: $sound.crossfade,
-                range: PlaybackEnhancements.crossfadeRange
-            )
+            TransitionControls()
             if sound.hasSaveFailed {
                 Text(localization[.soundSaveFailed]).font(.footnote).foregroundStyle(.secondary)
             }

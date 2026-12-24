@@ -142,10 +142,9 @@ extension LibraryDatabase {
     func soundSettings() throws -> (EqualizerSettings, PlaybackEnhancements) {
         let db = try open()
         let values = try settings(db, matching: "*")
-        let range = PlaybackEnhancements.crossfadeRange
         let enhancements = PlaybackEnhancements(
             normalization: values["normalization_enabled"] == "1",
-            crossfade: Double(values["crossfade_secs"] ?? "").map { $0.clamped(to: range) } ?? 0,
+            crossfade: PlaybackEnhancements.crossfade(Double(values["crossfade_secs"] ?? "") ?? 0),
             gapless: values["gapless_enabled"] != "0"
         )
         return (try readEQ(db), enhancements)

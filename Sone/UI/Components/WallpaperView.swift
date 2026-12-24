@@ -1,69 +1,46 @@
 import SwiftUI
 
-/// The chosen wallpaper in its own colors, see `AppBackground`.
+/// The chosen wallpaper as `AppearanceStore` has painted it. Nothing is blurred or laid over it here.
 struct WallpaperView: View {
     @EnvironmentObject private var appearance: AppearanceStore
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ZStack {
-            WallpaperContentView(content: appearance.look.content, colorScheme: colorScheme)
-                .id(appearance.look.id)
-                .transition(.opacity)
+        Crossfade(appearance.look) { look in
+            WallpaperContentView(content: look.content, crop: appearance.crop)
         }
-        .animation(Motion.backdrop, value: appearance.look)
     }
 }
 
-struct WallpaperContentView: View {
+private struct WallpaperContentView: View {
     let content: WallpaperLook.Content
-    let colorScheme: ColorScheme
+    let crop: WallpaperCrop
 
     var body: some View {
         switch content {
-        case .picture(let image):
-            Color.clear
-                .overlay {
-                    Image(uiImage: image)
-                        .resizable()
-                        .scaledToFill()
-                }
-                .clipped()
-        case .photo(let photo):
-            WallpaperPhotoView(photo: photo, colorScheme: colorScheme)
-        case .drawing(let palette):
-            WallpaperPresetView(palette: palette)
-        case .color(let color):
-            color.color
+        case .picture(let image): CroppedPhoto(image: image, crop: WallpaperCrop())
+        case .photo(let image): CroppedPhoto(image: image, crop: crop)
+        case .drawing(let palette): WallpaperPresetView(palette: palette)
+        case .color(let color): color.color
         }
     }
 }
 
-/// Keeps text readable by toning the photo itself. A gray veil on top would look dirty.
-struct WallpaperPhotoView: View {
-    let photo: WallpaperPhoto
-    let colorScheme: ColorScheme
+/// Fills its frame with the chosen part of a picture.
+struct CroppedPhoto: View {
+    let image: UIImage
+    let crop: WallpaperCrop
 
     var body: some View {
-        Color.clear
-            .overlay {
-                Image(uiImage: photo.image)
-                    .resizable()
-                    .scaledToFill()
-            }
-            .clipped()
-            .contrast(0.9)
-            .brightness(brightnessShift)
-    }
-
-    private var brightnessShift: Double {
-        if colorScheme == .dark {
-            return -min(0.45, max(0, photo.brightness - 0.18))
+        GeometryReader { geometry in
+            let frame = crop.frame(of: image.size, in: geometry.size)
+            Image(uiImage: image)
+                .resizable()
+                .frame(width: frame.width, height: frame.height)
+                .offset(x: frame.minX, y: frame.minY)
         }
-        return min(0.45, max(0, 0.78 - photo.brightness))
+        .clipped()
     }
 }
-
 /// Procedural wallpaper: a soft color mesh, optionally with layered ridges.
 struct WallpaperPresetView: View {
     let palette: WallpaperPalette

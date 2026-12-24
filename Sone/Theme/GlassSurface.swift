@@ -86,7 +86,24 @@ private struct GlassSheet: ViewModifier {
     }
 }
 
+/// iOS 26 blurs the content below the status bar. The tabs show their wallpaper there instead.
+private struct NoTopEdgeEffect: ViewModifier {
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content.scrollEdgeEffectHidden(true, for: .top)
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
 extension View {
+    func withoutTopEdgeEffect() -> some View { modifier(NoTopEdgeEffect()) }
+
     func glassSheet() -> some View { modifier(GlassSheet()) }
 
     func glassSurface<S: InsettableShape>(in shape: S, interactive: Bool = false) -> some View {

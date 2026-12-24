@@ -1,9 +1,26 @@
 import UIKit
 
 struct WallpaperPhoto: Equatable {
+    /// Less contrast and another brightness for the whole photo. A gray veil on top would look dirty.
+    struct Tone {
+        let shift: Double
+
+        func apply(_ value: Double) -> Double { (value - 0.5) * Self.contrast + 0.5 + shift }
+
+        static let contrast = 0.9
+    }
+
+    let id = UUID()
     let image: UIImage
     let accent: RGB?
     let brightness: Double
+
+    static func == (left: WallpaperPhoto, right: WallpaperPhoto) -> Bool { left.id == right.id }
+
+    /// Keeps text readable above the photo.
+    func tone(isDark: Bool) -> Tone {
+        Tone(shift: isDark ? -min(0.45, max(0, brightness - 0.18)) : min(0.45, max(0, 0.78 - brightness)))
+    }
 }
 
 /// Keeps the user's wallpaper in Application Support. Call it off the main thread.
@@ -12,15 +29,19 @@ enum WallpaperPhotoStore {
         .appending(path: "Wallpaper", directoryHint: .isDirectory)
         .appending(path: "photo.jpg", directoryHint: .notDirectory)
 
-    /// Enough for the largest iPhone screen.
-    private static let longSide: CGFloat = 2900
+    /// Enough for the largest iPhone screen, with a reserve for zooming in.
+    private static let longSide: CGFloat = 3200
 
-    static func save(_ data: Data) throws -> WallpaperPhoto {
-        guard
-            let image = UIImage(data: data)?.downscaled(toLongSide: longSide),
-            let jpeg = image.jpegData(compressionQuality: 0.92)
-        else { throw CocoaError(.fileReadCorruptFile) }
+    /// What the user picked, upright and in the size in which it is kept.
+    static func open(_ data: Data) throws -> UIImage {
+        guard let image = UIImage(data: data)?.downscaled(toLongSide: longSide) else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        return image
+    }
 
+    static func save(_ image: UIImage) throws -> WallpaperPhoto {
+        guard let jpeg = image.jpegData(compressionQuality: 0.96) else { throw CocoaError(.fileWriteUnknown) }
         try FileManager.default.createDirectory(
             at: fileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true

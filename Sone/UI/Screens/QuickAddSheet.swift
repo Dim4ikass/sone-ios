@@ -49,7 +49,7 @@ struct QuickAddSheet: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
+        .dismissesKeyboard()
         .animation(Motion.smooth, value: page)
         .animation(Motion.smooth, value: outcome)
         .presentationDetents([.medium, .large])

@@ -41,6 +41,8 @@ struct PlaybackQueue {
     private(set) var index = 0
     /// Changes with the list and with the current track. A late answer for an older queue can be recognized.
     private(set) var revision = 0
+    /// True when the current track lies before the one that played last. For the direction of the animation.
+    private(set) var isSteppingBack = false
 
     /// All tracks as they play one after another. `index` points into this list.
     var playingOrder: [Track] { order.map { list[$0] } }
@@ -73,13 +75,15 @@ struct PlaybackQueue {
         order = Array(tracks.indices)
         index = tracks.indices.contains(position) ? position : 0
         revision += 1
+        isSteppingBack = false
         // The smart order needs the database. An ordinary one is better than nothing until then.
         if shuffle != .off { mixOrder() }
     }
 
-    mutating func move(to index: Int) {
+    mutating func move(to index: Int, isBack: Bool = false) {
         guard order.indices.contains(index) else { return }
         self.index = index
+        isSteppingBack = isBack
         revision += 1
     }
 

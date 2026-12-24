@@ -1,0 +1,154 @@
+import Foundation
+
+/// One channel of a picture in 16 bits, so that no color steps appear while it is softened and stretched.
+struct PixelPlane {
+    let width: Int
+    let height: Int
+    var values: [UInt16]
+
+    /// Gauss, first along the rows and then along the columns. `spread` is the standard deviation in pixels.
+    mutating func soften(spread: Double) {
+        guard spread > 0.2, width > 1, height > 1 else { return }
+        let weights = Self.weights(spread: spread)
+        softenRows(weights)
+        softenColumns(weights)
+    }
+
+    /// Half of the bell, beginning in the middle. Both halves together are 65536.
+    private static func weights(spread: Double) -> [UInt32] {
+        let radius = max(1, Int((spread * 3).rounded(.up)))
+        let bell = (0...radius).map { exp(-Double($0 * $0) / (2 * spread * spread)) }
+        let sum = bell[0] + 2 * bell.dropFirst().reduce(0, +)
+        var weights = bell.map { UInt32(($0 / sum * 65536).rounded(.down)) }
+        weights[0] = 65536 - 2 * weights.dropFirst().reduce(0, +)
+        return weights
+    }
+
+    private mutating func softenRows(_ weights: [UInt32]) {
+        let (width, height, radius) = (width, height, weights.count - 1)
+        // The row with its first and last value repeated beyond both ends.
+        var line = [UInt16](repeating: 0, count: width + 2 * radius)
+        values.withUnsafeMutableBufferPointer { values in
+            line.withUnsafeMutableBufferPointer { line in
+                weights.withUnsafeBufferPointer { weights in
+                    for y in 0..<height {
+                        let start = y * width
+                        for x in 0..<radius {
+                            line[x] = values[start]
+                            line[radius + width + x] = values[start + width - 1]
+                        }
+                        for x in 0..<width { line[radius + x] = values[start + x] }
+                        for x in 0..<width {
+                            var sum = UInt32(line[radius + x]) &* weights[0]
+                            for step in 1...radius {
+                                let pair = UInt32(line[radius &+ x &- step]) &+ UInt32(line[radius &+ x &+ step])
+                                sum = sum &+ pair &* weights[step]
+                            }
+                            values[start + x] = UInt16(truncatingIfNeeded: sum >> 16)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Adds up whole rows, which is much faster than going down column by column.
+    private mutating func softenColumns(_ weights: [UInt32]) {
+        let (width, height, radius) = (width, height, weights.count - 1)
+        let source = values
+        var sums = [UInt32](repeating: 0, count: width)
+        source.withUnsafeBufferPointer { source in
+            values.withUnsafeMutableBufferPointer { values in
+                sums.withUnsafeMutableBufferPointer { sums in
+                    for y in 0..<height {
+                        let middle = y * width
+                        for x in 0..<width { sums[x] = UInt32(source[middle + x]) &* weights[0] }
+                        for step in 1...radius {
+                            let (above, below) = (max(0, y - step) * width, min(height - 1, y + step) * width)
+                            let weight = weights[step]
+                            for x in 0..<width {
+                                let pair = UInt32(source[above &+ x]) &+ UInt32(source[below &+ x])
+                                sums[x] = sums[x] &+ pair &* weight
+                            }
+                        }
+                        for x in 0..<width { values[middle + x] = UInt16(truncatingIfNeeded: sums[x] >> 16) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// How dark and how bright a picture is. The colors of a cover are spread over exactly this range.
+struct BrightnessLevels {
+    let low: Double
+    let high: Double
+    let median: Double
+
+    /// - Parameter pixels: RGBA of a small copy of the picture.
+    init(pixels: [UInt8]) {
+        let luma = stride(from: 0, to: pixels.count - 3, by: 4).map { offset in
+            0.2126 * Double(pixels[offset]) + 0.7152 * Double(pixels[offset + 1]) + 0.0722 * Double(pixels[offset + 2])
+        }.sorted()
+        func value(_ part: Double) -> Double {
+            luma.isEmpty ? 0 : luma[min(luma.count - 1, Int(part * Double(luma.count)))] / 255
+        }
+        // The few brightest and darkest pixels say nothing about the picture.
+        low = value(0.005)
+        high = value(0.997)
+        median = value(0.5)
+    }
+}
+
+/// Translates the brightness of a picture into the colors of a cover, the same way as the Windows version.
+struct ToneTable {
+    static let count = 4096
+    /// Red, green and blue in 16 bits, one after another.
+    let values: [UInt16]
+
+    /// Place on the tone curve for the middle brightness of the picture. Text has to stay readable above it.
+    static func middle(isDark: Bool) -> Double { isDark ? 0.36 : 0.5 }
+
+    init(_ curve: ToneCurve, levels: BrightnessLevels, isDark: Bool) {
+        let gain = 1 / max(0.2, levels.high - levels.low)
+        let median = ((levels.median - levels.low) * gain).clamped(to: 0.02...0.98)
+        let middle = Self.middle(isDark: isDark)
+        // Bends the curve so that the middle brightness ends up at `middle`.
+        let bend = (median * (1 - middle) / (middle * (1 - median))).clamped(to: 0.15...3)
+        let colors = (0...256).map { curve.color(at: Double($0) / 256).rgb }
+
+        var values: [UInt16] = []
+        values.reserveCapacity(Self.count * 3)
+        for index in 0..<Self.count {
+            let x = ((Double(index) / Double(Self.count - 1) - levels.low) * gain).clamped(to: 0...1)
+            let place = x / (x + bend * (1 - x)) * 256
+            let step = min(255, Int(place))
+            let color = colors[step].mixed(with: colors[step + 1], amount: place - Double(step))
+            for part in [color.red, color.green, color.blue] {
+                values.append(UInt16((part.clamped(to: 0...1) * 65535).rounded()))
+            }
+        }
+        self.values = values
+    }
+}
+
+/// Rounds 16 bits to 8. A little noise below one step takes the place of visible edges in soft gradients.
+enum Dither {
+    static let side = 64
+
+    /// Thresholds from 0 to 255 for a tile of the picture. The same ones every time.
+    static let noise: [UInt32] = {
+        var state: UInt32 = 0x9E37_79B9
+        return (0..<side * side).map { _ in
+            state ^= state << 13
+            state ^= state >> 17
+            state ^= state << 5
+            return state >> 24
+        }
+    }()
+
+    @inline(__always)
+    static func round(_ value: UInt16, _ threshold: UInt32) -> UInt8 {
+        UInt8(truncatingIfNeeded: ((UInt32(value) &* 255) >> 8 &+ threshold) >> 8)
+    }
+}

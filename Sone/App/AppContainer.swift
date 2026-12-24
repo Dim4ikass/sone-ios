@@ -13,6 +13,7 @@ final class AppContainer: ObservableObject {
     let recommendations = RecommendationStore()
     let search = SearchStore()
     let sound = SoundStore()
+    let sleepTimer = SleepTimer()
     let explore = ExploreService()
     let stats = ListeningStatsService()
     let updates = UpdatesService()
@@ -38,6 +39,10 @@ final class AppContainer: ObservableObject {
         sound.onChange = { [audio] equalizer, enhancements in audio.apply(equalizer, enhancements) }
         Task { [sound] in await sound.load() }
 
+        sleepTimer.onEnd = { [audio] in audio.pause() }
+        sleepTimer.onEndOfTrack = { [audio] isOn in audio.stopsAfterTrack = isOn }
+        audio.onStopAfterTrack = { [sleepTimer] in sleepTimer.trackDidEnd() }
+
         // A backup brings its own equalizer and its own taste.
         library.$summary
             .compactMap { $0 }
@@ -53,6 +58,10 @@ final class AppContainer: ObservableObject {
         // For tracks without a cover, the wallpaper lends its color to the theme.
         appearance.$accent
             .sink { [theme] accent in theme.wallpaperAccent = accent }
+            .store(in: &cancellables)
+        // And a cover lends its colors to the wallpaper.
+        theme.$cover
+            .sink { [appearance] cover in appearance.show(cover?.tones) }
             .store(in: &cancellables)
 
         connectUpdates()

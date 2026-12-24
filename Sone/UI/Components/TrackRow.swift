@@ -13,6 +13,9 @@ struct TrackRow: View {
 
     @State private var tapCount = 0
 
+    /// Room for "88:88". All rows end at the same line, whatever their length is.
+    @ScaledMetric(relativeTo: .footnote) private var timeWidth: CGFloat = 44
+
     private var isCurrent: Bool { audio.currentTrack?.id == track.id }
 
     var body: some View {
@@ -38,19 +41,24 @@ struct TrackRow: View {
                 }
                 .lineLimit(1)
 
-                Spacer(minLength: Metrics.gap)
+                Spacer(minLength: 0)
 
-                if isCurrent {
-                    Image(systemName: "waveform")
-                        .symbolEffect(.variableColor.iterative, isActive: audio.isPlaying)
-                        .foregroundStyle(.tint)
-                        .accessibilityHidden(true)
-                } else {
-                    Text(track.duration > 0 ? track.duration.playbackText : "–")
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                Group {
+                    if isCurrent {
+                        Image(systemName: "waveform")
+                            .symbolEffect(.variableColor.iterative, isActive: audio.isPlaying)
+                            .foregroundStyle(.tint)
+                            .accessibilityHidden(true)
+                    } else {
+                        Text(track.duration > 0 ? track.duration.playbackText : "–")
+                            .font(.footnote)
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.7)
+                    }
                 }
+                .frame(width: timeWidth, alignment: .trailing)
             }
             .padding(.vertical, 6)
             .contentShape(Rectangle())

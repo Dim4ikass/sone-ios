@@ -4,6 +4,7 @@ import SwiftUI
 struct QueueSheet: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var sleepTimer: SleepTimer
 
     /// A list may contain a song twice.
     private struct Entry: Identifiable {
@@ -22,12 +23,15 @@ struct QueueSheet: View {
                     .font(.title2.weight(.bold))
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
+                SleepTimerMenu()
                 ShuffleButton()
                 RepeatButton()
             }
             .padding(.horizontal, 20)
             .padding(.top, 24)
             .padding(.bottom, 8)
+            SleepTimerNote()
+                .padding(.horizontal, 20)
 
             if entries.isEmpty {
                 EmptyStateView(symbolName: "list.bullet", title: localization[.queue], text: localization[.queueEmpty])
@@ -48,6 +52,7 @@ struct QueueSheet: View {
             }
         }
         .animation(Motion.smooth, value: entries.map(\.id))
+        .animation(Motion.smooth, value: sleepTimer.mode)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .glassSheet()

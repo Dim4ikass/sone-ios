@@ -5,13 +5,26 @@ struct MiniPlayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    /// Connects it with the full-screen player.
-    let namespace: Namespace.ID
+    /// Gets its frame on the screen, from which the full-screen player grows.
+    let onPlace: (CGRect) -> Void
+
+    private static let padding: CGFloat = 8
+    private static let coverSide: CGFloat = 44
+
+    /// Where the cover lies in the bar with this frame.
+    static func coverFrame(in frame: CGRect) -> CGRect {
+        CGRect(x: frame.minX + padding, y: frame.minY + padding, width: coverSide, height: coverSide)
+    }
 
     var body: some View {
         ZStack {
             if let track = audio.currentTrack {
-                MiniPlayerBar(track: track, namespace: namespace)
+                MiniPlayerBar(track: track, padding: Self.padding, coverSide: Self.coverSide)
+                    .onGeometryChange(for: CGRect.self) { geometry in
+                        geometry.frame(in: .global)
+                    } action: { frame in
+                        onPlace(frame)
+                    }
                     .transition(entrance)
             }
         }
@@ -30,38 +43,31 @@ private struct MiniPlayerBar: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// How far the finger has pulled the title. Springs back by itself, also when the system cancels
     /// the gesture.
     @GestureState private var pull: CGFloat = 0
-    /// Where the next title comes from: 1 is the right side, -1 the left one.
-    @State private var side: CGFloat = 1
     @State private var swipeCount = 0
 
     private let track: Track
-    private let namespace: Namespace.ID
+    private let padding: CGFloat
+    private let coverSide: CGFloat
 
     private static let swipeDistance: CGFloat = 80
 
-    init(track: Track, namespace: Namespace.ID) {
+    init(track: Track, padding: CGFloat, coverSide: CGFloat) {
         self.track = track
-        self.namespace = namespace
+        self.padding = padding
+        self.coverSide = coverSide
     }
 
     var body: some View {
         HStack(spacing: 4) {
             Button(action: open) {
-                ZStack {
-                    title
-                        .id(track.id)
-                        .transition(change)
-                }
-                .offset(x: pull)
-                .opacity(1 - Double(min(abs(pull) / 240, 0.5)))
-                .animation(pull == 0 ? Motion.smooth : nil, value: pull)
-                .animation(Motion.smooth, value: track.id)
-                .clipped()
+                TrackSlide(track: track) { title($0 ?? track) }
+                    .offset(x: pull)
+                    .animation(pull == 0 ? Motion.smooth : nil, value: pull)
+                    .clipped()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
@@ -70,23 +76,21 @@ private struct MiniPlayerBar: View {
             PlayPauseButton()
             SkipButton(direction: .forward, iconSize: 17)
         }
-        .padding(8)
+        .padding(padding)
         .overlay(alignment: .bottom) { progressLine }
         .glassPanel()
-        .playerTransitionSource(in: namespace)
         .highPriorityGesture(swipe)
         .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
-        .onChange(of: track.id) { _, _ in side = 1 }
     }
 
-    private var title: some View {
+    private func title(_ track: Track) -> some View {
         HStack(spacing: Metrics.gap) {
             CoverView(track: track, cornerRadius: 12)
-                .frame(width: 44, height: 44)
+                .frame(width: coverSide, height: coverSide)
             VStack(alignment: .leading, spacing: 1) {
                 Text(localization.title(of: track))
                     .font(.subheadline.weight(.semibold))
-                Text(subtitle)
+                Text(subtitle(of: track))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -95,13 +99,6 @@ private struct MiniPlayerBar: View {
         }
     }
 
-    private var change: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .asymmetric(
-            insertion: .offset(x: 70 * side).combined(with: .opacity),
-            removal: .offset(x: -70 * side).combined(with: .opacity)
-        )
-    }
 
     private var progressLine: some View {
         TimelineView(.animation(minimumInterval: 0.5, paused: !audio.isPlaying)) { _ in
@@ -115,8 +112,8 @@ private struct MiniPlayerBar: View {
         .accessibilityHidden(true)
     }
 
-    private var subtitle: String {
-        if case .failed(let error) = audio.state {
+    private func subtitle(of track: Track) -> String {
+        if track.id == self.track.id, case .failed(let error) = audio.state {
             return localization[error.messageKey]
         }
         return localization.artist(of: track)
@@ -129,11 +126,6 @@ private struct MiniPlayerBar: View {
             .updating($pull) { value, state, _ in
                 guard isSideways(value.translation) else { return }
                 state = resisted(value.translation.width)
-            }
-            .onChanged { value in
-                // The title that leaves needs its direction before the track changes.
-                let newSide: CGFloat = value.translation.width < 0 ? 1 : -1
-                if isSideways(value.translation), side != newSide { side = newSide }
             }
             .onEnded { value in
                 guard isSideways(value.translation) else {

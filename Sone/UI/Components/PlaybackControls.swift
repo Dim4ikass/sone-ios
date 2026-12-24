@@ -162,7 +162,7 @@ struct RepeatButton: View {
 }
 
 /// The dot shows the state without relying on color alone.
-private struct ModeIcon: View {
+struct ModeIcon: View {
     let symbolName: String
     let isOn: Bool
     var isSmart = false

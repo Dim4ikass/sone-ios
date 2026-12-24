@@ -12,6 +12,7 @@ struct SoneApp: App {
                 .environmentObject(container.appearance)
                 .environmentObject(container.audio)
                 .environmentObject(container.sound)
+                .environmentObject(container.sleepTimer)
                 .environmentObject(container.library)
                 .environmentObject(container.recommendations)
                 .environmentObject(container.search)

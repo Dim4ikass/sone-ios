@@ -1,7 +1,15 @@
 import SwiftUI
 
-private struct IsActiveTabKey: EnvironmentKey {
-    static let defaultValue = true
+/// How much of a tab can be seen.
+enum TabPresence {
+    case hidden
+    /// Looks in from the side while the finger moves the pages.
+    case beside
+    case shown
+}
+
+private struct TabPresenceKey: EnvironmentKey {
+    static let defaultValue = TabPresence.shown
 }
 
 private struct BarHeightKey: EnvironmentKey {
@@ -9,11 +17,13 @@ private struct BarHeightKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-    /// False on the screens of a tab that is not shown at the moment.
-    var isActiveTab: Bool {
-        get { self[IsActiveTabKey.self] }
-        set { self[IsActiveTabKey.self] = newValue }
+    var tabPresence: TabPresence {
+        get { self[TabPresenceKey.self] }
+        set { self[TabPresenceKey.self] = newValue }
     }
+
+    /// False on the screens of a tab that is not shown at the moment.
+    var isActiveTab: Bool { tabPresence == .shown }
 
     /// Height of the mini player and the tab bar, which float above the content. 0 in sheets.
     var barHeight: CGFloat {
@@ -23,15 +33,16 @@ extension EnvironmentValues {
 }
 
 /// Content of a tab rises softly into place when the tab is chosen. The background stays where it is.
+/// A page that was pulled in from the side is there already.
 private struct TabEntrance: ViewModifier {
-    @Environment(\.isActiveTab) private var isActive
+    @Environment(\.tabPresence) private var presence
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         content
-            .opacity(isActive ? 1 : 0)
-            .offset(y: isActive || reduceMotion ? 0 : 12)
-            .animation(isActive ? Motion.smooth : nil, value: isActive)
+            .opacity(presence == .hidden ? 0 : 1)
+            .offset(y: presence == .hidden && !reduceMotion ? 12 : 0)
+            .animation(presence == .shown ? Motion.smooth : nil, value: presence)
     }
 }
 
@@ -44,7 +55,27 @@ private struct BarClearance: ViewModifier {
     }
 }
 
+/// A tap on an empty place or the start of scrolling puts the keyboard away. Buttons and fields keep their taps.
+private struct KeyboardDismissal: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .scrollDismissesKeyboard(.immediately)
+            .onTapGesture { UIApplication.shared.endEditing() }
+    }
+}
+
+extension UIApplication {
+    /// Puts the keyboard away, whichever field it belongs to.
+    func endEditing() {
+        for scene in connectedScenes {
+            (scene as? UIWindowScene)?.windows.forEach { $0.endEditing(true) }
+        }
+    }
+}
+
 extension View {
     func tabEntrance() -> some View { modifier(TabEntrance()) }
     func clearsBars() -> some View { modifier(BarClearance()) }
+    /// For scroll views with text fields.
+    func dismissesKeyboard() -> some View { modifier(KeyboardDismissal()) }
 }

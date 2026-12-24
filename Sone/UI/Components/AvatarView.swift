@@ -43,7 +43,8 @@ struct ProfileButton: View {
 
     var body: some View {
         Button {
-            router.isDrawerOpen = true
+            UIApplication.shared.endEditing()
+            withAnimation(Motion.smooth) { router.isDrawerOpen = true }
         } label: {
             AvatarView(size: 38)
                 .overlay(alignment: .topTrailing) {

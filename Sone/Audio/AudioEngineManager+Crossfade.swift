@@ -70,7 +70,7 @@ extension AudioEngineManager {
     }
 
     private func prepareNext(behind voice: Voice) {
-        guard enhancements.joinsTracks, voice.duration > 0, let place = queue.following else { return }
+        guard enhancements.joinsTracks, !stopsAfterTrack, voice.duration > 0, let place = queue.following else { return }
         let track = queue[place]
         let left = voice.duration - voice.position - enhancements.crossfade
 

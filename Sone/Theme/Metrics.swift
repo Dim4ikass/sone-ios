@@ -24,6 +24,19 @@ enum Motion {
     /// Pictures that arrive late.
     static let reveal = Animation.easeOut(duration: 0.25)
     /// Slower than everything else, because the whole screen changes its color.
-    static let backdrop = Animation.easeInOut(duration: 0.9)
+    static let backdrop = Animation.easeInOut(duration: 0.7)
     static let lyrics = Animation.spring(response: 0.6, dampingFraction: 1)
+    /// Chases the finger closely enough to feel attached to it.
+    static let follow = Animation.interactiveSpring(response: 0.18, dampingFraction: 0.86)
+
+    /// Goes on at the speed of the finger. `distance` is the way that is left, in the direction of `velocity`.
+    static func release(velocity: CGFloat, distance: CGFloat) -> Animation {
+        let relative = abs(distance) > 1 ? max(-8, min(12, velocity / distance)) : 0
+        return .interpolatingSpring(duration: 0.42, bounce: 0, initialVelocity: relative)
+    }
+
+    /// Where a movement would come to rest. A short flick counts as much as a long pull.
+    static func projected(_ distance: CGFloat, velocity: CGFloat) -> CGFloat {
+        distance + velocity * 0.25
+    }
 }

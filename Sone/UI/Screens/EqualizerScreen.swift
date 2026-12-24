@@ -23,7 +23,7 @@ struct EqualizerScreen: View {
             equalizerSwitch
             presets
             curvePanel
-            HintedToggle(title: localization[.gapless], hint: localization[.gaplessHint], isOn: $sound.isGaplessOn)
+            TransitionControls()
                 .padding(Metrics.margin)
                 .glassPanel()
             if sound.hasSaveFailed {

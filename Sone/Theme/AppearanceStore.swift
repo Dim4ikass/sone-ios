@@ -4,10 +4,10 @@ import UIKit
 
 /// What `WallpaperView` shows. Pictures are finished here, so that drawing them costs nothing.
 struct WallpaperLook: Equatable {
-    enum Content: Equatable {
+    enum Content {
         case picture(UIImage)
-        /// The user's photo in its own colors. The view tones it, so that text stays readable.
-        case photo(WallpaperPhoto)
+        /// The user's photo. The view shows the part that was chosen, see `WallpaperCrop`.
+        case photo(UIImage)
         case drawing(WallpaperPalette)
         case color(RGB)
     }
@@ -19,12 +19,14 @@ struct WallpaperLook: Equatable {
     static func == (left: WallpaperLook, right: WallpaperLook) -> Bool { left.id == right.id }
 }
 
-/// The background of the app: a built-in wallpaper or a photo, on request replaced by the colors of the current cover.
+/// The background of the app: a built-in wallpaper or a photo, on request in the colors of the current cover.
 @MainActor
 final class AppearanceStore: ObservableObject {
     private enum StorageKey {
         static let wallpaper = "settings.wallpaper"
         static let isAdaptive = "settings.adaptiveWallpaper"
+        static let smoothing = "settings.wallpaperSmoothing"
+        static let crop = "settings.wallpaperCrop"
     }
 
     @Published var wallpaper: Wallpaper {
@@ -36,18 +38,32 @@ final class AppearanceStore: ObservableObject {
         }
     }
 
-    /// While a track with a cover is loaded, `AppBackground` shows a moving gradient in its colors.
+    /// Repaints the wallpaper in the colors of the cover while a track with one is loaded.
     @Published var isAdaptive: Bool {
-        didSet { defaults.set(isAdaptive, forKey: StorageKey.isAdaptive) }
+        didSet {
+            defaults.set(isAdaptive, forKey: StorageKey.isAdaptive)
+            if isAdaptive != oldValue, tones != nil { render() }
+        }
+    }
+
+    @Published var smoothing: WallpaperSmoothing {
+        didSet {
+            defaults.set(smoothing.rawValue, forKey: StorageKey.smoothing)
+            if smoothing != oldValue { render() }
+        }
     }
 
     @Published private(set) var photo: WallpaperPhoto?
+    /// The part of the photo that is shown.
+    @Published private(set) var crop: WallpaperCrop
     @Published private(set) var look: WallpaperLook
     /// Color of the wallpaper itself, for tracks without a cover.
     @Published private(set) var accent: RGB
 
     private let defaults: UserDefaults
+    private let painter = WallpaperPainter()
     private var isDark = true
+    private var tones: CoverTones?
     private var renderTask: Task<Void, Never>?
     private var isPhotoLoaded = false
 
@@ -56,6 +72,9 @@ final class AppearanceStore: ObservableObject {
         let wallpaper = defaults.string(forKey: StorageKey.wallpaper).flatMap(Wallpaper.init(rawValue:)) ?? .standard
         self.wallpaper = wallpaper
         isAdaptive = defaults.object(forKey: StorageKey.isAdaptive) as? Bool ?? true
+        smoothing = defaults.string(forKey: StorageKey.smoothing).flatMap(WallpaperSmoothing.init(rawValue:)) ?? .light
+        crop = defaults.data(forKey: StorageKey.crop)
+            .flatMap { try? JSONDecoder().decode(WallpaperCrop.self, from: $0) } ?? WallpaperCrop()
         accent = wallpaper.accent
         look = WallpaperLook(id: 0, content: .color(Wallpaper.plainColor(isDark: true)))
     }
@@ -67,6 +86,14 @@ final class AppearanceStore: ObservableObject {
         guard look.id == 0 || isDark != (scheme == .dark) else { return }
         isDark = scheme == .dark
         render()
+    }
+
+    /// Colors of the current cover. Nil without one.
+    func show(_ tones: CoverTones?) {
+        guard tones != self.tones else { return }
+        self.tones = tones
+        // Somebody who skips through a list does not need every wallpaper on the way.
+        if isAdaptive { render(after: .milliseconds(180)) }
     }
 
     // MARK: - Photo
@@ -82,10 +109,16 @@ final class AppearanceStore: ObservableObject {
         if stored == nil { wallpaper = .standard } else { photoChanged() }
     }
 
-    func setPhoto(from data: Data) async throws {
-        photo = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.save(data) }.value
+    func setPhoto(_ image: UIImage, crop: WallpaperCrop) async throws {
+        photo = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.save(image) }.value
         isPhotoLoaded = true
+        setCrop(crop)
         if wallpaper == .photo { photoChanged() } else { wallpaper = .photo }
+    }
+
+    func setCrop(_ crop: WallpaperCrop) {
+        self.crop = crop
+        defaults.set(try? JSONEncoder().encode(crop), forKey: StorageKey.crop)
     }
 
     /// Back to the standard wallpaper. The photo is deleted.
@@ -108,30 +141,22 @@ final class AppearanceStore: ObservableObject {
 
     // MARK: - Painting
 
-    private func render() {
+    private func render(after delay: Duration = .zero) {
         renderTask?.cancel()
-        // Until the photo is there, the background keeps its color.
-        if wallpaper == .photo, photo == nil { return }
-        let (wallpaper, photo, isDark) = (wallpaper, photo, isDark)
         renderTask = Task { [weak self] in
-            let content = await Task.detached(priority: .userInitiated) {
-                WallpaperPainter.paint(wallpaper, photo: photo, isDark: isDark)
-            }.value
+            if delay > .zero { try? await Task.sleep(for: delay) }
             guard !Task.isCancelled, let self else { return }
+            // Until the photo is there, the background keeps its color.
+            if wallpaper == .photo, photo == nil { return }
+            let content = await painter.paint(WallpaperPainter.Request(
+                wallpaper: wallpaper,
+                photo: photo,
+                isDark: isDark,
+                smoothing: smoothing,
+                tones: isAdaptive ? tones : nil
+            ))
+            guard !Task.isCancelled else { return }
             look = WallpaperLook(id: look.id + 1, content: content)
         }
-    }
-}
-
-/// Runs off the main thread.
-private enum WallpaperPainter {
-    static func paint(_ wallpaper: Wallpaper, photo: WallpaperPhoto?, isDark: Bool) -> WallpaperLook.Content {
-        if let palette = wallpaper.palette(isDark: isDark) { return .drawing(palette) }
-        if wallpaper == .photo, let photo { return .photo(photo) }
-        if let url = wallpaper.picture(isDark: isDark), let image = UIImage(contentsOfFile: url.path) {
-            // Decoded here, otherwise the main thread would do it in the first frame.
-            return .picture(image.preparingForDisplay() ?? image)
-        }
-        return .color(Wallpaper.plainColor(isDark: isDark))
     }
 }

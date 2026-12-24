@@ -18,51 +18,53 @@ extension AppTab {
     }
 }
 
-/// [Home | Search] [Library] [+], in this order on every screen.
+/// [Home | Search | Library | +] in one capsule, in this order on every screen. The lens lies over the current tab,
+/// goes along with a swipe between the pages and follows a finger that moves over the bar.
 struct TabBar: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
-    @Namespace private var namespace
+    @ObservedObject private var pager: TabPager
+
+    private enum Item: Hashable {
+        case tab(AppTab)
+        case add
+    }
 
     /// Width of the bars with their margin at both sides, for iPads.
     static let maxWidth: CGFloat = 560
     static let margin: CGFloat = Metrics.gap
-    private static let height: CGFloat = 58
-    private static let spacing: CGFloat = 8
+    private static let height: CGFloat = 60
+    private static let items = AppTab.allCases.map { Item.tab($0) } + [.add]
+
+    init(pager: TabPager) {
+        self.pager = pager
+    }
 
     var body: some View {
-        GlassGroup(spacing: Self.spacing) {
-            HStack(spacing: Self.spacing) {
-                HStack(spacing: 0) {
-                    item(.home)
-                    item(.search)
-                }
-                .padding(4)
-                .glassSurface(in: Capsule(), interactive: true)
-
-                item(.library)
-                    .padding(4)
-                    .glassSurface(in: Capsule(), interactive: true)
-                    // A third of what the round button leaves. The first capsule takes the other two.
-                    .containerRelativeFrame(.horizontal) { width, _ in
-                        (min(width, Self.maxWidth) - 2 * Self.margin - Self.height - 2 * Self.spacing) / 3
-                    }
-
-                addButton
-            }
-        }
-        .frame(height: Self.height)
-        .animation(Motion.snappy, value: router.tab)
+        LensBar(
+            items: Self.items,
+            selection: .tab(router.tab),
+            height: Self.height,
+            lean: -pager.shift / pager.width,
+            onSelect: select,
+            cell: cell
+        )
+        .glassSurface(in: Capsule(), interactive: true)
         .sensoryFeedback(.selection, trigger: router.tab)
-        .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isTabBar)
     }
 
-    private func item(_ tab: AppTab) -> some View {
-        let isSelected = router.tab == tab
-        return Button {
-            router.select(tab)
-        } label: {
+    private func select(_ item: Item) {
+        switch item {
+        case .tab(let tab): router.select(tab)
+        case .add: router.quickAdd = .menu
+        }
+    }
+
+    @ViewBuilder
+    private func cell(_ item: Item, isMarked: Bool) -> some View {
+        switch item {
+        case .tab(let tab):
             VStack(spacing: 3) {
                 Image(systemName: tab.symbolName)
                     .font(.system(size: 19, weight: .semibold))
@@ -72,33 +74,12 @@ struct TabBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background {
-                // One and the same shape for all tabs, so it flows from one to the other.
-                if isSelected {
-                    Capsule()
-                        .fill(Color.primary.opacity(0.13))
-                        .matchedGeometryEffect(id: "selection", in: namespace)
-                }
-            }
-            .contentShape(Capsule())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-
-    private var addButton: some View {
-        Button {
-            router.quickAdd = .menu
-        } label: {
+            .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        case .add:
             Image(systemName: "plus")
-                .font(.system(size: 21, weight: .semibold))
-                .frame(width: Self.height, height: Self.height)
-                .contentShape(Circle())
+                .font(.system(size: 22, weight: .semibold))
+                .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                .accessibilityLabel(localization[.quickAdd])
         }
-        .buttonStyle(.pressable(haptic: true))
-        .glassSurface(in: Circle(), interactive: true)
-        .accessibilityLabel(localization[.quickAdd])
     }
 }

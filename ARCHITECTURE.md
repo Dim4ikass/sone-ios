@@ -1,6 +1,6 @@
 # Карта проекта
 
-Вход: `Sone/App/SoneApp.swift` → `AppContainer` (создаёт и связывает все сервисы) → `RootView` (вкладки, плеер, маршруты).
+Вход: `Sone/App/SoneApp.swift` → `AppContainer` (создаёт и связывает все сервисы) → `RootView` (слои: вкладки, меню, экраны меню, плеер).
 Сервисы — `ObservableObject` на главном акторе, экраны получают их через `@EnvironmentObject` и друг о друге не знают.
 Звук: `AudioEngineManager` → `AudioSourceLoader` → файл или `AudioStreamCache` → `Voice` на `PlaybackDeck` в `AudioGraph`.
 
@@ -11,7 +11,7 @@ RU/DE/EN и `project.yml`. С `-Quick` быстрее, но находит ме�
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
 
 ## App — запуск и навигация
-- `AppContainer` — сервисы и связи между ними; `AppRouter` — вкладки, `AppRoute`, переходы
+- `AppContainer` — сервисы и связи между ними; `AppRouter` — вкладки, `AppRoute`, экраны из меню, переходы
 
 ## Audio — воспроизведение
 - `AudioEngineManager` — состояние, транспорт (play/pause/seek/skip); остальное в расширениях:
@@ -26,6 +26,7 @@ RU/DE/EN и `project.yml`. С `-Quick` быстрее, но находит ме�
 - `PlaybackModels` — состояния, ошибки, `SourceInfo`; `PlaybackQueue` — порядок; `SmartShuffle` — умное перемешивание
 - `AudioSessionController` — `AVAudioSession`; `NowPlayingController` — системный плеер и кнопки наушников
 - `SoundSettings`, `SoundStore` — эквалайзер, нормализация, кроссфейд; `LoudnessMeter` — измерение громкости
+- `SleepTimer` — таймер сна: минуты считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
 - `LibraryStore` — библиотека для интерфейса (импорт, избранное, плейлисты); `AudioImporter` — копирование файлов
 
 ## Database — SQLite
@@ -53,6 +54,7 @@ RU/DE/EN и `project.yml`. С `-Quick` быстрее, но находит ме�
 - `OnlineTrack` — модель; `OnlineSearch`, `SearchStore` — общий поиск; `RemoteCovers` — обложки
 - `SongResolver`, `SongRanking`, `SongText` — подбор звука к треку; `RemoteAudio`, `FragmentedAudio` — fMP4 → M4A
 - `PlaylistLink`, `PlaylistImporter`, `ExportifyCSV` — импорт плейлистов; `Lyrics` — LRCLIB и разбор LRC
+- `ArtistProfiles` — фото и фанаты артиста из Deezer и биография; `Wikipedia` — поиск статьи; `ReleaseDates` — дата выхода
 
 ## Recommendations — миксы и релизы
 - `RecommendationStore` — состояние; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
@@ -63,21 +65,32 @@ RU/DE/EN и `project.yml`. С `-Quick` быстрее, но находит ме�
 
 ## Theme — вид
 - `ThemeManager`, `Appearance` — тема и акцент; `AppearanceStore`, `Wallpaper`, `WallpaperPhotoStore` — обои
+- `WallpaperPainter` — сглаживание и перекраска обоев в тона обложки, как на ПК; `WallpaperPixels` — расчёты над пикселями;
+  `WallpaperCrop` — кадр своего фото и `WallpaperSmoothing`
 - `GlassSurface` — Liquid Glass iOS 26 и замена для iOS 18 (единственное место с API iOS 26); `Metrics` — размеры, `Motion`
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
 
 ## UI/Components
-- `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment`; `AppBackground`, `WallpaperView` — фон; `TabBar`
-- `MiniPlayer`, `PlayerTransition`, `PlaybackControls`, `SeekBar`, `RoutePicker`, `LyricsCard`, `EngineStatusView`
+- `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
+- `AppBackground`, `WallpaperView` — фон; `Crossfade` — плавная смена поверх старого
+- `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
+- `MiniPlayer`, `TrackSlide` (сдвиг при смене трека), `PlaybackControls`, `SeekBar`, `RoutePicker`
+- `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера; `SleepTimerMenu`
 - `TrackRow`, `TrackMenu`, `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
-- `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер и переключатель
+- `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
+
+## UI/Shell — слои главного окна, снизу вверх
+- `RootView` — порядок слоёв; `RouteView` — экран для `AppRoute`
+- `TabPages`, `TabPager` — вкладки рядом друг с другом, свайпы между ними и от левого края
+- `DrawerLayer` — меню профиля и затемнение; `MenuLayer` — экраны из меню поверх таб-бара
+- `PlayerLayer` — плеер, жест закрытия и переход обложки в мини-плеер
 
 ## UI/Screens
-- `RootView`, `HomeScreen`, `SearchScreen`, `LibraryScreen`, `CategoryScreen`, `PlaylistScreen`, `RecentsScreen`
+- `HomeScreen`, `SearchScreen`, `LibraryScreen`, `CategoryScreen`, `PlaylistScreen`, `RecentsScreen`
 - `PlayerScreen`, `LyricsScreen`, `QueueSheet`, `EqualizerScreen`; `ArtistScreen`, `ReleaseScreen`, `FeedScreens`
 - `MixScreen`, `StatsScreen`, `UpdatesScreen`, `ProfileDrawerView`, `ProfileEditSheet`, `QuickAddSheet`
 - `Explore/`: `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
-- `Settings/`: `SettingsScreen`, `AppearanceSection`, `WallpaperPicker`, `SoundSection`, `BackupSection`, `SettingsAccordion`
+- `Settings/`: `SettingsScreen`, `AppearanceSection`, `WallpaperPicker`, `PhotoCropScreen`, `SoundSection`, `BackupSection`, `SettingsAccordion`
 
 ## Сборка
 - `project.yml` — XcodeGen; `.github/workflows/build-ios.yml` — IPA без подписи и релиз; `scripts/make_source.py` — `apps.json`

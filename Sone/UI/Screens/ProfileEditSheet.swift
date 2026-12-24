@@ -67,7 +67,7 @@ struct ProfileEditSheet: View {
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .scrollDismissesKeyboard(.interactively)
+        .dismissesKeyboard()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .glassSheet()

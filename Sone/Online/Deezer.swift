@@ -5,6 +5,9 @@ struct DeezerArtist: Identifiable, Equatable {
     let name: String
     let cover: String?
     let fans: Int64
+
+    /// The same photo, larger. The size is a part of the address.
+    var photo: String? { cover?.replacingOccurrences(of: "/250x250-", with: "/500x500-") }
 }
 
 struct DeezerRelease: Hashable {

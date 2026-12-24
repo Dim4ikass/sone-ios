@@ -20,11 +20,17 @@ final class AudioEngineManager: ObservableObject {
     @Published private(set) var seekCount = 0
     /// False when the user pressed pause while the track was still loading.
     @Published var startsWhenReady = false
+    /// Set by the sleep timer. The queue does not go on by itself then.
+    var stopsAfterTrack = false {
+        didSet { if stopsAfterTrack, !oldValue { disarm() } }
+    }
 
     /// Supplies localized texts and artwork for the lock screen.
     var presentation: ((Track) -> TrackPresentation)?
     /// Receives the same session again with more seconds while the track plays on.
     var onListen: ((ListeningSession) -> Void)?
+    /// The music has ended because of `stopsAfterTrack`.
+    var onStopAfterTrack: (() -> Void)?
 
     enum NextTrack {
         case loading
@@ -189,7 +195,7 @@ final class AudioEngineManager: ObservableObject {
     /// Always changes the track, unlike `skipBack`.
     func skipToPrevious() {
         guard canSkipToPrevious else { return }
-        queue.move(to: queue.index - 1)
+        queue.move(to: queue.index - 1, isBack: true)
         loadCurrent()
     }
 

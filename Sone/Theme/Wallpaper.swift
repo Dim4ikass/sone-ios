@@ -96,4 +96,18 @@ struct WallpaperPalette: Equatable {
         self.light = RGB(light)
         self.hasRidges = hasRidges
     }
+
+    private init(base: RGB, middle: RGB, light: RGB, hasRidges: Bool) {
+        self.base = base
+        self.middle = middle
+        self.light = light
+        self.hasRidges = hasRidges
+    }
+
+    /// The same drawing in the colors of a cover.
+    func repainted(_ curve: ToneCurve, isDark: Bool) -> WallpaperPalette {
+        let places = isDark ? [0.06, 0.3, 0.66] : [0.28, 0.55, 0.92]
+        let tones = places.map { curve.color(at: $0).rgb }
+        return WallpaperPalette(base: tones[0], middle: tones[1], light: tones[2], hasRidges: hasRidges)
+    }
 }

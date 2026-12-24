@@ -162,6 +162,11 @@ extension LocalizationManager {
         day(text, Date.FormatStyle(date: .abbreviated, time: .omitted))
     }
 
+    /// "6 August 2015", or "2015" when only the year is known.
+    func releaseDate(_ text: String) -> String {
+        text.count == 4 ? text : day(text, Date.FormatStyle(date: .long, time: .omitted))
+    }
+
     /// - Parameter style: What to show of the date. Language and time zone are set here.
     func day(_ text: String, _ style: Date.FormatStyle) -> String {
         let parts = text.split(separator: "-").compactMap { Int($0) }

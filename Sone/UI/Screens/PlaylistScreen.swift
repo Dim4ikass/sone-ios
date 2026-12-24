@@ -36,12 +36,8 @@ struct PlaylistScreen: View {
 
     @ViewBuilder
     private func songs(_ list: LibraryPlaylist) -> some View {
-        Picker(localization[.sortOrder], selection: $order) {
-            Text(localization[.originalOrder]).tag(0)
-            Text(localization[.newest]).tag(1)
-            Text(localization[.oldest]).tag(2)
-        }
-        .pickerStyle(.segmented)
+        let names: [L10nKey] = [.originalOrder, .newest, .oldest]
+        LensPicker(title: localization[.sortOrder], selection: $order, items: Array(names.indices)) { localization[names[$0]] }
         LibraryList(ids: sorted(list.entries), symbolName: "music.note.list", playlistID: id)
     }
 
@@ -70,7 +66,8 @@ struct LibraryRows: View {
         let liked = Set(library.data.favorites)
         LazyVStack(spacing: 0) {
             ForEach(items) { item in
-                HStack {
+                // The number at the end of the row must not touch the heart.
+                HStack(spacing: Metrics.gap) {
                     if let track = playable[item.id] {
                         TrackRow(track: track, queue: queue, onDelete: onDelete)
                     } else {

@@ -65,6 +65,12 @@ enum L10nKey: String, CaseIterable {
     case share
     case expand
     case queue
+    case sleepTimer
+    case sleepOff
+    case sleepMinutes
+    case sleepEndOfTrack
+    case sleepAt
+    case sleepAfterTrack
     case queueEmpty
     case removeFromQueue
     case nowPlaying
@@ -106,6 +112,7 @@ enum L10nKey: String, CaseIterable {
     case normalizationHint
     case crossfade
     case crossfadeHint
+    case crossfadeLength
     case gapless
     case gaplessHint
     case soundSaveFailed
@@ -117,6 +124,7 @@ enum L10nKey: String, CaseIterable {
     case audioEngine
     case source
     case output
+    case released
     case stateIdle
     case statePreparing
     case statePlaying
@@ -182,6 +190,12 @@ enum L10nKey: String, CaseIterable {
     case following
     case followHint
     case unfollowHint
+    case aboutArtist
+    case artistFans
+    case bioMissing
+    case bioFailed
+    case showMore
+    case showLess
     case followedArtists
     case popular
     case releases
@@ -307,6 +321,12 @@ enum L10nKey: String, CaseIterable {
     case wallpaperAdaptive
     case wallpaperAdaptiveHint
     case wallpaperReset
+    case wallpaperSmoothing
+    case wallpaperSmoothingHint
+    case smoothingOff
+    case smoothingLight
+    case smoothingStrong
+    case cropHint
     case categoryArtists
     case categoryAlbums
     case categorySongs

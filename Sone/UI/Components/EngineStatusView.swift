@@ -34,10 +34,13 @@ extension PlaybackState {
     }
 }
 
-/// What the audio engine is doing: state, source format and hardware output.
+/// What the audio engine is doing: state, source format and hardware output. Below them the date of the release.
 struct EngineStatusView: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
+
+    /// YYYY-MM-DD or only the year. Nil until it is known.
+    @State private var released: String?
 
     var body: some View {
         VStack(spacing: 10) {
@@ -51,9 +54,20 @@ struct EngineStatusView: View {
             }
             row(title: localization[.source]) { Text(sourceText) }
             row(title: localization[.output]) { Text(outputText) }
+            if let released {
+                row(title: localization[.released]) { Text(localization.releaseDate(released)) }
+                    .transition(.opacity)
+            }
         }
         .font(.footnote)
         .monospacedDigit()
+        .animation(Motion.smooth, value: released)
+        .task(id: audio.currentTrack?.id) {
+            released = nil
+            guard let track = audio.currentTrack else { return }
+            let date = await ReleaseDates.shared.date(of: track)
+            if !Task.isCancelled { released = date }
+        }
     }
 
     private func row<Value: View>(title: String, @ViewBuilder value: () -> Value) -> some View {

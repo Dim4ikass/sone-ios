@@ -19,7 +19,7 @@ struct HomeScreen: View {
     private static let shelfLimit = 12
 
     var body: some View {
-        TabScaffold(title: localization[.home]) {
+        TabScaffold(.home, title: localization[.home]) {
             ProfileButton()
         } content: {
             playlists

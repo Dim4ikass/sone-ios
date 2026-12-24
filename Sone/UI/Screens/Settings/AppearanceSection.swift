@@ -7,28 +7,18 @@ struct AppearanceSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
-            choice(.theme) {
-                Picker(localization[.theme], selection: $theme.appearance) {
-                    ForEach(Appearance.allCases) { appearance in
-                        Text(localization[appearance.titleKey]).tag(appearance)
-                    }
-                }
-            }
-            choice(.language) {
-                Picker(localization[.language], selection: $localization.language) {
-                    ForEach(AppLanguage.allCases) { language in
-                        Text(language.nativeName).tag(language)
-                    }
-                }
-            }
+            choice(.theme, selection: $theme.appearance, items: Array(Appearance.allCases)) { localization[$0.titleKey] }
+            choice(.language, selection: $localization.language, items: Array(AppLanguage.allCases)) { $0.nativeName }
             WallpaperPicker()
         }
     }
 
-    private func choice<Content: View>(_ title: L10nKey, @ViewBuilder picker: () -> Content) -> some View {
+    private func choice<Item: Hashable>(
+        _ title: L10nKey, selection: Binding<Item>, items: [Item], name: @escaping (Item) -> String
+    ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(localization[title]).font(.subheadline.weight(.semibold)).accessibilityHidden(true)
-            picker().pickerStyle(.segmented)
+            LensPicker(title: localization[title], selection: selection, items: items, name: name)
         }
     }
 }

@@ -14,7 +14,7 @@ struct ScreenScaffold<Content: View>: View {
         ScrollView {
             ScreenStack { content }
         }
-        .scrollDismissesKeyboard(.interactively)
+        .dismissesKeyboard()
         .clearsBars()
         .tabEntrance()
         .background { AppBackground() }
@@ -23,15 +23,16 @@ struct ScreenScaffold<Content: View>: View {
     }
 }
 
-/// First screen of a tab: a large title with its buttons, always at hand while the content scrolls below.
+/// First screen of a tab: a large title with its buttons above the content. Both scroll away together, so nothing
+/// has to be blurred behind the title.
 struct TabScaffold<Actions: View, Content: View>: View {
+    let tab: AppTab
     let title: String
     let actions: Actions
     let content: Content
 
-    @State private var isScrolled = false
-
-    init(title: String, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
+    init(_ tab: AppTab, title: String, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
+        self.tab = tab
         self.title = title
         self.actions = actions()
         self.content = content()
@@ -39,18 +40,16 @@ struct TabScaffold<Actions: View, Content: View>: View {
 
     var body: some View {
         ScrollView {
-            ScreenStack { content }
+            VStack(spacing: 0) {
+                header
+                ScreenStack { content }
+            }
         }
-        .scrollDismissesKeyboard(.interactively)
-        .onScrollGeometryChange(for: Bool.self) { geometry in
-            geometry.contentOffset.y + geometry.contentInsets.top > 4
-        } action: { _, newValue in
-            isScrolled = newValue
-        }
-        .safeAreaInset(edge: .top, spacing: 0) { header }
+        .dismissesKeyboard()
+        .withoutTopEdgeEffect()
         .clearsBars()
         .tabEntrance()
-        .background { AppBackground() }
+        .background { AppBackground().modifier(StillBackground(tab: tab)) }
         .navigationTitle(title)
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -68,27 +67,6 @@ struct TabScaffold<Actions: View, Content: View>: View {
         .padding(.horizontal, Metrics.margin)
         .padding(.vertical, 6)
         .frame(minHeight: 56)
-        .background {
-            // One blur for the whole screen. It fades out below, so that no edge cuts through the content.
-            Rectangle()
-                .fill(.ultraThinMaterial)
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            Gradient.Stop(color: .black, location: 0),
-                            Gradient.Stop(color: .black, location: 0.8),
-                            Gradient.Stop(color: .clear, location: 1)
-                        ],
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                }
-                .padding(.bottom, -14)
-                .ignoresSafeArea(edges: .top)
-                .opacity(isScrolled ? 1 : 0)
-                .animation(Motion.reveal, value: isScrolled)
-                .allowsHitTesting(false)
-        }
     }
 }
 

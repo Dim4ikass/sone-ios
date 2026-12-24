@@ -56,4 +56,13 @@ extension LibraryDatabase {
         try open().rows("SELECT source_url FROM tracks WHERE id=? AND source!='local'", [id]).first?["source_url"]
             .flatMap(URL.init(string:))
     }
+
+    /// YYYY-MM-DD from a mix, or only the year from the tags of a file.
+    func releaseDate(of id: String) throws -> String? {
+        let row = try open().rows("""
+        SELECT (SELECT max(release_date) FROM mix_tracks WHERE track_id=tracks.id) AS date,year FROM tracks WHERE id=?
+        """, [id]).first
+        if let date = row?["date"], date.count == 10 { return date }
+        return row?["year"].flatMap { $0.count == 4 ? $0 : nil }
+    }
 }

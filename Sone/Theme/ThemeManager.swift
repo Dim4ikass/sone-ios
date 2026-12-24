@@ -50,7 +50,7 @@ final class ThemeManager: ObservableObject {
     /// Tracks without artwork use the color of the wallpaper.
     func clearCover() {
         coverTask?.cancel()
-        cover = nil
+        show(nil)
     }
 
     /// Takes the colors from the artwork, away from the main thread.
@@ -58,15 +58,21 @@ final class ThemeManager: ObservableObject {
     func updateCover(_ artwork: UIImage, key: String) {
         coverTask?.cancel()
         if let known = samples[key] {
-            cover = known
+            show(known)
             return
         }
         coverTask = Task { [weak self] in
             let sample = await Task.detached(priority: .userInitiated) { ColorSampler.sample(artwork) }.value
             guard !Task.isCancelled, let self else { return }
             samples[key] = sample
-            cover = sample
+            show(sample)
         }
+    }
+
+    /// The accent color glides over at the same speed as the background.
+    private func show(_ sample: ColorSampler.Result?) {
+        guard sample != cover else { return }
+        withAnimation(Motion.backdrop) { cover = sample }
     }
 
     // MARK: - Accent

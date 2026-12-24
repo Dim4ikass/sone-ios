@@ -9,12 +9,9 @@ struct StatsScreen: View {
 
     var body: some View {
         ScreenScaffold(title: localization[.stats]) {
-            Picker(localization[.statsPeriod], selection: period) {
-                ForEach(StatsPeriod.allCases) { period in
-                    Text(localization[period.titleKey]).tag(period)
-                }
+            LensPicker(title: localization[.statsPeriod], selection: period, items: Array(StatsPeriod.allCases)) {
+                localization[$0.titleKey]
             }
-            .pickerStyle(.segmented)
 
             if let problem = service.problem {
                 EmptyStateView(

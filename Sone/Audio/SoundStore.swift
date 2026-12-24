@@ -13,12 +13,15 @@ final class SoundStore: ObservableObject {
 
     private let database = LibraryDatabase.shared
     private var saveTask: Task<Void, Never>?
+    /// Comes back when the crossfade is switched on again.
+    private var lastCrossfade = 2.0
 
     /// Call at launch and after a backup import. Unreadable settings leave the current ones in place.
     func load() async {
         guard let (equalizer, enhancements) = try? await database.soundSettings() else { return }
         self.equalizer = equalizer
         self.enhancements = enhancements
+        if enhancements.crossfade > 0 { lastCrossfade = enhancements.crossfade }
         onChange?(equalizer, enhancements)
     }
 
@@ -39,13 +42,20 @@ final class SoundStore: ObservableObject {
         set { setNormalization(newValue) }
     }
 
+    /// Length of the crossfade, also while it is off.
     var crossfade: Double {
-        get { enhancements.crossfade }
+        get { enhancements.crossfade > 0 ? enhancements.crossfade : lastCrossfade }
         set { setCrossfade(newValue) }
     }
 
+    var isCrossfadeOn: Bool {
+        get { enhancements.crossfade > 0 }
+        set { setCrossfade(newValue ? lastCrossfade : 0) }
+    }
+
+    /// Tracks either follow each other without a gap or blend into each other.
     var isGaplessOn: Bool {
-        get { enhancements.gapless }
+        get { enhancements.gapless && !isCrossfadeOn }
         set { setGapless(newValue) }
     }
 
@@ -91,12 +101,14 @@ final class SoundStore: ObservableObject {
     }
 
     func setCrossfade(_ seconds: TimeInterval) {
-        enhancements.crossfade = seconds.clamped(to: PlaybackEnhancements.crossfadeRange)
+        enhancements.crossfade = PlaybackEnhancements.crossfade(seconds)
+        if enhancements.crossfade > 0 { lastCrossfade = enhancements.crossfade }
         changed()
     }
 
     func setGapless(_ isOn: Bool) {
         enhancements.gapless = isOn
+        if isOn { enhancements.crossfade = 0 }
         changed()
     }
 
