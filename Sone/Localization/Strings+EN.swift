@@ -16,8 +16,6 @@ extension Strings {
         .ok: "OK",
 
         // Tracks
-        .testToneTitle: "Test sound",
-        .testToneArtist: "Soft chords",
         .unknownArtist: "Unknown artist",
 
         // Home
@@ -121,7 +119,6 @@ extension Strings {
         .audioEngine: "Audio engine",
         .source: "Source",
         .output: "Output",
-        .synthesizer: "Synthesizer",
         .stateIdle: "Idle",
         .statePreparing: "Preparing",
         .statePlaying: "Running",

@@ -35,7 +35,7 @@ final class Voice {
         self.level = level
     }
 
-    /// Track position in seconds. Runs on in a loop.
+    /// Track position in seconds.
     var position: TimeInterval { start + max(0, deck.elapsed - origin) }
 
     var duration: TimeInterval { item.source.duration }
@@ -44,12 +44,6 @@ final class Voice {
     func schedule(onEnd: @escaping @Sendable () -> Void) {
         let node = deck.node
         switch item.source.content {
-        case .loop(let buffer):
-            if let tail = buffer.tail(from: start) {
-                node.scheduleBuffer(tail, at: nil, options: [], completionHandler: nil)
-            }
-            node.scheduleBuffer(buffer, at: nil, options: .loops, completionHandler: nil)
-
         case .file(let file):
             let frame = AVAudioFramePosition(start * file.processingFormat.sampleRate)
             let startFrame = min(max(0, frame), file.length - 1)

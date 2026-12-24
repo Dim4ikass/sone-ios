@@ -25,7 +25,7 @@ final class LyricsModel: ObservableObject {
 
     func load(for track: Track?) async {
         content = .loading
-        guard let track, track != .testTone else {
+        guard let track else {
             content = .lines([])
             return
         }

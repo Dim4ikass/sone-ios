@@ -5,7 +5,6 @@ import AVFoundation
 /// `@unchecked Sendable`: it is created on a background task and used only on the main actor after that.
 final class PlayableSource: @unchecked Sendable {
     enum Content {
-        case loop(AVAudioPCMBuffer)
         case file(AVAudioFile)
         /// A file that is still loading. Its length comes from the server, not from the file.
         case stream(StreamDecoder, duration: TimeInterval)
@@ -18,7 +17,6 @@ final class PlayableSource: @unchecked Sendable {
     init(content: Content, platform: AudioPlatform?, fileKind: String?) {
         self.content = content
         switch content {
-        case .loop(let buffer): format = buffer.format
         case .file(let file): format = file.processingFormat
         case .stream(let decoder, _): format = decoder.format
         }
@@ -32,7 +30,6 @@ final class PlayableSource: @unchecked Sendable {
 
     var duration: TimeInterval {
         switch content {
-        case .loop(let buffer): return Double(buffer.frameLength) / buffer.format.sampleRate
         case .file(let file): return Double(file.length) / file.processingFormat.sampleRate
         case .stream(_, let duration): return duration
         }
@@ -43,23 +40,13 @@ final class PlayableSource: @unchecked Sendable {
         if case .file(let file) = content { return file.url }
         return nil
     }
-
-    var isLoop: Bool {
-        if case .loop = content { return true }
-        return false
-    }
 }
 
 enum AudioSourceLoader {
-    /// Opens the track off the main thread: rendering the chords and parsing a long MP3 both take time.
+    /// Opens the track off the main thread: parsing a long MP3 takes time.
     /// A stream returns as soon as it can play, or with `isComplete` once all of it is on disk.
     static func load(_ track: Track, isComplete: Bool = false) async throws -> PlayableSource {
         switch track.source {
-        case .testTone:
-            return try await Task.detached(priority: .userInitiated) {
-                guard let buffer = ChordSynthesizer.makeLoop() else { throw PlaybackError.unreadableSource }
-                return PlayableSource(content: .loop(buffer), platform: .synthesizer, fileKind: nil)
-            }.value
         case .file(let url):
             return try await open(url, platform: .local)
         case .online:
@@ -94,31 +81,5 @@ enum AudioSourceLoader {
             await cache.remove(track)
             throw error
         }
-    }
-}
-
-extension AVAudioPCMBuffer {
-    /// Copy of the buffer from `time` to its end, with a short fade-in so that starting in the
-    /// middle of a wave does not click. Returns nil when `time` is at the start or out of range.
-    func tail(from time: TimeInterval) -> AVAudioPCMBuffer? {
-        let total = Int(frameLength)
-        let start = Int(time * format.sampleRate)
-        guard start > 0, start < total, let source = floatChannelData else { return nil }
-
-        let count = total - start
-        guard
-            let copy = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(count)),
-            let target = copy.floatChannelData
-        else { return nil }
-
-        copy.frameLength = AVAudioFrameCount(count)
-        let fade = min(count, Int(0.01 * format.sampleRate))
-        for channel in 0..<Int(format.channelCount) {
-            for index in 0..<count {
-                let gain = index < fade ? Float(index) / Float(fade) : 1
-                target[channel][index] = source[channel][start + index] * gain
-            }
-        }
-        return copy
     }
 }

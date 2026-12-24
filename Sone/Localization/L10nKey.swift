@@ -14,8 +14,6 @@ enum L10nKey: String, CaseIterable {
     case ok
 
     // Tracks
-    case testToneTitle
-    case testToneArtist
     case unknownArtist
 
     // Home
@@ -119,7 +117,6 @@ enum L10nKey: String, CaseIterable {
     case audioEngine
     case source
     case output
-    case synthesizer
     case stateIdle
     case statePreparing
     case statePlaying

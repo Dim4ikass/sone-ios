@@ -177,7 +177,6 @@ private struct DownloadedScreen: View {
                 switch track.source {
                 case .file: return true
                 case .online(let song): return stored.contains("\(song.site.rawValue):\(song.id)")
-                case .testTone: return false
                 }
             }.map(\.id)
         }

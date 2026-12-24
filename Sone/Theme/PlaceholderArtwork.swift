@@ -5,8 +5,8 @@ import UIKit
 @MainActor
 enum PlaceholderArtwork {
     private static let side: CGFloat = 600
-    /// One picture per palette and symbol, not per track.
-    private static var cache: [String: UIImage] = [:]
+    /// One picture per palette, not per track.
+    private static var cache: [Int: UIImage] = [:]
 
     /// Light and dark tone of each cover.
     private static let palettes: [(light: RGB, dark: RGB)] = [
@@ -23,12 +23,10 @@ enum PlaceholderArtwork {
         if let artwork = track?.artwork { return artwork }
 
         let index = checksum(of: track?.id ?? "") % palettes.count
-        let symbolName = track?.source == .testTone ? "waveform" : "music.note"
-        let key = "\(symbolName)-\(index)"
-        if let cached = cache[key] { return cached }
+        if let cached = cache[index] { return cached }
 
-        let image = draw(palettes[index], symbolName: symbolName)
-        cache[key] = image
+        let image = draw(palettes[index])
+        cache[index] = image
         return image
     }
 
@@ -37,7 +35,7 @@ enum PlaceholderArtwork {
         text.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xFFFFFF }
     }
 
-    private static func draw(_ palette: (light: RGB, dark: RGB), symbolName: String) -> UIImage {
+    private static func draw(_ palette: (light: RGB, dark: RGB)) -> UIImage {
         let size = CGSize(width: side, height: side)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -61,7 +59,7 @@ enum PlaceholderArtwork {
             }
 
             let configuration = UIImage.SymbolConfiguration(pointSize: side * 0.28, weight: .medium)
-            guard let symbol = UIImage(systemName: symbolName, withConfiguration: configuration)?
+            guard let symbol = UIImage(systemName: "music.note", withConfiguration: configuration)?
                 .withTintColor(UIColor(white: 1, alpha: 0.82), renderingMode: .alwaysOriginal)
             else { return }
             symbol.draw(at: CGPoint(

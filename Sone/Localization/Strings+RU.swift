@@ -14,8 +14,6 @@ extension Strings {
         .ok: "ОК",
 
         // Tracks
-        .testToneTitle: "Тестовый звук",
-        .testToneArtist: "Мягкие аккорды",
         .unknownArtist: "Неизвестный исполнитель",
 
         // Home
@@ -119,7 +117,6 @@ extension Strings {
         .audioEngine: "Аудиодвижок",
         .source: "Источник",
         .output: "Выход",
-        .synthesizer: "Синтезатор",
         .stateIdle: "Ожидание",
         .statePreparing: "Подготовка",
         .statePlaying: "Работает",

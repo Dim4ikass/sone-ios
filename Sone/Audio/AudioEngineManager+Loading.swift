@@ -1,0 +1,99 @@
+import Foundation
+
+/// Opens the current track and fills the first buffers of a stream.
+extension AudioEngineManager {
+    // MARK: - Loading
+
+    func loadCurrent() {
+        guard let track = queue.current else { return }
+        load(track)
+    }
+
+    func load(_ track: Track, at position: TimeInterval = 0, starts: Bool = true) {
+        loadTask?.cancel()
+        endListening()
+        haltVoices()
+        disarm()
+        loaded = nil
+        sourceInfo = SourceInfo(expecting: track)
+        currentTrack = track
+        basePosition = position
+        startsWhenReady = starts
+        state = .preparing
+        updateNowPlaying()
+
+        let isMeasured = enhancements.normalization
+        loadTask = Task { [weak self] in
+            await AudioStreamCache.shared.keep([track])
+            // A known gain applies from the first sample. Without normalization nothing waits for the
+            // database, which may be busy with a scan.
+            var gain: Double?
+            if isMeasured { gain = await LoudnessMeter.storedGain(of: track) }
+            let result = await Result { try await AudioSourceLoader.load(track) }
+            guard !Task.isCancelled else { return }
+            switch result {
+            case .success(let source): self?.finishLoading(LoadedTrack(track: track, source: source, gain: gain))
+            case .failure(let error): self?.fail(PlaybackError(error))
+            }
+        }
+    }
+
+    private func finishLoading(_ item: LoadedTrack) {
+        loaded = item
+        sourceInfo = item.source.info
+        measureGain()
+        if startsWhenReady {
+            start()
+        } else {
+            state = .paused
+            updateNowPlaying()
+        }
+    }
+
+    /// Fills the first buffers of a stream, which takes as long as the network needs.
+    func prime(_ decoder: StreamDecoder) {
+        let position = basePosition
+        loadTask?.cancel()
+        startsWhenReady = true
+        state = .preparing
+        updateNowPlaying()
+        loadTask = Task { [weak self] in
+            let isReady = (try? await decoder.prime(at: position)) != nil
+            guard !Task.isCancelled else { return }
+            self?.finishPriming(at: position, isReady: isReady)
+        }
+    }
+
+    private func finishPriming(at position: TimeInterval, isReady: Bool) {
+        guard isReady else {
+            // The next attempt has to open the stream again.
+            loaded = nil
+            fail(.unreadableSource)
+            return
+        }
+        primedPosition = position
+        if startsWhenReady {
+            start()
+        } else {
+            state = .paused
+            updateNowPlaying()
+        }
+    }
+
+    func streamDidRunDry(_ voice: Voice, _ progress: StreamDecoder.Progress) {
+        if progress.isLast {
+            didFinish(voice)
+            return
+        }
+        saveListening()
+        haltVoices()
+        basePosition = progress.end
+        if progress.hasFailed {
+            loaded = nil
+            fail(.unreadableSource)
+        } else {
+            // The network is too slow. Playback goes on by itself when enough has arrived.
+            start()
+        }
+    }
+}

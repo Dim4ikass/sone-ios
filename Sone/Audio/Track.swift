@@ -9,7 +9,6 @@ struct OnlineReference: Equatable {
 /// One playable item. `AudioSourceLoader` opens its source.
 struct Track: Identifiable, Equatable {
     enum Source: Equatable {
-        case testTone
         case file(URL)
         /// Audio from the internet, see `AudioStreamCache`.
         case online(OnlineReference)
@@ -34,14 +33,4 @@ struct Track: Identifiable, Equatable {
     var artwork: UIImage? {
         coverName.flatMap(CoverCache.image) ?? coverURL.flatMap(RemoteCovers.stored)
     }
-
-    /// Title and artist are localized, see `LocalizationManager.title(of:)`.
-    static let testTone = Track(
-        id: "sone.test-tone",
-        source: .testTone,
-        title: "",
-        artist: nil,
-        duration: ChordSynthesizer.loopDuration,
-        coverName: nil
-    )
 }

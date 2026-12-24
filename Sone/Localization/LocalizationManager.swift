@@ -35,17 +35,11 @@ final class LocalizationManager: ObservableObject {
     // MARK: - Track texts
 
     func title(of track: Track) -> String {
-        switch track.source {
-        case .testTone: return self[.testToneTitle]
-        case .file, .online: return track.title
-        }
+        track.title
     }
 
     func artist(of track: Track) -> String {
-        switch track.source {
-        case .testTone: return self[.testToneArtist]
-        case .file, .online: return track.artist ?? self[.unknownArtist]
-        }
+        track.artist ?? self[.unknownArtist]
     }
 
     func title(of platform: AudioPlatform) -> String {
@@ -53,7 +47,6 @@ final class LocalizationManager: ObservableObject {
         case .youtube: return OnlineSite.youtube.title
         case .soundcloud: return OnlineSite.soundcloud.title
         case .local: return self[.sourceLocal]
-        case .synthesizer: return self[.synthesizer]
         }
     }
 

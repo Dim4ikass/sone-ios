@@ -34,15 +34,13 @@ enum AudioPlatform: Equatable {
     case youtube, soundcloud
     /// A file on this device.
     case local
-    /// The chords for the sound check.
-    case synthesizer
 }
 
 /// The audio that is loaded into the engine. While a track is loading, only the known fields are filled.
 struct SourceInfo: Equatable {
     /// Nil without a track, and until a song from Deezer or Spotify is found somewhere.
     var platform: AudioPlatform?
-    /// File type such as "MP3", or nil for synthesized sound.
+    /// File type such as "MP3". Nil as long as it is not known.
     var fileKind: String?
     /// 0 until the file is open.
     var sampleRate: Double = 0
@@ -52,8 +50,6 @@ struct SourceInfo: Equatable {
     init(expecting track: Track? = nil) {
         guard let track else { return }
         switch track.source {
-        case .testTone:
-            platform = .synthesizer
         case .file(let url):
             (platform, fileKind) = (.local, url.pathExtension.uppercased())
         case .online(let song):

@@ -140,7 +140,7 @@ struct PlayerScreen: View {
             .contentTransition(.opacity)
             .animation(Motion.smooth, value: audio.currentTrack?.id)
             .frame(maxWidth: .infinity, alignment: .leading)
-            if let track = audio.currentTrack, track != .testTone {
+            if let track = audio.currentTrack {
                 DislikeButton(track: track, skips: true)
                 LikeButton(trackID: track.id, isLiked: library.data.favorites.contains(track.id), iconSize: 21)
             }
