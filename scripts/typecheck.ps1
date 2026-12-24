@@ -1,6 +1,7 @@
 # Checks the project on Windows without Xcode. Exit code 0 means: no errors, no warnings.
 #
-#   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml
+#   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml,
+#                                                    migrations, and writes docs/AI_INDEX.md
 #   powershell -File scripts/typecheck.ps1 -Quick   the same with -typecheck only (faster, finds less)
 #
 # The Apple frameworks are small hand-written stubs in %LOCALAPPDATA%\sone-ios-dev\stubs. An API that is new to
@@ -142,7 +143,7 @@ function Get-Placeholders([string]$text) {
 }
 
 function Test-Texts {
-    $folder = "$root\Sone\Localization"
+    $folder = "$root\Sone\Core\Localization"
     $source = [IO.File]::ReadAllText("$folder\L10nKey.swift")
     $keys = @([regex]::Matches($source, '(?m)^\s*case (\w+)') | ForEach-Object { $_.Groups[1].Value })
     $problems = @()
@@ -166,6 +167,31 @@ function Test-Texts {
         if ($forms.Count -gt 1) { $problems += "$key has different placeholders" }
     }
     Write-Result "Texts RU/DE/EN, $($keys.Count) keys" $problems
+}
+
+# The app opens the migrations by their number. A file outside of the folder in project.yml would not be a resource.
+function Test-Migrations {
+    $problems = @()
+    $folder = "$root\Sone\Core\Database"
+    $files = @(Get-ChildItem "$root\Sone" -Recurse -Filter *.sql | Sort-Object Name)
+    if (-not $files) { $problems += "no .sql in $folder" }
+    for ($i = 0; $i -lt $files.Count; $i++) {
+        if ($files[$i].DirectoryName -ne $folder) { $problems += "$($files[$i].FullName) is not in $folder" }
+        $name = '{0:d3}.sql' -f ($i + 1)
+        if ($files[$i].Name -ne $name) { $problems += "$($files[$i].Name) instead of $name" }
+    }
+    $project = [IO.File]::ReadAllText("$root\project.yml") -replace "`r", ''
+    $parts = 'excludes: ["Core/Database/*.sql"]',
+        "- path: Sone/Core/Database`n        includes: [`"*.sql`"]`n        buildPhase: resources"
+    foreach ($part in $parts) {
+        if (-not $project.Contains($part)) { $problems += "project.yml lacks $($part -replace '\s+', ' ')" }
+    }
+    Write-Result "Migrations, $($files.Count) files" $problems
+}
+
+function Update-Index {
+    $output = @(& python "$PSScriptRoot\gen_index.py")
+    if ($LASTEXITCODE -eq 0) { Write-Result "$output" @() } else { Write-Result 'gen_index.py' @("exit code $LASTEXITCODE") }
 }
 
 # Windows has no YAML parser. This reads the simple form that project.yml uses, block maps and lists with values on
@@ -246,7 +272,9 @@ try {
     Initialize-Toolchain
     Update-Stubs
     Test-Project
+    Test-Migrations
     Test-Texts
+    Update-Index
     Test-Sources
 } finally {
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
