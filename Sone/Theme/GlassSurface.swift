@@ -14,13 +14,23 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
             content
                 .background(Color(uiColor: .secondarySystemBackground), in: shape)
                 .overlay { shape.strokeBorder(Color.primary.opacity(0.2), lineWidth: 1) }
-        } else if #available(iOS 26, *) {
-            content.glassEffect(.regular.interactive(isInteractive), in: shape)
         } else {
-            content
-                .background(.ultraThinMaterial, in: shape)
-                .overlay { shape.strokeBorder(edge, lineWidth: 0.5) }
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                content.glassEffect(.regular.interactive(isInteractive), in: shape)
+            } else {
+                frosted(content)
+            }
+            #else
+            frosted(content)
+            #endif
         }
+    }
+
+    private func frosted(_ content: Content) -> some View {
+        content
+            .background(.ultraThinMaterial, in: shape)
+            .overlay { shape.strokeBorder(edge, lineWidth: 0.5) }
     }
 
     /// Light catches the upper edge and fades out towards the bottom.
