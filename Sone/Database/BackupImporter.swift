@@ -1,11 +1,25 @@
 import Foundation
+import UniformTypeIdentifiers
+
+extension UTType {
+    /// Declared in project.yml, for this app and for the Files app.
+    static let soneBackup = UTType(importedAs: "com.dim4ikass.sone.backup", conformingTo: .data)
+}
 
 struct ImportSummary {
     let playlists, favorites, subscriptions, history, eqKeys: Int
 }
 
 enum BackupImporter {
+    static let fileExtension = "sonebackup"
+    /// `.data` and `.item` keep a backup selectable even when a file provider reports no known type.
+    /// What the file really is, `load` finds out.
+    static let contentTypes: [UTType] = [.soneBackup, .data, .item]
+
+    static func isBackup(_ url: URL) -> Bool { url.pathExtension.lowercased() == fileExtension }
+
     static func load(_ source: URL) async throws -> ImportSummary {
+        guard isBackup(source) else { throw LibraryFailure.invalid }
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         let manager = FileManager.default
@@ -65,6 +79,11 @@ enum BackupImporter {
 }
 
 extension LibraryDatabase {
+    /// Files of this app keep their path in a backup from this app, everything else lies on a computer.
+    private static func localPath(_ column: String) -> String {
+        "CASE WHEN \(column) GLOB 'ios:*' THEN \(column) ELSE 'pc:'||\(column) END"
+    }
+
     fileprivate func merge(_ url: URL) throws -> ImportSummary {
         let db = try open()
         try db.rows("ATTACH DATABASE ? AS incoming", [url.path])
@@ -76,25 +95,32 @@ extension LibraryDatabase {
             CREATE TEMP TABLE list_map(old TEXT PRIMARY KEY NOT NULL, local_id TEXT NOT NULL UNIQUE);
             INSERT INTO main.tracks(source,file_path,title,artist,album,year,duration_sec,format,sample_rate,
               bit_depth,added_at,modified,external_id,source_url,cover_url,resolved_url,preview,generic_cover,loudness_gain_db)
-            SELECT source,CASE WHEN source='local' THEN 'pc:'||file_path END,title,artist,album,year,duration_sec,
+            SELECT source,CASE WHEN source='local' THEN \(Self.localPath("file_path")) END,title,artist,album,year,duration_sec,
               format,sample_rate,bit_depth,added_at,modified,external_id,source_url,cover_url,resolved_url,preview,
               generic_cover,loudness_gain_db FROM incoming.tracks WHERE true
             ON CONFLICT DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,
               source_url=excluded.source_url,cover_url=excluded.cover_url,resolved_url=excluded.resolved_url,
               duration_sec=excluded.duration_sec,preview=min(tracks.preview,excluded.preview);
             INSERT INTO track_map SELECT t.id,CASE WHEN t.source='local'
-              THEN (SELECT id FROM main.tracks WHERE file_path='pc:'||t.file_path)
+              THEN (SELECT id FROM main.tracks WHERE file_path=\(Self.localPath("t.file_path")))
               ELSE (SELECT id FROM main.tracks WHERE source=t.source AND external_id=t.external_id) END
               FROM incoming.tracks t;
             INSERT INTO main.folders(id,title) SELECT id,title FROM incoming.folders WHERE true
               ON CONFLICT(id) DO UPDATE SET title=excluded.title;
             INSERT INTO list_map SELECT p.id,coalesce(l.id,p.id) FROM incoming.playlists p
               LEFT JOIN main.playlists l ON l.source_url=p.source_url;
-            INSERT INTO main.playlists(id,title,folder_id,source_url,legacy,exclude_from_mixes)
-              SELECT m.local_id,p.title,p.folder_id,p.source_url,p.legacy,p.exclude_from_mixes
+            INSERT OR IGNORE INTO main.library_folders(path)
+              SELECT 'pc:'||path FROM incoming.library_folders WHERE path NOT GLOB 'ios:*';
+            CREATE TEMP TABLE folder_map AS SELECT x.id AS old,l.id AS local_id FROM incoming.library_folders x
+              JOIN main.library_folders l ON l.path='pc:'||x.path;
+            INSERT OR IGNORE INTO main.folder_tracks(folder_id,track_id) SELECT l.local_id,t.local_id
+              FROM incoming.folder_tracks f JOIN folder_map l ON l.old=f.folder_id JOIN track_map t ON t.old=f.track_id;
+            INSERT INTO main.playlists(id,title,folder_id,source_url,legacy,exclude_from_mixes,custom_cover_path)
+              SELECT m.local_id,p.title,p.folder_id,p.source_url,p.legacy,p.exclude_from_mixes,p.custom_cover_path
               FROM incoming.playlists p JOIN list_map m ON m.old=p.id WHERE true
               ON CONFLICT(id) DO UPDATE SET title=excluded.title,folder_id=excluded.folder_id,
-              source_url=excluded.source_url,legacy=excluded.legacy,exclude_from_mixes=excluded.exclude_from_mixes;
+              source_url=excluded.source_url,legacy=excluded.legacy,exclude_from_mixes=excluded.exclude_from_mixes,
+              custom_cover_path=excluded.custom_cover_path;
             DELETE FROM main.playlist_tracks WHERE playlist_id IN (SELECT local_id FROM list_map);
             INSERT INTO main.playlist_tracks(playlist_id,track_id,position,added_at)
               SELECT p.local_id,t.local_id,x.position,x.added_at FROM incoming.playlist_tracks x
@@ -103,8 +129,9 @@ extension LibraryDatabase {
               SELECT t.local_id,f.added_at FROM incoming.favorites f JOIN track_map t ON f.track_id=t.old WHERE true
               ON CONFLICT(track_id) DO UPDATE SET added_at=excluded.added_at;
             INSERT OR IGNORE INTO main.saved(kind,id)
-              SELECT s.kind,coalesce(p.local_id,s.id) FROM incoming.saved s
-              LEFT JOIN list_map p ON s.kind='collection' AND p.old=s.id ORDER BY s.rowid;
+              SELECT s.kind,coalesce(p.local_id,'local-'||f.local_id,s.id) FROM incoming.saved s
+              LEFT JOIN list_map p ON s.kind='collection' AND p.old=s.id
+              LEFT JOIN folder_map f ON s.kind='collection' AND s.id='local-'||f.old ORDER BY s.rowid;
             INSERT OR REPLACE INTO main.disliked_recommendations(entity_type,key,title,artist,source_id,created_at)
               SELECT entity_type,key,title,artist,source_id,created_at FROM incoming.disliked_recommendations;
             INSERT OR REPLACE INTO main.artist_subscriptions(artist_key,name,deezer_id,cover_url,subscribed_at)
@@ -134,7 +161,7 @@ extension LibraryDatabase {
               (SELECT count(*) FROM incoming.settings WHERE key IN
                 ('eq_enabled','eq_preset','eq_preamp_db','eq_bands_json')) AS eq FROM import_counts
             """).first ?? [:]
-            try db.script("DROP TABLE temp.import_counts; DROP TABLE temp.track_map; DROP TABLE temp.list_map")
+            try db.script("DROP TABLE temp.import_counts; DROP TABLE temp.track_map; DROP TABLE temp.list_map; DROP TABLE temp.folder_map")
             _ = try snapshot()
             guard try db.rows("PRAGMA main.foreign_key_check").isEmpty else { throw LibraryFailure.invalid }
             func count(_ key: String) -> Int { Int(counts[key] ?? "") ?? 0 }

@@ -9,6 +9,10 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var problem: L10nKey?
     @Published private(set) var summary: ImportSummary?
     @Published private(set) var backupError: L10nKey?
+    @Published private(set) var importedPlaylist: PlaylistImportResult?
+    @Published private(set) var playlistError: L10nKey?
+    /// Receives the number of new songs after every import of files.
+    var onFilesImported: ((Int) -> Void)?
     private let db = LibraryDatabase.shared
     var tracks: [Track] { data.tracks }
 
@@ -54,12 +58,14 @@ final class LibraryStore: ObservableObject {
             for track in tracks {
                 if case .file(let url) = track.source { byPath[url.path] = track }
             }
-            return copied.compactMap { file in
+            let imported = copied.compactMap { file -> Track? in
                 if let track = byPath[file.url.path] { return track }
                 if file.created && skipped.contains(file.url.lastPathComponent) { try? FileManager.default.removeItem(at: file.url) }
                 failedImports.append(file.url.lastPathComponent)
                 return nil
             }
+            if !imported.isEmpty { onFilesImported?(imported.count) }
+            return imported
         } catch { problem = .libraryFailure; return [] }
     }
 
@@ -95,6 +101,63 @@ final class LibraryStore: ObservableObject {
             data = try await db.snapshot()
         } catch LibraryFailure.newer { backupError = .backupNewer }
         catch { backupError = .backupFailed }
+    }
+
+    /// Nil when there is no backup to hand out, `backupError` then says why.
+    func makeBackup() async -> BackupDocument? {
+        guard !isBusy else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+        backupError = nil
+        do {
+            return BackupDocument(file: try await BackupExporter.create())
+        } catch {
+            backupError = .backupExportFailed
+            return nil
+        }
+    }
+
+    // MARK: - Playlists from elsewhere
+
+    /// - Parameter link: A playlist, an album or a song on YouTube, SoundCloud, Spotify or Deezer.
+    func importPlaylist(link: String) async -> PlaylistImportResult? {
+        await importPlaylist { try await PlaylistImporter.load(link) }
+    }
+
+    /// - Parameter csv: A file from Exportify.
+    func importPlaylist(csv: URL) async -> PlaylistImportResult? {
+        await importPlaylist {
+            try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(csv: csv) }.value
+        }
+    }
+
+    private func importPlaylist(_ load: () async throws -> ImportedPlaylist) async -> PlaylistImportResult? {
+        guard !isBusy else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+        importedPlaylist = nil
+        playlistError = nil
+        do {
+            let result = try await db.save(await load())
+            data = try await db.snapshot()
+            importedPlaylist = result
+            return result
+        } catch {
+            playlistError = Self.message(for: error)
+            return nil
+        }
+    }
+
+    private static func message(for error: Error) -> L10nKey {
+        switch error {
+        case PlaylistImportFailure.link: return .playlistLinkUnsupported
+        case PlaylistImportFailure.file: return .playlistFileInvalid
+        case PlaylistImportFailure.empty: return .playlistEmpty
+        case OnlineFailure.rateLimited: return .playlistRateLimited
+        case is URLError: return .errorOffline
+        case is LibraryFailure: return .libraryFailure
+        default: return .playlistImportFailed
+        }
     }
 
     func record(_ session: ListeningSession) {

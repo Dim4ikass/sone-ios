@@ -39,13 +39,15 @@ struct DeezerCatalog {
 enum Deezer {
     private static let api = "https://api.deezer.com/"
 
-    private static func get(_ path: String, _ query: [(String, String)] = []) async throws -> JSON {
-        let answer = try await HTTP.json(HTTP.url(api + path, query))
+    static func get(_ path: String, _ query: [(String, String)] = [], language: String? = nil) async throws -> JSON {
+        var request = URLRequest(url: try HTTP.url(api + path, query))
+        if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
+        let answer = try JSON(await HTTP.data(request))
         guard answer["error"]["code"].int != 4 else { throw OnlineFailure.rateLimited }
         return answer
     }
 
-    private static func rows(_ path: String, _ query: [(String, String)] = [], limit: Int) async throws -> [JSON] {
+    static func rows(_ path: String, _ query: [(String, String)] = [], limit: Int) async throws -> [JSON] {
         try await get(path, query + [("limit", String(limit))])["data"].list
     }
 
@@ -71,7 +73,7 @@ enum Deezer {
         try await rows("artist/\(id)/related", limit: limit).compactMap(artist)
     }
 
-    private static func artist(_ row: JSON) -> DeezerArtist? {
+    static func artist(_ row: JSON) -> DeezerArtist? {
         guard let id = row["id"].int, let name = row["name"].string else { return nil }
         // Artists without a photo have an address with an empty name in it.
         let cover = row["picture_medium"].string.flatMap { $0.contains("/artist//") ? nil : $0 }
@@ -132,6 +134,25 @@ enum Deezer {
         )
     }
 
+    // MARK: - Playlists
+
+    static func playlist(_ kind: PlaylistLink.Kind, _ id: String, key: String) async throws -> ImportedPlaylist {
+        let info = try await get("\(kind.rawValue)/\(id)")
+        guard info["id"].int.map(String.init) == id, let title = info["title"].string else { throw OnlineFailure.unavailable }
+        guard kind != .track else {
+            return ImportedPlaylist(key: key, title: title, tracks: [song(info, album: info["album"])].compactMap { $0?.track })
+        }
+        let size = 100
+        var songs: [DeezerSong] = []
+        for start in stride(from: 0, to: PlaylistImporter.limit, by: size) {
+            let page = try await get("\(kind.rawValue)/\(id)/tracks", [("index", String(start)), ("limit", String(size))])
+            songs += page["data"].list.compactMap { song($0, album: kind == .album ? info : $0["album"]) }
+            if page["next"].string == nil { break }
+        }
+        let total = Int(info["nb_tracks"].int ?? 0)
+        return ImportedPlaylist(key: key, title: title, tracks: songs.map(\.track), isPartial: total > PlaylistImporter.limit)
+    }
+
     // MARK: - Songs
 
     static func top(_ artist: Int64, limit: Int) async throws -> [DeezerSong] {
@@ -144,7 +165,7 @@ enum Deezer {
         }
     }
 
-    private static func song(_ row: JSON, album: JSON) -> DeezerSong? {
+    static func song(_ row: JSON, album: JSON) -> DeezerSong? {
         song(row, title: album["title"].string, cover: album["cover_medium"].string, date: album["release_date"].string)
     }
 
@@ -154,6 +175,15 @@ enum Deezer {
         else { return nil }
         return DeezerSong(
             id: id, artist: artist, title: title, album: album ?? title, cover: cover, duration: duration, date: date
+        )
+    }
+}
+
+extension DeezerSong {
+    var track: OnlineTrack {
+        OnlineTrack(
+            site: .deezer, id: String(id), page: "https://www.deezer.com/track/\(id)", title: title, artist: artist,
+            album: album, duration: TimeInterval(duration), cover: cover
         )
     }
 }

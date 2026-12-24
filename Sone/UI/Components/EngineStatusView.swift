@@ -68,12 +68,14 @@ struct EngineStatusView: View {
     }
 
     private var sourceText: String {
-        guard let info = audio.sourceInfo else { return "–" }
-        return [
-            info.fileKind ?? localization[.synthesizer],
-            localization.sampleRate(info.sampleRate),
-            localization.channels(info.channelCount)
-        ].joined(separator: " · ")
+        let info = audio.sourceInfo
+        let parts = [
+            info.platform.map { localization.title(of: $0) },
+            info.fileKind,
+            info.sampleRate > 0 ? localization.sampleRate(info.sampleRate) : nil,
+            info.channelCount > 0 ? localization.channels(info.channelCount) : nil
+        ].compactMap { $0 }
+        return parts.isEmpty ? "–" : parts.joined(separator: " · ")
     }
 
     private var outputText: String {

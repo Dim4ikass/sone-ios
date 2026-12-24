@@ -9,12 +9,18 @@ struct SoneApp: App {
             RootView()
                 .environmentObject(container.localization)
                 .environmentObject(container.theme)
+                .environmentObject(container.appearance)
                 .environmentObject(container.audio)
                 .environmentObject(container.sound)
                 .environmentObject(container.library)
                 .environmentObject(container.recommendations)
                 .environmentObject(container.search)
                 .environmentObject(container.router)
+                .environmentObject(container.explore)
+                .environmentObject(container.stats)
+                .environmentObject(container.updates)
+                .environmentObject(container.profile)
+                .environmentObject(container.layout)
         }
     }
 }

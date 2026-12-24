@@ -7,11 +7,17 @@ import Foundation
 final class AppContainer: ObservableObject {
     let localization = LocalizationManager()
     let theme = ThemeManager()
+    let appearance = AppearanceStore()
     let audio = AudioEngineManager()
     let library = LibraryStore()
     let recommendations = RecommendationStore()
     let search = SearchStore()
     let sound = SoundStore()
+    let explore = ExploreService()
+    let stats = ListeningStatsService()
+    let updates = UpdatesService()
+    let profile = UserProfileStore()
+    let layout = LibraryLayoutStore()
     let router = AppRouter()
 
     private var cancellables = Set<AnyCancellable>()
@@ -35,13 +41,24 @@ final class AppContainer: ObservableObject {
         // A backup brings its own equalizer and its own taste.
         library.$summary
             .compactMap { $0 }
-            .sink { [sound, recommendations] _ in
+            .sink { [sound, recommendations, updates] summary in
+                updates.add(.backupImported(playlists: summary.playlists, favorites: summary.favorites))
                 Task {
                     await sound.load()
                     await recommendations.refresh()
                 }
             }
             .store(in: &cancellables)
+
+        // The wallpaper lends its color to the theme, the cover lends its colors to the wallpaper.
+        appearance.$accent
+            .sink { [theme] accent in theme.wallpaperAccent = accent }
+            .store(in: &cancellables)
+        theme.$cover
+            .sink { [appearance] cover in appearance.show(cover?.tones) }
+            .store(in: &cancellables)
+
+        connectUpdates()
 
         audio.$currentTrack
             .removeDuplicates()
@@ -54,6 +71,18 @@ final class AppContainer: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [audio] _ in audio.updateNowPlaying() }
             .store(in: &cancellables)
+    }
+
+    private func connectUpdates() {
+        recommendations.$releases
+            .sink { [updates] releases in updates.show(releases) }
+            .store(in: &cancellables)
+        updates.onReadReleases = { [recommendations] in await recommendations.markAllRead() }
+        library.$importedPlaylist
+            .compactMap { $0 }
+            .sink { [updates] result in updates.add(.playlistImported(title: result.title, added: result.added)) }
+            .store(in: &cancellables)
+        library.onFilesImported = { [updates] count in updates.add(.filesImported(count: count)) }
     }
 
     /// Colors and lock screen follow the cover, which may still have to be loaded.

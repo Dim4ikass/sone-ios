@@ -17,6 +17,8 @@ struct OnlineTrack: Equatable {
     var album: String
     let duration: TimeInterval
     let cover: String?
+    /// The cover belongs to the whole playlist. The first real one replaces it.
+    var hasGenericCover = false
 }
 
 extension OnlineTrack {

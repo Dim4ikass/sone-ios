@@ -16,6 +16,15 @@ enum SongResolver {
         }
     }
 
+    /// Who delivers the audio. For Deezer and Spotify this is known once the audio has been found.
+    static func platform(of track: Track) async -> AudioPlatform? {
+        guard let site = track.site else { return nil }
+        if let platform = AudioPlatform(site) { return platform }
+        guard let page = try? await LibraryDatabase.shared.resolvedPage(of: track.id),
+              let host = URLComponents(string: page)?.host else { return nil }
+        return host.hasSuffix("soundcloud.com") ? .soundcloud : .youtube
+    }
+
     private static func match(_ track: Track) async throws -> RemoteAudio {
         let library = LibraryDatabase.shared
         let artist = track.artist ?? ""

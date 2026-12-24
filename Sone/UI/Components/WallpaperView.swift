@@ -2,23 +2,42 @@ import SwiftUI
 
 /// The current wallpaper, edge to edge behind a screen.
 struct WallpaperView: View {
-    @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ZStack {
-            if theme.wallpaper == .photo, let photo = theme.photo {
-                WallpaperPhotoView(photo: photo, colorScheme: colorScheme)
-                    .transition(.opacity)
-            } else {
-                WallpaperPresetView(palette: theme.wallpaper.palette(for: colorScheme))
-                    .id(theme.wallpaper)
-                    .transition(.opacity)
-            }
+            WallpaperContentView(content: appearance.look.content, colorScheme: colorScheme)
+                .id(appearance.look.id)
+                .transition(.opacity)
         }
-        .animation(Motion.crossfade, value: theme.wallpaper)
+        .animation(Motion.backdrop, value: appearance.look)
         .ignoresSafeArea()
         .accessibilityHidden(true)
+    }
+}
+
+struct WallpaperContentView: View {
+    let content: WallpaperLook.Content
+    let colorScheme: ColorScheme
+
+    var body: some View {
+        switch content {
+        case .picture(let image):
+            Color.clear
+                .overlay {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                }
+                .clipped()
+        case .photo(let photo):
+            WallpaperPhotoView(photo: photo, colorScheme: colorScheme)
+        case .drawing(let palette):
+            WallpaperPresetView(palette: palette)
+        case .color(let color):
+            color.color
+        }
     }
 }
 

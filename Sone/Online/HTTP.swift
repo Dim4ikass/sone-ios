@@ -39,6 +39,12 @@ enum HTTP {
         return data
     }
 
+    /// Where a short link ends.
+    static func destination(of request: URLRequest) async throws -> URL? {
+        let (_, response) = try await session.data(for: request)
+        return response.url
+    }
+
     static func json(_ url: URL) async throws -> JSON {
         try JSON(await data(URLRequest(url: url)))
     }

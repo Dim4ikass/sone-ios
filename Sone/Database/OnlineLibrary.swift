@@ -41,24 +41,26 @@ extension LibraryDatabase {
     /// Search hits share their IDs with imports, favorites and the queue, so a known row is never replaced.
     func store(_ songs: [OnlineTrack]) throws -> [Track] {
         let db = try open()
-        let ids = try db.transaction {
-            try songs.compactMap { song in
-                try db.rows("""
-                INSERT INTO tracks(source,external_id,source_url,title,artist,album,duration_sec,cover_url,format,preview,generic_cover)
-                VALUES(?,?,?,?,?,?,?,?,'',1,0)
-                ON CONFLICT(source,external_id) DO UPDATE SET preview=min(preview,excluded.preview),
-                source_url=excluded.source_url,
-                cover_url=CASE WHEN generic_cover AND NOT excluded.generic_cover AND excluded.cover_url IS NOT NULL
-                    THEN excluded.cover_url ELSE coalesce(cover_url,excluded.cover_url) END,
-                generic_cover=CASE WHEN excluded.cover_url IS NOT NULL AND (generic_cover OR cover_url IS NULL)
-                    THEN excluded.generic_cover ELSE generic_cover END,
-                duration_sec=CASE WHEN duration_sec=0 THEN excluded.duration_sec ELSE duration_sec END
-                RETURNING id
-                """, [song.site.rawValue, song.id, song.page, song.title, song.artist, song.album,
-                      String(song.duration), song.cover]).first?["id"]
-            }
+        return try tracks(db.transaction { try insert(songs, isPreview: true, into: db) })
+    }
+
+    /// Returns the IDs in the order of `songs`. Call it inside of a transaction.
+    func insert(_ songs: [OnlineTrack], isPreview: Bool, into db: SQLite) throws -> [String] {
+        try songs.compactMap { song in
+            try db.rows("""
+            INSERT INTO tracks(source,external_id,source_url,title,artist,album,duration_sec,cover_url,format,preview,generic_cover)
+            VALUES(?,?,?,?,?,?,?,?,'',?,?)
+            ON CONFLICT(source,external_id) DO UPDATE SET preview=min(preview,excluded.preview),
+            source_url=excluded.source_url,
+            cover_url=CASE WHEN generic_cover AND NOT excluded.generic_cover AND excluded.cover_url IS NOT NULL
+                THEN excluded.cover_url ELSE coalesce(cover_url,excluded.cover_url) END,
+            generic_cover=CASE WHEN excluded.cover_url IS NOT NULL AND (generic_cover OR cover_url IS NULL)
+                THEN excluded.generic_cover ELSE generic_cover END,
+            duration_sec=CASE WHEN duration_sec=0 THEN excluded.duration_sec ELSE duration_sec END
+            RETURNING id
+            """, [song.site.rawValue, song.id, song.page, song.title, song.artist, song.album,
+                  String(song.duration), song.cover, isPreview ? "1" : "0", song.hasGenericCover ? "1" : "0"]).first?["id"]
         }
-        return try tracks(ids)
     }
 
     /// Found songs that nobody came back to.

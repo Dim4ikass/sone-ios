@@ -5,6 +5,8 @@ actor SoundCloud {
     static let shared = SoundCloud()
 
     private static let api = "https://api-v2.soundcloud.com"
+    /// More numbers in one request are refused.
+    private static let pageSize = 50
     /// Names the website, not a person. It is part of the start page.
     private var clientID: String?
 
@@ -20,6 +22,40 @@ actor SoundCloud {
     func search(_ query: String) async throws -> [OnlineTrack] {
         let answer = try await get("/search/tracks", [("q", query), ("limit", "20")])
         return Array(answer["collection"].list.compactMap(Self.track).prefix(10))
+    }
+
+    // MARK: - Playlists
+
+    /// A set, an album or a single track by its address.
+    func playlist(_ address: String) async throws -> ImportedPlaylist {
+        let answer = try await get("/resolve", [("url", address)])
+        guard let title = answer["title"].string else { throw OnlineFailure.unavailable }
+        if answer["kind"].string == "track" {
+            return ImportedPlaylist(key: address, title: title, tracks: [Self.track(answer)].compactMap { $0 })
+        }
+        // "system-playlist" is a mix that SoundCloud made.
+        guard answer["kind"].string?.hasSuffix("playlist") == true else { throw OnlineFailure.unavailable }
+
+        // Only the first songs are complete, the others are just numbers.
+        let entries = answer["tracks"].list
+        var songs: [Int64: JSON] = [:]
+        for entry in entries where entry["title"].string != nil {
+            if let id = entry["id"].int { songs[id] = entry }
+        }
+        let ids = entries.compactMap { $0["id"].int }.prefix(PlaylistImporter.limit)
+        let missing = ids.filter { songs[$0] == nil }
+        let pages = stride(from: 0, to: missing.count, by: Self.pageSize).map { start in
+            missing[start..<min(start + Self.pageSize, missing.count)].map(String.init).joined(separator: ",")
+        }
+        for page in try await pages.concurrentMap(limit: 3, { try await self.get("/tracks", [("ids", $0)]) }) {
+            for entry in page.list {
+                if let id = entry["id"].int { songs[id] = entry }
+            }
+        }
+        return ImportedPlaylist(
+            key: address, title: title, tracks: ids.compactMap { songs[$0].flatMap(Self.track) },
+            isPartial: entries.count > PlaylistImporter.limit
+        )
     }
 
     private static func track(_ entry: JSON) -> OnlineTrack? {

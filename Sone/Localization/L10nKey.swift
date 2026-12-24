@@ -201,4 +201,98 @@ enum L10nKey: String, CaseIterable {
     case copyLyrics
     case lyricsCopied
     case lyricsInterlude
+
+    // Playlists from elsewhere
+    case importPlaylist
+    case importPlaylistHint
+    case playlistLink
+    case importAction
+    case playlistImported
+    case playlistPartial
+    case playlistLinkUnsupported
+    case playlistFileInvalid
+    case playlistEmpty
+    case playlistRateLimited
+    case playlistImportFailed
+
+    // Backup export
+    case exportBackup
+    case backupExported
+    case backupExportFailed
+    case openBackupQuestion
+
+    // Explore
+    case explore
+    case charts
+    case chartCountry
+    case genres
+    case trends
+    case popularArtists
+    case popularPlaylists
+    case mostPlayedPlaylists
+    case mostPlayedEmpty
+    case exploreFailed
+
+    // Listening stats
+    case stats
+    case statsLocal
+    case statsPeriod
+    case statsWeek
+    case statsMonth
+    case statsTotal
+    case statsPlays
+    case statsAverage
+    case statsPerDay
+    case statsMore
+    case statsLess
+    case statsSame
+    case statsPlaysPerDay
+    case statsPlaysFew
+    case statsPeak
+    case statsUnderMinute
+    case statsTopTracks
+    case statsTopArtists
+    case statsShare
+    case statsEmpty
+    case statsEmptyHint
+    case statsEmptyTop
+    case statsFailed
+
+    // Updates
+    case updates
+    case updatesEvents
+    case updatesEmpty
+    case updatesMarkRead
+    case updatesClear
+    case updatesUnread
+    case eventPlaylist
+    case eventFiles
+    case eventBackup
+    case eventVersion
+
+    // Profile
+    case profile
+    case profileName
+    case profileNameHint
+    case profileAvatar
+    case profileRemoveAvatar
+    case profileLocal
+
+    // Wallpapers and library layout
+    case wallpaperStandard
+    case wallpaperWaves
+    case wallpaperLiquidSilk
+    case wallpaperGeometry
+    case wallpaperAurora
+    case wallpaperPaper
+    case wallpaperPlain
+    case wallpaperAdaptive
+    case wallpaperAdaptiveHint
+    case wallpaperReset
+    case categoryArtists
+    case categoryAlbums
+    case categorySongs
+    case categoryDownloaded
+    case editCategories
+    case sourceLocal
 }

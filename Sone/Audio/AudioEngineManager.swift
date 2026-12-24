@@ -10,7 +10,8 @@ final class AudioEngineManager: ObservableObject {
     @Published private(set) var state: PlaybackState = .idle
     @Published private(set) var currentTrack: Track?
     @Published private(set) var queue = PlaybackQueue()
-    @Published private(set) var sourceInfo: SourceInfo?
+    /// Together with `state` and `outputInfo` everything about the engine. Never missing, only incomplete.
+    @Published private(set) var sourceInfo = SourceInfo()
     @Published private(set) var outputInfo = OutputInfo()
     /// Grows with every jump, so that a paused progress bar redraws.
     @Published private(set) var seekCount = 0
@@ -156,7 +157,7 @@ final class AudioEngineManager: ObservableObject {
         disarm()
         graph.pause()
         loaded = nil
-        sourceInfo = nil
+        sourceInfo = SourceInfo()
         currentTrack = nil
         queue.clear()
         basePosition = 0
@@ -310,7 +311,7 @@ final class AudioEngineManager: ObservableObject {
         haltVoices()
         disarm()
         loaded = nil
-        sourceInfo = nil
+        sourceInfo = SourceInfo(expecting: track)
         currentTrack = track
         basePosition = position
         startsWhenReady = starts

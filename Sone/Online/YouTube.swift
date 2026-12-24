@@ -86,6 +86,76 @@ actor YouTube {
         )
     }
 
+    // MARK: - Playlists
+
+    func playlist(_ id: String, key: String) async throws -> ImportedPlaylist {
+        var answer = try await post("browse", ["browseId": "VL" + id], as: Self.web)
+        guard let title = answer["metadata"]["playlistMetadataRenderer"]["title"].string else { throw OnlineFailure.unavailable }
+        let tabs = answer["contents"]["twoColumnBrowseResultsRenderer"]["tabs"].list
+        // Behind the first section there are only suggestions.
+        let section = tabs.first?["tabRenderer"]["content"]["sectionListRenderer"]["contents"].list.first
+        let content = section?["itemSectionRenderer"]["contents"].list ?? []
+        var rows = content.first?["playlistVideoListRenderer"]["contents"].list ?? []
+        if rows.isEmpty { rows = content }
+
+        var tracks: [OnlineTrack] = []
+        var seen: Set<String> = []
+        while true {
+            tracks += rows.compactMap(Self.entry).filter { seen.insert($0.id).inserted }
+            guard let next = rows.last.flatMap(Self.continuation) else { break }
+            guard tracks.count < PlaylistImporter.limit else {
+                return ImportedPlaylist(key: key, title: title, tracks: tracks, isPartial: true)
+            }
+            answer = try await post("browse", ["continuation": next], as: Self.web)
+            rows = answer["onResponseReceivedActions"].list.flatMap { $0["appendContinuationItemsAction"]["continuationItems"].list }
+        }
+        return ImportedPlaylist(key: key, title: title, tracks: tracks)
+    }
+
+    /// One video as a playlist of its own.
+    func single(_ id: String, key: String) async throws -> ImportedPlaylist {
+        let details = try await post("player", ["videoId": id], as: Self.clients[0])["videoDetails"]
+        guard details["videoId"].string == id, let title = details["title"].string,
+              let length = details["lengthSeconds"].string.flatMap(TimeInterval.init), length > 0
+        else { throw OnlineFailure.unavailable }
+        let track = OnlineTrack(youtube: id, title: title, channel: details["author"].string ?? "", duration: length)
+        return ImportedPlaylist(key: key, title: track.title, tracks: [track])
+    }
+
+    /// A row of a playlist, in the new form or in the old one. Deleted and private videos have no length.
+    private static func entry(_ row: JSON) -> OnlineTrack? {
+        let old = row["playlistVideoRenderer"]
+        if let id = old["videoId"].string {
+            guard isID(id), let length = old["lengthSeconds"].string.flatMap(TimeInterval.init) else { return nil }
+            return OnlineTrack(
+                youtube: id,
+                title: old["title"]["runs"].list.compactMap { $0["text"].string }.joined(separator: " "),
+                channel: old["shortBylineText"]["runs"].list.first?["text"].string ?? "",
+                duration: length
+            )
+        }
+        let new = row["lockupViewModel"]
+        guard let id = new["contentId"].string, isID(id) else { return nil }
+        let overlays = new["contentImage"]["thumbnailViewModel"]["overlays"].list
+        let badges = overlays.flatMap { overlay in
+            overlay["thumbnailBottomOverlayViewModel"]["badges"].list + overlay["thumbnailOverlayBadgeViewModel"]["thumbnailBadges"].list
+        }
+        let texts = badges.compactMap { $0["thumbnailBadgeViewModel"]["text"].string }
+        let metadata = new["metadata"]["lockupMetadataViewModel"]
+        let lines = metadata["metadata"]["contentMetadataViewModel"]["metadataRows"].list
+        guard let title = metadata["title"]["content"].string, let length = texts.lazy.compactMap(seconds).first else { return nil }
+        return OnlineTrack(
+            youtube: id, title: title,
+            channel: lines.first?["metadataParts"].list.first?["text"]["content"].string ?? "", duration: length
+        )
+    }
+
+    /// The key to the next hundred rows.
+    private static func continuation(_ row: JSON) -> String? {
+        row["continuationItemViewModel"]["continuationCommand"]["innertubeCommand"]["continuationCommand"]["token"].string
+            ?? row["continuationItemRenderer"]["continuationEndpoint"]["continuationCommand"]["token"].string
+    }
+
     static func isID(_ id: String) -> Bool {
         id.utf8.count == 11 && id.utf8.allSatisfy { byte in
             (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte) || byte == 45 || byte == 95

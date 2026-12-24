@@ -200,4 +200,8 @@ extension LibraryDatabase {
     func markRead(_ release: Int64) throws {
         try open().rows("UPDATE artist_releases_cache SET unread=0 WHERE unread=1 AND release_id=?", [String(release)])
     }
+
+    func markAllRead() throws {
+        try open().rows("UPDATE artist_releases_cache SET unread=0 WHERE unread=1")
+    }
 }

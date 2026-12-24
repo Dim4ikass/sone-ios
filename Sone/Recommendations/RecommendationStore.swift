@@ -159,8 +159,19 @@ final class RecommendationStore: ObservableObject {
     func markRead(_ release: FollowedRelease) async {
         guard release.isUnread else { return }
         try? await db.markRead(release.id)
+        showRead { $0.id == release.id }
+    }
+
+    func markAllRead() async {
+        do {
+            try await db.markAllRead()
+            showRead { _ in true }
+        } catch { problem = .libraryFailure }
+    }
+
+    private func showRead(_ isRead: (FollowedRelease) -> Bool) {
         releases = releases.map { item in
-            guard item.id == release.id else { return item }
+            guard item.isUnread, isRead(item) else { return item }
             return FollowedRelease(release: item.release, artist: item.artist, artistID: item.artistID, isUnread: false)
         }
     }
@@ -208,7 +219,7 @@ enum CatalogLoader {
         try await tracks(Deezer.songs(of: release, limit: 100))
     }
 
-    private static func tracks(_ songs: [DeezerSong]) async throws -> [Track] {
+    static func tracks(_ songs: [DeezerSong]) async throws -> [Track] {
         let db = LibraryDatabase.shared
         let profile = try await db.mixProfile(cached: [])
         var seen: Set<String> = []

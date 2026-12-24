@@ -1,5 +1,5 @@
+import ImageIO
 import PhotosUI
-import UniformTypeIdentifiers
 import SwiftUI
 
 struct SettingsScreen: View {
@@ -10,6 +10,9 @@ struct SettingsScreen: View {
     @EnvironmentObject private var sound: SoundStore
     @EnvironmentObject private var recommendations: RecommendationStore
     @State private var pickingBackup = false
+    @State private var backup: BackupDocument?
+    @State private var isExporterPresented = false
+    @State private var isBackupSaved = false
 
     var body: some View {
         ScreenScaffold(title: localization[.settings]) {
@@ -83,12 +86,15 @@ struct SettingsScreen: View {
                         pickingBackup = true
                     }
                     .disabled(library.isBusy)
+                    AccentButton(title: localization[.exportBackup], symbolName: "square.and.arrow.up") { export() }
+                        .disabled(library.isBusy)
                     if library.isBusy { ProgressView() }
                     if let failure = library.backupError {
                         Text(localization[failure]).font(.footnote)
+                    } else if isBackupSaved {
+                        Text(localization[.backupExported]).font(.footnote)
                     } else if let result = library.summary {
-                        Text(String(format: localization[.backupSummary], result.playlists, result.favorites,
-                                    result.subscriptions, result.history, result.eqKeys))
+                        Text(localization.summary(of: result))
                             .font(.footnote).monospacedDigit()
                     }
                 }
@@ -103,8 +109,28 @@ struct SettingsScreen: View {
                 .frame(maxWidth: .infinity)
         }
         .navigationBarTitleDisplayMode(.inline)
-        .fileImporter(isPresented: $pickingBackup, allowedContentTypes: [.data]) { result in
+        .fileImporter(isPresented: $pickingBackup, allowedContentTypes: BackupImporter.contentTypes) { result in
+            // Closing the picker without a file is not a failed import.
+            if case .failure(let error) = result, (error as? CocoaError)?.code == .userCancelled { return }
+            isBackupSaved = false
             Task { await library.restore(result) }
+        }
+        .fileExporter(
+            isPresented: $isExporterPresented,
+            document: backup,
+            contentType: .soneBackup,
+            defaultFilename: backup?.file.lastPathComponent
+        ) { result in
+            if case .success = result { isBackupSaved = true }
+            backup = nil
+        }
+    }
+
+    private func export() {
+        isBackupSaved = false
+        Task {
+            backup = await library.makeBackup()
+            isExporterPresented = backup != nil
         }
     }
 
@@ -119,7 +145,7 @@ struct SettingsScreen: View {
 /// Presets, the user's photo and the button to pick another one.
 private struct WallpaperPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
-    @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var pickedItem: PhotosPickerItem?
@@ -135,10 +161,10 @@ private struct WallpaperPicker: View {
             LazyVGrid(columns: columns, spacing: Metrics.gap) {
                 ForEach(Wallpaper.presets) { wallpaper in
                     tile(for: wallpaper) {
-                        WallpaperPresetView(palette: wallpaper.palette(for: colorScheme))
+                        WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark)
                     }
                 }
-                if let photo = theme.photo {
+                if let photo = appearance.photo {
                     tile(for: .photo) {
                         WallpaperPhotoView(photo: photo, colorScheme: colorScheme)
                     }
@@ -152,6 +178,19 @@ private struct WallpaperPicker: View {
                     .frame(minHeight: 44)
             }
             .glassSurface(in: Capsule(), interactive: true)
+
+            Toggle(isOn: $appearance.isAdaptive) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(localization[.wallpaperAdaptive])
+                    Text(localization[.wallpaperAdaptiveHint]).font(.footnote).foregroundStyle(.secondary)
+                }
+            }
+            .padding(Metrics.margin)
+            .glassPanel()
+
+            Button(localization[.wallpaperReset], role: .destructive) { appearance.reset() }
+                .frame(minHeight: Metrics.touchTarget)
+                .disabled(appearance.wallpaper == .standard && appearance.photo == nil)
         }
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
@@ -169,11 +208,11 @@ private struct WallpaperPicker: View {
         for wallpaper: Wallpaper,
         @ViewBuilder preview: () -> Preview
     ) -> some View {
-        let isSelected = theme.wallpaper == wallpaper
+        let isSelected = appearance.wallpaper == wallpaper
         let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
 
         return Button {
-            theme.wallpaper = wallpaper
+            appearance.wallpaper = wallpaper
         } label: {
             VStack(spacing: 6) {
                 preview()
@@ -201,9 +240,45 @@ private struct WallpaperPicker: View {
                 isErrorPresented = true
                 return
             }
-            try await theme.setPhoto(from: data)
+            try await appearance.setPhoto(from: data)
         } catch {
             isErrorPresented = true
         }
+    }
+}
+
+/// A small copy of a built-in wallpaper in its own colors.
+private struct WallpaperPreview: View {
+    let wallpaper: Wallpaper
+    let isDark: Bool
+
+    @State private var picture: UIImage?
+
+    var body: some View {
+        if let palette = wallpaper.palette(isDark: isDark) {
+            WallpaperPresetView(palette: palette)
+        } else {
+            Wallpaper.plainColor(isDark: isDark).color
+                .overlay {
+                    if let picture {
+                        Image(uiImage: picture).resizable().scaledToFill()
+                    }
+                }
+                .clipped()
+                .task(id: isDark) {
+                    guard let url = wallpaper.picture(isDark: isDark) else { return }
+                    picture = await Task.detached(priority: .utility) { Self.thumbnail(url) }.value
+                }
+        }
+    }
+
+    /// Reads only as much of the file as the small size needs.
+    private nonisolated static func thumbnail(_ url: URL) -> UIImage? {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: 540
+        ]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }

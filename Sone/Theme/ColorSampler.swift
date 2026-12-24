@@ -8,6 +8,8 @@ enum ColorSampler {
         /// Average brightness from 0 to 1.
         let brightness: Double
         let palette: CoverPalette
+        /// For the adaptive wallpaper.
+        let tones: CoverTones
     }
 
     private static let side = 32
@@ -15,6 +17,7 @@ enum ColorSampler {
 
     static func sample(_ image: UIImage) -> Result? {
         guard let pixels = pixels(of: image) else { return nil }
+        let tones = CoverTones(pixels: pixels)
 
         var weights = [Double](repeating: 0, count: hueBuckets)
         var sums = [RGB](repeating: .black, count: hueBuckets)
@@ -46,7 +49,7 @@ enum ColorSampler {
             weights[best] > count * 0.01
         else {
             let palette = CoverPalette(main: average, second: average, average: average)
-            return Result(accent: nil, brightness: brightness, palette: palette)
+            return Result(accent: nil, brightness: brightness, palette: palette, tones: tones)
         }
 
         let accent = sums[best].divided(by: weights[best])
@@ -61,7 +64,7 @@ enum ColorSampler {
             second: other.map { sums[$0].divided(by: weights[$0]) } ?? accent,
             average: average
         )
-        return Result(accent: accent, brightness: brightness, palette: palette)
+        return Result(accent: accent, brightness: brightness, palette: palette, tones: tones)
     }
 
     /// Hue from 0 to 1.

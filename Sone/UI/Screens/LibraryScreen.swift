@@ -9,6 +9,8 @@ struct LibraryScreen: View {
     @State private var section = 0
     @State private var isImporterPresented = false
     @State private var isImportAlertPresented = false
+    @State private var isLinkAlertPresented = false
+    @State private var link = ""
     @State private var isDeleteDialogPresented = false
     @State private var trackToDelete: Track?
 
@@ -29,6 +31,15 @@ struct LibraryScreen: View {
             }
 
             Button {
+                isLinkAlertPresented = true
+            } label: {
+                Label(localization[.importPlaylist], systemImage: "link")
+                    .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
+                    .glassSurface(in: Capsule(), interactive: true)
+            }
+            .disabled(library.isBusy)
+
+            Button {
                 Task {
                     await library.reload()
                     isImportAlertPresented = !library.failedImports.isEmpty
@@ -40,6 +51,11 @@ struct LibraryScreen: View {
             }
             .disabled(library.isBusy)
 
+            if let error = library.playlistError {
+                Text(localization[error]).foregroundStyle(.secondary)
+            } else if let result = library.importedPlaylist {
+                Text(localization.summary(of: result)).foregroundStyle(.secondary)
+            }
             if let error = library.problem { Text(localization[error]).foregroundStyle(.secondary) }
             Picker(localization[.library], selection: $section) {
                 Text(localization[.libraryTracks]).tag(0)
@@ -81,11 +97,20 @@ struct LibraryScreen: View {
         }
         .fileImporter(
             isPresented: $isImporterPresented,
-            allowedContentTypes: AudioImporter.contentTypes,
+            allowedContentTypes: AudioImporter.contentTypes + PlaylistImporter.contentTypes,
             allowsMultipleSelection: true
         ) { result in
             guard case .success(let urls) = result, !urls.isEmpty else { return }
             Task { await importFiles(urls) }
+        }
+        .alert(localization[.importPlaylist], isPresented: $isLinkAlertPresented) {
+            TextField(localization[.playlistLink], text: $link)
+                .textInputAutocapitalization(.never)
+                .autocorrectionDisabled()
+            Button(localization[.importAction]) { importLink() }
+            Button(localization[.cancel], role: .cancel) { link = "" }
+        } message: {
+            Text(localization[.importPlaylistHint])
         }
         .alert(localization[.importFailedTitle], isPresented: $isImportAlertPresented) {
             Button(localization[.ok], role: .cancel) {}
@@ -112,9 +137,24 @@ struct LibraryScreen: View {
         }
     }
 
-    /// Starts the first new track, unless something is already playing.
+    private func importLink() {
+        let address = link
+        link = ""
+        guard address.contains(where: { !$0.isWhitespace }) else { return }
+        Task {
+            if await library.importPlaylist(link: address) != nil { section = 2 }
+        }
+    }
+
+    /// A CSV becomes a playlist, audio files become tracks. Starts the first new track, unless something is
+    /// already playing.
     private func importFiles(_ urls: [URL]) async {
-        let imported = await library.importFiles(urls)
+        for file in urls where PlaylistImporter.isCSV(file) {
+            if await library.importPlaylist(csv: file) != nil { section = 2 }
+        }
+        let audioFiles = urls.filter { !PlaylistImporter.isCSV($0) }
+        guard !audioFiles.isEmpty else { return }
+        let imported = await library.importFiles(audioFiles)
         isImportAlertPresented = !library.failedImports.isEmpty
         if let first = imported.first, !audio.isActive {
             audio.play(first, in: library.tracks)
