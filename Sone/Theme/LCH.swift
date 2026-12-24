@@ -2,7 +2,7 @@ import Foundation
 
 /// A color in OKLCH: lightness 0...1, chroma, hue in radians. Colors are picked and toned here, because equal
 /// numbers look equally bright. The math is the same as in the Windows version.
-struct LCH: Equatable {
+struct LCH: Hashable {
     var lightness: Double
     var chroma: Double
     var hue: Double

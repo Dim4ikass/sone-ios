@@ -1,0 +1,97 @@
+import SwiftUI
+
+/// Menu behind the avatar.
+struct ProfileDrawerView: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var profile: UserProfileStore
+    @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var updates: UpdatesService
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var isEditing = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Metrics.margin) {
+                header
+                VStack(spacing: 0) {
+                    row(.stats, symbolName: "chart.bar.fill", route: .stats)
+                    divider
+                    row(.recents, symbolName: "clock.fill", route: .recents)
+                    divider
+                    row(.updates, symbolName: "bell.fill", route: .updates, count: updates.unreadCount)
+                    divider
+                    row(.settings, symbolName: "gearshape.fill", route: .settings)
+                }
+                .glassPanel()
+            }
+            .padding(Metrics.margin)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background { AppBackground() }
+        .sheet(isPresented: $isEditing) {
+            ProfileEditSheet()
+                .tint(theme.accent(for: colorScheme))
+        }
+    }
+
+    private var header: some View {
+        Button {
+            isEditing = true
+        } label: {
+            HStack(spacing: Metrics.margin) {
+                AvatarView(size: 60)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(profile.name.isEmpty ? localization[.profileNameHint] : profile.name)
+                        .font(.title3.weight(.bold))
+                    Text(localization[.myProfile])
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+            }
+            .padding(.vertical, 8)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable(haptic: true))
+        .accessibilityHint(localization[.editProfile])
+    }
+
+    private var divider: some View {
+        Divider().padding(.leading, 56)
+    }
+
+    private func row(_ title: L10nKey, symbolName: String, route: AppRoute, count: Int = 0) -> some View {
+        Button {
+            router.open(route)
+        } label: {
+            HStack(spacing: Metrics.gap) {
+                Image(systemName: symbolName)
+                    .font(.system(size: 18, weight: .medium))
+                    .foregroundStyle(.tint)
+                    .frame(width: 28)
+                Text(localization[title])
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Spacer(minLength: 0)
+                if count > 0 {
+                    Text(count > 99 ? "99+" : String(count))
+                        .font(.caption.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(.red, in: Capsule())
+                        .accessibilityLabel(String(format: localization[.updatesUnread], count))
+                }
+            }
+            .padding(.horizontal, Metrics.margin)
+            .frame(minHeight: 54)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+    }
+}

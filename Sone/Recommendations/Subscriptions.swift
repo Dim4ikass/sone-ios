@@ -117,14 +117,15 @@ extension LibraryDatabase {
     }
 
     /// Artists to ask about now: new ones first, then those that have waited longest. Each one again after six hours.
-    func dueArtists(_ watched: [WatchedArtist]) throws -> [WatchedArtist] {
+    /// - Parameter force: All of them, whenever they were checked last.
+    func dueArtists(_ watched: [WatchedArtist], force: Bool = false) throws -> [WatchedArtist] {
         let db = try open()
         let due = try watched.enumerated().compactMap { place, artist -> (last: Int64, place: Int, artist: WatchedArtist)? in
             guard let row = try db.rows("""
             SELECT checked_at,(checked_at+21600<=unixepoch() OR checked_at>unixepoch()) AS due
             FROM artist_release_checks WHERE artist_key=?
             """, [artist.key]).first else { return (0, place, artist) }
-            return row["due"] == "1" ? (Int64(row["checked_at"] ?? "") ?? 0, place, artist) : nil
+            return force || row["due"] == "1" ? (Int64(row["checked_at"] ?? "") ?? 0, place, artist) : nil
         }
         // Deezer allows 50 requests in five seconds. The rest waits for the next time.
         return due.sorted { ($0.last, $0.place) < ($1.last, $1.place) }.prefix(20).map(\.artist)

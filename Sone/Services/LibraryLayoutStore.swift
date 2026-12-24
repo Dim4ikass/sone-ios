@@ -47,8 +47,6 @@ final class LibraryLayoutStore: ObservableObject {
         didSet { save() }
     }
 
-    var visible: [LibraryCategory] { entries.filter(\.isVisible).map(\.category) }
-
     private let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -69,8 +67,6 @@ final class LibraryLayoutStore: ObservableObject {
         guard let index = entries.firstIndex(where: { $0.category == category }) else { return }
         entries[index].isVisible = isVisible
     }
-
-    func reset() { entries = Self.standard }
 
     /// Categories that a newer version brings go to the end, unknown ones are dropped.
     static func restore(_ stored: [[String: String]]) -> [Entry] {

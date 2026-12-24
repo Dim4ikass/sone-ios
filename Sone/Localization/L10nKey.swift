@@ -1,6 +1,11 @@
 /// Every text of the interface. Each language needs an entry for every key.
 enum L10nKey: String, CaseIterable {
     // Navigation
+    case back
+    case refresh
+    case closeMenu
+    case expanded
+    case collapsed
     case home
     case search
     case library
@@ -14,16 +19,19 @@ enum L10nKey: String, CaseIterable {
     case unknownArtist
 
     // Home
-    case soundCheck
-    case soundCheckHint
+    case homePlaylistsHint
+    case recents
+    case recentsEmpty
     case recentlyAdded
-    case openLibrary
 
     // Library
-    case libraryTracks
+    case categoryEmpty
+    case playlistEmptyHint
+    case addToPlaylist
+    case moveUp
+    case moveDown
     case favorites
     case playlists
-    case scanFiles
     case emptyList
     case sortOrder
     case originalOrder
@@ -41,22 +49,26 @@ enum L10nKey: String, CaseIterable {
     case backupSummary
     case libraryEmptyTitle
     case libraryEmptyText
-    case importFiles
     case importing
-    case importFailedTitle
     case importFailedText
     case delete
     case deleteQuestion
 
     // Search
+    case inLibrary
+    case saveToLibrary
     case searchPrompt
     case clearSearch
-    case searchIdleTitle
-    case searchIdleText
     case searchEmptyTitle
     case searchEmptyText
 
     // Player
+    case outputDevice
+    case share
+    case expand
+    case queue
+    case queueEmpty
+    case removeFromQueue
     case nowPlaying
     case nothingPlaying
     case openPlayer
@@ -92,7 +104,6 @@ enum L10nKey: String, CaseIterable {
     case preamp
     case preampNote
     case reset
-    case playback
     case normalization
     case normalizationHint
     case crossfade
@@ -123,6 +134,7 @@ enum L10nKey: String, CaseIterable {
     case channelsShort
 
     // Settings
+    case appearanceSection
     case theme
     case themeDark
     case themeLight
@@ -140,8 +152,6 @@ enum L10nKey: String, CaseIterable {
     case version
 
     // Online
-    case searchScope
-    case searchAll
     case searchOnline
     case searchRunning
     case searchPartly
@@ -154,13 +164,11 @@ enum L10nKey: String, CaseIterable {
     case errorNotFound
 
     // Recommendations
-    case recommendations
     case mixes
     case mixDaily
     case mixWeekly
     case mixReleases
     case mixHint
-    case refreshMixes
     case recommendationsFailure
     case newReleases
     case newReleasesHint
@@ -203,6 +211,19 @@ enum L10nKey: String, CaseIterable {
     case lyricsInterlude
 
     // Playlists from elsewhere
+    case quickAdd
+    case createPlaylist
+    case createPlaylistHint
+    case playlistName
+    case create
+    case playlistCreateFailed
+    case openPlaylist
+    case importMusic
+    case importMusicHint
+    case importAudio
+    case importAudioHint
+    case importCSV
+    case importCSVHint
     case importPlaylist
     case importPlaylistHint
     case playlistLink
@@ -222,7 +243,6 @@ enum L10nKey: String, CaseIterable {
     case openBackupQuestion
 
     // Explore
-    case explore
     case charts
     case chartCountry
     case genres
@@ -271,10 +291,11 @@ enum L10nKey: String, CaseIterable {
     case eventVersion
 
     // Profile
+    case myProfile
+    case editProfile
     case profile
     case profileName
     case profileNameHint
-    case profileAvatar
     case profileRemoveAvatar
     case profileLocal
 

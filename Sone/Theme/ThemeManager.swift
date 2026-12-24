@@ -44,8 +44,8 @@ final class ThemeManager: ObservableObject {
 
     // MARK: - Colors of the cover
 
-    /// Background of the player. Nil without a cover, the player then shows the wallpaper.
-    var coverPalette: CoverPalette? { cover?.palette }
+    /// Colors for the backgrounds that follow the cover. Nil without one, they then show the wallpaper.
+    var coverTones: CoverTones? { cover?.tones }
 
     /// Tracks without artwork use the color of the wallpaper.
     func clearCover() {

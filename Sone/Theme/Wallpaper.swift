@@ -96,12 +96,4 @@ struct WallpaperPalette: Equatable {
         self.light = RGB(light)
         self.hasRidges = hasRidges
     }
-
-    /// The same drawing in the colors of a cover.
-    init(_ curve: ToneCurve, hasRidges: Bool) {
-        base = curve.color(at: 0.08).rgb
-        middle = curve.color(at: curve.middle * 0.8).rgb
-        light = curve.color(at: 0.75).rgb
-        self.hasRidges = hasRidges
-    }
 }

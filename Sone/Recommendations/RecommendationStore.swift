@@ -10,6 +10,7 @@ final class RecommendationStore: ObservableObject {
     @Published private(set) var subscriptions: [Subscription] = []
     @Published private(set) var dislikes: [Dislike] = []
     @Published private(set) var isRefreshing = false
+    @Published private(set) var isCheckingReleases = false
     @Published private(set) var problem: L10nKey?
 
     private var hidden = HiddenMusic()
@@ -58,6 +59,19 @@ final class RecommendationStore: ObservableObject {
         } catch { problem = .recommendationsFailure }
     }
 
+    /// Asks for the news of all artists now, also of those that were looked up a moment ago.
+    func checkReleases() async {
+        guard !isRefreshing, !isCheckingReleases else { return }
+        isCheckingReleases = true
+        defer { isCheckingReleases = false }
+        problem = nil
+        do {
+            let profile = try await db.mixProfile(cached: [])
+            try await refreshReleases(profile, force: true)
+            try await reload(profile)
+        } catch { problem = .recommendationsFailure }
+    }
+
     private func reload(_ profile: MixProfile) async throws {
         subscriptions = try await db.subscriptions()
         try await reloadHidden()
@@ -93,9 +107,9 @@ final class RecommendationStore: ObservableObject {
         mixes = try await db.mixes()
     }
 
-    private func refreshReleases(_ profile: MixProfile) async throws {
+    private func refreshReleases(_ profile: MixProfile, force: Bool = false) async throws {
         let watched = try await db.watchedArtists(profile: profile)
-        for artist in try await db.dueArtists(watched) {
+        for artist in try await db.dueArtists(watched, force: force) {
             do {
                 guard let found = try await Deezer.artist(artist.name, id: artist.deezerID) else {
                     try await db.save(nil, for: artist)

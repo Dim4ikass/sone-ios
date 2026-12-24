@@ -11,6 +11,8 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var backupError: L10nKey?
     @Published private(set) var importedPlaylist: PlaylistImportResult?
     @Published private(set) var playlistError: L10nKey?
+    /// Changes when a play was written down, for lists that are made from the history.
+    @Published private(set) var historyRevision = 0
     /// Receives the number of new songs after every import of files.
     var onFilesImported: ((Int) -> Void)?
     private let db = LibraryDatabase.shared
@@ -99,6 +101,7 @@ final class LibraryStore: ObservableObject {
             let url = try result.get()
             summary = try await BackupImporter.load(url)
             data = try await db.snapshot()
+            historyRevision += 1
         } catch LibraryFailure.newer { backupError = .backupNewer }
         catch { backupError = .backupFailed }
     }
@@ -115,6 +118,57 @@ final class LibraryStore: ObservableObject {
             backupError = .backupExportFailed
             return nil
         }
+    }
+
+    // MARK: - Playlists of the user
+
+    /// Returns the ID of the new playlist, or nil when it could not be saved.
+    func createPlaylist(_ title: String) async -> String? {
+        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !isBusy, !title.isEmpty else { return nil }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            let id = try await db.createPlaylist(title)
+            data = try await db.snapshot()
+            return id
+        } catch {
+            problem = .libraryFailure
+            return nil
+        }
+    }
+
+    func add(_ track: Track, toPlaylist id: String) async {
+        guard !isBusy else { return }
+        isBusy = true
+        defer { isBusy = false }
+        do {
+            try await db.add(track.id, toPlaylist: id)
+            data = try await db.snapshot()
+        } catch { problem = .libraryFailure }
+    }
+
+    /// The songs of a list that can be played.
+    /// - Parameter playlistID: Lets the statistics know where the songs were started from.
+    func queue(_ ids: [String], playlistID: String? = nil) -> [Track] {
+        ids.compactMap { data.items[$0]?.playable }.map { original in
+            var track = original
+            track.playlistID = playlistID
+            return track
+        }
+    }
+
+    /// The song that lends a playlist its cover.
+    func cover(of entries: [PlaylistEntry]) -> Track? { cover(ofSongs: entries.lazy.map(\.trackID)) }
+
+    func cover<IDs: Sequence>(ofSongs ids: IDs) -> Track? where IDs.Element == String {
+        var first: Track?
+        for id in ids {
+            guard let track = data.items[id]?.playable else { continue }
+            if track.coverName != nil || track.coverURL != nil { return track }
+            if first == nil { first = track }
+        }
+        return first
     }
 
     // MARK: - Playlists from elsewhere
@@ -164,6 +218,7 @@ final class LibraryStore: ObservableObject {
         Task {
             do {
                 try await db.record(session)
+                historyRevision += 1
                 if data.items[session.track.id] == nil { data = try await db.snapshot() }
             } catch { problem = .libraryFailure }
         }

@@ -13,10 +13,14 @@ enum Metrics {
     static let touchTarget: CGFloat = 44
 }
 
+/// The springs of the whole app. All of them can be interrupted at any moment.
 enum Motion {
-    /// Default spring without overshoot.
-    static let standard = Animation.spring(response: 0.38, dampingFraction: 1)
-    static let press = Animation.spring(response: 0.25, dampingFraction: 0.9)
+    /// Answers to a tap: tabs, buttons, switches.
+    static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.86)
+    /// Large surfaces such as panels and covers, without overshoot.
+    static let smooth = Animation.spring(response: 0.42, dampingFraction: 1)
+    /// Things that were set in motion by hand: a dropped row, a like.
+    static let bouncy = Animation.spring(response: 0.42, dampingFraction: 0.74)
     /// Pictures that arrive late.
     static let reveal = Animation.easeOut(duration: 0.25)
     /// Slower than everything else, because the whole screen changes its color.

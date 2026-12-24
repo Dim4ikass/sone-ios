@@ -3,6 +3,11 @@ enum Strings {}
 extension Strings {
     static let en: [L10nKey: String] = [
         // Navigation
+        .back: "Back",
+        .refresh: "Refresh",
+        .closeMenu: "Close menu",
+        .expanded: "Expanded",
+        .collapsed: "Collapsed",
         .home: "Home",
         .search: "Search",
         .library: "Library",
@@ -16,16 +21,19 @@ extension Strings {
         .unknownArtist: "Unknown artist",
 
         // Home
-        .soundCheck: "Sound check",
-        .soundCheckHint: "Start the chords, lock the screen and check that the sound keeps playing.",
+        .homePlaylistsHint: "Create a playlist or import one, and it will appear here.",
+        .recents: "Recently played",
+        .recentsEmpty: "Tracks you have played will appear here.",
         .recentlyAdded: "Recently added",
-        .openLibrary: "Open library",
 
         // Library
-        .libraryTracks: "Tracks",
+        .categoryEmpty: "Add music with “+” or like a track in the search.",
+        .playlistEmptyHint: "Touch and hold any track and choose “Add to playlist”.",
+        .addToPlaylist: "Add to playlist",
+        .moveUp: "Move up",
+        .moveDown: "Move down",
         .favorites: "Favorites",
         .playlists: "Playlists",
-        .scanFiles: "Scan Files folder",
         .emptyList: "This list is empty",
         .sortOrder: "Track order",
         .originalOrder: "Original",
@@ -34,7 +42,7 @@ extension Strings {
         .like: "Add to favorites",
         .unlike: "Remove from favorites",
         .unavailable: "Not on this device",
-        .libraryFailure: "Could not update the library. Scan again.",
+        .libraryFailure: "The library could not be updated. Try again.",
         .backupSection: "Data and backup",
         .importBackup: "Import .sonebackup",
         .backupHint: "Matching playlists and EQ settings will be updated. Audio files from the PC are not copied.",
@@ -43,22 +51,26 @@ extension Strings {
         .backupSummary: "Playlists: %ld · Favorites: %ld · Subscriptions: %ld · New history entries: %ld · EQ settings: %ld",
         .libraryEmptyTitle: "No music yet",
         .libraryEmptyText: "Add MP3, M4A, WAV or FLAC files. They are stored inside the app.",
-        .importFiles: "Add files",
         .importing: "Reading files",
-        .importFailedTitle: "Could not add",
         .importFailedText: "These files are damaged or use an unsupported format:",
         .delete: "Delete",
         .deleteQuestion: "Delete this track from the app?",
 
         // Search
+        .inLibrary: "In your library",
+        .saveToLibrary: "Add to library",
         .searchPrompt: "Track or artist",
         .clearSearch: "Clear search",
-        .searchIdleTitle: "Search for music",
-        .searchIdleText: "Type a title or an artist. The search covers your library, YouTube and SoundCloud.",
         .searchEmptyTitle: "No results",
         .searchEmptyText: "Check the spelling.",
 
         // Player
+        .outputDevice: "Choose output device",
+        .share: "Share",
+        .expand: "Expand",
+        .queue: "Queue",
+        .queueEmpty: "Play a track to see what comes next.",
+        .removeFromQueue: "Remove from queue",
         .nowPlaying: "Now playing",
         .nothingPlaying: "Nothing playing",
         .openPlayer: "Open player",
@@ -94,7 +106,6 @@ extension Strings {
         .preamp: "Preamp",
         .preampNote: "%@ preamp prevents clipping",
         .reset: "Reset",
-        .playback: "Playback",
         .normalization: "Volume normalization",
         .normalizationHint: "Evens out the volume, so quiet and loud tracks sound the same.",
         .crossfade: "Crossfade",
@@ -125,6 +136,7 @@ extension Strings {
         .channelsShort: "ch",
 
         // Settings
+        .appearanceSection: "Appearance",
         .theme: "Theme",
         .themeDark: "Dark",
         .themeLight: "Light",
@@ -136,14 +148,12 @@ extension Strings {
         .wallpaperDunes: "Dunes",
         .wallpaperMoss: "Moss",
         .wallpaperPhoto: "Your photo",
-        .choosePhoto: "Choose photo",
+        .choosePhoto: "Choose your photo",
         .photoFailedTitle: "Could not open the photo",
         .photoFailedText: "Please try another picture.",
         .version: "Version",
 
         // Online
-        .searchScope: "Search in",
-        .searchAll: "All",
         .searchOnline: "Online",
         .searchRunning: "Searching YouTube and SoundCloud…",
         .searchPartly: "%@: no answer right now",
@@ -156,13 +166,11 @@ extension Strings {
         .errorNotFound: "Track is not available right now",
 
         // Recommendations
-        .recommendations: "Recommendations",
         .mixes: "Mixes for you",
         .mixDaily: "Daily Mix",
         .mixWeekly: "Weekly Mix",
         .mixReleases: "New Releases",
         .mixHint: "Mixes appear after you have played or liked a few tracks.",
-        .refreshMixes: "Refresh mixes",
         .recommendationsFailure: "Could not refresh the recommendations",
         .newReleases: "New from your artists",
         .newReleasesHint: "Follow artists to see their new releases here.",
@@ -205,8 +213,21 @@ extension Strings {
         .lyricsInterlude: "Instrumental break",
 
         // Playlists from elsewhere
+        .quickAdd: "Add",
+        .createPlaylist: "Create playlist",
+        .createPlaylistHint: "An empty playlist in your library",
+        .playlistName: "Playlist name",
+        .create: "Create",
+        .playlistCreateFailed: "The playlist could not be created. Try again.",
+        .openPlaylist: "Open playlist",
+        .importMusic: "Import tracks / playlist",
+        .importMusicHint: "Files, link or CSV",
+        .importAudio: "Audio files",
+        .importAudioHint: "MP3, M4A, WAV or FLAC from this device",
+        .importCSV: "CSV file",
+        .importCSVHint: "A Spotify playlist saved with Exportify",
         .importPlaylist: "Import playlist from link",
-        .importPlaylistHint: "YouTube, SoundCloud, Spotify or Deezer. Spotify links give only the first 100 tracks. For longer playlists, add the CSV from Exportify with “Add files”.",
+        .importPlaylistHint: "YouTube, SoundCloud, Spotify or Deezer. Spotify links give only the first 100 tracks, for longer playlists choose a CSV from Exportify.",
         .playlistLink: "Link",
         .importAction: "Import",
         .playlistImported: "Playlist “%@”: added %ld of %ld",
@@ -224,7 +245,6 @@ extension Strings {
         .openBackupQuestion: "Import this backup?",
 
         // Explore
-        .explore: "Explore",
         .charts: "Charts",
         .chartCountry: "Country",
         .genres: "Genres",
@@ -273,10 +293,11 @@ extension Strings {
         .eventVersion: "Version %@ is available",
 
         // Profile
+        .myProfile: "My profile",
+        .editProfile: "Edit name and photo",
         .profile: "Profile",
         .profileName: "Name",
         .profileNameHint: "What is your name?",
-        .profileAvatar: "Profile picture",
         .profileRemoveAvatar: "Remove picture",
         .profileLocal: "Your name and picture stay on this device only.",
 
@@ -289,7 +310,7 @@ extension Strings {
         .wallpaperPaper: "Paper layers",
         .wallpaperPlain: "Plain",
         .wallpaperAdaptive: "Adaptive background from cover",
-        .wallpaperAdaptiveHint: "Repaints the wallpaper in three tones of the current cover. When off, it keeps its own colors.",
+        .wallpaperAdaptiveHint: "While a track with a cover is loaded, the background is a flowing gradient in its colors.",
         .wallpaperReset: "Reset background",
         .categoryArtists: "Artists",
         .categoryAlbums: "Albums",

@@ -3,20 +3,46 @@ import SwiftUI
 struct PlaylistScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
+
     let id: String
     @State private var order = 0
 
     var body: some View {
         let list = library.data.playlists.first { $0.id == id }
         ScreenScaffold(title: list?.title ?? localization[.playlists]) {
-            Picker(localization[.sortOrder], selection: $order) {
-                Text(localization[.originalOrder]).tag(0)
-                Text(localization[.newest]).tag(1)
-                Text(localization[.oldest]).tag(2)
+            if let list {
+                HStack(spacing: Metrics.margin) {
+                    CoverView(track: library.cover(of: list.entries)).frame(width: 110, height: 110)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(list.title).font(.title3.weight(.bold)).lineLimit(3)
+                        Text(String(format: localization[.trackCount], list.entries.count))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                if list.entries.isEmpty {
+                    EmptyStateView(
+                        symbolName: "music.note.list",
+                        title: localization[.emptyList],
+                        text: localization[.playlistEmptyHint]
+                    )
+                } else {
+                    songs(list)
+                }
             }
-            .pickerStyle(.segmented)
-            LibraryRows(ids: sorted(list?.entries ?? []), playlistID: id)
         }
+    }
+
+    @ViewBuilder
+    private func songs(_ list: LibraryPlaylist) -> some View {
+        Picker(localization[.sortOrder], selection: $order) {
+            Text(localization[.originalOrder]).tag(0)
+            Text(localization[.newest]).tag(1)
+            Text(localization[.oldest]).tag(2)
+        }
+        .pickerStyle(.segmented)
+        LibraryList(ids: sorted(list.entries), symbolName: "music.note.list", playlistID: id)
     }
 
     private func sorted(_ entries: [PlaylistEntry]) -> [String] {
@@ -28,29 +54,25 @@ struct PlaylistScreen: View {
     }
 }
 
+/// Songs with a heart. Those that exist only on the computer of a backup are shown without a function.
 struct LibraryRows: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
+
     let ids: [String]
     var playlistID: String? = nil
     var onDelete: ((Track) -> Void)? = nil
 
-    private func contextual(_ original: Track) -> Track {
-        var track = original
-        track.playlistID = playlistID
-        return track
-    }
-
     var body: some View {
         let items = ids.compactMap { library.data.items[$0] }
-        let queue = items.compactMap(\.playable).map { contextual($0) }
+        let queue = library.queue(ids, playlistID: playlistID)
+        let playable = Dictionary(queue.map { ($0.id, $0) }) { first, _ in first }
         let liked = Set(library.data.favorites)
         LazyVStack(spacing: 0) {
-            if items.isEmpty { Text(localization[.emptyList]).foregroundStyle(.secondary) }
             ForEach(items) { item in
                 HStack {
-                    if let track = item.playable {
-                        TrackRow(track: contextual(track), queue: queue, onDelete: onDelete)
+                    if let track = playable[item.id] {
+                        TrackRow(track: track, queue: queue, onDelete: onDelete)
                     } else {
                         VStack(alignment: .leading) {
                             Text(item.title).lineLimit(1)

@@ -16,27 +16,73 @@ struct CoverShelf<Item: Identifiable, Card: View>: View {
 }
 
 struct CoverCard: View {
-    let track: Track
+    let track: Track?
     let title: String
     let subtitle: String
     var isRound = false
     /// Dot for something that was not opened yet.
     var isNew = false
+    /// Nil in a grid, where the column decides.
+    var width: CGFloat? = 140
 
     var body: some View {
         VStack(alignment: isRound ? .center : .leading, spacing: 2) {
-            CoverView(track: track, cornerRadius: isRound ? 70 : Metrics.coverRadius)
+            CoverView(track: track, cornerRadius: isRound ? 400 : Metrics.coverRadius)
                 .padding(.bottom, 6)
             HStack(spacing: 5) {
                 if isNew { Circle().fill(.tint).frame(width: 7, height: 7) }
                 Text(title).font(.subheadline.weight(.medium))
             }
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            if !subtitle.isEmpty {
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
         .lineLimit(1)
-        .frame(width: 140)
+        .frame(width: width)
+        .contentShape(Rectangle())
+    }
+}
+
+/// Two equal columns.
+enum CardGrid {
+    static let columns = [GridItem(.flexible(), spacing: Metrics.gap), GridItem(.flexible(), spacing: Metrics.gap)]
+}
+
+/// Low, wide card with the cover at its edge, for a grid of two columns.
+struct CompactCard: View {
+    let track: Track?
+    let title: String
+    /// Glass is for a handful of cards. In a long grid it would cost too much while scrolling.
+    var isGlass = true
+
+    private static let height: CGFloat = 58
+    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+
+    var body: some View {
+        if isGlass {
+            card.glassSurface(in: Self.shape)
+        } else {
+            card.insetSurface(in: Self.shape)
+        }
+    }
+
+    private var card: some View {
+        HStack(spacing: 10) {
+            CoverView(track: track, cornerRadius: 0)
+                .frame(width: Self.height, height: Self.height)
+            Text(title)
+                .font(.footnote.weight(.semibold))
+                .lineLimit(2)
+                .multilineTextAlignment(.leading)
+                .minimumScaleFactor(0.85)
+            Spacer(minLength: 0)
+        }
+        .frame(height: Self.height)
+        .padding(.trailing, 6)
+        .clipShape(Self.shape)
+        .contentShape(Self.shape)
     }
 }
 

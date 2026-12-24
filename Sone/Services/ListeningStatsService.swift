@@ -75,6 +75,8 @@ final class ListeningStatsService: ObservableObject {
     @Published private(set) var stats: ListeningStats?
     @Published private(set) var isLoading = false
     @Published private(set) var problem: L10nKey?
+    /// Played songs, each one once, the last one first.
+    @Published private(set) var recent: [Track] = []
 
     private var run = 0
 
@@ -96,9 +98,24 @@ final class ListeningStatsService: ObservableObject {
         case .failure: problem = .statsFailed
         }
     }
+
+    /// The old list stays if the library cannot be read.
+    func loadRecent() async {
+        guard let tracks = try? await LibraryDatabase.shared.recentTracks(), tracks != recent else { return }
+        recent = tracks
+    }
 }
 
 extension LibraryDatabase {
+    func recentTracks(limit: Int = 100) throws -> [Track] {
+        try open().rows("""
+        SELECT \(Self.trackColumns) FROM (
+          SELECT track_id,max(started_at) AS last,max(id) AS entry FROM play_history
+          WHERE track_id IS NOT NULL GROUP BY track_id
+        ) h JOIN tracks t ON t.id=h.track_id ORDER BY h.last DESC,h.entry DESC LIMIT ?
+        """, [String(limit)]).compactMap(Self.track)
+    }
+
     private static let topCount = 5
     /// An artist has to be heard for this many seconds to appear in the list.
     private static let artistThreshold = 30.0

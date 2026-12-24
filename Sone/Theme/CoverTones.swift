@@ -2,7 +2,7 @@ import Foundation
 
 /// Hue and chroma of shadow, midtone and highlight, taken from a cover. How bright each of them is, the
 /// place decides where they are used.
-struct CoverTones: Equatable {
+struct CoverTones: Hashable {
     let shadow: LCH
     let midtone: LCH
     let highlight: LCH
@@ -97,27 +97,23 @@ struct CoverTones: Equatable {
     }
 }
 
-/// Every brightness of a wallpaper gets one color between the shadow and the highlight of a cover.
+/// All colors between the shadow and the highlight of a cover, for one theme.
 struct ToneCurve {
     private struct Profile {
         let lightness: [Double], chroma: [Double], limit: [Double]
-        /// Where the median of the picture should end up.
-        let middle: Double
     }
 
     private static let dark = Profile(
-        lightness: [0.13, 0.4, 0.69], chroma: [0.62, 1, 0.72], limit: [0.09, 0.175, 0.13], middle: 0.36
+        lightness: [0.13, 0.4, 0.69], chroma: [0.62, 1, 0.72], limit: [0.09, 0.175, 0.13]
     )
     private static let light = Profile(
-        lightness: [0.72, 0.87, 0.985], chroma: [0.7, 0.55, 0.12], limit: [0.12, 0.085, 0.014], middle: 0.5
+        lightness: [0.72, 0.87, 0.985], chroma: [0.7, 0.55, 0.12], limit: [0.12, 0.085, 0.014]
     )
 
-    let middle: Double
     private let stops: [LCH]
 
     init(_ tones: CoverTones, isDark: Bool) {
         let profile = isDark ? Self.dark : Self.light
-        middle = profile.middle
         stops = [tones.shadow, tones.midtone, tones.highlight].enumerated().map { index, tone in
             let lightness = profile.lightness[index]
             return LCH(lightness, min(tone.chroma * profile.chroma[index], profile.limit[index]),
@@ -141,66 +137,10 @@ struct ToneCurve {
         )
     }
 
-    /// For a wallpaper without a picture: the tone that covers most of a recolored one.
-    var evenColor: RGB { color(at: middle).rgb }
-
     /// Dark yellow looks like olive mud, so it leans towards amber.
     private static func golden(_ hue: Double, lightness: Double) -> Double {
         let off = LCH.turn(from: 92 * LCH.degree, to: hue) / (40 * LCH.degree)
         guard abs(off) < 1, lightness < 0.62 else { return hue }
         return hue - 12 * LCH.degree * (1 + cos(off * .pi))
-    }
-}
-
-/// Paints a picture in the colors of a cover. Its own color is dropped first: only the brightness is left,
-/// stretched to the full range. So the two never mix, and folds and light stay where they were.
-enum Recolor {
-    private static let steps = 2048
-
-    /// - Parameter pixels: RGBA, eight bits each. Changed in place.
-    static func apply(_ curve: ToneCurve, to pixels: UnsafeMutableBufferPointer<UInt8>) {
-        let count = pixels.count / 4
-        guard count > 0 else { return }
-
-        // A few thousand pixels tell enough about the brightness.
-        var sample: [Float] = []
-        for index in stride(from: 0, to: count, by: max(1, count / 5000)) { sample.append(luma(pixels, index * 4)) }
-        sample.sort()
-        func level(_ part: Double) -> Double { Double(sample[Int(part * Double(sample.count - 1))]) }
-        let low = level(0.005)
-        // A flat photo is stretched five times at most. Beyond that the blocks of its JPEG come out.
-        let range = max(0.2, level(0.997) - low)
-        let median = ((level(0.5) - low) / range).clamped(to: 0.02...0.98)
-        // Lifts or lowers the middle on the way.
-        let bend = (median * (1 - curve.middle) / (curve.middle * (1 - median))).clamped(to: 0.15...3)
-
-        var table = [SIMD3<Float>](repeating: .zero, count: steps)
-        for step in 0..<steps {
-            let place = Double(step) / Double(steps - 1)
-            let color = curve.color(at: place / (place + bend * (1 - place))).rgb
-            table[step] = SIMD3(Float(color.red), Float(color.green), Float(color.blue)) * 255
-        }
-
-        let scale = Float(1 / range), offset = Float(low), last = Float(steps - 1)
-        var noise: UInt32 = 0x9E37_79B9
-        table.withUnsafeBufferPointer { table in
-            for index in 0..<count {
-                let place = index * 4
-                let level = min(1, max(0, (luma(pixels, place) - offset) * scale))
-                let color = table[Int(level * last)]
-                // Rounding by chance hides the steps between two neighboring shades.
-                noise ^= noise << 13
-                noise ^= noise >> 17
-                noise ^= noise << 5
-                let chance = Float(noise & 0xFFFF) / 65_536
-                pixels[place] = UInt8(min(255, color.x + chance))
-                pixels[place + 1] = UInt8(min(255, color.y + chance))
-                pixels[place + 2] = UInt8(min(255, color.z + chance))
-            }
-        }
-    }
-
-    private static func luma(_ pixels: UnsafeMutableBufferPointer<UInt8>, _ place: Int) -> Float {
-        (0.2126 * Float(pixels[place]) + 0.7152 * Float(pixels[place + 1]) + 0.0722 * Float(pixels[place + 2])) / 255
     }
 }

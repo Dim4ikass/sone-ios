@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The current wallpaper, edge to edge behind a screen.
+/// The chosen wallpaper in its own colors, see `AppBackground`.
 struct WallpaperView: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var colorScheme
@@ -12,8 +12,6 @@ struct WallpaperView: View {
                 .transition(.opacity)
         }
         .animation(Motion.backdrop, value: appearance.look)
-        .ignoresSafeArea()
-        .accessibilityHidden(true)
     }
 }
 

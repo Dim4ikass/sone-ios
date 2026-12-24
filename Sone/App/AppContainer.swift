@@ -50,12 +50,9 @@ final class AppContainer: ObservableObject {
             }
             .store(in: &cancellables)
 
-        // The wallpaper lends its color to the theme, the cover lends its colors to the wallpaper.
+        // For tracks without a cover, the wallpaper lends its color to the theme.
         appearance.$accent
             .sink { [theme] accent in theme.wallpaperAccent = accent }
-            .store(in: &cancellables)
-        theme.$cover
-            .sink { [appearance] cover in appearance.show(cover?.tones) }
             .store(in: &cancellables)
 
         connectUpdates()

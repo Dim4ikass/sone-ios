@@ -33,8 +33,20 @@ struct TrackMenu: View {
         }
         .disabled(library.isBusy)
 
+        Menu {
+            ForEach(library.data.playlists) { list in
+                Button(list.title) { Task { await library.add(track, toPlaylist: list.id) } }
+            }
+            Button { router.quickAdd = .create } label: {
+                Label(localization[.createPlaylist], systemImage: "plus")
+            }
+        } label: {
+            Label(localization[.addToPlaylist], systemImage: "text.badge.plus")
+        }
+        .disabled(library.isBusy)
+
         if linksArtist, let artist = track.artist.flatMap(Credits.primary) {
-            Button { router.artist = ArtistLink(name: artist) } label: {
+            Button { router.open(.artist(ArtistLink(name: artist))) } label: {
                 Label(localization[.goToArtist], systemImage: "music.mic")
             }
         }

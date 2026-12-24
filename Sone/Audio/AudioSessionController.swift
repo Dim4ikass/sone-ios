@@ -37,9 +37,18 @@ final class AudioSessionController {
 
     var outputInfo: OutputInfo {
         OutputInfo(
+            kind: outputKind,
             name: session.currentRoute.outputs.first?.portName,
             sampleRate: session.sampleRate
         )
+    }
+
+    private var outputKind: OutputInfo.Kind {
+        switch session.currentRoute.outputs.first?.portType {
+        case nil, .builtInSpeaker, .builtInReceiver: return .speaker
+        case .airPlay, .HDMI, .carAudio: return .wireless
+        default: return .headphones
+        }
     }
 
     /// True while the external output is already gone but the route notification has not arrived yet.

@@ -82,6 +82,9 @@ extension AudioPlatform {
 
 /// Where the sound goes and at which hardware rate.
 struct OutputInfo: Equatable {
+    enum Kind { case speaker, headphones, wireless }
+
+    var kind = Kind.speaker
     var name: String?
     var sampleRate: Double = 0
 }

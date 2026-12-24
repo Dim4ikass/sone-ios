@@ -13,14 +13,16 @@ struct ChartCountry: Identifiable, Equatable {
     func name(in locale: Locale) -> String? { locale.localizedString(forRegionCode: code) }
 }
 
-struct DeezerGenre: Identifiable, Equatable {
+struct DeezerGenre: Identifiable, Hashable {
     /// 0 stands for all genres.
+    static let all: Int64 = 0
+
     let id: Int64
     let name: String
     let cover: String?
 }
 
-struct DeezerPlaylist: Identifiable, Equatable {
+struct DeezerPlaylist: Identifiable, Hashable {
     let id: Int64
     let title: String
     let author: String?
@@ -29,6 +31,29 @@ struct DeezerPlaylist: Identifiable, Equatable {
 
     /// For `LibraryStore.importPlaylist(link:)`.
     var link: String { "https://www.deezer.com/playlist/\(id)" }
+}
+
+/// The large tiles of the search page.
+enum ExploreTopic: String, CaseIterable, Identifiable {
+    case charts, trends, genres, artists
+
+    var id: String { rawValue }
+
+    var titleKey: L10nKey {
+        switch self {
+        case .charts: return .charts
+        case .trends: return .trends
+        case .genres: return .genres
+        case .artists: return .popularArtists
+        }
+    }
+}
+
+/// What is popular in one genre now.
+struct GenreTrends {
+    var songs: [Track] = []
+    var artists: [DeezerArtist] = []
+    var playlists: [DeezerPlaylist] = []
 }
 
 /// A playlist of the library with the number of songs that were started from it.
@@ -53,11 +78,8 @@ final class ExploreService: ObservableObject {
     @Published private(set) var country: ChartCountry?
     @Published private(set) var chart: [Track] = []
     @Published private(set) var genres: [DeezerGenre] = []
-    @Published private(set) var genreID: Int64 = 0
-    /// Songs, artists and playlists that are popular in the chosen genre now.
-    @Published private(set) var trends: [Track] = []
-    @Published private(set) var artists: [DeezerArtist] = []
-    @Published private(set) var playlists: [DeezerPlaylist] = []
+    /// Popular over all genres.
+    @Published private(set) var trends = GenreTrends()
     @Published private(set) var mostPlayed: [PlayedPlaylist] = []
     @Published private(set) var isLoading = false
     @Published private(set) var problem: L10nKey?
@@ -67,7 +89,6 @@ final class ExploreService: ObservableObject {
     private var loadedAt: Date?
     private var language = ""
     private var chartRun = 0
-    private var genreRun = 0
     private static let lifetime: TimeInterval = 3600
 
     init(defaults: UserDefaults = .standard) {
@@ -89,18 +110,19 @@ final class ExploreService: ObservableObject {
             async let genres = Deezer.genres(language: language)
             self.genres = try await genres
             self.countries = Self.sorted(try await countries, locale: locale)
-            if !self.genres.contains(where: { $0.id == genreID }) { genreID = 0 }
 
             let wanted = [country?.code, defaults.string(forKey: StorageKey.country), Locale.current.region?.identifier,
                           ChartCountry.world]
             country = wanted.lazy.compactMap { code in self.countries.first { $0.code == code } }.first ?? self.countries.first
             async let chart: Void = loadChart()
-            async let trends: Void = loadTrends()
-            _ = try await (chart, trends)
+            async let trends = trends(of: DeezerGenre.all)
+            self.trends = try await trends
+            try await chart
             loadedAt = Date()
-        } catch is CancellationError {
-            return
-        } catch { problem = Self.message(for: error) }
+        } catch {
+            // The network reports a cancelled request as an error of its own.
+            if !Task.isCancelled { problem = Self.message(for: error) }
+        }
     }
 
     func choose(_ country: ChartCountry) async {
@@ -110,15 +132,21 @@ final class ExploreService: ObservableObject {
         await attempt { try await self.loadChart() }
     }
 
-    func choose(_ genre: DeezerGenre) async {
-        genreID = genre.id
-        (trends, artists, playlists) = ([], [], [])
-        await attempt { try await self.loadTrends() }
-    }
-
     /// The songs of an online playlist, without saving it.
     func tracks(of playlist: DeezerPlaylist) async throws -> [Track] {
         try await CatalogLoader.tracks(Deezer.songs(inPlaylist: playlist.id, limit: 100))
+    }
+
+    func trends(of genre: Int64) async throws -> GenreTrends {
+        async let songs = Deezer.trendingSongs(genre: genre, limit: 50)
+        async let artists = Deezer.trendingArtists(genre: genre, limit: 20)
+        async let playlists = Deezer.trendingPlaylists(genre: genre, limit: 30)
+        let hidden = try await db.hiddenMusic()
+        return try await GenreTrends(
+            songs: CatalogLoader.tracks(songs.filter { !hidden.covers(artist: $0.artist, title: $0.title) }),
+            artists: artists.filter { !hidden.artists.contains(MixText.artistKey($0.name)) },
+            playlists: playlists
+        )
     }
 
     func loadMostPlayed() async {
@@ -136,29 +164,12 @@ final class ExploreService: ObservableObject {
         if run == chartRun { chart = tracks }
     }
 
-    private func loadTrends() async throws {
-        genreRun += 1
-        let run = genreRun
-        let genre = genreID
-        async let songs = Deezer.trendingSongs(genre: genre, limit: 50)
-        async let artists = Deezer.trendingArtists(genre: genre, limit: 20)
-        async let playlists = Deezer.trendingPlaylists(genre: genre, limit: 30)
-        let hidden = try await db.hiddenMusic()
-        let found = try await (
-            CatalogLoader.tracks(songs.filter { !hidden.covers(artist: $0.artist, title: $0.title) }),
-            artists.filter { !hidden.artists.contains(MixText.artistKey($0.name)) },
-            playlists
-        )
-        guard run == genreRun else { return }
-        (trends, self.artists, self.playlists) = found
-    }
-
     private func attempt(_ work: () async throws -> Void) async {
         problem = nil
-        do { try await work() } catch is CancellationError {} catch { problem = Self.message(for: error) }
+        do { try await work() } catch { if !Task.isCancelled { problem = Self.message(for: error) } }
     }
 
-    private static func message(for error: Error) -> L10nKey {
+    static func message(for error: Error) -> L10nKey {
         switch error {
         case is URLError: return .errorOffline
         case is LibraryFailure: return .libraryFailure

@@ -1,6 +1,11 @@
 extension Strings {
     static let de: [L10nKey: String] = [
         // Navigation
+        .back: "Zurück",
+        .refresh: "Aktualisieren",
+        .closeMenu: "Menü schließen",
+        .expanded: "Geöffnet",
+        .collapsed: "Geschlossen",
         .home: "Start",
         .search: "Suche",
         .library: "Bibliothek",
@@ -14,16 +19,19 @@ extension Strings {
         .unknownArtist: "Unbekannter Interpret",
 
         // Home
-        .soundCheck: "Soundcheck",
-        .soundCheckHint: "Starte die Akkorde, sperre den Bildschirm und prüfe, ob der Ton weiterläuft.",
+        .homePlaylistsHint: "Erstelle eine Playlist oder importiere eine, dann erscheint sie hier.",
+        .recents: "Kürzlich",
+        .recentsEmpty: "Hier erscheinen die Titel, die du gehört hast.",
         .recentlyAdded: "Zuletzt hinzugefügt",
-        .openLibrary: "Bibliothek öffnen",
 
         // Library
-        .libraryTracks: "Titel",
+        .categoryEmpty: "Füge Musik über „+“ hinzu oder markiere Titel in der Suche mit „Gefällt mir“.",
+        .playlistEmptyHint: "Halte einen Titel gedrückt und wähle „Zur Playlist hinzufügen“.",
+        .addToPlaylist: "Zur Playlist hinzufügen",
+        .moveUp: "Nach oben",
+        .moveDown: "Nach unten",
         .favorites: "Favoriten",
         .playlists: "Playlists",
-        .scanFiles: "Ordner in „Dateien“ scannen",
         .emptyList: "Liste ist leer",
         .sortOrder: "Reihenfolge",
         .originalOrder: "Original",
@@ -32,7 +40,7 @@ extension Strings {
         .like: "Zu Favoriten hinzufügen",
         .unlike: "Aus Favoriten entfernen",
         .unavailable: "Nicht auf diesem Gerät",
-        .libraryFailure: "Bibliothek konnte nicht aktualisiert werden. Erneut scannen.",
+        .libraryFailure: "Die Bibliothek konnte nicht aktualisiert werden. Versuche es noch einmal.",
         .backupSection: "Daten und Backup",
         .importBackup: ".sonebackup importieren",
         .backupHint: "Gleiche Playlists und EQ-Einstellungen werden aktualisiert. Audiodateien vom PC werden nicht kopiert.",
@@ -41,22 +49,26 @@ extension Strings {
         .backupSummary: "Playlists: %ld · Favoriten: %ld · Abos: %ld · Neue Verlaufseinträge: %ld · EQ-Werte: %ld",
         .libraryEmptyTitle: "Noch keine Musik",
         .libraryEmptyText: "Füge MP3-, M4A-, WAV- oder FLAC-Dateien hinzu. Sie werden in der App gespeichert.",
-        .importFiles: "Dateien hinzufügen",
         .importing: "Dateien werden gelesen",
-        .importFailedTitle: "Import fehlgeschlagen",
         .importFailedText: "Diese Dateien sind beschädigt oder haben ein nicht unterstütztes Format:",
         .delete: "Löschen",
         .deleteQuestion: "Diesen Titel aus der App löschen?",
 
         // Search
+        .inLibrary: "In der Bibliothek",
+        .saveToLibrary: "Zur Bibliothek hinzufügen",
         .searchPrompt: "Titel oder Interpret",
         .clearSearch: "Suche leeren",
-        .searchIdleTitle: "Musik suchen",
-        .searchIdleText: "Gib einen Titel oder Interpreten ein. Gesucht wird in der Bibliothek, auf YouTube und SoundCloud.",
         .searchEmptyTitle: "Keine Treffer",
         .searchEmptyText: "Prüfe die Schreibweise.",
 
         // Player
+        .outputDevice: "Ausgabegerät auswählen",
+        .share: "Teilen",
+        .expand: "Erweitern",
+        .queue: "Warteschlange",
+        .queueEmpty: "Starte einen Titel, dann steht hier, was als Nächstes kommt.",
+        .removeFromQueue: "Aus der Warteschlange entfernen",
         .nowPlaying: "Aktuelle Wiedergabe",
         .nothingPlaying: "Keine Wiedergabe",
         .openPlayer: "Player öffnen",
@@ -92,7 +104,6 @@ extension Strings {
         .preamp: "Vorverstärker",
         .preampNote: "Vorverstärker %@ gegen Übersteuern",
         .reset: "Zurücksetzen",
-        .playback: "Wiedergabe",
         .normalization: "Lautstärke angleichen",
         .normalizationHint: "Gleicht die Lautstärke an, damit leise und laute Titel gleich laut klingen.",
         .crossfade: "Überblenden",
@@ -123,6 +134,7 @@ extension Strings {
         .channelsShort: "Kan.",
 
         // Settings
+        .appearanceSection: "Aussehen",
         .theme: "Design",
         .themeDark: "Dunkel",
         .themeLight: "Hell",
@@ -134,14 +146,12 @@ extension Strings {
         .wallpaperDunes: "Dünen",
         .wallpaperMoss: "Moos",
         .wallpaperPhoto: "Eigenes Foto",
-        .choosePhoto: "Foto auswählen",
+        .choosePhoto: "Eigenes Foto auswählen",
         .photoFailedTitle: "Foto konnte nicht geöffnet werden",
         .photoFailedText: "Bitte wähle ein anderes Bild.",
         .version: "Version",
 
         // Online
-        .searchScope: "Suchbereich",
-        .searchAll: "Alles",
         .searchOnline: "Im Internet",
         .searchRunning: "Suche auf YouTube und SoundCloud…",
         .searchPartly: "%@: gerade keine Antwort",
@@ -154,13 +164,11 @@ extension Strings {
         .errorNotFound: "Titel ist gerade nicht verfügbar",
 
         // Recommendations
-        .recommendations: "Empfehlungen",
         .mixes: "Mixe für dich",
         .mixDaily: "Mix des Tages",
         .mixWeekly: "Mix der Woche",
         .mixReleases: "Neuerscheinungen",
         .mixHint: "Mixe erscheinen, sobald du einige Titel gehört oder mit „Gefällt mir“ markiert hast.",
-        .refreshMixes: "Mixe aktualisieren",
         .recommendationsFailure: "Empfehlungen konnten nicht aktualisiert werden",
         .newReleases: "Neues von deinen Künstlern",
         .newReleasesHint: "Folge Künstlern, dann erscheinen ihre neuen Veröffentlichungen hier.",
@@ -203,8 +211,21 @@ extension Strings {
         .lyricsInterlude: "Zwischenspiel",
 
         // Playlists from elsewhere
+        .quickAdd: "Hinzufügen",
+        .createPlaylist: "Playlist erstellen",
+        .createPlaylistHint: "Leere Playlist in der Bibliothek",
+        .playlistName: "Name der Playlist",
+        .create: "Erstellen",
+        .playlistCreateFailed: "Die Playlist konnte nicht erstellt werden. Versuche es noch einmal.",
+        .openPlaylist: "Playlist öffnen",
+        .importMusic: "Titel / Playlist importieren",
+        .importMusicHint: "Dateien, Link oder CSV",
+        .importAudio: "Audiodateien",
+        .importAudioHint: "MP3, M4A, WAV oder FLAC von diesem Gerät",
+        .importCSV: "CSV-Datei",
+        .importCSVHint: "Mit Exportify gespeicherte Spotify-Playlist",
         .importPlaylist: "Playlist per Link importieren",
-        .importPlaylistHint: "YouTube, SoundCloud, Spotify oder Deezer. Spotify gibt per Link nur die ersten 100 Titel heraus. Füge längere Playlists als CSV aus Exportify über „Dateien hinzufügen“ hinzu.",
+        .importPlaylistHint: "YouTube, SoundCloud, Spotify oder Deezer. Spotify gibt per Link nur die ersten 100 Titel heraus, für längere Playlists wähle eine CSV aus Exportify.",
         .playlistLink: "Link",
         .importAction: "Importieren",
         .playlistImported: "Playlist „%@“: %ld von %ld hinzugefügt",
@@ -222,7 +243,6 @@ extension Strings {
         .openBackupQuestion: "Dieses Backup importieren?",
 
         // Explore
-        .explore: "Entdecken",
         .charts: "Charts",
         .chartCountry: "Land",
         .genres: "Genres",
@@ -271,10 +291,11 @@ extension Strings {
         .eventVersion: "Version %@ ist verfügbar",
 
         // Profile
+        .myProfile: "Mein Profil",
+        .editProfile: "Name und Foto ändern",
         .profile: "Profil",
         .profileName: "Name",
         .profileNameHint: "Wie heißt du?",
-        .profileAvatar: "Profilbild",
         .profileRemoveAvatar: "Bild entfernen",
         .profileLocal: "Name und Bild bleiben nur auf diesem Gerät.",
 
@@ -287,7 +308,7 @@ extension Strings {
         .wallpaperPaper: "Papierlagen",
         .wallpaperPlain: "Einfarbig",
         .wallpaperAdaptive: "Adaptiver Hintergrund nach Cover",
-        .wallpaperAdaptiveHint: "Färbt das Hintergrundbild in drei Tönen des aktuellen Covers um. Ausgeschaltet behält es seine eigenen Farben.",
+        .wallpaperAdaptiveHint: "Solange ein Titel mit Cover läuft, zeigt der Hintergrund einen fließenden Verlauf in dessen Farben.",
         .wallpaperReset: "Hintergrund zurücksetzen",
         .categoryArtists: "Künstler",
         .categoryAlbums: "Alben",

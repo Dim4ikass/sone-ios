@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// Searches the library, YouTube and SoundCloud at the same time.
+/// Searches the library, YouTube and SoundCloud at the same time. Without a query it shows what is popular.
 struct SearchScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var search: SearchStore
 
     @State private var attempt = 0
+    /// The query whose songs of the library are all shown.
+    @State private var expandedQuery: String?
 
     private struct Request: Equatable {
         let query: String
@@ -13,65 +15,54 @@ struct SearchScreen: View {
     }
 
     /// More library songs than this would push the online ones out of sight.
-    private let libraryPreview = 5
+    private static let libraryPreview = 5
+
+    private var isIdle: Bool { search.query.allSatisfy(\.isWhitespace) }
 
     var body: some View {
-        ScreenScaffold(title: localization[.search]) {
+        TabScaffold(title: localization[.search]) {
+            ProfileButton()
+        } content: {
             SearchField(text: $search.query)
-
-            if search.query.trimmingCharacters(in: .whitespaces).isEmpty {
-                EmptyStateView(
-                    symbolName: "magnifyingglass",
-                    title: localization[.searchIdleTitle],
-                    text: localization[.searchIdleText]
-                )
+            if isIdle {
+                ExploreOverview().transition(.opacity)
             } else {
-                Picker(localization[.searchScope], selection: $search.scope) {
-                    Text(localization[.searchAll]).tag(SearchScope.all)
-                    Text(localization[.library]).tag(SearchScope.library)
-                    Text(OnlineSite.youtube.title).tag(SearchScope.youtube)
-                    Text(OnlineSite.soundcloud.title).tag(SearchScope.soundcloud)
-                }
-                .pickerStyle(.segmented)
-                results
+                results.transition(.opacity)
             }
         }
+        .animation(Motion.reveal, value: isIdle)
         .task(id: Request(query: search.query, attempt: attempt)) { await search.search() }
     }
 
     @ViewBuilder
     private var results: some View {
-        switch search.scope {
-        case .all:
-            if !search.library.isEmpty {
-                SectionView(localization[.library]) {
-                    TrackList(tracks: Array(search.library.prefix(libraryPreview)), queue: search.library)
-                    if search.library.count > libraryPreview {
-                        Button(localization[.showAll]) { search.scope = .library }
-                            .font(.subheadline.weight(.semibold))
-                            .frame(minHeight: Metrics.touchTarget)
+        if !search.library.isEmpty {
+            let isExpanded = expandedQuery == search.query
+            SectionView(localization[.inLibrary]) {
+                TrackList(
+                    tracks: isExpanded ? search.library : Array(search.library.prefix(Self.libraryPreview)),
+                    queue: search.library
+                )
+                if !isExpanded, search.library.count > Self.libraryPreview {
+                    Button(localization[.showAll]) {
+                        withAnimation(Motion.smooth) { expandedQuery = search.query }
                     }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: Metrics.touchTarget)
                 }
             }
-            if !search.online.all.isEmpty {
-                SectionView(localization[.searchOnline]) {
-                    TrackList(tracks: search.online.all, queue: search.online.all, showsSite: true)
-                }
-            }
-            status(isEmpty: search.library.isEmpty && search.online.all.isEmpty)
-        case .library:
-            TrackList(tracks: search.library, queue: search.library)
-            if search.library.isEmpty { noResults }
-        case .youtube, .soundcloud:
-            let tracks = search.scope.site.flatMap { search.online.bySite[$0] } ?? []
-            TrackList(tracks: tracks, queue: tracks)
-            status(isEmpty: tracks.isEmpty)
         }
+        if !search.online.all.isEmpty {
+            SectionView(localization[.searchOnline]) {
+                TrackList(tracks: search.online.all, queue: search.online.all)
+            }
+        }
+        status(isEmpty: search.library.isEmpty && search.online.all.isEmpty)
     }
 
     @ViewBuilder
     private func status(isEmpty: Bool) -> some View {
-        let failed = search.online.failed.filter { search.scope.site == nil || search.scope.site == $0 }
+        let failed = search.online.failed.map(\.title).joined(separator: ", ")
         if search.isSearching, isEmpty {
             LoadingRows()
         } else if search.isSearching {
@@ -83,26 +74,22 @@ struct SearchScreen: View {
         } else if !failed.isEmpty, isEmpty {
             EmptyStateView(
                 symbolName: "wifi.slash",
-                title: String(format: localization[.searchPartly], failed.map(\.title).joined(separator: ", ")),
+                title: String(format: localization[.searchPartly], failed),
                 text: localization[.checkConnection],
                 retry: { attempt += 1 }
             )
         } else if !failed.isEmpty {
-            Text(String(format: localization[.searchPartly], failed.map(\.title).joined(separator: ", ")))
+            Text(String(format: localization[.searchPartly], failed))
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
         } else if isEmpty {
-            noResults
+            EmptyStateView(
+                symbolName: "questionmark.circle",
+                title: localization[.searchEmptyTitle],
+                text: localization[.searchEmptyText]
+            )
         }
-    }
-
-    private var noResults: some View {
-        EmptyStateView(
-            symbolName: "questionmark.circle",
-            title: localization[.searchEmptyTitle],
-            text: localization[.searchEmptyText]
-        )
     }
 }
 
@@ -110,13 +97,12 @@ struct SearchScreen: View {
 struct TrackList: View {
     let tracks: [Track]
     let queue: [Track]
-    var showsSite = false
     var linksArtist = true
 
     var body: some View {
         LazyVStack(spacing: 0) {
             ForEach(tracks) { track in
-                TrackRow(track: track, queue: queue, showsSite: showsSite, linksArtist: linksArtist)
+                TrackRow(track: track, queue: queue, linksArtist: linksArtist)
             }
         }
     }

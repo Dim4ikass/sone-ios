@@ -1,13 +1,13 @@
 import Foundation
 
-struct DeezerArtist: Equatable {
+struct DeezerArtist: Identifiable, Equatable {
     let id: Int64
     let name: String
     let cover: String?
     let fans: Int64
 }
 
-struct DeezerRelease: Equatable {
+struct DeezerRelease: Hashable {
     let id: Int64
     let title: String
     let cover: String?
