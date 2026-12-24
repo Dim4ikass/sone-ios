@@ -1,0 +1,48 @@
+workflows:
+  sone-ios:
+    name: Sone 1.0.0 unsigned
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+    environment:
+      xcode: "26.4"
+      vars:
+        APP_VERSION: "1.0.0"
+    scripts:
+      - name: Generate Xcode project
+        script: |
+          set -eu
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          command -v xcodegen || brew install xcodegen
+          xcodegen generate
+          plutil -lint Sone/Info.plist
+      - name: Build unsigned iPhone app
+        script: |
+          set -eu
+          xcodebuild -project Sone.xcodeproj -scheme Sone \
+            -configuration Release -sdk iphoneos \
+            -destination 'generic/platform=iOS' -derivedDataPath build/DerivedData \
+            MARKETING_VERSION="$APP_VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" DEVELOPMENT_TEAM="" build
+      - name: Package and verify SideStore release
+        script: |
+          set -eu
+          app=build/DerivedData/Build/Products/Release-iphoneos/Sone.app
+          test -s "$app/Sone"
+          test -s "$app/Assets.car"
+          mkdir Payload
+          cp -R "$app" Payload/
+          zip -qry Sone.ipa Payload
+          unzip -tq Sone.ipa
+          python3 scripts/make_source.py --ipa Sone.ipa \
+            --repository Dim4ikass/sone-ios --tag "v$APP_VERSION" \
+            --notes "Build $BUILD_NUMBER ($(git rev-parse --short HEAD))"
+          jq -e --arg version "$APP_VERSION" --arg build "$BUILD_NUMBER" \
+            --argjson size "$(stat -f%z Sone.ipa)" '
+            .apps[0] | .bundleIdentifier == "com.dim4ikass.sone" and
+            (.versions[0] | .version == $version and .buildVersion == $build
+              and .minOSVersion == "18.0" and .size == $size)' apps.json
+    artifacts:
+      - Sone.ipa
+      - apps.json
