@@ -1,10 +1,11 @@
 import SwiftUI
 
-/// Everything that plays, in the order in which it plays.
+/// Everything that plays, in the order in which it plays. A long press moves a song, a swipe to the left removes it.
 struct QueueSheet: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var playback: PlaybackPreferences
     @EnvironmentObject private var sleepTimer: SleepTimer
 
     /// A list may contain a song twice.
@@ -19,18 +20,7 @@ struct QueueSheet: View {
         let current = entries.first { $0.place == audio.queue.index }
 
         VStack(spacing: 0) {
-            HStack {
-                Text(localization[.queue])
-                    .font(.title2.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 0)
-                SleepTimerMenu()
-                ShuffleButton()
-                RepeatButton()
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 24)
-            .padding(.bottom, 8)
+            header(count: entries.count)
             SleepTimerNote()
                 .padding(.horizontal, 20)
 
@@ -39,21 +29,25 @@ struct QueueSheet: View {
                 Spacer(minLength: 0)
             } else {
                 ScrollViewReader { proxy in
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(entries) { entry in row(entry, isCurrent: entry.id == current?.id) }
+                    List {
+                        ForEach(entries) { entry in
+                            row(entry, isCurrent: entry.id == current?.id)
+                                .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
+                                .listRowSeparator(.hidden)
+                                .listRowBackground(Color.clear)
                         }
-                        .padding(.horizontal, 20)
-                        .padding(.bottom, 24)
+                        .onMove { audio.moveInQueue(from: $0, to: $1) }
                     }
+                    .listStyle(.plain)
+                    .scrollContentBackground(.hidden)
                     .onAppear {
                         if let current { proxy.scrollTo(current.id, anchor: UnitPoint(x: 0.5, y: 0.2)) }
                     }
                 }
             }
         }
-        .animation(Motion.smooth, value: entries.map(\.id))
         .animation(Motion.smooth, value: sleepTimer.mode)
+        .sensoryFeedback(.impact(weight: .light), trigger: entries.map(\.id))
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .glassSheet()
@@ -68,56 +62,112 @@ struct QueueSheet: View {
         }
     }
 
-    private func row(_ entry: Entry, isCurrent: Bool) -> some View {
-        HStack(spacing: 0) {
-            Button {
-                if isCurrent { audio.togglePlayPause() } else { audio.jump(to: entry.place) }
-            } label: {
-                HStack(spacing: Metrics.gap) {
-                    CoverView(track: entry.track, cornerRadius: 10, size: .row)
-                        .frame(width: 46, height: 46)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(localization.title(of: entry.track))
-                            .font(.body.weight(.medium))
-                            .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                        Text(localization.artist(of: entry.track))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
-                    if isCurrent {
-                        Image(systemName: "waveform")
-                            .symbolEffect(.variableColor.iterative, isActive: audio.isPlaying)
-                            .foregroundStyle(.tint)
-                            .accessibilityHidden(true)
-                    }
-                }
-                // What was played already steps back.
-                .opacity(entry.place < audio.queue.index ? 0.5 : 1)
-                .padding(.vertical, 6)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.pressable)
-            .accessibilityAddTraits(isCurrent ? .isSelected : [])
+    // MARK: - Header
 
-            if !isCurrent {
-                Button { audio.remove(entry.track) } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .contentShape(Rectangle())
+    private func header(count: Int) -> some View {
+        VStack(spacing: 4) {
+            HStack(spacing: Metrics.gap) {
+                Text(localization[.queue])
+                    .font(.title2.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                Button { withAnimation(Motion.smooth) { audio.clearQueue() } } label: {
+                    Label(localization[.clearQueue], systemImage: "trash")
+                        .font(.footnote.weight(.semibold))
+                        .lineLimit(1)
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 36)
+                        .insetSurface(in: Capsule())
+                        .contentShape(Capsule())
                 }
-                .buttonStyle(.pressable)
-                .accessibilityLabel(localization[.removeFromQueue])
+                .buttonStyle(.pressable(haptic: true))
+                // The song that plays stays.
+                .disabled(count < 2)
+            }
+            HStack(spacing: 0) {
+                autoplaySwitch
+                Spacer(minLength: 0)
+                SleepTimerMenu()
+                ShuffleButton()
+                RepeatButton()
             }
         }
-        .rowSwipe(
-            right: isCurrent ? nil : .playNext(entry.track, audio, localization),
-            farRight: isCurrent ? nil : .enqueue(entry.track, audio, localization),
-            left: .like(entry.track, library, localization)
-        )
-        .transition(.opacity)
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 8)
+    }
+
+    private var autoplaySwitch: some View {
+        let isOn = playback.autoplays
+        return Button { playback.autoplays.toggle() } label: {
+            Label(localization[.autoplay], systemImage: "infinity")
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .padding(.horizontal, 14)
+                .frame(minHeight: 36)
+                .insetSurface(in: Capsule())
+                .overlay { Capsule().strokeBorder(.tint, lineWidth: 1.5).opacity(isOn ? 1 : 0) }
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.pressable)
+        .animation(Motion.snappy, value: isOn)
+        .sensoryFeedback(.selection, trigger: isOn)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+        .accessibilityHint(localization[.autoplayHint])
+    }
+
+    // MARK: - Row
+
+    private func row(_ entry: Entry, isCurrent: Bool) -> some View {
+        Button {
+            if isCurrent { audio.togglePlayPause() } else { audio.jump(to: entry.place) }
+        } label: {
+            HStack(spacing: Metrics.gap) {
+                CoverView(track: entry.track, cornerRadius: 10, size: .row)
+                    .frame(width: 46, height: 46)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(localization.title(of: entry.track))
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    Text(localization.artist(of: entry.track))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                Spacer(minLength: 0)
+                if isCurrent {
+                    Image(systemName: "waveform")
+                        .symbolEffect(.variableColor.iterative, isActive: audio.isPlaying)
+                        .foregroundStyle(.tint)
+                        .accessibilityHidden(true)
+                }
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(.secondary)
+                    .opacity(0.6)
+                    .accessibilityHidden(true)
+            }
+            // What was played already steps back.
+            .opacity(entry.place < audio.queue.index ? 0.5 : 1)
+            .padding(.vertical, 6)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .swipeActions(edge: .trailing) {
+            if !isCurrent {
+                Button(role: .destructive) { audio.removeFromQueue(entry.track) } label: {
+                    Label(localization[.removeFromQueue], systemImage: "trash")
+                }
+            }
+        }
+        .swipeActions(edge: .leading) {
+            if !isCurrent { action(.playNext(entry.track, audio, localization)) }
+            action(.like(entry.track, library, localization))
+        }
+    }
+
+    private func action(_ action: RowAction) -> some View {
+        Button(action: action.perform) { Label(action.title, systemImage: action.symbolName) }.tint(action.color)
     }
 }

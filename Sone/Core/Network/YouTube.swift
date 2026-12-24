@@ -2,7 +2,7 @@ import Foundation
 
 /// Search and audio of YouTube through InnerTube, the interface of YouTube's own apps.
 ///
-/// Only format 140 is used: AAC in M4A. Core Audio cannot open the others (Opus in WebM).
+/// Only AAC in M4A is used. Core Audio cannot open the others (Opus in WebM).
 actor YouTube {
     static let shared = YouTube()
 
@@ -45,7 +45,7 @@ actor YouTube {
         )
     ]
 
-    private static let web = Client(name: "WEB", version: "2.20250515.01.00", userAgent: HTTP.browser, device: [:])
+    static let web = Client(name: "WEB", version: "2.20250515.01.00", userAgent: HTTP.browser, device: [:])
     /// Asks for videos only.
     private static let videosOnly = "EgIQAQ%3D%3D"
 
@@ -162,7 +162,7 @@ actor YouTube {
     }
 
     /// From "1:02:03".
-    private static func seconds(_ text: String) -> TimeInterval? {
+    static func seconds(_ text: String) -> TimeInterval? {
         let parts = text.split(separator: ":", omittingEmptySubsequences: false)
         let numbers = parts.compactMap { Int($0) }.filter { $0 >= 0 }
         guard (2...3).contains(parts.count), numbers.count == parts.count else { return nil }

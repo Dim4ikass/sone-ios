@@ -13,6 +13,7 @@ final class PlayerDock: ObservableObject {
 /// mini player, and at any moment back again.
 struct PlayerLayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
     @ObservedObject private var dock: PlayerDock
 
@@ -46,15 +47,21 @@ struct PlayerLayer: View {
                 size: size,
                 mini: mini,
                 cover: cover,
-                coverScale: audio.isActive ? 1 : PlayerScreen.pausedScale,
+                coverScale: (radio.station == nil ? audio.isActive : radio.isActive) ? 1 : PlayerScreen.pausedScale,
                 isMounted: isMounted,
                 isMoving: isMoving,
                 track: audio.currentTrack,
+                station: radio.station,
                 onFrame: { [live] in live.value = $0 }
             ) {
                 if isMounted {
-                    PlayerScreen(insets: insets, isCoverHidden: isMoving) { cover = $0 }
-                        .transition(.identity)
+                    if let station = radio.station {
+                        RadioPlayerScreen(station: station, insets: insets, isCoverHidden: isMoving) { cover = $0 }
+                            .transition(.identity)
+                    } else {
+                        PlayerScreen(insets: insets, isCoverHidden: isMoving) { cover = $0 }
+                            .transition(.identity)
+                    }
                 }
             }
             .ignoresSafeArea()
@@ -143,12 +150,13 @@ private struct PlayerCard<Content: View>: View, Animatable {
     private let isMounted: Bool
     private let isMoving: Bool
     private let track: Track?
+    private let station: RadioStation?
     private let onFrame: (CGFloat) -> Void
     private let content: Content
 
     init(
         progress: CGFloat, size: CGSize, mini: CGRect, cover: CGRect, coverScale: CGFloat, isMounted: Bool, isMoving: Bool,
-        track: Track?, onFrame: @escaping (CGFloat) -> Void, @ViewBuilder content: () -> Content
+        track: Track?, station: RadioStation?, onFrame: @escaping (CGFloat) -> Void, @ViewBuilder content: () -> Content
     ) {
         self.progress = progress
         self.size = size
@@ -158,6 +166,7 @@ private struct PlayerCard<Content: View>: View, Animatable {
         self.isMounted = isMounted
         self.isMoving = isMoving
         self.track = track
+        self.station = station
         self.onFrame = onFrame
         self.content = content()
     }
@@ -198,7 +207,14 @@ private struct PlayerCard<Content: View>: View, Animatable {
         let small = MiniPlayer.coverFrame(in: mini)
         let large = (cover.width > 0 ? cover : fallbackCover).scaled(by: coverScale).offsetBy(dx: 0, dy: top)
         let frame = small.blended(to: large, progress)
-        return CoverView(track: track, cornerRadius: MiniPlayer.coverRadius.blended(to: Metrics.panelRadius * coverScale, progress))
+        let radius = MiniPlayer.coverRadius.blended(to: Metrics.panelRadius * coverScale, progress)
+        return Group {
+            if let station {
+                StationLogo(station: station, cornerRadius: radius)
+            } else {
+                CoverView(track: track, cornerRadius: radius)
+            }
+        }
             .frame(width: frame.width, height: frame.height)
             .shadow(color: PlayerScreen.coverShadow(isDark: colorScheme == .dark, part: progress), radius: 18, y: 10)
             .offset(x: frame.minX, y: frame.minY)

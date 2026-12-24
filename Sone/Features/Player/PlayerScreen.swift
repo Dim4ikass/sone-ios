@@ -21,6 +21,7 @@ struct PlayerScreen: View {
     @State private var isEqualizerPresented = false
     @State private var isLyricsPresented = false
     @State private var isQueuePresented = false
+    @State private var isSpeedPresented = false
     /// The page of the track on its site.
     @State private var page: URL?
     @StateObject private var lyrics = LyricsModel()
@@ -41,7 +42,7 @@ struct PlayerScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            header
+            PlayerHeader(title: localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying])
             GeometryReader { geometry in
                 ScrollView {
                     VStack(spacing: 22) {
@@ -77,6 +78,7 @@ struct PlayerScreen: View {
             isEqualizerPresented = false
             isLyricsPresented = false
             isQueuePresented = false
+            isSpeedPresented = false
         }
         .task(id: LyricsRequest(track: audio.currentTrack?.id, attempt: lyrics.attempt)) {
             await lyrics.load(for: audio.currentTrack)
@@ -95,6 +97,10 @@ struct PlayerScreen: View {
             LyricsScreen(model: lyrics)
                 .tint(theme.accent(for: colorScheme))
         }
+        .sheet(isPresented: $isSpeedPresented) {
+            SpeedSheet()
+                .tint(theme.accent(for: colorScheme))
+        }
         .sheet(isPresented: $isQueuePresented) {
             QueueSheet()
                 .tint(theme.accent(for: colorScheme))
@@ -102,25 +108,6 @@ struct PlayerScreen: View {
     }
 
     // MARK: - Parts
-
-    /// The player closes with a swipe down. The bar is a button as well, for everybody who cannot swipe.
-    private var header: some View {
-        Button { router.isPlayerPresented = false } label: {
-            VStack(spacing: 10) {
-                Capsule()
-                    .fill(Color.primary.opacity(0.35))
-                    .frame(width: 38, height: 5)
-                Text(localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying])
-                    .font(.subheadline.weight(.semibold))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.top, 10)
-            .padding(.bottom, 8)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.pressable)
-        .accessibilityLabel(localization[.closePlayer])
-    }
 
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat) -> some View {
@@ -207,6 +194,9 @@ struct PlayerScreen: View {
             Spacer(minLength: 0)
             GlassGroup(spacing: 10) {
                 HStack(spacing: 10) {
+                    RoundGlassButton(symbolName: "speedometer", title: localization[.speed]) { isSpeedPresented = true }
+                        .foregroundStyle(audio.speed.rate != 1 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                        .accessibilityValue(localization.speed(audio.speed.rate))
                     RoundGlassButton(symbolName: "slider.vertical.3", title: localization[.equalizer]) {
                         isEqualizerPresented = true
                     }

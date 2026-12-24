@@ -13,7 +13,8 @@ extension AudioEngineManager {
                 presentation: presentation,
                 duration: duration,
                 elapsed: currentTime,
-                isPlaying: state == .playing,
+                rate: state == .playing ? speed.rate : 0,
+                speed: speed.rate,
                 canSkipForward: canSkipForward,
                 shuffle: queue.shuffle,
                 repeatMode: queue.repeatMode

@@ -13,36 +13,63 @@ extension SoundCloud {
         let isMP3: Bool
     }
 
-    /// Best first: one MP3 file, then segments. Previews of 30 seconds and protected audio are left out.
-    static func formats(_ entry: JSON) -> [Format] {
+    /// The forms in which SoundCloud offers a track.
+    private enum Kind {
+        /// One MP3 file with 128 kbit/s.
+        case mp3
+        case aac
+        /// Segments with 160 kbit/s or more, the best that is there without a subscription.
+        case highAAC
+        /// Segments with about 96 kbit/s.
+        case lowAAC
+        case mp3Segments
+    }
+
+    private static func order(_ quality: StreamQuality) -> [Kind] {
+        switch quality {
+        case .saver: return [.lowAAC, .mp3, .mp3Segments, .aac, .highAAC]
+        case .standard: return [.mp3, .aac, .highAAC, .lowAAC, .mp3Segments]
+        case .max: return [.highAAC, .mp3, .aac, .lowAAC, .mp3Segments]
+        }
+    }
+
+    /// Best first. Previews of 30 seconds and protected audio are left out.
+    static func formats(_ entry: JSON, quality: StreamQuality) -> [Format] {
         guard entry["policy"].string != "SNIP", entry["policy"].string != "BLOCK" else { return [] }
-        var found: [(rank: Int, format: Format)] = []
+        var found: [(kind: Kind, format: Format)] = []
         for item in entry["media"]["transcodings"].list where !item["snipped"].isTrue {
             guard let address = item["url"].string, let preset = item["preset"].string else { continue }
             let isMP3 = preset.hasPrefix("mp3"), isAAC = preset.hasPrefix("aac")
             switch item["format"]["protocol"].string {
             case "progressive" where isMP3 || isAAC:
-                found.append((isMP3 ? 0 : 1, Format(address: address, isSegmented: false, isMP3: isMP3)))
+                found.append((isMP3 ? .mp3 : .aac, Format(address: address, isSegmented: false, isMP3: isMP3)))
             case "hls" where isAAC:
-                found.append((preset.contains("160") ? 2 : 3, Format(address: address, isSegmented: true, isMP3: false)))
+                let isHigh = preset.contains("160") || preset.contains("256")
+                found.append((isHigh ? .highAAC : .lowAAC, Format(address: address, isSegmented: true, isMP3: false)))
             case "hls" where isMP3:
-                found.append((4, Format(address: address, isSegmented: true, isMP3: true)))
+                found.append((.mp3Segments, Format(address: address, isSegmented: true, isMP3: true)))
             default:
                 // "cbc-encrypted-hls" and "ctr-encrypted-hls" are protected.
                 continue
             }
         }
-        return found.sorted { $0.rank < $1.rank }.map(\.format)
+        return order(quality).flatMap { kind in found.filter { $0.kind == kind }.map(\.format) }
     }
 
     /// - Parameter track: The number of the track, or the address of its page.
-    func audio(_ track: String) async throws -> RemoteAudio {
+    func audio(_ track: String, quality: StreamQuality) async throws -> RemoteAudio {
         let entry = try await entry(track)
         guard let id = entry["id"].int.map(String.init) else { throw OnlineFailure.unavailable }
         var failure: Error = OnlineFailure.unavailable
-        for format in Self.formats(entry) {
+        for format in Self.formats(entry, quality: quality) {
             do {
-                return try await audio(format, of: entry, id: id)
+                var audio = try await audio(format, of: entry, id: id)
+                audio.origin = .soundcloud(id: id, quality: quality)
+                // The same file may be all that there is for a higher quality too. Then nobody has to load it twice.
+                audio.quality = StreamQuality.allCases.last { quality in
+                    Self.formats(entry, quality: quality).first?.address == format.address
+                } ?? quality
+                return audio
             } catch let error as OnlineFailure {
                 failure = error
             }
@@ -51,8 +78,8 @@ extension SoundCloud {
     }
 
     /// New links for the same segments.
-    func renew(_ audio: RemoteAudio, id: String) async throws -> RemoteAudio {
-        let fresh = try await self.audio(id)
+    func renew(_ audio: RemoteAudio, id: String, quality: StreamQuality) async throws -> RemoteAudio {
+        let fresh = try await self.audio(id, quality: quality)
         guard fresh.header == audio.header, fresh.parts.map(\.size) == audio.parts.map(\.size) else {
             throw OnlineFailure.unexpected
         }
@@ -98,7 +125,7 @@ extension SoundCloud {
         _ parts: [RemoteAudio.Part], id: String, _ fileExtension: String, _ duration: TimeInterval
     ) throws -> RemoteAudio {
         let audio = RemoteAudio(
-            origin: .soundcloud(id: id), fileExtension: fileExtension, duration: duration, header: Data(), parts: parts
+            origin: .soundcloud(id: id, quality: .standard), fileExtension: fileExtension, duration: duration, header: Data(), parts: parts
         )
         guard audio.size > 0, audio.size < RemoteAudio.sizeLimit else { throw OnlineFailure.unexpected }
         return audio
@@ -131,7 +158,7 @@ extension SoundCloud {
         }
         let file = try FragmentedAudio(initialization: start, fragments: fragments, mediaSize: total)
         return RemoteAudio(
-            origin: .soundcloud(id: id), fileExtension: "m4a", duration: file.duration, header: file.header, parts: parts
+            origin: .soundcloud(id: id, quality: .standard), fileExtension: "m4a", duration: file.duration, header: file.header, parts: parts
         )
     }
 

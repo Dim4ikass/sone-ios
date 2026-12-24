@@ -1,8 +1,9 @@
 import SwiftUI
 
-/// Floating player above the tab bar, the same one on all tabs. Appears with the first track.
+/// Floating player above the tab bar, the same one on all tabs. Appears with the first track or station.
 struct MiniPlayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var radio: LiveRadioPlayer
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Another layer lies over it, so nothing in it has to move.
@@ -21,23 +22,36 @@ struct MiniPlayer: View {
 
     var body: some View {
         ZStack {
-            if let track = audio.currentTrack {
+            if let station = radio.station {
+                RadioMiniBar(station: station, padding: Self.padding, coverSide: Self.coverSide, isCovered: isCovered)
+                    .modifier(PlaceReport(onPlace: onPlace))
+                    .transition(entrance)
+            } else if let track = audio.currentTrack {
                 MiniPlayerBar(track: track, padding: Self.padding, coverSide: Self.coverSide, isCovered: isCovered)
-                    .onGeometryChange(for: CGRect.self) { geometry in
-                        geometry.frame(in: .global)
-                    } action: { frame in
-                        onPlace(frame)
-                    }
+                    .modifier(PlaceReport(onPlace: onPlace))
                     .transition(entrance)
             }
         }
         .frame(maxWidth: .infinity)
         .animation(Motion.smooth, value: audio.currentTrack == nil)
+        .animation(Motion.smooth, value: radio.station == nil)
     }
 
     private var entrance: AnyTransition {
         if reduceMotion { return .opacity }
         return .move(edge: .bottom).combined(with: .opacity)
+    }
+}
+
+private struct PlaceReport: ViewModifier {
+    let onPlace: (CGRect) -> Void
+
+    func body(content: Content) -> some View {
+        content.onGeometryChange(for: CGRect.self) { geometry in
+            geometry.frame(in: .global)
+        } action: { frame in
+            onPlace(frame)
+        }
     }
 }
 

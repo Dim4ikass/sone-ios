@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The search page before anything was typed: four tiles, playlists from the internet and the ones that are played
+/// The search page before anything was typed: four tiles, the radio, playlists from the internet and the ones that are played
 /// most often here.
 struct ExploreOverview: View {
     @EnvironmentObject private var explore: ExploreService
@@ -29,6 +29,7 @@ struct ExploreOverview: View {
                 }
             }
 
+            RadioTile()
             onlinePlaylists
 
             SectionView(localization[.mostPlayedPlaylists]) {

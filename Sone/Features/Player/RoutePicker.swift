@@ -23,7 +23,7 @@ struct OutputPill: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Image(systemName: symbolName)
+            Image(systemName: audio.outputInfo.symbolName)
                 .font(.system(size: 15, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
             Text(audio.outputInfo.name ?? localization[.output])
@@ -38,14 +38,6 @@ struct OutputPill: View {
             RoutePicker()
                 .accessibilityLabel(localization[.outputDevice])
                 .accessibilityValue(audio.outputInfo.name ?? "")
-        }
-    }
-
-    private var symbolName: String {
-        switch audio.outputInfo.kind {
-        case .speaker: return "iphone"
-        case .headphones: return "headphones"
-        case .wireless: return "airplayaudio"
         }
     }
 }

@@ -24,6 +24,38 @@ extension AudioEngineManager {
         followingChanged()
     }
 
+    /// Drag and drop in the queue.
+    func moveInQueue(from places: IndexSet, to target: Int) {
+        editQueue { $0.move(from: places, to: target) }
+    }
+
+    func removeFromQueue(_ track: Track) {
+        guard track.id != currentTrack?.id else { return }
+        editQueue { $0.remove(track.id) }
+    }
+
+    /// The current track plays on. Autoplay does not fill the queue again before the track is over.
+    func clearQueue() {
+        guard queue.list.count > 1 else { return }
+        // Whoever waits for the search still gets its result.
+        if !waitsForSimilar {
+            autoplayTask?.cancel()
+            autoplayTask = nil
+            autoplaySeed = currentTrack?.id
+        }
+        editQueue { $0.removeOthers() }
+    }
+
+    /// The next track is often the same as before. Then it stays lined up, and nothing is interrupted.
+    private func editQueue(_ change: (inout PlaybackQueue) -> Void) {
+        let before = queue.following.map { queue[$0].id }
+        change(&queue)
+        let place = queue.following
+        guard let place, queue[place].id == before else { return followingChanged() }
+        transition?.place = place
+        updateNowPlaying()
+    }
+
     /// Covers that were found while the tracks were in the queue.
     func show(covers: [Track.ID: String]) {
         queue.show(covers: covers)

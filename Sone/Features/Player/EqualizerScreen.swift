@@ -21,6 +21,7 @@ struct EqualizerScreen: View {
     var body: some View {
         ScreenScaffold(title: localization[.equalizer]) {
             equalizerSwitch
+            DeviceEqualizerPanel()
             presets
             curvePanel
             TransitionControls()

@@ -7,6 +7,8 @@ extension AudioEngineManager {
     /// Starts the current track at `basePosition`.
     func start() {
         guard let item = loaded else { return }
+        onWillPlay?()
+        waitsForSimilar = false
         haltVoices()
 
         if case .stream(let decoder, _) = item.source.content, primedPosition != basePosition {
@@ -86,11 +88,7 @@ extension AudioEngineManager {
         endListening()
         haltVoices()
         guard !stopsAfterTrack, let place = queue.following else {
-            graph.pause()
-            basePosition = 0
-            state = .paused
-            updateNowPlaying()
-            if stopsAfterTrack { onStopAfterTrack?() }
+            if !waitForSimilar() { endQueue() }
             return
         }
 
@@ -103,6 +101,14 @@ extension AudioEngineManager {
         } else {
             loadCurrent()
         }
+    }
+
+    func endQueue() {
+        graph.pause()
+        basePosition = 0
+        state = .paused
+        updateNowPlaying()
+        if stopsAfterTrack { onStopAfterTrack?() }
     }
 
     func show(_ item: LoadedTrack) {
@@ -127,6 +133,20 @@ extension AudioEngineManager {
         self.enhancements = enhancements
         disarm()
         measureGain()
+    }
+
+    /// Nothing starts again: the rate changes under the running music.
+    func apply(_ speed: PlaybackSpeed) {
+        guard speed != self.speed else { return }
+        self.speed = speed
+        graph.apply(speed)
+        // The other deck has an appointment at the old speed. `next` stays, so it is lined up again at once.
+        if let transition, let voice, transition.voice.deck !== voice.deck {
+            transition.voice.halt()
+            self.transition = nil
+        }
+        if state == .playing { startMonitor() }
+        updateNowPlaying()
     }
 
     /// The factor that brings a track to the common level.

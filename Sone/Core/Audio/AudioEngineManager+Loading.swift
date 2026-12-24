@@ -10,7 +10,9 @@ extension AudioEngineManager {
     }
 
     func load(_ track: Track, at position: TimeInterval = 0, starts: Bool = true) {
+        if starts { onWillPlay?() }
         loadTask?.cancel()
+        waitsForSimilar = false
         endListening()
         haltVoices()
         disarm()

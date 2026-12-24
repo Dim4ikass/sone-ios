@@ -3,6 +3,7 @@ import AVFoundation
 /// Songs that the user wants to keep on the device, in `Application Support/OfflineTracks`.
 ///
 /// `AudioStreamCache` deletes what was not played for long. Nothing here goes away before the user says so.
+/// They always have the best quality that the site offers, whatever is set for streaming.
 /// The file is the truth, the library only remembers it: `cached_path` holds "offline:" and the name.
 actor OfflineStorage {
     static let shared = OfflineStorage()
@@ -57,8 +58,8 @@ actor OfflineStorage {
         defer { try? FileManager.default.removeItem(at: part) }
 
         let format: String
-        if let cached = await AudioStreamCache.shared.storedFile(for: track) {
-            // Played before, so nothing has to be loaded again.
+        if let cached = await AudioStreamCache.shared.bestFile(for: track) {
+            // Played before in the best quality, so nothing has to be loaded again.
             try FileManager.default.copyItem(at: cached, to: part)
             format = cached.pathExtension
         } else {
@@ -78,7 +79,7 @@ actor OfflineStorage {
 
     /// Returns the extension of the file.
     private func load(_ track: Track, into part: URL, onProgress: @Sendable (Double) -> Void) async throws -> String {
-        var audio = try await SongResolver.audio(for: track)
+        var audio = try await SongResolver.audio(for: track, quality: .max)
         try Data().write(to: part)
         let handle = try FileHandle(forWritingTo: part)
         defer { try? handle.close() }

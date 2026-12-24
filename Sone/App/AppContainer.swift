@@ -9,6 +9,9 @@ final class AppContainer: ObservableObject {
     let theme = ThemeManager()
     let appearance = AppearanceStore()
     let audio = AudioEngineManager()
+    let radio = LiveRadioPlayer()
+    let stations = RadioStore()
+    let playback = PlaybackPreferences()
     let library = LibraryStore()
     let recommendations = RecommendationStore()
     let search = SearchStore()
@@ -23,6 +26,9 @@ final class AppContainer: ObservableObject {
     let toasts = ToastCenter()
     let reset = DataResetService()
     let router = AppRouter()
+
+    /// See `showRadio`.
+    var isRadioShown = false
 
     private var cancellables = Set<AnyCancellable>()
     private var coverTask: Task<Void, Never>?
@@ -42,7 +48,10 @@ final class AppContainer: ObservableObject {
         sound.onChange = { [audio] equalizer, enhancements in audio.apply(equalizer, enhancements) }
         Task { [sound] in await sound.load() }
 
-        sleepTimer.onEnd = { [audio] in audio.pause() }
+        sleepTimer.onEnd = { [audio, radio] in
+            audio.pause()
+            radio.pause()
+        }
         sleepTimer.onEndOfTrack = { [audio] isOn in audio.stopsAfterTrack = isOn }
         audio.onStopAfterTrack = { [sleepTimer] in sleepTimer.trackDidEnd() }
 
@@ -69,6 +78,8 @@ final class AppContainer: ObservableObject {
             .store(in: &cancellables)
 
         connectUpdates()
+        connectPlayback()
+        connectRadio()
 
         library.onCovers = { [audio] covers in audio.show(covers: covers) }
         downloads.onChange = { [library] in await library.reloadDownloads() }
@@ -86,7 +97,37 @@ final class AppContainer: ObservableObject {
         localization.$language
             .dropFirst()
             .receive(on: DispatchQueue.main)
-            .sink { [audio] _ in audio.updateNowPlaying() }
+            .sink { [weak self] _ in
+                self?.audio.updateNowPlaying()
+                self?.showRadio()
+            }
+            .store(in: &cancellables)
+    }
+
+    /// The settings that only this app has.
+    private func connectPlayback() {
+        audio.findSimilar = { track, queue in await AutoplayService.similar(to: track, queue: queue) }
+        playback.$autoplays.removeDuplicates().sink { [audio] isOn in audio.setAutoplay(isOn) }.store(in: &cancellables)
+        playback.$speed.removeDuplicates().sink { [audio] speed in audio.apply(speed) }.store(in: &cancellables)
+        audio.$outputInfo.removeDuplicates().sink { [sound] output in sound.show(output) }.store(in: &cancellables)
+
+        let network = NetworkStatus.shared
+        playback.$wifiQuality
+            .sink { [playback] in network.setQualities(wifi: $0, cellular: playback.cellularQuality) }
+            .store(in: &cancellables)
+        playback.$cellularQuality
+            .sink { [playback] in network.setQualities(wifi: playback.wifiQuality, cellular: $0) }
+            .store(in: &cancellables)
+        downloads.mayLoad = { [playback] in !playback.downloadsOnlyOnWiFi || !network.isCellular }
+        downloads.onWait = { [toasts, localization] in
+            toasts.show(localization[.downloadsWaitForWiFi], symbolName: "wifi")
+        }
+        network.onChange { [downloads] in downloads.networkDidChange() }
+        // The value itself changes right after this call.
+        playback.$downloadsOnlyOnWiFi
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [downloads] _ in downloads.networkDidChange() }
             .store(in: &cancellables)
     }
 
@@ -103,8 +144,10 @@ final class AppContainer: ObservableObject {
     }
 
     /// Colors and lock screen follow the cover, which may still have to be loaded.
-    private func show(_ track: Track?) {
+    func show(_ track: Track?) {
         coverTask?.cancel()
+        // The colors belong to the station then.
+        guard !isRadioShown else { return }
         if let track, let artwork = track.artwork {
             theme.updateCover(artwork, key: track.coverName ?? track.coverURL ?? track.id)
             return
@@ -116,7 +159,7 @@ final class AppContainer: ObservableObject {
         // The previous colors stay until the new ones are known, otherwise the player would flash.
         coverTask = Task { [weak self] in
             let image = await RemoteCovers.load(address)
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled, let self, !isRadioShown else { return }
             guard let image else {
                 theme.clearCover()
                 return

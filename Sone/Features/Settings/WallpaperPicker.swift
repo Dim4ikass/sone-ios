@@ -8,10 +8,6 @@ struct WallpaperPicker: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var colorScheme
 
-    private enum PhotoAction {
-        case choose, reset
-    }
-
     @State private var pickedItem: PhotosPickerItem?
     @State private var isPickerPresented = false
     @State private var cropping: PhotoToCrop?
@@ -43,7 +39,7 @@ struct WallpaperPicker: View {
                 isOn: $appearance.isAdaptive
             )
             smoothing
-            photoBar
+            WallpaperPhotoBar { isPickerPresented = true }
         }
         .photosPicker(isPresented: $isPickerPresented, selection: $pickedItem, matching: .images)
         .onChange(of: pickedItem) { _, item in
@@ -75,36 +71,7 @@ struct WallpaperPicker: View {
         }
     }
 
-    // MARK: - Buttons
-
-    /// Both buttons share one capsule. Nothing is chosen here, so the lens shows only under a moving finger.
-    private var photoBar: some View {
-        let canReset = appearance.wallpaper != .standard || appearance.photo != nil
-        return LensBar(
-            items: [PhotoAction.choose, .reset],
-            selection: nil,
-            height: 56,
-            isEnabled: { $0 == .choose || canReset },
-            onSelect: { action in
-                switch action {
-                case .choose: isPickerPresented = true
-                case .reset: appearance.reset()
-                }
-            }
-        ) { action, _ in
-            Label(
-                localization[action == .choose ? .choosePhoto : .wallpaperReset],
-                systemImage: action == .choose ? "photo" : "arrow.uturn.backward"
-            )
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(action == .choose ? AnyShapeStyle(.primary) : AnyShapeStyle(.red))
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, 10)
-        }
-        .insetSurface(in: Capsule())
-    }
+    // MARK: - Tiles
 
     private func tile<Preview: View>(
         for wallpaper: Wallpaper,
@@ -178,6 +145,7 @@ struct WallpaperPicker: View {
         }
     }
 }
+
 /// A small copy of a built-in wallpaper in its own colors.
 private struct WallpaperPreview: View {
     let wallpaper: Wallpaper

@@ -2,7 +2,8 @@
 
 Вход: `Sone/App/SoneApp.swift` → `AppContainer` (создаёт и связывает все сервисы) → `RootView` (слои: вкладки, меню, экраны меню, плеер).
 Сервисы — `ObservableObject` на главном акторе, экраны получают их через `@EnvironmentObject` и друг о друге не знают.
-Звук: `AudioEngineManager` → `AudioSourceLoader` → файл или `AudioStreamCache` → `Voice` на `PlaybackDeck` в `AudioGraph`.
+Звук треков: `AudioEngineManager` → `AudioSourceLoader` → файл или `AudioStreamCache` → `Voice` на `PlaybackDeck` в `AudioGraph`.
+Живое радио: `LiveRadioPlayer` на `AVPlayer`, мимо `AudioGraph`. Одновременно звучит только один из двух плееров.
 
 ## Слои
 Исходники лежат в `Sone/`: `App`, `Features`, `SharedUI`, `Core`. Сигнатуры всех файлов — в `docs/AI_INDEX.md`.
@@ -17,6 +18,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ## App — запуск, навигация и слои главного окна
 - `SoneApp` — вход; `AppContainer` — сервисы и связи между ними
+- `AppContainer+Radio` — радио и треки: кто кого останавливает, экран блокировки и цвета станции
 - `AppContainer+Reset` — полный сброс: порядок остановки и очистки; `DataResetService` — его состояние для настроек
 - `AppRouter` — вкладки, `AppRoute`, экраны из меню, переходы; `RouteView` — экран для `AppRoute`
 - `RootView` — порядок слоёв, снизу вверх:
@@ -29,19 +31,25 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ### Core/Audio — воспроизведение
 - `AudioEngineManager` — состояние, транспорт (play/pause/seek/skip); остальное в расширениях:
-  - `+Queue` — переход по очереди, «следующим» и «в конец», повтор, перемешивание
+  - `+Queue` — переход по очереди, «следующим» и «в конец», перенос, удаление, очистка, повтор, перемешивание
+  - `+Autoplay` — похожие треки в конец очереди (`findSimilar`), ожидание поиска на последнем треке
   - `+Loading` — открытие трека, буферизация и нехватка данных потока
   - `+Playback` — запуск и остановка голосов, конец трека, ошибки, громкость
   - `+Crossfade` — таймер, подготовка следующего трека, стык без паузы и кроссфейд
   - `+NowPlaying` — экран блокировки, история прослушивания, системные события
 - `AudioGraph` — `AVAudioEngine`, две деки, эквалайзер; `Voice` — трек, который звучит на деке
+  Порядок узлов: деки → микшер → `AVAudioUnitTimePitch` → `AVAudioUnitVarispeed` → эквалайзер → лимитер. Скорость меняет один из двух узлов
+- `PlaybackPreferences` — скорость и тон, Autoplay, качество по Wi-Fi и мобильной сети, загрузки только по Wi-Fi (`UserDefaults`, в бэкап не входят)
+- `LiveRadioPlayer` — прямые потоки: пауза рвёт соединение, обрыв — до 4 новых попыток
 - `PlayableSource` — открытый файл или поток и `AudioSourceLoader`; `Track` — модель трека
-- `StreamDecoder`, `GrowingFile` — воспроизведение ещё не докачанного файла; `AudioStreamCache` — кэш на диске
+- `StreamDecoder`, `GrowingFile` — воспроизведение ещё не докачанного файла; `AudioStreamCache` — кэш на диске,
+  в имени файла стоит качество (`-saver`, `-standard`, `-max`); без сети играет любое сохранённое
 - `OfflineStorage` — скачанные навсегда треки (`Application Support/OfflineTracks`) и их отметка в базе;
-  `OfflineDownloadManager` — очередь загрузок, прогресс и ошибки
+  всегда в лучшем качестве; `OfflineDownloadManager` — очередь загрузок, прогресс, ошибки и ожидание Wi-Fi (`mayLoad`)
 - `PlaybackModels` — состояния, ошибки, `SourceInfo`; `PlaybackQueue` — порядок; `SmartShuffle` — умное перемешивание
-- `AudioSessionController` — `AVAudioSession`; `NowPlayingController` — системный плеер и кнопки наушников
+- `AudioSessionController` — `AVAudioSession`; `NowPlayingController` — системный плеер и кнопки наушников, `Broadcast` — станция вместо трека
 - `SoundSettings`, `SoundStore` — эквалайзер, нормализация, кроссфейд; `LoudnessMeter` — измерение громкости
+- `DeviceEqualizers` — своя кривая для каждого аудиовыхода (`UserDefaults`); общая остаётся в базе и действует, пока своей нет
 - `SleepTimer` — таймер сна: минуты считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
 - `LibraryStore` — библиотека для интерфейса (импорт, избранное, сброс); `AudioImporter` — копирование файлов
   - `+Playlists` — изменение и импорт плейлистов; `+Covers` — фоновый поиск недостающих обложек
@@ -70,6 +78,9 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ### Core/Network — сеть
 - `HTTP` — запросы, `OnlineFailure`, `JSON`; `YouTube`, `SoundCloud` — поиск и плейлисты, `+Audio` — ссылки на звук; `Deezer` — каталог
+  `YouTube+Mix` — бесконечный список к ролику для Autoplay
+- `NetworkStatus` — Wi-Fi или мобильная сеть и качество потока для неё
+- `RadioBrowserService` — каталог станций radio-browser.info и `RadioStation`; `StationLogos` — логотипы на белом квадрате
 - `OnlineTrack` — модель; `OnlineSearch` — общий поиск
 - `RemoteCovers` — загрузка обложек; `CoverAddress` — адреса нужного размера; `CoverImageCache` — кэш в памяти и на диске;
   `CoverFinder` — поиск обложки для трека без неё
@@ -79,7 +90,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ### Core/Recommendations — миксы и релизы
 - `RecommendationStore` — состояние; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
-- `ArtistLink` — ссылка на страницу артиста
+- `ArtistLink` — ссылка на страницу артиста; `AutoplayService` — похожие треки через Deezer, запасной путь — YouTube
 
 ### Core/Theme — вид
 - `ThemeManager`, `Appearance` — тема и акцент; `AppearanceStore`, `Wallpaper`, `WallpaperPhotoStore` — обои
@@ -105,21 +116,24 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `LinkImportCard` — импорт по вставленной ссылке
   - `ExploreService` — состояние чартов и жанров; `ExploreModels` — его модели; `Deezer+Explore` — запросы к Deezer
   - `Explore/` — `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
+- `Radio/` — `RadioScreen` (вход из поиска и категория медиатеки), `RadioStore` — списки, поиск и избранное (`UserDefaults`)
+  - `RadioPlayerScreen`, `RadioMiniBar` — плеер и мини-плеер во время эфира; `StationViews` — логотип, `LIVE`, звёздочка, плитка
 - `Library/` — `LibraryScreen`; `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
   - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `PlaylistsScreen`
   - `SongRows` — строки песен: выбор, свайпы, меню; `SongList` — они же с поиском и сортировкой
   - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistDialogs` — переименование и удаление
   - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
-  - `PlayerLayer` — слой плеера, жест закрытия и переход обложки в мини-плеер; `PlayerScreen`, `MiniPlayer`
+  - `PlayerLayer` — слой плеера, жест закрытия и переход обложки в мини-плеер; `PlayerScreen`, `MiniPlayer`, `PlayerHeader`
   - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackSlide` (сдвиг при смене трека), `SleepTimerMenu`
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера
-  - `LyricsScreen`, `QueueSheet`, `EqualizerScreen`, `ArtistScreen`
+  - `LyricsScreen`, `QueueSheet` (системный `List`: перенос и свайпы), `SpeedSheet`, `EqualizerScreen`, `DeviceEqualizerPanel`, `ArtistScreen`
 - `Profile/` — `ProfileDrawerView`, `ProfileEditSheet`, `UserProfileStore` — имя и аватар; `ProfileAvatar` — аватар и кнопка меню
   - `StatsScreen`, `ListeningStatsService` — статистика; `UpdatesScreen`, `UpdatesService` — лента и версия
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
-- `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `WallpaperPicker`, `PhotoCropScreen` (обои и круглый аватар), `SoundSection`, `BackupSection`
+- `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
+  `PhotoCropScreen` (обои и круглый аватар), `SoundSection`, `PlaybackSettings` (Autoplay, качество, загрузки), `BackupSection`
 
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:
@@ -133,7 +147,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 в строках (8–12) тоже заданы на месте, искать `cornerRadius:`. Фоны — `Core/Theme/Wallpaper` и `AppearanceStore`.
 
 ## Сборка
-- `project.yml` — XcodeGen; `.github/workflows/build-ios.yml` — IPA без подписи и релиз; `scripts/make_source.py` — `apps.json`
+- `project.yml` — XcodeGen; HTTP без TLS разрешён только для медиа (`NSAllowsArbitraryLoadsInMedia`), так вещает треть станций; `.github/workflows/build-ios.yml` — IPA без подписи и релиз; `scripts/make_source.py` — `apps.json`
 
 ## Инструкции для ИИ-агентов
 - `AGENTS.md` — все правила; `CLAUDE.md`, `GEMINI.md`, `.agent/rules/project.md` только указывают на него

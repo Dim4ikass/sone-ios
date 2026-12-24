@@ -372,4 +372,48 @@ enum L10nKey: String, CaseIterable {
     case resetAllQuestion
     case resetAllText
     case resetAllConfirm
+
+    // Autoplay, speed, devices, quality, radio
+    case wallpaperResetQuestion
+    case wallpaperResetText
+    case wallpaperResetConfirm
+    case autoplay
+    case autoplayHint
+    case speed
+    case speedSlowed
+    case speedNormal
+    case speedSpedUp
+    case speedPitch
+    case speedPitchHint
+    case activeDevice
+    case deviceSpeaker
+    case deviceEqualizer
+    case deviceEqualizerHint
+    case clearQueue
+    case qualityWiFi
+    case qualityCellular
+    case qualitySaver
+    case qualityStandard
+    case qualityMax
+    case qualityHint
+    case downloadsOnlyWiFi
+    case downloadsOnlyWiFiHint
+    case downloadsWaitForWiFi
+    case radio
+    case radioHint
+    case radioRussian
+    case radioGerman
+    case radioFavorites
+    case radioStations
+    case radioSearchPrompt
+    case radioLive
+    case radioConnecting
+    case radioStationFailed
+    case radioFailed
+    case radioFavoritesEmpty
+    case radioFavoritesEmptyText
+    case radioAddFavorite
+    case radioRemoveFavorite
+    case radioTurnOff
+    case radioSoundHint
 }

@@ -6,9 +6,9 @@ import Foundation
 /// them, see `FragmentedAudio`.
 struct RemoteAudio {
     enum Origin: Equatable {
-        /// `client` is the index in `YouTube.clients` that delivered the link.
-        case youtube(id: String, client: Int)
-        case soundcloud(id: String)
+        /// `client` is the index in `YouTube.clients` that delivered the link, `itag` the number of the format.
+        case youtube(id: String, client: Int, itag: Int64)
+        case soundcloud(id: String, quality: StreamQuality)
     }
 
     struct Part {
@@ -26,6 +26,8 @@ struct RemoteAudio {
     let header: Data
     var parts: [Part]
     var requestHeaders: [String: String] = [:]
+    /// The highest quality that this file satisfies. `max` when the site has nothing better.
+    var quality = StreamQuality.standard
 
     var size: Int64 { parts.reduce(Int64(header.count)) { $0 + $1.size } }
 
@@ -67,10 +69,10 @@ struct RemoteAudio {
     /// The same bytes under new links. YouTube is asked through another client every time.
     func renewed() async throws -> RemoteAudio {
         switch origin {
-        case .youtube(let id, let client):
-            return try await YouTube.shared.renew(self, id: id, after: client)
-        case .soundcloud(let id):
-            return try await SoundCloud.shared.renew(self, id: id)
+        case .youtube(let id, let client, let itag):
+            return try await YouTube.shared.renew(self, id: id, itag: itag, after: client)
+        case .soundcloud(let id, let quality):
+            return try await SoundCloud.shared.renew(self, id: id, quality: quality)
         }
     }
 }

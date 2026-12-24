@@ -5,8 +5,8 @@ import UIKit
 @MainActor
 enum PlaceholderArtwork {
     private static let side: CGFloat = 600
-    /// One picture per palette, not per track.
-    private static var cache: [Int: UIImage] = [:]
+    /// One picture per symbol and palette, not per track.
+    private static var cache: [String: UIImage] = [:]
 
     /// Light and dark tone of each cover.
     private static let palettes: [(light: RGB, dark: RGB)] = [
@@ -20,13 +20,21 @@ enum PlaceholderArtwork {
 
     /// The track's own artwork, or a drawn one.
     static func image(for track: Track?) -> UIImage {
-        if let artwork = track?.artwork { return artwork }
+        track?.artwork ?? image(seed: track?.id ?? "", symbolName: "music.note")
+    }
 
-        let index = checksum(of: track?.id ?? "") % palettes.count
-        if let cached = cache[index] { return cached }
+    /// For a station without a logo.
+    static func image(for station: RadioStation) -> UIImage {
+        image(seed: station.id, symbolName: "antenna.radiowaves.left.and.right")
+    }
 
-        let image = draw(palettes[index])
-        cache[index] = image
+    private static func image(seed: String, symbolName: String) -> UIImage {
+        let index = checksum(of: seed) % palettes.count
+        let key = "\(symbolName) \(index)"
+        if let cached = cache[key] { return cached }
+
+        let image = draw(palettes[index], symbolName: symbolName)
+        cache[key] = image
         return image
     }
 
@@ -35,7 +43,7 @@ enum PlaceholderArtwork {
         text.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xFFFFFF }
     }
 
-    private static func draw(_ palette: (light: RGB, dark: RGB)) -> UIImage {
+    private static func draw(_ palette: (light: RGB, dark: RGB), symbolName: String) -> UIImage {
         let size = CGSize(width: side, height: side)
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
@@ -59,7 +67,7 @@ enum PlaceholderArtwork {
             }
 
             let configuration = UIImage.SymbolConfiguration(pointSize: side * 0.28, weight: .medium)
-            guard let symbol = UIImage(systemName: "music.note", withConfiguration: configuration)?
+            guard let symbol = UIImage(systemName: symbolName, withConfiguration: configuration)?
                 .withTintColor(UIColor(white: 1, alpha: 0.82), renderingMode: .alwaysOriginal)
             else { return }
             symbol.draw(at: CGPoint(

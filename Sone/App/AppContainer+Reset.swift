@@ -9,12 +9,16 @@ extension AppContainer {
         let onListen = audio.onListen
         audio.onListen = nil
         sleepTimer.set(.off)
+        radio.stop()
         audio.stop()
         audio.setShuffle(.off)
         audio.setRepeat(.off)
         audio.onListen = onListen
         search.reset()
         sound.stopSaving()
+        sound.resetDevices()
+        playback.reset()
+        stations.reset()
         await recommendations.reset()
         await downloads.reset()
         await AudioStreamCache.shared.clear()
