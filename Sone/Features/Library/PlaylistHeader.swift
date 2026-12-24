@@ -11,15 +11,18 @@ struct PlaylistHeader: View {
     let songs: [String]
     let onAdd: () -> Void
 
+    @State private var isNoteExpanded = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             HStack(spacing: Metrics.margin) {
-                CoverView(track: library.cover(of: list.entries)).frame(width: 96, height: 96)
+                ArtCover(art: library.art(of: list)).frame(width: 96, height: 96)
                 // Beside the name if it is short, otherwise below it.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Metrics.gap) {
                         VStack(alignment: .leading, spacing: 4) {
                             title.lineLimit(1)
+                            note
                             count
                         }
                         Spacer(minLength: 0)
@@ -27,6 +30,7 @@ struct PlaylistHeader: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         title.lineLimit(2)
+                        note
                         count
                         buttons
                     }
@@ -38,6 +42,20 @@ struct PlaylistHeader: View {
     }
 
     private var title: some View { Text(list.title).font(.title3.weight(.bold)) }
+
+    /// A tap shows the rest of a long description.
+    @ViewBuilder
+    private var note: some View {
+        if !list.note.isEmpty {
+            Text(list.note)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(isNoteExpanded ? nil : 3)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(Motion.smooth) { isNoteExpanded.toggle() } }
+        }
+    }
 
     private var count: some View {
         Text(String(format: localization[.trackCount], list.entries.count))

@@ -3,19 +3,19 @@
 Создаёт `scripts/gen_index.py`, не править. Строка: файл, число строк, типы {функции(метки параметров)} без private.
 `{` после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`.
 У объектов — и первые 3 свойства состояния. Остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (371 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (408 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer+Radio 41 {connectRadio() showRadio()}
-AppContainer+Reset 45 {resetEverything()}
-AppContainer 171 {show(_)}
-AppRouter 105 AppTab; AppRoute; QuickAddPage; {tab isPlayerPresented isDrawerOpen select(_) open(_) openPlaylist(_) reset() openMenuScreen(_) closeMenuScreen()}
+AppContainer+Reset 47 {resetEverything()}
+AppContainer 176 {show(_)}
+AppRouter 107 AppTab; AppRoute; QuickAddPage; {tab isPlayerPresented isDrawerOpen select(_) open(_) openPlaylist(_) reset() openMenuScreen(_) closeMenuScreen()}
 DataResetService 15 {isRunning run()}
 DrawerLayer 99 DrawerPull {progress isMoving begin() move(by) release(_,router)} {init(pull)}
 MenuLayer 92
-RootView 107
-RouteView 27
-SoneApp 33
+RootView 108
+RouteView 29
+SoneApp 34
 TabPager 133 {shift neighbor width begin(_,side) catchPages() drag(to) end(_,select) place(of,current)} +AppTab {neighbor(side)} TabPagePlace {init(pager,tab,current)} StillBackground
 TabPages 133
 
@@ -34,8 +34,10 @@ AudioStreamCache 216 actor {open(_) file(for) keep(_) storedKeys() bestFile(for)
 DeviceEqualizers 47 {key(of) save() clear()}
 GrowingFile 109 {failure init(url,size) range(of) read(at,count,into) missingPiece() write(_,piece) fail(_)}
 LibraryStore+Covers 73 {fillCovers()}
-LibraryStore+Playlists 99 {playlist(_) createPlaylist(_,with) renamePlaylist(_,to) deletePlaylist(_) add(_,toPlaylist) remove(_,fromPlaylist) reorder(_,inPlaylist) importPlaylist(link) importPlaylist(csv)}
-LibraryStore 227 {data isBusy failedImports reload() importFiles(_) delete(_) toggle(_) restore(_) makeBackup() reloadDownloads() change(_) reset() queue(_,playlistID) cover(of) cover(ofSongs) record(_)}
+LibraryStore+Duplicates 49 DuplicateQuestion; {offer(_,toPlaylist,onDone) answer(_,addsAnyway) removeDuplicates(fromPlaylist)}
+LibraryStore+Folders 45 {folder(_) playlists(in) createFolder(_,with) renameFolder(_,to) deleteFolder(_) movePlaylist(_,toFolder) loadSmartPlaylists()}
+LibraryStore+Playlists 130 {playlist(_) createPlaylist(_,with) renamePlaylist(_,to) deletePlaylist(_) editPlaylist(_,title,note,cover) add(_,toPlaylist) remove(_,fromPlaylist) reorder(_,inPlaylist) name(_) importPlaylist(link) importPlaylist(csv)}
+LibraryStore 233 {data isBusy failedImports reload() importFiles(_) delete(_) toggle(_) restore(_) makeBackup() reloadDownloads() change(_) reset() queue(_,playlistID) cover(of) cover(ofSongs) record(_)}
 ListOrder 79 {arrange(_,matching,age,names)} +LibraryStore {arrange(_,by,matching,age)}
 LiveRadioPlayer 212 {station state artwork play(_) togglePlayPause() resume() pause() stop() handle(_)}
 LoudnessMeter 82 {gain(of,at) storedGain(of) gain(blocks,peak)}
@@ -56,13 +58,18 @@ Voice 76 LoadedTrack {init(track,source,gain)} {position duration init(_,on,star
 
 ## Core/Database
 BackupExporter 81 {clear() create() name(for)} BackupDocument
-BackupImporter 178 +UTType {soneBackup} ImportSummary; {isBackup(_) load(_)}
+BackupImporter 181 +UTType {soneBackup} ImportSummary; {isBackup(_) load(_)}
 LibraryCatalog 68 LibraryAlbum; LibraryArtist; +DB {albums() artists() page(of) releaseDate(of)}
-LibraryRepository 190 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {snapshot() toggleFavorite(_) history() record(_) playStatistics(_) loudness(of) saveLoudness(_,of) cacheLimit() soundSettings() saveSound(_,_) readEQ(_)}
+LibraryRepository 203 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {snapshot() toggleFavorite(_) history() record(_) playStatistics(_) loudness(of) saveLoudness(_,of) cacheLimit() soundSettings() saveSound(_,_) readEQ(_)}
 LocalLibraryScanner 175 CoverCache {image(_) save(_) clear()} ScannedAudio; {url(_) scan()} +DB {fileIndex() synchronize(_)}
 OnlineLibrary 166 +DB {trackColumns track(_) tracks(_) store(_) insert(_,isPreview,into) removeUnusedPreviews() search(_) resolvedPage(of) soundCloudPage(title,artist,duration) saveResolved(_,duration,of) album(of) lyrics(of) save(_,of)}
-PlaylistRepository 124 PlaylistImportResult; +DB {createPlaylist(_) add(_,toPlaylist) renamePlaylist(_,to) deletePlaylist(_) remove(_,fromPlaylist) reorder(_,inPlaylist) save(_)}
+PlaylistCoverStore 51 {image(_) save(_) delete(_) clear()}
+PlaylistDetails 43 +DB {notePrefix noteLimit playlistNotes() saveNote(_,ofPlaylist) saveCover(_,ofPlaylist)}
+PlaylistDuplicates 69 +DB {duplicates(of,inPlaylist) removeDuplicates(inPlaylist)}
+PlaylistFolders 61 PlaylistFolder; +DB {folders() createFolder(_) renameFolder(_,to) deleteFolder(_) movePlaylist(_,toFolder)}
+PlaylistRepository 129 PlaylistImportResult; +DB {createPlaylist(_) add(_,toPlaylist,moving) renamePlaylist(_,to) deletePlaylist(_) remove(_,fromPlaylist) reorder(_,inPlaylist) save(_)}
 SQLite 151 LibraryFailure; {init(_,readOnly) script(_) rows(_,_) transaction(_) version() check() migrate()} actor LibraryDatabase {open() reset()}
+SmartPlaylists 44 SmartPlaylist; +DB {songs(of,now)}
 
 ## Core/Localization
 AppLanguage 38
@@ -93,7 +100,7 @@ SongText 177 {fold(_) words(_) split(_) bareTitle(_)} Credits {init(_) key(_) pr
 SoundCloud+Audio 185 {formats(_,quality) audio(_,quality) renew(_,id,quality)}
 SoundCloud 125 actor {search(_) playlist(_) get(_,_)}
 StationLogos 54 {stored(_,_) load(_,_)}
-Wikipedia 117 Biography; {biography(of,language)}
+Wikipedia 133 Biography; {biography(of,language)}
 YouTube+Audio 147 {audio(_,quality) renew(_,id,itag,after)}
 YouTube+Mix 24 {mix(of)}
 YouTube 207 actor {search(_) published(_) playlist(_,key) single(_,key) isID(_) seconds(_) post(_,_,as)}
@@ -128,7 +135,7 @@ WallpaperPixels 221 PixelPlane {soften(spread)} BrightnessLevels; ToneTable {mid
 ## SharedUI
 AppBackground 83 PlayerBackdrop
 AvatarView 37
-CoverShelf 97 CoverCard; CardGrid; CompactCard; +Track {picture(_,seed)}
+CoverShelf 105 CoverCard; CardGrid; CompactCard; +Track {picture(_,seed)}
 CoverView 63
 Crossfade 38
 DirectionalPan 118 PanValue; +UIView {usesSidewaysTouches isScrolledToTop}
@@ -136,12 +143,13 @@ EdgeFade 107 WallpaperFade; BarFade; +View {fadesAtTop(of) fadesAtSides(margin)}
 LensBar 171 LensPicker
 LiveValue 38 +View {reports(_,to)}
 MarqueeText 93
+PlaylistCover 77 CoverArt; +LibraryStore {art(of) art(ofSongs)} ArtCover
 PressableButtonStyle 25 +ButtonStyle {pressable pressable(haptic)}
 RoundGlassButton 62 RoundShareButton
 RowSwipe 125 RowAction; +View {rowSwipe(right,farRight,left)}
 ScreenEnvironment 81 TabPresence; +EnvironmentValues {tabPresence isActiveTab barHeight} +UIApplication {endEditing()} +View {tabEntrance() clearsBars() dismissesKeyboard()}
 ScreenScaffold 199 TabScaffold; SectionView; SectionLink; RefreshButton; AccentButton
-SearchField 75 ListTools
+SearchField 79 ListTools
 SettingControls 77 ValueSlider; HintedToggle; TransitionControls
 StateViews 81 EmptyStateView; LoadingRows
 TabBar 85
@@ -155,21 +163,29 @@ HomeScreen 155
 
 ## Features/Library
 AddTracksSheet 110
-CatalogScreens 134 ArtistsScreen; AlbumsScreen; CatalogRow; SongAges; +LibraryStore {ages}
+CatalogScreens 136 ArtistsScreen; AlbumsScreen; CatalogRow; SongAges; +LibraryStore {ages}
 CategoryScreen 18
+DuplicateAlert 51 +View {duplicateQuestions()}
+FolderDialogs 82 +View {folderDialogs(_,onDelete)}
 LibraryLayoutStore 89 LibraryCategory; {entries}
-LibraryScreen 271
+LibraryScreen 275
+LibraryShelves 124 PinButton; PinnedSection; SmartShelf
+PinStore 73 Pin; {pins}
 PlaylistDialogs 65 +View {playlistDialogs(_,onDelete)}
-PlaylistHeader 162 DownloadButton; DownloadNote
-PlaylistScreen 151
-PlaylistsScreen 66
+PlaylistEditSheet 176
+PlaylistFolderScreen 96 FolderActions; FolderRow
+PlaylistHeader 180 DownloadButton; DownloadNote
+PlaylistRow 70
+PlaylistScreen 169
+PlaylistsScreen 62
 ReorderSheet 64
-SelectionBar 117 PlaylistPickerSheet
-SongRows 222 +RowAction {playNext(_,_,_) enqueue(_,_,_) like(_,_,_)} SongList; NothingFound
+SelectionBar 119 PlaylistPickerSheet
+SmartPlaylistScreen 100 +SmartPlaylist {hintKey} +View {loadsSmartPlaylists()}
+SongRows 233 +RowAction {playNext(_,_,_) enqueue(_,_,_) like(_,_,_)} SongList; NothingFound
 SongScreens 114 FavoritesScreen; SongsScreen; DownloadedScreen; AlbumScreen
 
 ## Features/Player
-AboutArtistCard 164
+AboutArtistCard 234
 ArtistScreen 182 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details(of) day(_) releaseDate(_) day(_,_)}
 DeviceEqualizerPanel 56
 EngineStatusView 101 +PlaybackError {messageKey} +PlaybackState {indicatorColor}
@@ -231,7 +247,7 @@ OnlinePlaylistScreen 104
 ## Features/Settings
 AppearanceSection 24
 BackupSection 62
-PhotoCropScreen 201 PhotoToCrop; CropPosition
+PhotoCropScreen 222 PhotoToCrop; CropWindow; CropPosition
 PlaybackSettings 32
 SettingsAccordion 59
 SettingsScreen 55

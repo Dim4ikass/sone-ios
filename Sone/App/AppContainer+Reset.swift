@@ -27,6 +27,7 @@ extension AppContainer {
         await Task.detached(priority: .userInitiated) {
             CoverImageCache.clear()
             CoverCache.clear()
+            PlaylistCoverStore.clear()
             BackupExporter.clear()
         }.value
         await library.reset()
@@ -36,6 +37,7 @@ extension AppContainer {
         appearance.resetAll()
         theme.appearance = .standard
         layout.reset()
+        pins.reset()
         updates.reset()
         explore.reset()
         stats.reset()

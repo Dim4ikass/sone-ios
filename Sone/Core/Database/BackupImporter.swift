@@ -126,7 +126,8 @@ extension LibraryDatabase {
               FROM incoming.playlists p JOIN list_map m ON m.old=p.id WHERE true
               ON CONFLICT(id) DO UPDATE SET title=excluded.title,folder_id=excluded.folder_id,
               source_url=excluded.source_url,legacy=excluded.legacy,exclude_from_mixes=excluded.exclude_from_mixes,
-              custom_cover_path=excluded.custom_cover_path;
+              custom_cover_path=CASE WHEN playlists.custom_cover_path GLOB 'ios:*' THEN playlists.custom_cover_path
+              ELSE excluded.custom_cover_path END;
             DELETE FROM main.playlist_tracks WHERE playlist_id IN (SELECT local_id FROM list_map);
             INSERT INTO main.playlist_tracks(playlist_id,track_id,position,added_at)
               SELECT p.local_id,t.local_id,x.position,x.added_at FROM incoming.playlist_tracks x
@@ -150,6 +151,8 @@ extension LibraryDatabase {
             CREATE TEMP TABLE import_counts AS SELECT changes() AS history;
             INSERT OR REPLACE INTO main.settings(key,value) SELECT key,value FROM incoming.settings
               WHERE key IN ('eq_enabled','eq_preset','eq_preamp_db','eq_bands_json');
+            INSERT OR REPLACE INTO main.settings(key,value) SELECT '\(Self.notePrefix)'||m.local_id,s.value
+              FROM incoming.settings s JOIN list_map m ON s.key='\(Self.notePrefix)'||m.old;
             """)
             // Reject incomplete mappings even if the input omitted SQLite constraints.
             guard try db.rows("""

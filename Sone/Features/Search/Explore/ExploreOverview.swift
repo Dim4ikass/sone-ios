@@ -39,7 +39,7 @@ struct ExploreOverview: View {
                     CoverShelf(items: explore.mostPlayed) { item in
                         NavigationLink(value: AppRoute.playlist(item.id)) {
                             CoverCard(
-                                track: cover(of: item),
+                                art: art(of: item),
                                 title: item.title,
                                 subtitle: String(format: localization[.trackCount], item.trackCount)
                             )
@@ -89,8 +89,8 @@ struct ExploreOverview: View {
         }
     }
 
-    private func cover(of item: PlayedPlaylist) -> Track? {
-        library.data.playlists.first { $0.id == item.id }.flatMap { library.cover(of: $0.entries) }
+    private func art(of item: PlayedPlaylist) -> CoverArt {
+        library.playlist(item.id).map { library.art(of: $0) } ?? CoverArt()
     }
 }
 

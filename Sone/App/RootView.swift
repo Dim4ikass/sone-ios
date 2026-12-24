@@ -35,6 +35,7 @@ struct RootView: View {
             ToastLayer()
         }
         .environmentObject(pager)
+        .duplicateQuestions()
         .sheet(item: $router.quickAdd) { page in
             QuickAddSheet(page: page)
                 .tint(theme.accent(for: colorScheme))

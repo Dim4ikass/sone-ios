@@ -56,7 +56,7 @@ struct HomeScreen: View {
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
                     ForEach(lists) { list in
                         NavigationLink(value: AppRoute.playlist(list.id)) {
-                            CompactCard(track: library.cover(of: list.entries), title: list.title)
+                            CompactCard(art: library.art(of: list), title: list.title)
                         }
                         .buttonStyle(.pressable)
                     }

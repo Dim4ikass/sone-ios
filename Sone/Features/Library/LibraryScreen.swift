@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Categories in the order of the user and the newest songs below them.
+/// What is pinned, the categories in the order of the user, and below them computed playlists and the newest songs.
 struct LibraryScreen: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
@@ -16,11 +16,15 @@ struct LibraryScreen: View {
         TabScaffold(.library, title: localization[.library]) {
             actions
         } content: {
+            if !isEditing { PinnedSection() }
             CategoryList(isEditing: isEditing, isDragging: $isDragging)
             if let problem = library.problem {
                 Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)
             }
-            if !isEditing { recentlyAdded.transition(.opacity) }
+            if !isEditing {
+                SmartShelf().transition(.opacity)
+                recentlyAdded.transition(.opacity)
+            }
         }
         .scrollDisabled(isDragging)
         .refreshable { await library.reload() }

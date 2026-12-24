@@ -49,11 +49,15 @@ struct ListTools: View {
     let orders: [ListOrder]
     /// Shows a button that plays the list.
     var onPlay: (() -> Void)? = nil
+    var onShuffle: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 8) {
             if let onPlay {
                 RoundGlassButton(symbolName: "play.fill", title: localization[.play], action: onPlay)
+            }
+            if let onShuffle {
+                RoundGlassButton(symbolName: "shuffle", title: localization[.shuffle], action: onShuffle)
             }
             SearchField(text: $text, prompt: .filterPrompt, height: Metrics.touchTarget)
             Menu {

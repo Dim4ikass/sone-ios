@@ -46,7 +46,7 @@ struct TrackMenu: View {
 
         Menu {
             ForEach(library.data.playlists) { list in
-                Button(list.title) { Task { await library.add([track.id], toPlaylist: list.id) } }
+                Button(list.title) { Task { await library.offer([track.id], toPlaylist: list.id) } }
             }
             Button { router.quickAdd = .create } label: {
                 Label(localization[.createPlaylist], systemImage: "plus")

@@ -15,6 +15,8 @@ struct RouteView: View {
         case .releases: ReleaseFeedScreen()
         case .mix(let kind): MixScreen(kind: kind)
         case .playlist(let id): PlaylistScreen(id: id)
+        case .folder(let id): PlaylistFolderScreen(id: id)
+        case .smartPlaylist(let list): SmartPlaylistScreen(list: list)
         case .category(let category): CategoryScreen(category: category)
         case .album(let album): AlbumScreen(album: album)
         case .artist(let link): ArtistScreen(link: link)

@@ -17,7 +17,7 @@ struct CoverShelf<Item: Identifiable, Card: View>: View {
 }
 
 struct CoverCard: View {
-    let track: Track?
+    let art: CoverArt
     let title: String
     let subtitle: String
     var isRound = false
@@ -28,7 +28,7 @@ struct CoverCard: View {
 
     var body: some View {
         VStack(alignment: isRound ? .center : .leading, spacing: 2) {
-            CoverView(track: track, cornerRadius: isRound ? 400 : Metrics.coverRadius)
+            ArtCover(art: art, cornerRadius: isRound ? 400 : Metrics.coverRadius)
                 .padding(.bottom, 6)
             HStack(spacing: 5) {
                 if isNew { Circle().fill(.tint).frame(width: 7, height: 7) }
@@ -47,6 +47,14 @@ struct CoverCard: View {
     }
 }
 
+extension CoverCard {
+    init(
+        track: Track?, title: String, subtitle: String, isRound: Bool = false, isNew: Bool = false, width: CGFloat? = 140
+    ) {
+        self.init(art: CoverArt(track), title: title, subtitle: subtitle, isRound: isRound, isNew: isNew, width: width)
+    }
+}
+
 /// Two equal columns.
 enum CardGrid {
     static let columns = [GridItem(.flexible(), spacing: Metrics.gap), GridItem(.flexible(), spacing: Metrics.gap)]
@@ -54,7 +62,7 @@ enum CardGrid {
 
 /// Low, wide card with the cover at its edge, for a grid of two columns.
 struct CompactCard: View {
-    let track: Track?
+    let art: CoverArt
     let title: String
     /// Glass is for a handful of cards. In a long grid it would cost too much while scrolling.
     var isGlass = true
@@ -72,7 +80,7 @@ struct CompactCard: View {
 
     private var card: some View {
         HStack(spacing: 10) {
-            CoverView(track: track, cornerRadius: 0)
+            ArtCover(art: art, cornerRadius: 0)
                 .frame(width: Self.height, height: Self.height)
             Text(title)
                 .font(.footnote.weight(.semibold))

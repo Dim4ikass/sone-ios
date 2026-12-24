@@ -416,4 +416,43 @@ enum L10nKey: String, CaseIterable {
     case radioRemoveFavorite
     case radioTurnOff
     case radioSoundHint
+
+    // Pins, folders, covers, duplicates, smart playlists
+    case pin
+    case unpin
+    case pinned
+    case unpinned
+    case pinLimit
+    case newFolder
+    case folderName
+    case moveToFolder
+    case removeFromFolder
+    case playlistCount
+    case folderEmpty
+    case deleteFolder
+    case deleteFolderQuestion
+    case deleteFolderText
+    case editPlaylist
+    case playlistNote
+    case playlistNoteHint
+    case playlistCover
+    case chooseCover
+    case automaticCover
+    case playlistSaveFailed
+    case duplicateOne
+    case duplicateMany
+    case duplicateSkip
+    case duplicateAdd
+    case duplicateSameText
+    case duplicateAlikeText
+    case removeDuplicates
+    case duplicatesRemoved
+    case duplicatesNone
+    case shuffle
+    case smartPlaylists
+    case smartTop
+    case smartTopHint
+    case smartRecentHint
+    case smartForgotten
+    case smartForgottenHint
 }

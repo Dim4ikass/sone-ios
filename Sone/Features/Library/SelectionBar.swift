@@ -78,9 +78,9 @@ struct PlaylistPickerSheet: View {
                 AccentButton(title: localization[.createPlaylist], symbolName: "plus") { isNaming = true }
                 LazyVStack(spacing: 0) {
                     ForEach(library.data.playlists.filter { $0.id != excluded }) { list in
-                        Button { finish { await library.add(tracks, toPlaylist: list.id) } } label: {
+                        Button { add(to: list) } label: {
                             CatalogRow(
-                                cover: library.cover(of: list.entries),
+                                art: library.art(of: list),
                                 title: list.title,
                                 subtitle: String(format: localization[.trackCount], list.entries.count)
                             )
@@ -97,21 +97,23 @@ struct PlaylistPickerSheet: View {
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .glassSheet()
+        .duplicateQuestions()
         .alert(localization[.createPlaylist], isPresented: $isNaming) {
             TextField(localization[.playlistName], text: $name)
             Button(localization[.cancel], role: .cancel) {}
             Button(localization[.create]) {
                 let name = name
-                finish { await library.createPlaylist(name, with: tracks) != nil }
+                Task { if await library.createPlaylist(name, with: tracks) != nil { finish() } }
             }
         }
     }
 
-    private func finish(_ work: @escaping () async -> Bool) {
-        Task {
-            guard await work() else { return }
-            onDone()
-            dismiss()
-        }
+    private func add(to list: LibraryPlaylist) {
+        Task { await library.offer(tracks, toPlaylist: list.id, onDone: finish) }
+    }
+
+    private func finish() {
+        onDone()
+        dismiss()
     }
 }

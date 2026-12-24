@@ -22,6 +22,7 @@ final class AppContainer: ObservableObject {
     let updates = UpdatesService()
     let profile = UserProfileStore()
     let layout = LibraryLayoutStore()
+    let pins = PinStore()
     let downloads = OfflineDownloadManager()
     let toasts = ToastCenter()
     let reset = DataResetService()
@@ -81,6 +82,10 @@ final class AppContainer: ObservableObject {
         connectPlayback()
         connectRadio()
 
+        // The first value is the empty library before it was read.
+        library.$data.dropFirst()
+            .sink { [pins] data in pins.keep(playlists: Set(data.playlists.map(\.id))) }
+            .store(in: &cancellables)
         library.onCovers = { [audio] covers in audio.show(covers: covers) }
         downloads.onChange = { [library] in await library.reloadDownloads() }
         downloads.onFinish = { [toasts, localization] count in

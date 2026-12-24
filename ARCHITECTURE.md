@@ -52,12 +52,18 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `DeviceEqualizers` — своя кривая для каждого аудиовыхода (`UserDefaults`); общая остаётся в базе и действует, пока своей нет
 - `SleepTimer` — таймер сна: минуты считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
 - `LibraryStore` — библиотека для интерфейса (импорт, избранное, сброс); `AudioImporter` — копирование файлов
-  - `+Playlists` — изменение и импорт плейлистов; `+Covers` — фоновый поиск недостающих обложек
+  - `+Playlists` — изменение и импорт плейлистов, их название, описание и обложка; `+Covers` — фоновый поиск недостающих обложек
+  - `+Folders` — папки и расчёт умных плейлистов; `+Duplicates` — `offer`: добавление с вопросом о дубликатах.
+    Из интерфейса треки в существующий плейлист добавлять только через `offer`, а не через `add`
 - `ListOrder` — сортировка и поиск внутри списков
 
 ### Core/Database — SQLite
 - `SQLite` — обёртка, актор `LibraryDatabase` и миграции; `001.sql`…`007.sql` — миграции по порядку
 - `LibraryRepository`, `PlaylistRepository`, `OnlineLibrary` — запросы; `LibraryCatalog` — альбомы и исполнители
+- `PlaylistFolders` — папки; `PlaylistDuplicates` — та же запись или та же песня из другого источника (`SongPrint`)
+- `PlaylistDetails` — описание (`settings`, ключ `playlist_note:<id>`) и путь своей обложки; `PlaylistCoverStore` — её файлы
+  (`Application Support/PlaylistCovers`, в базе `ios:<имя>`, в бэкап сами картинки не входят)
+- `SmartPlaylists` — «Топ месяца», «Недавно добавленные», «Давно не слушал»: только запросы, в базе не хранятся
 - `LocalLibraryScanner` — метаданные и обложки файлов; `BackupImporter`, `BackupExporter` — `.sonebackup`
 
 #### Схема v7 (`PRAGMA user_version`)
@@ -70,7 +76,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `play_history` — track_id, started_at, listened_sec, source_playlist_id
 - `mixes`, `mix_tracks` — готовые миксы; `disliked_recommendations` — ключ по нормализованному имени
 - `artist_subscriptions`, `artist_releases_cache`, `artist_release_checks` — подписки и релизы
-- `lyrics_cache`; `settings` (key, value) — лимит кэша, звук, `mix_revision`
+- `lyrics_cache`; `settings` (key, value) — лимит кэша, звук, `mix_revision`, описания плейлистов
 - Триггеры: `refresh_lyrics`, `loudness_stale`, `mix_exclusion`, `mix_added`, `mix_removed`
 
 ### Core/Localization — RU/DE/EN
@@ -86,7 +92,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
   `CoverFinder` — поиск обложки для трека без неё
 - `SongResolver`, `SongRanking`, `SongText` — подбор звука к треку; `RemoteAudio`, `FragmentedAudio` — fMP4 → M4A
 - `PlaylistLink`, `PlaylistImporter`, `ExportifyCSV` — импорт плейлистов; `Lyrics` — LRCLIB и разбор LRC
-- `ArtistProfiles` — фото и фанаты артиста из Deezer и биография; `Wikipedia` — поиск статьи; `ReleaseDates` — дата выхода
+- `ArtistProfiles` — фото и фанаты артиста из Deezer и биография; `Wikipedia` — поиск статьи и всё её вступление; `ReleaseDates` — дата выхода
 
 ### Core/Recommendations — миксы и релизы
 - `RecommendationStore` — состояние; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
@@ -108,6 +114,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
 - `RowSwipe` — свайпы по строке (только внутренние экраны); `SearchField` — поле поиска и `ListTools` (поиск с сортировкой)
+- `PlaylistCover` — `CoverArt` и `ArtCover`: своя обложка, коллаж 2×2 или одна обложка; брать через `library.art(of:)`
 - `TrackRow`, `TrackMenu`, `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
 - `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 
@@ -118,10 +125,14 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
   - `Explore/` — `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
 - `Radio/` — `RadioScreen` (вход из поиска и категория медиатеки), `RadioStore` — списки, поиск и избранное (`UserDefaults`)
   - `RadioPlayerScreen`, `RadioMiniBar` — плеер и мини-плеер во время эфира; `StationViews` — логотип, `LIVE`, звёздочка, плитка
-- `Library/` — `LibraryScreen`; `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
-  - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `PlaylistsScreen`
+- `Library/` — `LibraryScreen`; `LibraryShelves` — закреплённое, `PinButton` и полка умных плейлистов; `PinStore` — до 4 закреплений
+  (`UserDefaults`, в бэкап не входят); `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
+  - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `SmartPlaylistScreen`
+  - `PlaylistsScreen` — папки и плейлисты вне папок; `PlaylistFolderScreen` — папка, её строка и меню; `PlaylistRow` — строка плейлиста;
+    `FolderDialogs` — вопросы о папках
   - `SongRows` — строки песен: выбор, свайпы, меню; `SongList` — они же с поиском и сортировкой
   - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistDialogs` — переименование и удаление
+  - `PlaylistEditSheet` — название, описание и обложка; `DuplicateAlert` — вопрос о дубликатах, `duplicateQuestions()` нужен каждой шторке, где добавляют треки
   - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
   - `PlayerLayer` — слой плеера, жест закрытия и переход обложки в мини-плеер; `PlayerScreen`, `MiniPlayer`, `PlayerHeader`
@@ -133,7 +144,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
-  `PhotoCropScreen` (обои и круглый аватар), `SoundSection`, `PlaybackSettings` (Autoplay, качество, загрузки), `BackupSection`
+  `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (Autoplay, качество, загрузки), `BackupSection`
 
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:

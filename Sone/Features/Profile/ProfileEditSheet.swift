@@ -83,7 +83,7 @@ struct ProfileEditSheet: View {
             Task { await open(item) }
         }
         .fullScreenCover(item: $cropping) { photo in
-            PhotoCropScreen(photo: photo, isRound: true, onCancel: { cropping = nil }, onDone: { use(photo, crop: $0) })
+            PhotoCropScreen(photo: photo, window: .circle, onCancel: { cropping = nil }, onDone: { use(photo, crop: $0) })
         }
         .alert(localization[.photoFailedTitle], isPresented: $isErrorPresented) {
             Button(localization[.ok], role: .cancel) {}

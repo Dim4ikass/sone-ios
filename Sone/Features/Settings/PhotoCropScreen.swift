@@ -9,14 +9,23 @@ struct PhotoToCrop: Identifiable {
     var isCurrent = false
 }
 
-/// The photo as large as the screen, exactly as it will lie behind the app, or below a circle for the picture of the
-/// profile. Two fingers zoom, one moves it.
+/// The part of the crop screen that will be kept.
+enum CropWindow {
+    /// Everything, for a wallpaper.
+    case screen
+    /// The picture of the profile. The crop then belongs to the square around the circle.
+    case circle
+    /// The cover of a playlist.
+    case square
+}
+
+/// The photo as large as the screen, exactly as it will lie behind the app, or below a window for smaller pictures.
+/// Two fingers zoom, one moves it.
 struct PhotoCropScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     let photo: PhotoToCrop
-    /// The crop then belongs to the square around the circle.
-    var isRound = false
+    var window = CropWindow.screen
     let onCancel: () -> Void
     let onDone: (WallpaperCrop) -> Void
 
@@ -26,7 +35,7 @@ struct PhotoCropScreen: View {
     var body: some View {
         picture
             .ignoresSafeArea()
-            .accessibilityLabel(localization[.wallpaperPhoto])
+            .accessibilityLabel(localization[window == .square ? .playlistCover : .wallpaperPhoto])
             .overlay {
                 VStack(spacing: 0) {
                     HStack {
@@ -50,13 +59,13 @@ struct PhotoCropScreen: View {
 
     @ViewBuilder
     private var picture: some View {
-        if isRound {
+        if window != .screen {
             GeometryReader { geometry in
                 let side = max(1, min(geometry.size.width, geometry.size.height) - 2 * Metrics.margin)
                 CropView(image: photo.image, start: photo.crop, position: position, showsSurroundings: true)
                     .frame(width: side, height: side)
                     .frame(width: geometry.size.width, height: geometry.size.height)
-                    .overlay { CircleWindow(side: side) }
+                    .overlay { WindowShade(window: window, side: side) }
             }
         } else {
             CropView(image: photo.image, start: photo.crop, position: position, showsSurroundings: false)
@@ -76,25 +85,37 @@ struct PhotoCropScreen: View {
     }
 }
 
-/// Darkens everything that will not be part of the round picture.
-private struct CircleWindow: View {
+/// Darkens everything that will not be part of the picture.
+private struct WindowShade: View {
+    let window: CropWindow
     let side: CGFloat
+
+    private var radius: CGFloat { window == .circle ? side / 2 : Metrics.panelRadius }
+    private var style: RoundedCornerStyle { window == .circle ? .circular : .continuous }
 
     private struct Surroundings: Shape {
         let side: CGFloat
+        let radius: CGFloat
+        let style: RoundedCornerStyle
 
         nonisolated func path(in rect: CGRect) -> Path {
             var path = Path()
             path.addRect(rect)
-            path.addEllipse(in: CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side))
+            path.addRoundedRect(
+                in: CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side),
+                cornerSize: CGSize(width: radius, height: radius), style: style
+            )
             return path
         }
     }
 
     var body: some View {
         ZStack {
-            Surroundings(side: side).fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
-            Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5).frame(width: side, height: side)
+            Surroundings(side: side, radius: radius, style: style)
+                .fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
+            RoundedRectangle(cornerRadius: radius, style: style)
+                .strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5)
+                .frame(width: side, height: side)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)

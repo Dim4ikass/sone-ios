@@ -1,8 +1,7 @@
 import SwiftUI
 
-/// All playlists. A swipe to the left deletes one, a long press shows what else can be done.
+/// Folders first, then the playlists that lie in none of them. The search looks into the folders as well.
 struct PlaylistsScreen: View {
-    @EnvironmentObject private var downloads: OfflineDownloadManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
@@ -10,15 +9,21 @@ struct PlaylistsScreen: View {
     @State private var text = ""
     @State private var order = ListOrder.title
     @State private var dialogs = PlaylistDialogs()
+    @State private var folderDialogs = FolderDialogs()
+
+    private var isSearching: Bool { !SongText.words(text).isEmpty }
 
     var body: some View {
-        let playlists = library.data.playlists
-        let shown = order.arrange(playlists, matching: text, age: { -($0.entries.map(\.addedAt).max() ?? 0) }) {
-            ($0.title, "")
-        }
+        let folders = shownFolders
+        let lists = shownPlaylists
         ScreenScaffold(title: localization[.playlists]) {
-            AccentButton(title: localization[.createPlaylist], symbolName: "plus") { router.quickAdd = .create }
-            if playlists.isEmpty {
+            HStack(spacing: Metrics.gap) {
+                AccentButton(title: localization[.createPlaylist], symbolName: "plus") { router.quickAdd = .create }
+                RoundGlassButton(symbolName: "folder.badge.plus", title: localization[.newFolder]) {
+                    folderDialogs.create()
+                }
+            }
+            if library.data.playlists.isEmpty, library.data.folders.isEmpty {
                 EmptyStateView(
                     symbolName: "music.note.list",
                     title: localization[.emptyList],
@@ -26,41 +31,32 @@ struct PlaylistsScreen: View {
                 )
             } else {
                 ListTools(text: $text, order: $order, orders: [.title, .newest, .oldest])
-                if shown.isEmpty { NothingFound() }
+                if isSearching, folders.isEmpty, lists.isEmpty { NothingFound() }
             }
             LazyVStack(spacing: 0) {
-                ForEach(shown) { list in row(list) }
+                ForEach(folders) { folder in FolderRow(folder: folder, dialogs: $folderDialogs) }
+                ForEach(lists) { list in
+                    PlaylistRow(list: list, dialogs: $dialogs, folderDialogs: $folderDialogs, showsFolder: isSearching)
+                }
             }
+            .animation(Motion.smooth, value: library.data.folders)
         }
         .playlistDialogs($dialogs)
+        .folderDialogs($folderDialogs)
     }
 
-    private func row(_ list: LibraryPlaylist) -> some View {
-        NavigationLink(value: AppRoute.playlist(list.id)) {
-            CatalogRow(
-                cover: library.cover(of: list.entries),
-                title: list.title,
-                subtitle: String(format: localization[.trackCount], list.entries.count)
-            )
+    /// Grows from new to old.
+    private static func age(_ list: LibraryPlaylist) -> Int64 { -(list.entries.map(\.addedAt).max() ?? 0) }
+
+    private var shownPlaylists: [LibraryPlaylist] {
+        order.arrange(isSearching ? library.data.playlists : library.playlists(in: nil), matching: text, age: Self.age) {
+            ($0.title, "")
         }
-        .buttonStyle(.pressable)
-        .contextMenu {
-            Button { dialogs.rename(list) } label: { Label(localization[.rename], systemImage: "pencil") }
-            Button { downloads.download(missing(list)) } label: {
-                Label(localization[.downloadPlaylist], systemImage: "arrow.down.circle")
-            }
-            Button(role: .destructive) { dialogs.delete(list) } label: {
-                Label(localization[.deletePlaylist], systemImage: "trash")
-            }
-        }
-        .rowSwipe(left: RowAction(title: localization[.delete], symbolName: "trash", color: .red, isDestructive: true) {
-            dialogs.delete(list)
-        })
     }
 
-    /// Songs that are not on the device yet.
-    private func missing(_ list: LibraryPlaylist) -> [Track] {
-        let stored = Set(library.data.downloads)
-        return library.queue(list.entries.map(\.trackID)).filter { $0.site != nil && !stored.contains($0.id) }
+    private var shownFolders: [PlaylistFolder] {
+        order.arrange(library.data.folders, matching: text, age: { folder in
+            library.playlists(in: folder.id).map(Self.age).min() ?? 0
+        }) { ($0.title, "") }
     }
 }
