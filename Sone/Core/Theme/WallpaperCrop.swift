@@ -23,7 +23,8 @@ struct WallpaperCrop: Codable, Equatable {
     }
 }
 
-/// How much grain and color steps of a picture are softened. The same three levels as on Windows.
+/// How much grain and color steps of a picture are softened. The same three levels as on Windows, but wider:
+/// a phone shows a landscape picture enlarged, and only about a quarter of its width.
 enum WallpaperSmoothing: String, CaseIterable, Identifiable {
     case off, light, strong
 
@@ -37,12 +38,13 @@ enum WallpaperSmoothing: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Width of the blur as a share of the longer side. Far too little to blur anything but the grain.
+    /// Width of the blur as a share of the longer side. On the screen of a phone, light is about 2.5 points and strong
+    /// about 16 points: the first one takes the grain, the second one leaves only large, soft shapes.
     var spread: Double {
         switch self {
         case .off: return 0
-        case .light: return 1.0 / 1600
-        case .strong: return 1.0 / 480
+        case .light: return 1.0 / 600
+        case .strong: return 1.0 / 96
         }
     }
 }

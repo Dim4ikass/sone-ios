@@ -15,16 +15,20 @@ struct ScreenScaffold<Content: View>: View {
             ScreenStack { content }
         }
         .dismissesKeyboard()
+        .withoutTopEdgeEffect()
         .clearsBars()
         .tabEntrance()
+        .fadesAtTop()
         .background { AppBackground() }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        // `fadesAtTop` clears the space behind the title. The bar of iOS 18 would lay a gray strip over it.
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     }
 }
 
-/// First screen of a tab: a large title with its buttons above the content. Both scroll away together, so nothing
-/// has to be blurred behind the title.
+/// First screen of a tab: a large title with its buttons above the content. Both scroll away together and
+/// dissolve below the status bar.
 struct TabScaffold<Actions: View, Content: View>: View {
     let tab: AppTab
     let title: String
@@ -49,6 +53,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
         .withoutTopEdgeEffect()
         .clearsBars()
         .tabEntrance()
+        .fadesAtTop(of: tab)
         .background { AppBackground().modifier(StillBackground(tab: tab)) }
         .navigationTitle(title)
         .toolbar(.hidden, for: .navigationBar)
@@ -57,7 +62,8 @@ struct TabScaffold<Actions: View, Content: View>: View {
     private var header: some View {
         HStack(spacing: Metrics.gap) {
             Text(title)
-                .font(.largeTitle.weight(.bold))
+                .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
+                .tracking(ActiveDesign.tokens.titleTracking)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
@@ -98,9 +104,11 @@ struct SectionView<Accessory: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
+            if ActiveDesign.tokens.hasRules { Rectangle().fill(Color.primary.opacity(0.5)).frame(height: 1) }
             HStack(spacing: Metrics.gap) {
                 Text(title)
-                    .font(.title3.weight(.bold))
+                    .font(.title3.weight(ActiveDesign.tokens.titleWeight))
+                    .tracking(ActiveDesign.tokens.titleTracking / 2)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 // A long title breaks into two lines, the button stays as it is.
@@ -187,7 +195,7 @@ struct AccentButton: View {
                 .foregroundStyle(theme.onAccent(for: colorScheme))
                 .padding(.horizontal, 18)
                 .frame(minHeight: Metrics.touchTarget)
-                .background(theme.accent(for: colorScheme), in: Capsule())
+                .background(theme.accent(for: colorScheme), in: ControlShape())
         }
         .buttonStyle(.pressable(haptic: true))
     }

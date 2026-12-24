@@ -23,7 +23,7 @@ struct PlayPauseButton: View {
                 .font(.system(size: iconSize, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
                 // Most of a triangle lies on its left side, so the exact middle looks too far left.
-                .offset(x: audio.isActive ? 0 : iconSize * 0.06)
+                .offset(x: audio.isActive ? 0 : Metrics.playShift(iconSize))
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
@@ -45,6 +45,8 @@ struct SkipButton: View {
     let direction: Direction
     var iconSize: CGFloat = 20
     var targetSize: CGFloat = Metrics.touchTarget
+    /// Narrower than high where space is short.
+    var targetWidth: CGFloat? = nil
 
     @State private var tapCount = 0
 
@@ -59,8 +61,8 @@ struct SkipButton: View {
             Image(systemName: direction == .back ? "backward.fill" : "forward.fill")
                 .font(.system(size: iconSize, weight: .semibold))
                 .offset(x: iconSize * (direction == .back ? -0.03 : 0.03))
-                .frame(width: targetSize, height: targetSize)
-                .contentShape(Circle())
+                .frame(width: targetWidth ?? targetSize, height: targetSize)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .disabled(!isEnabled)
@@ -170,6 +172,7 @@ struct ModeIcon: View {
     var body: some View {
         Image(systemName: symbolName)
             .font(.system(size: 18, weight: .semibold))
+            .contentTransition(.symbolEffect(.replace))
             .overlay(alignment: .topTrailing) {
                 if isSmart {
                     Image(systemName: "sparkles")

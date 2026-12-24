@@ -20,13 +20,28 @@ final class NowPlayingController {
         let presentation: TrackPresentation
         let duration: TimeInterval
         let elapsed: TimeInterval
-        let isPlaying: Bool
+        /// 0 while the track rests, otherwise `speed`.
+        let rate: Double
+        let speed: Double
         let canSkipForward: Bool
         let shuffle: ShuffleMode
         let repeatMode: RepeatMode
     }
 
+    /// A station that is on the air. It has no length and no neighbors.
+    struct Broadcast {
+        let title: String
+        let subtitle: String
+        let artwork: UIImage
+        let isPlaying: Bool
+    }
+
     var onCommand: ((Command) -> Void)?
+    /// Gets the commands instead while a station plays.
+    var onBroadcastCommand: ((Command) -> Void)?
+
+    /// The tracks have to wait: a station has the lock screen.
+    private var isBroadcast = false
 
     private let commandCenter = MPRemoteCommandCenter.shared()
     private let infoCenter = MPNowPlayingInfoCenter.default()
@@ -58,10 +73,8 @@ final class NowPlayingController {
     }
 
     func update(_ item: Item) {
-        let image = item.presentation.artwork
-        if artwork?.image !== image {
-            artwork = (image, Self.makeArtwork(image))
-        }
+        guard !isBroadcast else { return }
+        show(item.presentation.artwork)
 
         var info: [String: Any] = [
             MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
@@ -69,8 +82,8 @@ final class NowPlayingController {
             MPMediaItemPropertyArtist: item.presentation.artist,
             MPMediaItemPropertyPlaybackDuration: item.duration,
             MPNowPlayingInfoPropertyElapsedPlaybackTime: item.elapsed,
-            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
-            MPNowPlayingInfoPropertyPlaybackRate: item.isPlaying ? 1.0 : 0.0
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: item.speed,
+            MPNowPlayingInfoPropertyPlaybackRate: item.rate
         ]
         info[MPMediaItemPropertyArtwork] = artwork?.value
         infoCenter.nowPlayingInfo = info
@@ -83,9 +96,48 @@ final class NowPlayingController {
         }
     }
 
+    func update(_ broadcast: Broadcast) {
+        isBroadcast = true
+        setTrackCommands(false)
+        show(broadcast.artwork)
+        var info: [String: Any] = [
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPNowPlayingInfoPropertyIsLiveStream: true,
+            MPMediaItemPropertyTitle: broadcast.title,
+            MPMediaItemPropertyArtist: broadcast.subtitle,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyPlaybackRate: broadcast.isPlaying ? 1.0 : 0.0
+        ]
+        info[MPMediaItemPropertyArtwork] = artwork?.value
+        infoCenter.nowPlayingInfo = info
+    }
+
+    /// The lock screen is empty until the next `update` of a track.
+    func endBroadcast() {
+        guard isBroadcast else { return }
+        isBroadcast = false
+        setTrackCommands(true)
+        clear()
+    }
+
     func clear() {
+        guard !isBroadcast else { return }
         artwork = nil
         infoCenter.nowPlayingInfo = nil
+    }
+
+    private func show(_ image: UIImage) {
+        guard artwork?.image !== image else { return }
+        artwork = (image, Self.makeArtwork(image))
+    }
+
+    /// What makes no sense for a station.
+    private func setTrackCommands(_ isEnabled: Bool) {
+        let commands: [MPRemoteCommand] = [
+            commandCenter.nextTrackCommand, commandCenter.previousTrackCommand, commandCenter.changePlaybackPositionCommand,
+            commandCenter.changeRepeatModeCommand, commandCenter.changeShuffleModeCommand
+        ]
+        for command in commands { command.isEnabled = isEnabled }
     }
 
     private func register(
@@ -96,7 +148,8 @@ final class NowPlayingController {
         remoteCommand.addTarget { [weak self] event in
             guard let command = makeCommand(event) else { return .commandFailed }
             Task { @MainActor [weak self] in
-                self?.onCommand?(command)
+                guard let self else { return }
+                (isBroadcast ? onBroadcastCommand : onCommand)?(command)
             }
             return .success
         }

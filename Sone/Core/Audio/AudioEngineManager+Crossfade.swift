@@ -28,11 +28,12 @@ extension AudioEngineManager {
                 streamDidRunDry(voice, decoder.progress)
                 return Self.frame
             }
-            delay = min(delay, max(left, Self.frame))
+            delay = min(delay, max(left / speed.rate, Self.frame))
         case .file:
             break
         }
 
+        if voice.position > 5 { requestSimilar() }
         if transition == nil { prepareNext(behind: voice) }
         if let transition {
             let left = transition.time - voice.position
@@ -40,7 +41,7 @@ extension AudioEngineManager {
                 advance()
                 return Self.frame
             }
-            delay = min(delay, max(left, 0.002))
+            delay = min(delay, max(left / speed.rate, 0.002))
         }
         return delay
     }
@@ -84,7 +85,7 @@ extension AudioEngineManager {
                 openNext(track, after: voice.item.track)
             }
         case .ready(let item)?:
-            if left <= 2 { lineUp(item, place: place, behind: voice) }
+            if left <= 2 * speed.rate { lineUp(item, place: place, behind: voice) }
         case .loading?, .failed?:
             return
         }
@@ -122,6 +123,7 @@ extension AudioEngineManager {
         let time = voice.duration - fade
         let clock = voice.origin + time - voice.start
         let incoming: Voice
+        var startsByHand = false
         if fade == 0, item.source.format == voice.item.source.format, level(of: item) == level(of: voice.item) {
             // One node plays both files without losing a sample in between.
             incoming = Voice(item, on: voice.deck, start: 0, origin: clock, level: voice.level)
@@ -134,9 +136,11 @@ extension AudioEngineManager {
             incoming = Voice(item, on: deck, start: 0, level: level(of: item))
             schedule(incoming)
             deck.volume = fade > 0 ? 0 : incoming.level
-            deck.play(when: voice.deck, shows: clock)
+            // An appointment is a time of the listener. It is certain only while a second is a second of the track.
+            startsByHand = speed.rate != 1
+            if !startsByHand { deck.play(when: voice.deck, shows: clock) }
         }
-        transition = Transition(voice: incoming, place: place, time: time, fade: fade)
+        transition = Transition(voice: incoming, place: place, time: time, fade: fade, startsByHand: startsByHand)
     }
 
     /// The next track has become the audible one. With a crossfade this is where the fade begins.
@@ -145,6 +149,7 @@ extension AudioEngineManager {
         endListening()
         self.transition = nil
         next = nil
+        if transition.startsByHand { transition.voice.deck.play() }
         voice = transition.voice
         if previous.deck !== transition.voice.deck {
             outgoing = (previous, transition.fade)

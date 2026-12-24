@@ -4,6 +4,7 @@ struct LibraryItem: Identifiable {
     let id: String
     let title: String
     let artist: String
+    let album: String
     let playable: Track?
 }
 
@@ -16,6 +17,12 @@ struct PlaylistEntry {
 struct LibraryPlaylist: Identifiable {
     let id: String
     let title: String
+    /// Written by the user. Empty without one.
+    var note = ""
+    /// Nil at the root.
+    var folderID: String? = nil
+    /// See `PlaylistCoverStore`.
+    var customCover: String? = nil
     var entries: [PlaylistEntry]
 }
 
@@ -26,6 +33,7 @@ struct LibrarySnapshot {
     /// Songs from the internet that are on the device for good, newest first.
     var downloads: [String] = []
     var playlists: [LibraryPlaylist] = []
+    var folders: [PlaylistFolder] = []
 }
 
 extension LibraryDatabase {
@@ -33,7 +41,7 @@ extension LibraryDatabase {
         let db = try open()
         var result = LibrarySnapshot()
         let rows = try db.rows("""
-        SELECT \(Self.trackColumns) FROM tracks t
+        SELECT \(Self.trackColumns),t.album FROM tracks t
         WHERE t.preview=0 OR EXISTS(SELECT 1 FROM playlist_tracks p WHERE p.track_id=t.id)
           OR EXISTS(SELECT 1 FROM favorites f WHERE f.track_id=t.id)
         ORDER BY t.added_at DESC,t.id DESC
@@ -43,7 +51,7 @@ extension LibraryDatabase {
             let artist = row["artist"] ?? ""
             let playable = Self.track(row)
             if let track = playable { result.tracks.append(track) }
-            result.items[id] = LibraryItem(id: id, title: title, artist: artist, playable: playable)
+            result.items[id] = LibraryItem(id: id, title: title, artist: artist, album: row["album"] ?? "", playable: playable)
         }
         result.favorites = try db.rows("SELECT track_id FROM favorites ORDER BY added_at DESC,rowid DESC")
             .compactMap { $0["track_id"] }
@@ -56,10 +64,15 @@ extension LibraryDatabase {
             }
             entries[list, default: []].append(PlaylistEntry(trackID: track, position: position, addedAt: added))
         }
-        for row in try db.rows("SELECT id,title FROM playlists ORDER BY title COLLATE NOCASE") {
+        let notes = try playlistNotes()
+        for row in try db.rows("SELECT id,title,folder_id,custom_cover_path FROM playlists ORDER BY title COLLATE NOCASE") {
             guard let id = row["id"], let name = row["title"] else { throw LibraryFailure.invalid }
-            result.playlists.append(LibraryPlaylist(id: id, title: name, entries: entries[id] ?? []))
+            result.playlists.append(LibraryPlaylist(
+                id: id, title: name, note: notes[id] ?? "", folderID: row["folder_id"],
+                customCover: row["custom_cover_path"], entries: entries[id] ?? []
+            ))
         }
+        result.folders = try folders()
         return result
     }
 
@@ -77,14 +90,6 @@ extension LibraryDatabase {
             }
             return try db.rows("SELECT track_id FROM favorites ORDER BY added_at DESC,rowid DESC").compactMap { $0["track_id"] }
         }
-    }
-
-    func savedTracks() throws -> [SQLRow] {
-        try open().rows("SELECT * FROM tracks WHERE source!='local' AND preview=0 ORDER BY added_at DESC")
-    }
-
-    func savedCollections() throws -> [SQLRow] {
-        try open().rows("SELECT kind,id FROM saved ORDER BY rowid DESC")
     }
 
     func history() throws -> [SQLRow] {

@@ -4,12 +4,13 @@ struct PlaylistScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var toasts: ToastCenter
     @Environment(\.barHeight) private var barHeight
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
     private enum Sheet: Identifiable {
-        case add, reorder, copy
+        case add, edit, reorder, copy
         var id: Self { self }
     }
 
@@ -85,7 +86,8 @@ struct PlaylistScreen: View {
             Button(localization[.done]) { selection = nil }.fontWeight(.semibold)
         } else if let list {
             Menu {
-                Button { dialogs.rename(list) } label: { Label(localization[.rename], systemImage: "pencil") }
+                Button { sheet = .edit } label: { Label(localization[.editPlaylist], systemImage: "pencil") }
+                PinButton(pin: Pin(list))
                 Button { sheet = .reorder } label: {
                     Label(localization[.reorderTracks], systemImage: "arrow.up.arrow.down")
                 }
@@ -94,6 +96,10 @@ struct PlaylistScreen: View {
                     Label(localization[.selectTracks], systemImage: "checkmark.circle")
                 }
                 .disabled(list.entries.isEmpty)
+                Button(action: removeDuplicates) {
+                    Label(localization[.removeDuplicates], systemImage: "square.on.square.dashed")
+                }
+                .disabled(list.entries.count < 2)
                 Button(role: .destructive) { dialogs.delete(list) } label: {
                     Label(localization[.deletePlaylist], systemImage: "trash")
                 }
@@ -111,6 +117,8 @@ struct PlaylistScreen: View {
         switch sheet {
         case .add:
             AddTracksSheet(playlistID: id)
+        case .edit:
+            if let list = library.playlist(id) { PlaylistEditSheet(list: list) }
         case .reorder:
             // The new order is the original one, so it has to be seen.
             ReorderSheet(playlistID: id) { order = .original }
@@ -140,6 +148,16 @@ struct PlaylistScreen: View {
     private func toggleAll(_ list: LibraryPlaylist) {
         let all = Set(list.entries.map(\.trackID))
         selection = selection == all ? [] : all
+    }
+
+    private func removeDuplicates() {
+        Task {
+            guard let count = await library.removeDuplicates(fromPlaylist: id) else {
+                toasts.show(localization[.libraryFailure], symbolName: "exclamationmark.circle.fill")
+                return
+            }
+            toasts.show(count == 0 ? localization[.duplicatesNone] : String(format: localization[.duplicatesRemoved], count))
+        }
     }
 
     private func remove(_ tracks: Set<String>) {

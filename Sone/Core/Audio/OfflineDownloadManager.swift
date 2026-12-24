@@ -4,7 +4,7 @@ import Foundation
 /// Loads songs for listening without the internet, a few at the same time.
 ///
 /// iOS stops the app soon after it leaves the screen, unless music is playing. A download that ends this way counts
-/// as failed and starts again with the next tap.
+/// as failed and starts again with the next tap. The user can keep all of them away from the mobile network.
 @MainActor
 final class OfflineDownloadManager: ObservableObject {
     /// The share that has arrived of every song that waits or loads.
@@ -13,8 +13,16 @@ final class OfflineDownloadManager: ObservableObject {
 
     /// Songs were added to the device or deleted from it.
     var onChange: (() async -> Void)?
+    /// Nothing waits or loads anymore. Gets the number of songs that have arrived since the last time.
+    var onFinish: ((Int) -> Void)?
+
+    /// The mobile network is not allowed, so the songs wait for Wi-Fi.
+    var mayLoad: () -> Bool = { true }
+    /// Songs have to wait for Wi-Fi.
+    var onWait: (() -> Void)?
 
     private struct Run {
+        let track: Track
         let token: UUID
         let task: Task<Void, Never>
     }
@@ -22,6 +30,7 @@ final class OfflineDownloadManager: ObservableObject {
     private static let parallel = 2
     private var waiting: [Track] = []
     private var running: [Track.ID: Run] = [:]
+    private var arrived = 0
     private let db = LibraryDatabase.shared
 
     // MARK: - Commands
@@ -33,7 +42,22 @@ final class OfflineDownloadManager: ObservableObject {
             progress[track.id] = 0
             waiting.append(track)
         }
+        if !waiting.isEmpty, !mayLoad() { onWait?() }
         startNext()
+    }
+
+    /// Call when the network or the setting has changed. What is loading goes back into the row, or the row moves on.
+    func networkDidChange() {
+        guard !mayLoad() else { return startNext() }
+        guard !running.isEmpty else { return }
+        let stopped = running.values.map { run in
+            run.task.cancel()
+            return run.track
+        }
+        running = [:]
+        for track in stopped { progress[track.id] = 0 }
+        waiting.insert(contentsOf: stopped, at: 0)
+        onWait?()
     }
 
     func cancel(_ ids: Set<Track.ID>) {
@@ -43,6 +67,8 @@ final class OfflineDownloadManager: ObservableObject {
             progress[id] = nil
             failed[id] = nil
         }
+        // Whoever stops a download does not wait for a message.
+        if waiting.isEmpty, running.isEmpty { arrived = 0 }
         startNext()
     }
 
@@ -73,14 +99,14 @@ final class OfflineDownloadManager: ObservableObject {
     // MARK: - Work
 
     private func startNext() {
-        while running.count < Self.parallel, !waiting.isEmpty {
+        while running.count < Self.parallel, !waiting.isEmpty, mayLoad() {
             let track = waiting.removeFirst()
             let token = UUID()
             let task = Task { [weak self] in
                 let result = await Result { try await self?.load(track, token: token) }
                 await self?.finish(track, token: token, result)
             }
-            running[track.id] = Run(token: token, task: task)
+            running[track.id] = Run(track: track, token: token, task: task)
         }
     }
 
@@ -106,8 +132,13 @@ final class OfflineDownloadManager: ObservableObject {
         if case .failure(let error) = result {
             failed[track.id] = track
             if (error as? URLError)?.code == .notConnectedToInternet { failWaiting() }
+        } else {
+            arrived += 1
         }
         startNext()
+        guard waiting.isEmpty, running.isEmpty, arrived > 0 else { return }
+        onFinish?(arrived)
+        arrived = 0
     }
 
     /// Without a connection, the others would fail as well, only later.

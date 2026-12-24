@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Categories in the order of the user and the newest songs below them.
+/// What is pinned, the categories in the order of the user, and below them computed playlists and the newest songs.
 struct LibraryScreen: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
@@ -16,11 +16,15 @@ struct LibraryScreen: View {
         TabScaffold(.library, title: localization[.library]) {
             actions
         } content: {
+            if !isEditing { PinnedSection() }
             CategoryList(isEditing: isEditing, isDragging: $isDragging)
             if let problem = library.problem {
                 Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)
             }
-            if !isEditing { recentlyAdded.transition(.opacity) }
+            if !isEditing {
+                SmartShelf().transition(.opacity)
+                recentlyAdded.transition(.opacity)
+            }
         }
         .scrollDisabled(isDragging)
         .refreshable { await library.reload() }
@@ -51,7 +55,7 @@ struct LibraryScreen: View {
                         icon("checklist", .editCategories) { isEditing = true }
                     }
                     .padding(.horizontal, 4)
-                    .glassSurface(in: Capsule(), interactive: true)
+                    .glassSurface(in: ControlShape(), interactive: true)
                     ProfileButton()
                 }
                 .transition(.scale(scale: 0.9, anchor: .trailing).combined(with: .opacity))
@@ -225,9 +229,10 @@ private struct CategoryList: View {
         }
         .background {
             if isHeld {
-                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                // As round as the panel, whose first or last row it may be.
+                RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
                     .fill(.regularMaterial)
-                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
             }
         }
         .overlay(alignment: .bottom) {

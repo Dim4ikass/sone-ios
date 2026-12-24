@@ -57,7 +57,7 @@ actor SoundCloud {
         guard let id = entry["id"].int, let title = entry["title"].string,
               let page = entry["permalink_url"].string.flatMap(URL.init(string:)),
               page.scheme == "https", page.host == "soundcloud.com",
-              !formats(entry).isEmpty
+              !formats(entry, quality: .standard).isEmpty
         else { return nil }
         let cover = entry["artwork_url"].string ?? entry["user"]["avatar_url"].string
         return OnlineTrack(

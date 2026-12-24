@@ -1,3 +1,5 @@
+import Foundation
+
 enum ShuffleMode: Equatable {
     case off
     case normal
@@ -113,6 +115,31 @@ struct PlaybackQueue {
         list = kept.map { list[$0] }
         order = order.compactMap { renumbered[$0] }
         index = renumbered[position].flatMap { order.firstIndex(of: $0) } ?? 0
+        revision += 1
+    }
+
+    /// Changes the playing order as `List` tells it. Without shuffle this is the order of the list itself.
+    mutating func move(from places: IndexSet, to target: Int) {
+        guard let position = currentPosition, places.allSatisfy(order.indices.contains), (0...order.count).contains(target)
+        else { return }
+        let moved = places.map { order[$0] }
+        let start = target - places.filter { $0 < target }.count
+        order = order.indices.filter { !places.contains($0) }.map { order[$0] }
+        order.insert(contentsOf: moved, at: start)
+        index = order.firstIndex(of: position) ?? 0
+        if shuffle == .off {
+            list = order.map { list[$0] }
+            order = Array(list.indices)
+        }
+        revision += 1
+    }
+
+    /// Only the current track stays.
+    mutating func removeOthers() {
+        guard let current else { return }
+        list = [current]
+        order = [0]
+        index = 0
         revision += 1
     }
 

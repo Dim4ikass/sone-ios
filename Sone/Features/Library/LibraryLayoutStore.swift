@@ -3,7 +3,7 @@ import Foundation
 
 /// A row on the start page of the library.
 enum LibraryCategory: String, CaseIterable, Identifiable, Codable {
-    case favorites, playlists, artists, albums, songs, downloaded
+    case favorites, playlists, artists, albums, songs, downloaded, radio
 
     var id: String { rawValue }
 
@@ -15,6 +15,7 @@ enum LibraryCategory: String, CaseIterable, Identifiable, Codable {
         case .albums: return .categoryAlbums
         case .songs: return .categorySongs
         case .downloaded: return .categoryDownloaded
+        case .radio: return .radio
         }
     }
 
@@ -26,6 +27,7 @@ enum LibraryCategory: String, CaseIterable, Identifiable, Codable {
         case .albums: return "square.stack"
         case .songs: return "music.note"
         case .downloaded: return "arrow.down.circle"
+        case .radio: return "antenna.radiowaves.left.and.right"
         }
     }
 }

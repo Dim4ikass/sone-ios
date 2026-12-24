@@ -14,7 +14,7 @@ enum Wikipedia {
 
     /// Nil when there is no article in this language. A wrong person would be worse than none.
     static func biography(of name: String, language: String) async throws -> Biography? {
-        if let found = try await article(on: name, language: language) { return found.biography }
+        if let found = try await article(on: name, language: language) { return await whole(found, language: language) }
         // "Rihanna" is "Рианна" in Russian. Another language leads there.
         let isCyrillic = name.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) }
         let others = languages.filter { $0 != language }.sorted { a, _ in a == (isCyrillic ? "ru" : "en") }
@@ -22,9 +22,25 @@ enum Wikipedia {
             guard let found = try await article(on: name, language: other) else { continue }
             let links = try await get("\(other).wikipedia.org/w/rest.php/v1/page/\(path(found.key))/links/language")
             guard let key = links.list.first(where: { $0["code"].string == language })?["key"].string else { return nil }
-            return try await summary(key, language: language)?.biography
+            guard let article = try await summary(key, language: language) else { return nil }
+            return await whole(article, language: language)
         }
         return nil
+    }
+
+    /// The summary is only the first paragraph. This is everything above the first headline.
+    private static func whole(_ article: Article, language: String) async -> Biography {
+        let query = [
+            ("action", "query"), ("prop", "extracts"), ("exintro", "1"), ("explaintext", "1"), ("redirects", "1"),
+            ("format", "json"), ("formatversion", "2"), ("titles", article.key)
+        ]
+        let answer = try? await get("\(language).wikipedia.org/w/api.php", query)
+        let short = article.biography
+        guard let text = answer?["query"]["pages"].list.first?["extract"].string, text.count > short.text.count else {
+            return short
+        }
+        let paragraphs = text.split(whereSeparator: \.isNewline).joined(separator: "\n\n")
+        return Biography(text: paragraphs, page: short.page)
     }
 
     // MARK: - Articles

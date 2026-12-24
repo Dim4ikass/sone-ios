@@ -5,12 +5,23 @@ enum Metrics {
     static let gap: CGFloat = 12
     static let sectionSpacing: CGFloat = 28
 
-    static let panelRadius: CGFloat = 24
-    static let cardRadius: CGFloat = 16
-    static let coverRadius: CGFloat = 14
+    // Corners belong to the design. Never keep one of them in a `static let`, it would not follow a change.
+    static var panelRadius: CGFloat { ActiveDesign.tokens.panelRadius }
+    static var cardRadius: CGFloat { ActiveDesign.tokens.cardRadius }
+    static var coverRadius: CGFloat { ActiveDesign.tokens.coverRadius }
+    /// Small covers in rows.
+    static var rowRadius: CGFloat { ActiveDesign.tokens.rowRadius }
 
     /// Smallest comfortable touch target.
     static let touchTarget: CGFloat = 44
+
+    /// Corner radius of something that lies in a rounded surface: both curves then have the same center.
+    static func innerRadius(of outer: CGFloat, padding: CGFloat) -> CGFloat {
+        max(min(4, outer), outer - padding)
+    }
+
+    /// Most of a play triangle lies on its left side. In a round button it has to move to the right by this much.
+    static func playShift(_ iconSize: CGFloat) -> CGFloat { min(2, max(1.5, iconSize * 0.06)) }
 }
 
 /// The springs of the whole app. All of them can be interrupted at any moment.

@@ -18,6 +18,7 @@ struct SettingsScreen: View {
                 SettingsAccordion(title: localization[.backupSection], symbolName: "externaldrive") {
                     BackupSection(isImporterPresented: $pickingBackup, isSaved: isBackupSaved, export: export)
                 }
+                WhatsNewButton()
             }
 
             Text(verbatim: "Sone · \(localization[.version]) \(AppVersion.installed?.version ?? "–")")
@@ -25,7 +26,7 @@ struct SettingsScreen: View {
                 .foregroundStyle(.secondary)
                 .padding(.horizontal, 18)
                 .frame(minHeight: 36)
-                .glassSurface(in: Capsule())
+                .glassSurface(in: ControlShape())
                 .frame(maxWidth: .infinity)
         }
         .fileImporter(isPresented: $pickingBackup, allowedContentTypes: BackupImporter.contentTypes) { result in

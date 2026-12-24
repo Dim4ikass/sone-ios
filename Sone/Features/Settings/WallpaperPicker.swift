@@ -1,16 +1,11 @@
-import ImageIO
 import PhotosUI
 import SwiftUI
 
-/// Presets, the user's photo, how both are painted, and the buttons for another photo and for the way back.
+/// Presets of the design, the user's photo, how both are painted, and the buttons for another photo and for the way back.
 struct WallpaperPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var colorScheme
-
-    private enum PhotoAction {
-        case choose, reset
-    }
 
     @State private var pickedItem: PhotosPickerItem?
     @State private var isPickerPresented = false
@@ -23,7 +18,7 @@ struct WallpaperPicker: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(localization[.wallpaper]).font(.subheadline.weight(.semibold))
             LazyVGrid(columns: columns, spacing: Metrics.gap) {
-                ForEach(Wallpaper.presets) { wallpaper in
+                ForEach(Wallpaper.presets(for: appearance.design)) { wallpaper in
                     tile(for: wallpaper) {
                         WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark)
                     }
@@ -42,8 +37,9 @@ struct WallpaperPicker: View {
                 hint: localization[.wallpaperAdaptiveHint],
                 isOn: $appearance.isAdaptive
             )
-            smoothing
-            photoBar
+            // A drawing has no grain.
+            if !appearance.wallpaper.isDrawn { smoothing }
+            WallpaperPhotoBar { isPickerPresented = true }
         }
         .photosPicker(isPresented: $isPickerPresented, selection: $pickedItem, matching: .images)
         .onChange(of: pickedItem) { _, item in
@@ -75,36 +71,7 @@ struct WallpaperPicker: View {
         }
     }
 
-    // MARK: - Buttons
-
-    /// Both buttons share one capsule. Nothing is chosen here, so the lens shows only under a moving finger.
-    private var photoBar: some View {
-        let canReset = appearance.wallpaper != .standard || appearance.photo != nil
-        return LensBar(
-            items: [PhotoAction.choose, .reset],
-            selection: nil,
-            height: 56,
-            isEnabled: { $0 == .choose || canReset },
-            onSelect: { action in
-                switch action {
-                case .choose: isPickerPresented = true
-                case .reset: appearance.reset()
-                }
-            }
-        ) { action, _ in
-            Label(
-                localization[action == .choose ? .choosePhoto : .wallpaperReset],
-                systemImage: action == .choose ? "photo" : "arrow.uturn.backward"
-            )
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(action == .choose ? AnyShapeStyle(.primary) : AnyShapeStyle(.red))
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, 10)
-        }
-        .insetSurface(in: Capsule())
-    }
+    // MARK: - Tiles
 
     private func tile<Preview: View>(
         for wallpaper: Wallpaper,
@@ -176,40 +143,5 @@ struct WallpaperPicker: View {
                 isErrorPresented = true
             }
         }
-    }
-}
-/// A small copy of a built-in wallpaper in its own colors.
-private struct WallpaperPreview: View {
-    let wallpaper: Wallpaper
-    let isDark: Bool
-
-    @State private var picture: UIImage?
-
-    var body: some View {
-        if let palette = wallpaper.palette(isDark: isDark) {
-            WallpaperPresetView(palette: palette)
-        } else {
-            Wallpaper.plainColor(isDark: isDark).color
-                .overlay {
-                    if let picture {
-                        Image(uiImage: picture).resizable().scaledToFill()
-                    }
-                }
-                .clipped()
-                .task(id: isDark) {
-                    guard let url = wallpaper.picture(isDark: isDark) else { return }
-                    picture = await Task.detached(priority: .utility) { Self.thumbnail(url) }.value
-                }
-        }
-    }
-
-    /// Reads only as much of the file as the small size needs.
-    private nonisolated static func thumbnail(_ url: URL) -> UIImage? {
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceThumbnailMaxPixelSize: 540
-        ]
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else { return nil }
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary).map { UIImage(cgImage: $0) }
     }
 }

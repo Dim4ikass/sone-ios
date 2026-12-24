@@ -15,6 +15,10 @@ final class LibraryStore: ObservableObject {
     @Published var playlistError: L10nKey?
     /// Changes when a play was written down, for lists that are made from the history.
     @Published private(set) var historyRevision = 0
+    @Published var smartPlaylists: [SmartPlaylist: [String]] = [:]
+    @Published var duplicateQuestion: DuplicateQuestion?
+    /// Screens that can show the question. The last one lies on top.
+    var duplicateHosts: [UUID] = []
     /// Receives the number of new songs after every import of files.
     var onFilesImported: ((Int) -> Void)?
     /// Receives covers that were found later, by the ID of the song.
@@ -181,6 +185,8 @@ final class LibraryStore: ObservableObject {
         backupError = nil
         importedPlaylist = nil
         playlistError = nil
+        smartPlaylists = [:]
+        duplicateQuestion = nil
         historyRevision += 1
         isBusy = false
         let failure = problem

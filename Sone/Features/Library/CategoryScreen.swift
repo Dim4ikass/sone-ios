@@ -12,6 +12,7 @@ struct CategoryScreen: View {
         case .albums: AlbumsScreen()
         case .songs: SongsScreen()
         case .downloaded: DownloadedScreen()
+        case .radio: RadioScreen()
         }
     }
 }

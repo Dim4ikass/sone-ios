@@ -25,6 +25,7 @@ final class UpdatesService: ObservableObject {
     private enum StorageKey {
         static let events = "updates.events"
         static let checkedAt = "updates.checkedAt"
+        static let lastSeenWhatsNewVersion = "updates.lastSeenWhatsNewVersion"
     }
 
     /// From new to old.
@@ -33,6 +34,8 @@ final class UpdatesService: ObservableObject {
     @Published private(set) var events: [AppEvent] = [] {
         didSet { save() }
     }
+
+    @Published var isWhatsNewPresented = false
 
     /// Marks the releases in the library.
     var onReadReleases: (() async -> Void)?
@@ -93,6 +96,13 @@ final class UpdatesService: ObservableObject {
     }
 
     // MARK: - New versions
+
+    /// Opens the news once after an update. Resetting the app does not bring them back.
+    func showWhatsNewOnce() {
+        guard defaults.string(forKey: StorageKey.lastSeenWhatsNewVersion) != WhatsNew.version else { return }
+        defaults.set(WhatsNew.version, forKey: StorageKey.lastSeenWhatsNewVersion)
+        isWhatsNewPresented = true
+    }
 
     /// Once a day. A failure stays silent, because nobody asked for the answer.
     func checkVersion(force: Bool = false) async {

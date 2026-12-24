@@ -40,8 +40,9 @@ final class UserProfileStore: ObservableObject {
         avatar = await Task.detached(priority: .userInitiated) { AvatarStore.load() }.value
     }
 
-    func setAvatar(from data: Data) async throws {
-        avatar = try await Task.detached(priority: .userInitiated) { try AvatarStore.save(data) }.value
+    /// Keeps the part of the photo that was chosen in the circle.
+    func setAvatar(_ photo: UIImage, crop: WallpaperCrop) async throws {
+        avatar = try await Task.detached(priority: .userInitiated) { try AvatarStore.save(photo, crop: crop) }.value
     }
 
     func removeAvatar() {
@@ -57,11 +58,11 @@ private enum AvatarStore {
         .appending(path: "avatar.jpg", directoryHint: .notDirectory)
 
     /// Enough for the largest avatar on a 3x screen.
-    private static let longSide: CGFloat = 640
+    private static let side: CGFloat = 640
 
-    static func save(_ data: Data) throws -> UIImage {
-        guard let image = UIImage(data: data)?.downscaled(toLongSide: longSide),
-              let jpeg = image.jpegData(compressionQuality: 0.88) else { throw CocoaError(.fileReadCorruptFile) }
+    static func save(_ photo: UIImage, crop: WallpaperCrop) throws -> UIImage {
+        let image = photo.squared(crop, side: side)
+        guard let jpeg = image.jpegData(compressionQuality: 0.9) else { throw CocoaError(.fileWriteUnknown) }
         try FileManager.default.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
         try jpeg.write(to: fileURL, options: .atomic)
         return image

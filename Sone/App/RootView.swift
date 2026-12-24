@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The layers of the app from the bottom to the top: the tabs with their bars, the menu of the profile, the screens
-/// opened from it and the player. Also everything that applies to the whole app.
+/// opened from it, the player and short messages. Also everything that applies to the whole app.
 struct RootView: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
@@ -32,13 +32,17 @@ struct RootView: View {
             MenuLayer(dock: dock)
                 .accessibilityHidden(router.isPlayerPresented)
             PlayerLayer(dock: dock)
+            ToastLayer()
         }
         .environmentObject(pager)
+        .duplicateQuestions()
         .sheet(item: $router.quickAdd) { page in
             QuickAddSheet(page: page)
                 .tint(theme.accent(for: colorScheme))
         }
+        .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented))
         .tint(theme.accent(for: colorScheme))
+        .modifier(DesignRoot())
         .environment(\.locale, localization.locale)
         .onAppear { theme.applyAppearance() }
         .onChange(of: scenePhase) { _, phase in

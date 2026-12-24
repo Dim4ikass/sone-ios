@@ -26,10 +26,15 @@ struct QuickAddSheet: View {
     @State private var isPickerPresented = false
     @State private var outcome: Outcome?
     @State private var hasCreateFailed = false
+    /// The sheet is exactly as high as its page, so the keyboard lifts it instead of stretching it.
+    @State private var height: CGFloat
     @FocusState private var isNameFocused: Bool
+
+    private static let maximumHeight: CGFloat = 640
 
     init(page: QuickAddPage) {
         _page = State(initialValue: page)
+        _height = State(initialValue: page == .load ? 540 : 290)
     }
 
     var body: some View {
@@ -47,12 +52,17 @@ struct QuickAddSheet: View {
             .padding(.horizontal, 20)
             .padding(.top, 28)
             .padding(.bottom, 24)
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.size.height.rounded()
+            } action: { newHeight in
+                height = newHeight
+            }
         }
         .scrollBounceBehavior(.basedOnSize)
         .dismissesKeyboard()
         .animation(Motion.smooth, value: page)
         .animation(Motion.smooth, value: outcome)
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.height(min(height, Self.maximumHeight))])
         .presentationDragIndicator(.visible)
         .glassSheet()
         .fileImporter(
@@ -90,7 +100,7 @@ struct QuickAddSheet: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .semibold))
                         .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .insetSurface(in: Circle())
+                        .insetSurface(in: ControlShape())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.pressable)
@@ -110,6 +120,8 @@ struct QuickAddSheet: View {
     private func show(_ page: QuickAddPage) {
         outcome = nil
         hasCreateFailed = false
+        // The keyboard leaves together with the field, not after it.
+        isNameFocused = false
         self.page = page
     }
 
@@ -140,7 +152,7 @@ struct QuickAddSheet: View {
                 .onSubmit(create)
                 .padding(.horizontal, Metrics.margin)
                 .frame(minHeight: 50)
-                .insetSurface(in: Capsule())
+                .insetSurface(in: ControlShape())
             AccentButton(title: localization[.create], symbolName: "plus", action: create)
                 .disabled(isNameEmpty || library.isBusy)
             if hasCreateFailed {
@@ -209,12 +221,12 @@ struct QuickAddSheet: View {
                     .onSubmit(importLink)
                     .padding(.horizontal, Metrics.margin)
                     .frame(minHeight: Metrics.touchTarget)
-                    .insetSurface(in: Capsule())
+                    .insetSurface(in: ControlShape())
                 Button(action: importLink) {
                     Image(systemName: "arrow.right")
                         .font(.system(size: 16, weight: .semibold))
                         .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .insetSurface(in: Circle())
+                        .insetSurface(in: ControlShape())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.pressable(haptic: true))

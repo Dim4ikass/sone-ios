@@ -11,6 +11,7 @@ struct MenuLayer: View {
 
     /// How far the finger has pulled the first screen to the right.
     @State private var pull: CGFloat = 0
+    @State private var live = LiveValue()
     @State private var width: CGFloat = 1
     @State private var barHeight: CGFloat = 0
 
@@ -19,18 +20,24 @@ struct MenuLayer: View {
     var body: some View {
         ZStack {
             if let root = router.menuRoot {
+                // It would lie over the switches and the backup at the end of the settings.
+                let hasPlayer = root != .settings
                 NavigationStack(path: $router.menuPath) {
                     RouteView(route: root)
                         .toolbar { ToolbarItem(placement: .topBarLeading) { backButton } }
                         .navigationDestination(for: AppRoute.self) { route in RouteView(route: route) }
                 }
-                .environment(\.barHeight, barHeight)
+                .environment(\.barHeight, hasPlayer ? barHeight : 0)
+                .overlay { if hasPlayer, barHeight > Self.barMargin { BarFade(barHeight: barHeight) } }
                 .overlay {
-                    miniPlayer
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
-                        .ignoresSafeArea(.keyboard, edges: .bottom)
+                    if hasPlayer {
+                        miniPlayer
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                            .ignoresSafeArea(.keyboard, edges: .bottom)
+                    }
                 }
                 .offset(x: pull)
+                .reports(pull, to: live)
                 .transition(reduceMotion ? .opacity : .move(edge: .trailing))
             }
         }
@@ -39,9 +46,12 @@ struct MenuLayer: View {
         .gesture(DirectionalPan(
             axis: .horizontal,
             canBegin: { value, view in
-                router.menuPath.isEmpty && value.velocity.x > 0 && view?.usesSidewaysTouches != true
+                let isMeant = live.value > 1 || (value.velocity.x > 0 && view?.usesSidewaysTouches != true)
+                guard router.menuRoot != nil, router.menuPath.isEmpty, isMeant else { return false }
+                live.grab()
+                return true
             },
-            onChange: { pull = max(0, $0.translation.x) },
+            onChange: { pull = max(0, live.grabbed + $0.translation.x) },
             onEnd: release
         ))
         .allowsHitTesting(router.menuRoot != nil)

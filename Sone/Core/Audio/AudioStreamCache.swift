@@ -6,6 +6,9 @@ import Foundation
 /// in pieces of 512 KB, so the length of a track does not matter for the memory. When the cache is
 /// full, the tracks that were not played for the longest time are deleted. The limit is the
 /// setting `cache_limit_bytes`, 2 GB by default.
+///
+/// The name of a file ends with its quality, such as "youtube%3Aabc-max.m4a". A better file than the wanted one is
+/// always welcome. A worse one plays only without the network.
 actor AudioStreamCache {
     static let shared = AudioStreamCache()
 
@@ -23,6 +26,8 @@ actor AudioStreamCache {
     }
 
     private static let partSuffix = ".part"
+    /// Stands in front of the quality. Percent encoding leaves it out of every `storageName`.
+    private static let mark = "-"
     /// Core Audio cannot open WebM and Opus.
     private static let formats = ["m4a", "mp3"]
 
@@ -39,23 +44,27 @@ actor AudioStreamCache {
     /// Returns as soon as the first piece is there.
     func open(_ track: Track) async throws -> Stream {
         try prepare()
+        let quality = NetworkStatus.shared.streamQuality
         guard let name = track.storageName else { throw OnlineFailure.unavailable }
-        if let url = stored(name) {
-            // The date is the last access, `trim` goes by it.
-            try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
-            return .complete(url)
-        }
+        if let url = stored(name, atLeast: quality) { return .complete(touched(url)) }
         if let download = downloads[name] { return try await download.opening.value }
 
         let id = UUID()
-        let opening = Task { try await self.begin(track, name: name, id: id) }
+        let opening = Task { try await self.begin(track, name: name, id: id, quality: quality) }
         downloads[name] = Download(id: id, opening: opening)
         do {
             return try await opening.value
         } catch {
             forget(name, id: id)
+            if error is URLError, let url = stored(name) { return .complete(touched(url)) }
             throw error
         }
+    }
+
+    /// The date is the last access, `trim` goes by it.
+    private func touched(_ url: URL) -> URL {
+        try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
+        return url
     }
 
     /// Returns when the whole track is on disk.
@@ -86,7 +95,7 @@ actor AudioStreamCache {
         try prepare()
         return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
             .filter { Self.formats.contains($0.pathExtension) }
-            .compactMap { $0.deletingPathExtension().lastPathComponent.removingPercentEncoding }
+            .compactMap { Self.name(of: $0).removingPercentEncoding }
     }
 
     /// A cancelled download may end when a new one for the same track is already running.
@@ -94,8 +103,8 @@ actor AudioStreamCache {
         if downloads[name]?.id == id { downloads[name] = nil }
     }
 
-    /// Nil unless the whole track is here.
-    func storedFile(for track: Track) -> URL? { track.storageName.flatMap(stored) }
+    /// Nil unless the whole track is here in the best quality.
+    func bestFile(for track: Track) -> URL? { track.storageName.flatMap { stored($0, atLeast: .max) } }
 
     /// Stops all downloads and deletes everything.
     func clear() {
@@ -105,14 +114,14 @@ actor AudioStreamCache {
     }
 
     func remove(_ track: Track) {
-        guard let url = track.storageName.flatMap(stored) else { return }
-        try? FileManager.default.removeItem(at: url)
+        guard let name = track.storageName else { return }
+        for url in files(name) { try? FileManager.default.removeItem(at: url) }
     }
 
     // MARK: - Network
 
-    private func begin(_ track: Track, name: String, id: UUID) async throws -> Stream {
-        var audio = try await SongResolver.audio(for: track)
+    private func begin(_ track: Track, name: String, id: UUID, quality: StreamQuality) async throws -> Stream {
+        var audio = try await SongResolver.audio(for: track, quality: quality)
         let first = try await audio.load(0..<min(GrowingFile.pieceSize, audio.size))
 
         guard downloads[name]?.id == id else { throw CancellationError() }
@@ -132,7 +141,7 @@ actor AudioStreamCache {
                 try file.write(try await audio.load(file.range(of: piece)), piece: piece)
             }
             // Open readers keep their access, renaming does not touch the content.
-            return try store(file.url, as: "\(name).\(audio.fileExtension)")
+            return try store(file.url, as: name, audio.quality, audio.fileExtension)
         } catch {
             file.fail(error)
             try? FileManager.default.removeItem(at: file.url)
@@ -142,9 +151,31 @@ actor AudioStreamCache {
 
     // MARK: - Disk
 
-    private func stored(_ name: String) -> URL? {
-        Self.formats.map { folder.appendingPathComponent("\(name).\($0)") }
-            .first { FileManager.default.fileExists(atPath: $0.path) }
+    /// The best file of a track, if it is good enough.
+    private func stored(_ name: String, atLeast quality: StreamQuality = .saver) -> URL? {
+        files(name).first { Self.quality(of: $0) >= quality }
+    }
+
+    /// All files of a track, best first.
+    private func files(_ name: String) -> [URL] {
+        let endings = StreamQuality.allCases.reversed().map { Self.mark + $0.rawValue } + [""]
+        return endings
+            .flatMap { ending in Self.formats.map { folder.appendingPathComponent("\(name)\(ending).\($0)") } }
+            .filter { FileManager.default.fileExists(atPath: $0.path) }
+            .sorted { Self.quality(of: $0) > Self.quality(of: $1) }
+    }
+
+    /// Older versions of the app wrote no quality. Their M4A was the best of YouTube, their MP3 the standard of
+    /// SoundCloud.
+    private static func quality(of url: URL) -> StreamQuality {
+        let parts = url.deletingPathExtension().lastPathComponent.components(separatedBy: mark)
+        return parts.dropFirst().last.flatMap(StreamQuality.init(rawValue:)) ?? (url.pathExtension == "m4a" ? .max : .standard)
+    }
+
+    /// `storageName` of the track.
+    private static func name(of url: URL) -> String {
+        let name = url.deletingPathExtension().lastPathComponent
+        return name.components(separatedBy: mark).first ?? name
     }
 
     /// Removes the remains of downloads that ended with the app.
@@ -158,9 +189,10 @@ actor AudioStreamCache {
         isPrepared = true
     }
 
-    private func store(_ file: URL, as name: String) throws -> URL {
-        let url = folder.appendingPathComponent(name)
-        try? FileManager.default.removeItem(at: url)
+    /// Worse files of the same track are not needed any more. Open ones stay readable.
+    private func store(_ file: URL, as name: String, _ quality: StreamQuality, _ format: String) throws -> URL {
+        for old in files(name) where Self.quality(of: old) <= quality { try? FileManager.default.removeItem(at: old) }
+        let url = folder.appendingPathComponent("\(name)\(Self.mark)\(quality.rawValue).\(format)")
         try FileManager.default.moveItem(at: file, to: url)
         Task { await self.trim() }
         return url
@@ -176,8 +208,7 @@ actor AudioStreamCache {
         }
         var total = files.reduce(0) { $0 + $1.size }
         for file in files.sorted(by: { $0.used < $1.used }) where total > limit {
-            let name = file.url.deletingPathExtension().lastPathComponent
-            guard !kept.contains(name), !file.url.lastPathComponent.hasSuffix(Self.partSuffix) else { continue }
+            guard !kept.contains(Self.name(of: file.url)), !file.url.lastPathComponent.hasSuffix(Self.partSuffix) else { continue }
             guard (try? FileManager.default.removeItem(at: file.url)) != nil else { continue }
             total -= file.size
         }

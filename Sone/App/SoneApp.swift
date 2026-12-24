@@ -11,6 +11,9 @@ struct SoneApp: App {
                 .environmentObject(container.theme)
                 .environmentObject(container.appearance)
                 .environmentObject(container.audio)
+                .environmentObject(container.playback)
+                .environmentObject(container.radio)
+                .environmentObject(container.stations)
                 .environmentObject(container.sound)
                 .environmentObject(container.sleepTimer)
                 .environmentObject(container.library)
@@ -22,7 +25,9 @@ struct SoneApp: App {
                 .environmentObject(container.updates)
                 .environmentObject(container.profile)
                 .environmentObject(container.layout)
+                .environmentObject(container.pins)
                 .environmentObject(container.downloads)
+                .environmentObject(container.toasts)
                 .environmentObject(container.reset)
         }
     }

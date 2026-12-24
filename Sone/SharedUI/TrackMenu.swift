@@ -46,7 +46,7 @@ struct TrackMenu: View {
 
         Menu {
             ForEach(library.data.playlists) { list in
-                Button(list.title) { Task { await library.add([track.id], toPlaylist: list.id) } }
+                Button(list.title) { Task { await library.offer([track.id], toPlaylist: list.id) } }
             }
             Button { router.quickAdd = .create } label: {
                 Label(localization[.createPlaylist], systemImage: "plus")
@@ -139,6 +139,7 @@ struct DislikeButton: View {
         } label: {
             Image(systemName: isDisliked ? "minus.circle.fill" : "minus.circle")
                 .font(.system(size: 20, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(isDisliked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                 .contentShape(Circle())

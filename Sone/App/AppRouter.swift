@@ -13,6 +13,8 @@ enum AppRoute: Hashable {
     case equalizer, dislikes, releases
     case mix(MixKind)
     case playlist(String)
+    case folder(String)
+    case smartPlaylist(SmartPlaylist)
     case category(LibraryCategory)
     case album(LibraryAlbum)
     case artist(ArtistLink)

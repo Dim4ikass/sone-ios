@@ -20,10 +20,21 @@ final class AudioEngineManager: ObservableObject {
     @Published private(set) var seekCount = 0
     /// False when the user pressed pause while the track was still loading.
     @Published var startsWhenReady = false
+    @Published var speed = PlaybackSpeed()
     /// Set by the sleep timer. The queue does not go on by itself then.
     var stopsAfterTrack = false {
         didSet { if stopsAfterTrack, !oldValue { disarm() } }
     }
+
+    /// Similar tracks follow when the queue ends.
+    var autoplays = false
+    /// Looks for them. Gets the last track of the queue and everything that is in it.
+    var findSimilar: ((Track, [Track]) async -> [Track])?
+    /// Called right before music starts, so that nothing else sounds at the same time.
+    var onWillPlay: (() -> Void)?
+
+    /// The radio plays through the same audio session.
+    var onSessionEvent: ((AudioSessionController.Event) -> Void)?
 
     /// Supplies localized texts and artwork for the lock screen.
     var presentation: ((Track) -> TrackPresentation)?
@@ -41,9 +52,11 @@ final class AudioEngineManager: ObservableObject {
     /// The next track is on a deck and starts by itself when the current one reaches `time`.
     struct Transition {
         let voice: Voice
-        let place: Int
+        var place: Int
         let time: TimeInterval
         let fade: TimeInterval
+        /// The deck is loaded, but nobody has started it yet.
+        let startsByHand: Bool
     }
 
     static let frame = 1.0 / 60
@@ -73,6 +86,12 @@ final class AudioEngineManager: ObservableObject {
     var audibleSince: TimeInterval?
     var lastTick: TimeInterval = 0
 
+    /// The track that the search for similar ones has started from.
+    var autoplaySeed: Track.ID?
+    /// The queue is over, and the search is still running.
+    var waitsForSimilar = false
+
+    var autoplayTask: Task<Void, Never>?
     var loadTask: Task<Void, Never>?
     var nextTask: Task<Void, Never>?
     var measureTask: Task<Void, Never>?
@@ -81,7 +100,10 @@ final class AudioEngineManager: ObservableObject {
 
     init() {
         outputInfo = session.outputInfo
-        session.onEvent = { [weak self] event in self?.handle(event) }
+        session.onEvent = { [weak self] event in
+            self?.handle(event)
+            self?.onSessionEvent?(event)
+        }
         nowPlaying.onCommand = { [weak self] command in self?.handle(command) }
     }
 
@@ -156,6 +178,7 @@ final class AudioEngineManager: ObservableObject {
         endListening()
         haltVoices()
         disarm()
+        stopAutoplay()
         graph.pause()
         loaded = nil
         sourceInfo = SourceInfo()

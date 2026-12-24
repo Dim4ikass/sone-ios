@@ -7,7 +7,12 @@ final class PlaybackDeck {
     let node = AVAudioPlayerNode()
     let bus: AVAudioNodeBus
     fileprivate(set) var format: AVAudioFormat?
-    private var startedAt: TimeInterval = 0
+    /// For the time without a render clock: a moment of the wall clock and what the deck had played by then.
+    private var anchor: (moment: TimeInterval, elapsed: TimeInterval) = (0, 0)
+    /// Seconds of the track in one second of the wall clock.
+    fileprivate var rate = 1.0 {
+        willSet { anchor = (ProcessInfo.processInfo.systemUptime, elapsed) }
+    }
 
     init(bus: AVAudioNodeBus) {
         self.bus = bus
@@ -15,11 +20,11 @@ final class PlaybackDeck {
 
     func play() {
         node.play()
-        startedAt = ProcessInfo.processInfo.systemUptime
+        anchor = (ProcessInfo.processInfo.systemUptime, 0)
     }
 
     /// Starts at the moment when the clock of another deck shows `time`. The audio hardware keeps the
-    /// appointment, so a busy main thread cannot shift it.
+    /// appointment, so a busy main thread cannot shift it. Only for the original speed.
     func play(when other: PlaybackDeck, shows time: TimeInterval) {
         guard let now = other.renderedTime, now.moment.isHostTimeValid, time - now.elapsed > 0.02 else {
             play()
@@ -27,7 +32,7 @@ final class PlaybackDeck {
         }
         let delay = time - now.elapsed
         node.play(at: AVAudioTime(hostTime: now.moment.hostTime + AVAudioTime.hostTime(forSeconds: delay)))
-        startedAt = ProcessInfo.processInfo.systemUptime + delay
+        anchor = (ProcessInfo.processInfo.systemUptime + delay, 0)
     }
 
     /// Volume as a factor, up to 6 dB above the original.
@@ -46,10 +51,10 @@ final class PlaybackDeck {
         if format != nil { node.stop() }
     }
 
-    /// Seconds since the start. The render clock is exact, but it is gone once the engine has been
+    /// Seconds of the track since the start, at any speed. The render clock is exact, but it is gone once the engine has been
     /// stopped by the system. The wall clock covers that case.
     var elapsed: TimeInterval {
-        max(0, renderedTime?.elapsed ?? ProcessInfo.processInfo.systemUptime - startedAt)
+        max(0, renderedTime?.elapsed ?? anchor.elapsed + (ProcessInfo.processInfo.systemUptime - anchor.moment) * rate)
     }
 
     private var renderedTime: (moment: AVAudioTime, elapsed: TimeInterval)? {
@@ -63,8 +68,11 @@ final class PlaybackDeck {
 /// The audio units and their connections:
 ///
 ///     deck 0 ─┐
-///             ├─ mixer ── equalizer with preamp ── peak limiter ── main mixer ── output
+///             ├─ mixer ── speed ── equalizer with preamp ── peak limiter ── main mixer ── output
 ///     deck 1 ─┘
+///
+/// The speed is behind the mixer, so the clocks of the decks count the time of the tracks and not the time of the
+/// listener. It has two units, for a kept and for a changed pitch. Only one works at a time, and none at speed 1.
 ///
 /// Loudness gains and fades are deck volumes. As on Windows they come before the limiter, so
 /// that no boost can clip and overlapping tracks keep their own gains.
@@ -74,9 +82,12 @@ final class AudioGraph {
 
     private var engine = AVAudioEngine()
     private var mixer = AVAudioMixerNode()
+    private var timePitch = AVAudioUnitTimePitch()
+    private var varispeed = AVAudioUnitVarispeed()
     private var equalizer = AVAudioUnitEQ(numberOfBands: EqualizerCurve.frequencies.count)
     private var limiter = AudioGraph.makeLimiter()
     private var curve = EqualizerCurve.flat
+    private var speed = PlaybackSpeed()
     private var isWired = false
 
     init() {
@@ -91,6 +102,8 @@ final class AudioGraph {
         engine.stop()
         engine = AVAudioEngine()
         mixer = AVAudioMixerNode()
+        timePitch = AVAudioUnitTimePitch()
+        varispeed = AVAudioUnitVarispeed()
         equalizer = AVAudioUnitEQ(numberOfBands: EqualizerCurve.frequencies.count)
         limiter = AudioGraph.makeLimiter()
         isWired = false
@@ -135,12 +148,24 @@ final class AudioGraph {
         equalizer.globalGain = Float(curve.preamp + PlaybackDeck.reserveDecibels)
     }
 
+    func apply(_ speed: PlaybackSpeed) {
+        self.speed = speed
+        let isOriginal = speed.rate == 1
+        timePitch.rate = Float(speed.changesPitch ? 1 : speed.rate)
+        timePitch.bypass = isOriginal || speed.changesPitch
+        varispeed.rate = Float(speed.changesPitch ? speed.rate : 1)
+        varispeed.bypass = isOriginal || !speed.changesPitch
+        for deck in decks { deck.rate = speed.rate }
+    }
+
     // MARK: - Construction
 
     private func attachNodes() {
         decks = [PlaybackDeck(bus: 0), PlaybackDeck(bus: 1)]
         for deck in decks { engine.attach(deck.node) }
         engine.attach(mixer)
+        engine.attach(timePitch)
+        engine.attach(varispeed)
         engine.attach(equalizer)
         engine.attach(limiter)
     }
@@ -149,7 +174,9 @@ final class AudioGraph {
         guard let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 2) else {
             throw PlaybackError.engine
         }
-        engine.connect(mixer, to: equalizer, format: format)
+        engine.connect(mixer, to: timePitch, format: format)
+        engine.connect(timePitch, to: varispeed, format: format)
+        engine.connect(varispeed, to: equalizer, format: format)
         engine.connect(equalizer, to: limiter, format: format)
         engine.connect(limiter, to: engine.mainMixerNode, format: format)
 
@@ -163,6 +190,7 @@ final class AudioGraph {
             band.bypass = false
         }
         apply(curve)
+        apply(speed)
         isWired = true
     }
 

@@ -4,17 +4,18 @@ import Foundation
 /// Pauses the music after some minutes or at the end of the track.
 @MainActor
 final class SleepTimer: ObservableObject {
-    enum Mode: Hashable, CaseIterable {
-        case off, quarter, half, hour, endOfTrack
+    enum Mode: Hashable {
+        case off, countdown(minutes: Int), endOfTrack
+
+        /// What the menu offers. The ruler of `SleepTimerSheet` can set any number of minutes.
+        static let common: [Mode] = [
+            .off, .countdown(minutes: 15), .countdown(minutes: 30), .countdown(minutes: 60), .endOfTrack
+        ]
 
         /// Nil unless the mode counts minutes.
         var minutes: Int? {
-            switch self {
-            case .quarter: return 15
-            case .half: return 30
-            case .hour: return 60
-            case .off, .endOfTrack: return nil
-            }
+            if case .countdown(let minutes) = self { return minutes }
+            return nil
         }
     }
 

@@ -34,9 +34,9 @@ struct SearchField: View {
         .padding(.leading, Metrics.margin)
         .padding(.trailing, text.isEmpty ? Metrics.margin : 0)
         .frame(minHeight: height)
-        .contentShape(Capsule())
+        .contentShape(ControlShape())
         .onTapGesture { isFocused = true }
-        .glassSurface(in: Capsule())
+        .glassSurface(in: ControlShape())
     }
 }
 
@@ -49,11 +49,15 @@ struct ListTools: View {
     let orders: [ListOrder]
     /// Shows a button that plays the list.
     var onPlay: (() -> Void)? = nil
+    var onShuffle: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: 8) {
             if let onPlay {
                 RoundGlassButton(symbolName: "play.fill", title: localization[.play], action: onPlay)
+            }
+            if let onShuffle {
+                RoundGlassButton(symbolName: "shuffle", title: localization[.shuffle], action: onShuffle)
             }
             SearchField(text: $text, prompt: .filterPrompt, height: Metrics.touchTarget)
             Menu {
@@ -67,7 +71,7 @@ struct ListTools: View {
                     .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                     .contentShape(Circle())
             }
-            .glassSurface(in: Circle(), interactive: true)
+            .glassSurface(in: ControlShape(), interactive: true)
             .accessibilityLabel(localization[.sortOrder])
             .accessibilityValue(localization[order.titleKey])
         }

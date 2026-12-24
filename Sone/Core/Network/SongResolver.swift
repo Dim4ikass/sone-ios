@@ -7,12 +7,12 @@ import Foundation
 enum SongResolver {
     private static let attempts = 3
 
-    static func audio(for track: Track) async throws -> RemoteAudio {
+    static func audio(for track: Track, quality: StreamQuality) async throws -> RemoteAudio {
         guard case .online(let song) = track.source else { throw OnlineFailure.unavailable }
         switch song.site {
-        case .youtube: return try await YouTube.shared.audio(song.id)
-        case .soundcloud: return try await SoundCloud.shared.audio(song.id)
-        case .deezer, .spotify: return try await match(track)
+        case .youtube: return try await YouTube.shared.audio(song.id, quality: quality)
+        case .soundcloud: return try await SoundCloud.shared.audio(song.id, quality: quality)
+        case .deezer, .spotify: return try await match(track, quality: quality)
         }
     }
 
@@ -25,7 +25,7 @@ enum SongResolver {
         return host.hasSuffix("soundcloud.com") ? .soundcloud : .youtube
     }
 
-    private static func match(_ track: Track) async throws -> RemoteAudio {
+    private static func match(_ track: Track, quality: StreamQuality) async throws -> RemoteAudio {
         let library = LibraryDatabase.shared
         let artist = track.artist ?? ""
         var tried: Set<String> = []
@@ -35,7 +35,7 @@ enum SongResolver {
         func attempt(_ page: String) async throws -> RemoteAudio? {
             guard tried.insert(page).inserted else { return nil }
             do {
-                let audio = try await audio(ofPage: page)
+                let audio = try await audio(ofPage: page, quality: quality)
                 guard track.duration <= 0 || abs(audio.duration - track.duration) <= SongRanking.tolerance else {
                     return nil
                 }
@@ -71,18 +71,18 @@ enum SongResolver {
         throw failure
     }
 
-    private static func audio(ofPage page: String) async throws -> RemoteAudio {
+    private static func audio(ofPage page: String, quality: StreamQuality) async throws -> RemoteAudio {
         guard let address = URLComponents(string: page) else { throw OnlineFailure.unavailable }
         switch address.host {
         case "www.youtube.com", "music.youtube.com", "youtube.com":
             guard let id = address.queryItems?.first(where: { $0.name == "v" })?.value else {
                 throw OnlineFailure.unavailable
             }
-            return try await YouTube.shared.audio(id)
+            return try await YouTube.shared.audio(id, quality: quality)
         case "youtu.be":
-            return try await YouTube.shared.audio(String(address.path.dropFirst()))
+            return try await YouTube.shared.audio(String(address.path.dropFirst()), quality: quality)
         default:
-            return try await SoundCloud.shared.audio(page)
+            return try await SoundCloud.shared.audio(page, quality: quality)
         }
     }
 }

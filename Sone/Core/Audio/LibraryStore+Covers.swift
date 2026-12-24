@@ -59,7 +59,7 @@ extension LibraryStore {
         for (id, address) in covers {
             guard let item = data.items[id], var track = item.playable else { continue }
             track.coverURL = address
-            data.items[id] = LibraryItem(id: id, title: item.title, artist: item.artist, playable: track)
+            data.items[id] = LibraryItem(id: id, title: item.title, artist: item.artist, album: item.album, playable: track)
         }
         data.tracks = data.tracks.map { track in
             guard let address = covers[track.id] else { return track }

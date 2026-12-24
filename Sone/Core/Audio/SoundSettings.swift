@@ -1,7 +1,7 @@
 import Foundation
 
 /// Gains of the ten bands and the level in front of them, all in decibels.
-struct EqualizerCurve: Equatable {
+struct EqualizerCurve: Equatable, Codable {
     /// The first band is a low shelf, the last one a high shelf, the others are one octave wide.
     static let frequencies: [Double] = [32, 64, 125, 250, 500, 1_000, 2_000, 4_000, 8_000, 16_000]
     static let bandRange: ClosedRange<Double> = -12...12
@@ -13,7 +13,7 @@ struct EqualizerCurve: Equatable {
 }
 
 /// The presets of Sone for Windows 1.0.0 with the same IDs and values, see `audio/eq.rs` there.
-enum EqualizerPreset: String, CaseIterable, Identifiable {
+enum EqualizerPreset: String, CaseIterable, Identifiable, Codable {
     case music
     case bassBoosted = "bass_boosted"
     case club
@@ -62,7 +62,7 @@ enum EqualizerPreset: String, CaseIterable, Identifiable {
     }
 }
 
-struct EqualizerSettings: Equatable {
+struct EqualizerSettings: Equatable, Codable {
     var isEnabled = false
     var preset = EqualizerPreset.music
     /// Kept while a preset is active, so that switching back restores it.

@@ -9,9 +9,30 @@ struct PixelPlane {
     /// Gauss, first along the rows and then along the columns. `spread` is the standard deviation in pixels.
     mutating func soften(spread: Double) {
         guard spread > 0.2, width > 1, height > 1 else { return }
+        if spread > Self.widestBell {
+            for radius in Self.meanRadii(spread: spread) {
+                averageRows(radius)
+                averageColumns(radius)
+            }
+            return
+        }
         let weights = Self.weights(spread: spread)
         softenRows(weights)
         softenColumns(weights)
+    }
+
+    /// A wider bell would take a hundred steps for every pixel. Three running means after each other come so close to
+    /// it that nobody sees a difference, and take the same time for every width.
+    private static let widestBell = 5.0
+
+    /// Three means with the same standard deviation as the bell.
+    private static func meanRadii(spread: Double) -> [Int] {
+        let width = (4 * spread * spread + 1).squareRoot()
+        let small = max(0, (Int(width) - 1) / 2)
+        let side = Double(2 * small + 1)
+        let rest = 12 * spread * spread - 3 * side * side - 12 * side - 9
+        let smallCount = Int((rest / (-4 * side - 4)).rounded())
+        return (0..<3).map { $0 < smallCount ? small : small + 1 }
     }
 
     /// Half of the bell, beginning in the middle. Both halves together are 65536.
@@ -72,6 +93,52 @@ struct PixelPlane {
                             }
                         }
                         for x in 0..<width { values[middle + x] = UInt16(truncatingIfNeeded: sums[x] >> 16) }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private extension PixelPlane {
+    /// The first and the last value are repeated beyond both ends.
+    mutating func averageRows(_ radius: Int) {
+        let (width, height, count) = (width, height, UInt32(2 * radius + 1))
+        var line = [UInt16](repeating: 0, count: width)
+        values.withUnsafeMutableBufferPointer { values in
+            line.withUnsafeMutableBufferPointer { line in
+                for y in 0..<height {
+                    let start = y * width
+                    for x in 0..<width { line[x] = values[start + x] }
+                    var sum = UInt32(line[0]) * UInt32(radius + 1)
+                    for step in 1...max(1, radius) where step <= radius { sum += UInt32(line[min(width - 1, step)]) }
+                    for x in 0..<width {
+                        values[start + x] = UInt16(truncatingIfNeeded: (sum &+ count / 2) / count)
+                        sum = sum &+ UInt32(line[min(width - 1, x + radius + 1)]) &- UInt32(line[max(0, x - radius)])
+                    }
+                }
+            }
+        }
+    }
+
+    mutating func averageColumns(_ radius: Int) {
+        let (width, height, count) = (width, height, UInt32(2 * radius + 1))
+        let source = values
+        var sums = [UInt32](repeating: 0, count: width)
+        source.withUnsafeBufferPointer { source in
+            values.withUnsafeMutableBufferPointer { values in
+                sums.withUnsafeMutableBufferPointer { sums in
+                    for step in -radius...radius {
+                        let row = min(height - 1, max(0, step)) * width
+                        for x in 0..<width { sums[x] = sums[x] &+ UInt32(source[row + x]) }
+                    }
+                    for y in 0..<height {
+                        let (row, next) = (y * width, min(height - 1, y + radius + 1) * width)
+                        let last = max(0, y - radius) * width
+                        for x in 0..<width {
+                            values[row + x] = UInt16(truncatingIfNeeded: (sums[x] &+ count / 2) / count)
+                            sums[x] = sums[x] &+ UInt32(source[next + x]) &- UInt32(source[last + x])
+                        }
                     }
                 }
             }

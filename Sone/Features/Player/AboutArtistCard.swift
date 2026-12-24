@@ -1,41 +1,64 @@
 import SwiftUI
 
-/// Who plays: photo and fans from Deezer, the beginning of the article in Wikipedia, and the button to follow.
+/// Who plays: photo and fans from Deezer, the beginning of the article in Wikipedia, and the button to follow. A tap on
+/// the card unfolds the text, photo and name lead to the page of the artist.
 struct AboutArtistCard: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let name: String
 
     /// Nil while it is on its way.
     @State private var profile: ArtistProfile?
     @State private var isExpanded = false
+    /// How much room the text needs folded and as a whole.
+    @State private var foldedHeight: CGFloat = 0
+    @State private var fullHeight: CGFloat = 0
 
     private struct Request: Equatable {
         let name: String
         let language: AppLanguage
     }
 
-    /// Shorter texts fit into the card anyway.
-    private static let shortText = 180
     private static let photoSize: CGFloat = 92
 
     private var title: String { profile?.artist?.name ?? name }
 
+    /// Short texts fit into the card anyway.
+    private var isFoldable: Bool {
+        if case .biography? = profile?.text { return fullHeight > foldedHeight + 1 }
+        return false
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.margin) {
-            Text(localization[.aboutArtist])
-                .font(.headline)
-                .accessibilityAddTraits(.isHeader)
+            HStack {
+                Text(localization[.aboutArtist])
+                    .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if isFoldable {
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.bold))
+                        .foregroundStyle(.secondary)
+                        .rotationEffect(.degrees(isExpanded ? 180 : 0))
+                        .transition(.opacity)
+                        .accessibilityHidden(true)
+                }
+            }
             header
             text
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(Metrics.margin)
         .glassPanel()
+        .contentShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
+        // The buttons in the card come first.
+        .onTapGesture(perform: toggleText)
         .animation(Motion.smooth, value: profile)
-        .animation(Motion.smooth, value: isExpanded)
+        .sensoryFeedback(.selection, trigger: isExpanded)
         .task(id: Request(name: name, language: localization.language)) {
             profile = nil
             isExpanded = false
@@ -115,14 +138,12 @@ struct AboutArtistCard: View {
 
     private func biography(_ biography: Biography) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(biography.text)
-                .font(.subheadline)
-                .lineSpacing(3)
-                .lineLimit(isExpanded ? nil : 4)
-                .fixedSize(horizontal: false, vertical: true)
+            FoldingText(
+                text: biography.text, isExpanded: isExpanded, foldedHeight: $foldedHeight, fullHeight: $fullHeight
+            )
             HStack(spacing: Metrics.gap) {
-                if biography.text.count > Self.shortText {
-                    Button { isExpanded.toggle() } label: {
+                if isFoldable {
+                    Button(action: toggleText) {
                         Text(localization[isExpanded ? .showLess : .showMore])
                             .font(.subheadline.weight(.semibold))
                             .foregroundStyle(.tint)
@@ -151,8 +172,57 @@ struct AboutArtistCard: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    private func toggleText() {
+        guard isFoldable else { return }
+        withAnimation(reduceMotion ? nil : Motion.smooth) { isExpanded.toggle() }
+    }
+
     private func openArtist() {
         router.open(.artist(ArtistLink(name: title, deezerID: profile?.artist?.id)))
+    }
+}
+
+/// Unfolds like a curtain: the lines stay where they are, only the edge below them moves. A change of `lineLimit`
+/// would replace the whole text at once.
+private struct FoldingText: View {
+    let text: String
+    let isExpanded: Bool
+    @Binding var foldedHeight: CGFloat
+    @Binding var fullHeight: CGFloat
+
+    private static let foldedLines = 4
+    /// Until the text has been measured, so that the page does not jump.
+    private static let expectedHeight: CGFloat = 84
+
+    var body: some View {
+        let isFolded = !isExpanded && fullHeight > foldedHeight + 1
+        words(lines: nil)
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
+            .frame(height: isExpanded ? fullHeight : (foldedHeight > 0 ? foldedHeight : Self.expectedHeight), alignment: .top)
+            .mask {
+                VStack(spacing: 0) {
+                    Color.black
+                    LinearGradient(
+                        colors: [.black, .black.opacity(isFolded ? 0.15 : 1)], startPoint: .top, endPoint: .bottom
+                    )
+                    .frame(height: 22)
+                }
+            }
+            .background(alignment: .top) {
+                words(lines: Self.foldedLines)
+                    .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { foldedHeight = $0 }
+                    .opacity(0)
+                    .accessibilityHidden(true)
+            }
+    }
+
+    private func words(lines: Int?) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .lineSpacing(3)
+            .lineLimit(lines)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

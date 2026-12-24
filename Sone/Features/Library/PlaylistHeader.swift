@@ -11,15 +11,18 @@ struct PlaylistHeader: View {
     let songs: [String]
     let onAdd: () -> Void
 
+    @State private var isNoteExpanded = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             HStack(spacing: Metrics.margin) {
-                CoverView(track: library.cover(of: list.entries)).frame(width: 96, height: 96)
+                ArtCover(art: library.art(of: list)).frame(width: 96, height: 96)
                 // Beside the name if it is short, otherwise below it.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Metrics.gap) {
                         VStack(alignment: .leading, spacing: 4) {
                             title.lineLimit(1)
+                            note
                             count
                         }
                         Spacer(minLength: 0)
@@ -27,6 +30,7 @@ struct PlaylistHeader: View {
                     }
                     VStack(alignment: .leading, spacing: 6) {
                         title.lineLimit(2)
+                        note
                         count
                         buttons
                     }
@@ -39,9 +43,24 @@ struct PlaylistHeader: View {
 
     private var title: some View { Text(list.title).font(.title3.weight(.bold)) }
 
+    /// A tap shows the rest of a long description.
+    @ViewBuilder
+    private var note: some View {
+        if !list.note.isEmpty {
+            Text(list.note)
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .lineLimit(isNoteExpanded ? nil : 3)
+                .fixedSize(horizontal: false, vertical: true)
+                .contentShape(Rectangle())
+                .onTapGesture { withAnimation(Motion.smooth) { isNoteExpanded.toggle() } }
+        }
+    }
+
     private var count: some View {
         Text(String(format: localization[.trackCount], list.entries.count))
             .font(.footnote)
+            .monospacedDigit()
             .foregroundStyle(.secondary)
             .lineLimit(1)
     }
@@ -59,7 +78,8 @@ struct PlaylistHeader: View {
     }
 }
 
-/// Keeps a whole list on the device. Shows how much of it has arrived, a second tap stops it.
+/// Keeps a whole list on the device. A ring shows how much of it has arrived, a second tap stops it. A check mark
+/// stands for a list that is complete.
 struct DownloadButton: View {
     @EnvironmentObject private var downloads: OfflineDownloadManager
     @EnvironmentObject private var library: LibraryStore
@@ -78,7 +98,12 @@ struct DownloadButton: View {
         let arrived = active.reduce(Double(tracks.count - missing.count)) { $0 + (downloads.progress[$1.id] ?? 0) }
         let share = arrived / Double(max(1, tracks.count - missing.count + active.count))
 
-        RoundGlassButton(symbolName: symbolName(tracks, missing, active), title: localization[title(missing, active)]) {
+        let isComplete = missing.isEmpty && !tracks.isEmpty
+        RoundGlassButton(
+            symbolName: active.isEmpty ? (isComplete ? "checkmark.circle.fill" : "tray.and.arrow.down") : "stop.fill",
+            title: localization[title(missing, active)],
+            iconSize: active.isEmpty ? (isComplete ? 22 : 17) : 12
+        ) {
             if !active.isEmpty {
                 downloads.cancel(Set(active.map(\.id)))
             } else if missing.isEmpty {
@@ -87,18 +112,23 @@ struct DownloadButton: View {
                 downloads.download(missing)
             }
         }
+        .foregroundStyle(isComplete || !active.isEmpty ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
         .overlay {
             if !active.isEmpty {
-                Circle()
-                    .trim(from: 0, to: max(0.02, share))
-                    .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                    .rotationEffect(.degrees(-90))
-                    .padding(1.5)
+                ZStack {
+                    Circle().stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: 3))
+                    Circle()
+                        .trim(from: 0, to: max(0.02, share))
+                        .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                }
+                .padding(4)
                     .animation(Motion.smooth, value: share)
                     .allowsHitTesting(false)
                     .transition(.opacity)
             }
         }
+        .animation(Motion.snappy, value: active.isEmpty)
         .disabled(tracks.isEmpty)
         .accessibilityValue(active.isEmpty ? "" : share.formatted(.percent.precision(.fractionLength(0))))
         .alert(localization[.deleteDownloadsQuestion], isPresented: $isDeleteQuestionPresented) {
@@ -107,11 +137,6 @@ struct DownloadButton: View {
         } message: {
             Text(localization[.deleteDownloadsText])
         }
-    }
-
-    private func symbolName(_ tracks: [Track], _ missing: [Track], _ active: [Track]) -> String {
-        if !active.isEmpty { return "stop.fill" }
-        return missing.isEmpty && !tracks.isEmpty ? "checkmark" : "arrow.down"
     }
 
     private func title(_ missing: [Track], _ active: [Track]) -> L10nKey {

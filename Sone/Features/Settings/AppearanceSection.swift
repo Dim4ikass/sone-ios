@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Theme, language and wallpaper.
+/// Design, theme, language and wallpaper.
 struct AppearanceSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
+            DesignPicker()
             choice(.theme, selection: $theme.appearance, items: Array(Appearance.allCases)) { localization[$0.titleKey] }
             choice(.language, selection: $localization.language, items: Array(AppLanguage.allCases)) { $0.nativeName }
             WallpaperPicker()

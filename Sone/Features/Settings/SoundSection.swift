@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Equalizer, loudness and crossfade.
+/// Equalizer, loudness, crossfade, and how much of the internet the music may use.
 struct SoundSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var sound: SoundStore
@@ -20,8 +20,8 @@ struct SoundSection: View {
                 .lineLimit(1)
                 .padding(.horizontal, Metrics.margin)
                 .frame(minHeight: 50)
-                .insetSurface(in: Capsule())
-                .contentShape(Capsule())
+                .insetSurface(in: ControlShape())
+                .contentShape(ControlShape())
             }
             .buttonStyle(.pressable(haptic: true))
 
@@ -32,6 +32,8 @@ struct SoundSection: View {
             )
             Divider()
             TransitionControls()
+            Divider()
+            PlaybackSettings()
             if sound.hasSaveFailed {
                 Text(localization[.soundSaveFailed]).font(.footnote).foregroundStyle(.secondary)
             }

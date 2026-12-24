@@ -1,0 +1,125 @@
+import Observation
+import SwiftUI
+
+/// The four looks of the app. The screens are the same in all of them: shapes, colors and type come from `DesignTokens`.
+enum AppDesignStyle: String, CaseIterable, Identifiable {
+    case liquidGlass, aura, swiss, scrapbook
+
+    static let standard = AppDesignStyle.liquidGlass
+
+    var id: String { rawValue }
+
+    var titleKey: L10nKey {
+        switch self {
+        case .liquidGlass: return .designLiquidGlass
+        case .aura: return .designAura
+        case .swiss: return .designSwiss
+        case .scrapbook: return .designScrapbook
+        }
+    }
+
+    var hintKey: L10nKey {
+        switch self {
+        case .liquidGlass: return .designLiquidGlassHint
+        case .aura: return .designAuraHint
+        case .swiss: return .designSwissHint
+        case .scrapbook: return .designScrapbookHint
+        }
+    }
+
+    /// Shown when the current wallpaper belongs to another design.
+    var defaultWallpaper: Wallpaper {
+        switch self {
+        case .liquidGlass: return .standard
+        case .aura: return .auraAmber
+        case .swiss: return .swissGrid
+        case .scrapbook: return .scrapbookPaper
+        }
+    }
+
+    var tokens: DesignTokens {
+        switch self {
+        case .liquidGlass: return .liquidGlass
+        case .aura: return .aura
+        case .swiss: return .swiss
+        case .scrapbook: return .scrapbook
+        }
+    }
+}
+
+/// The design that is shown now. `Metrics` and `ControlShape` read it. SwiftUI notices that, so every view that uses
+/// one of their values is drawn again when the design changes. Only `AppearanceStore` writes it.
+@Observable
+final class ActiveDesign {
+    static let shared = ActiveDesign()
+
+    var style = AppDesignStyle.standard
+
+    static var tokens: DesignTokens { shared.style.tokens }
+}
+
+private struct AppDesignKey: EnvironmentKey {
+    static let defaultValue = AppDesignStyle.standard
+}
+
+private struct DesignGlowKey: EnvironmentKey {
+    static let defaultValue = Color.gray
+}
+
+extension EnvironmentValues {
+    /// For surfaces. A preview can show another design than the rest of the app.
+    var appDesign: AppDesignStyle {
+        get { self[AppDesignKey.self] }
+        set { self[AppDesignKey.self] = newValue }
+    }
+
+    /// The accent color for gradients, which cannot take `.tint`.
+    var designGlow: Color {
+        get { self[DesignGlowKey.self] }
+        set { self[DesignGlowKey.self] = newValue }
+    }
+}
+
+/// Hands the design down to all screens, sheets included.
+struct DesignRoot: ViewModifier {
+    @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var appearance: AppearanceStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.appDesign, appearance.design)
+            .environment(\.designGlow, theme.accent(for: colorScheme))
+            .fontDesign(appearance.design.tokens.fontDesign)
+    }
+}
+
+/// Capsule or circle in the designs with round controls, a rectangle with small corners in the others.
+struct ControlShape: InsettableShape {
+    /// Nil for a capsule.
+    private let radius: CGFloat?
+    private let amount: CGFloat
+
+    /// - Parameters:
+    ///   - style: Nil for the current design.
+    ///   - padding: Distance to a control around this one, so that both corners have the same center.
+    nonisolated init(_ style: AppDesignStyle? = nil, padding: CGFloat = 0) {
+        let tokens = style?.tokens ?? ActiveDesign.tokens
+        self.init(radius: tokens.controlRadius.map { max(2, $0 - padding) }, amount: 0)
+    }
+
+    nonisolated private init(radius: CGFloat?, amount: CGFloat) {
+        self.radius = radius
+        self.amount = amount
+    }
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        let frame = rect.insetBy(dx: amount, dy: amount)
+        guard let radius else { return Capsule(style: .continuous).path(in: frame) }
+        return RoundedRectangle(cornerRadius: max(0, radius - amount), style: .continuous).path(in: frame)
+    }
+
+    nonisolated func inset(by amount: CGFloat) -> ControlShape {
+        ControlShape(radius: radius, amount: self.amount + amount)
+    }
+}

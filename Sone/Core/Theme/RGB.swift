@@ -45,26 +45,6 @@ struct RGB: Hashable {
         )
     }
 
-    /// Same hue, moved towards white or black until its luminance lies in `range`.
-    func toned(to range: ClosedRange<Double>) -> RGB {
-        guard !range.contains(luminance) else { return self }
-        let target: RGB = luminance > range.upperBound ? .black : .white
-        // Luminance changes steadily on the way, so the place can be found by halving.
-        var low = 0.0
-        var high = 1.0
-        var result = self
-        for _ in 0..<24 {
-            let middle = (low + high) / 2
-            result = mixed(with: target, amount: middle)
-            if range.contains(result.luminance) { return result }
-            let isTooFar = target == .black
-                ? result.luminance < range.lowerBound
-                : result.luminance > range.upperBound
-            if isTooFar { high = middle } else { low = middle }
-        }
-        return result
-    }
-
     /// Same hue, moved towards white or black until it reads well on `background`.
     func readable(on background: RGB, ratio: Double = 4.5) -> RGB {
         let target: RGB = background.luminance < 0.5 ? .white : .black

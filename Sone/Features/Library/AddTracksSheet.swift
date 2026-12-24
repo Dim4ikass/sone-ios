@@ -49,6 +49,7 @@ struct AddTracksSheet: View {
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .glassSheet()
+        .duplicateQuestions()
     }
 
     @ViewBuilder
@@ -85,10 +86,10 @@ struct AddTracksSheet: View {
 
     private func row(_ track: Track, isKnown: Bool) -> some View {
         Button {
-            Task { await library.add([track.id], toPlaylist: playlistID) }
+            Task { await library.offer([track.id], toPlaylist: playlistID) }
         } label: {
             HStack(spacing: Metrics.gap) {
-                CoverView(track: track, cornerRadius: 10, size: .row).frame(width: 46, height: 46)
+                CoverView(track: track, cornerRadius: Metrics.rowRadius, size: .row).frame(width: 46, height: 46)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.title(of: track)).font(.body.weight(.medium))
                     Text(localization.artist(of: track)).font(.subheadline).foregroundStyle(.secondary)
@@ -104,7 +105,6 @@ struct AddTracksSheet: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable(haptic: true))
-        .disabled(isKnown)
         .accessibilityValue(isKnown ? localization[.added] : "")
     }
 }

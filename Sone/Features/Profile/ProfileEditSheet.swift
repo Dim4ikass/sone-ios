@@ -9,6 +9,7 @@ struct ProfileEditSheet: View {
 
     @State private var name = ""
     @State private var pickedItem: PhotosPickerItem?
+    @State private var cropping: PhotoToCrop?
     @State private var isErrorPresented = false
 
     var body: some View {
@@ -26,16 +27,16 @@ struct ProfileEditSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 18)
                             .frame(minHeight: 44)
-                            .contentShape(Capsule())
+                            .contentShape(ControlShape())
                     }
-                    .insetSurface(in: Capsule())
+                    .insetSurface(in: ControlShape())
                     if profile.avatar != nil {
                         Button(role: .destructive) {
                             profile.removeAvatar()
                         } label: {
                             Image(systemName: "trash")
                                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                                .insetSurface(in: Circle())
+                                .insetSurface(in: ControlShape())
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.pressable)
@@ -51,7 +52,7 @@ struct ProfileEditSheet: View {
                     .onSubmit { dismiss() }
                     .padding(.horizontal, Metrics.margin)
                     .frame(minHeight: 50)
-                    .insetSurface(in: Capsule())
+                    .insetSurface(in: ControlShape())
                     .accessibilityLabel(localization[.profileName])
 
                 Text(localization[.profileLocal])
@@ -79,7 +80,10 @@ struct ProfileEditSheet: View {
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
             pickedItem = nil
-            Task { await usePhoto(item) }
+            Task { await open(item) }
+        }
+        .fullScreenCover(item: $cropping) { photo in
+            PhotoCropScreen(photo: photo, window: .circle, onCancel: { cropping = nil }, onDone: { use(photo, crop: $0) })
         }
         .alert(localization[.photoFailedTitle], isPresented: $isErrorPresented) {
             Button(localization[.ok], role: .cancel) {}
@@ -88,15 +92,30 @@ struct ProfileEditSheet: View {
         }
     }
 
-    private func usePhoto(_ item: PhotosPickerItem) async {
+    private func open(_ item: PhotosPickerItem) async {
         do {
+            // The next screen can only open when the picker has gone.
+            async let pause: Void? = try? Task.sleep(for: .milliseconds(500))
             guard let data = try await item.loadTransferable(type: Data.self) else {
                 isErrorPresented = true
                 return
             }
-            try await profile.setAvatar(from: data)
+            let image = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.open(data) }.value
+            await pause
+            cropping = PhotoToCrop(image: image)
         } catch {
             isErrorPresented = true
+        }
+    }
+
+    private func use(_ photo: PhotoToCrop, crop: WallpaperCrop) {
+        cropping = nil
+        Task {
+            do {
+                try await profile.setAvatar(photo.image, crop: crop)
+            } catch {
+                isErrorPresented = true
+            }
         }
     }
 }

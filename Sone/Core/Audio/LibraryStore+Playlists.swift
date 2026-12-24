@@ -1,4 +1,4 @@
-import Foundation
+import UIKit
 
 /// Playlists: made by the user, changed by the user, or brought from elsewhere.
 extension LibraryStore {
@@ -25,7 +25,38 @@ extension LibraryStore {
     }
 
     func deletePlaylist(_ id: String) async {
-        await change { try await $0.deletePlaylist(id) }
+        let cover = playlist(id)?.customCover
+        if await change({ try await $0.deletePlaylist(id) }), let cover { PlaylistCoverStore.delete(cover) }
+    }
+
+    enum CoverChange {
+        case unchanged
+        /// Back to the cover that is made from the songs.
+        case automatic
+        /// A square picture.
+        case picture(UIImage)
+    }
+
+    /// Returns false when it could not be saved.
+    func editPlaylist(_ id: String, title: String, note: String, cover: CoverChange) async -> Bool {
+        let title = Self.name(title)
+        let note = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        var new: String?
+        if case .picture(let image) = cover {
+            new = await Task.detached(priority: .userInitiated) { try? PlaylistCoverStore.save(image) }.value
+            guard new != nil else { return false }
+        }
+        let path = new
+        var old: String?
+        let isDone = await change { db in
+            if let title { try await db.renamePlaylist(id, to: title) }
+            try await db.saveNote(note, ofPlaylist: id)
+            if case .unchanged = cover { return }
+            old = try await db.saveCover(path, ofPlaylist: id)
+        }
+        // Whichever cover is not used any more.
+        if let unused = isDone ? old : new { PlaylistCoverStore.delete(unused) }
+        return isDone
     }
 
     @discardableResult
@@ -48,7 +79,7 @@ extension LibraryStore {
         await change { try await $0.reorder(tracks, inPlaylist: id) }
     }
 
-    private static func name(_ title: String) -> String? {
+    static func name(_ title: String) -> String? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return title.isEmpty ? nil : title
     }

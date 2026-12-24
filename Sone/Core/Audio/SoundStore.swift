@@ -8,27 +8,59 @@ final class SoundStore: ObservableObject {
     @Published private(set) var equalizer = EqualizerSettings()
     @Published private(set) var enhancements = PlaybackEnhancements()
     @Published private(set) var hasSaveFailed = false
+    @Published private var devices = DeviceEqualizers()
 
     var onChange: ((EqualizerSettings, PlaybackEnhancements) -> Void)?
 
     private let database = LibraryDatabase.shared
     private var saveTask: Task<Void, Never>?
+    /// The equalizer of the library. It plays on every device that has none of its own.
+    private var common = EqualizerSettings()
+    private var device = DeviceEqualizers.key(of: OutputInfo())
     /// Comes back when the crossfade is switched on again.
     private var lastCrossfade = 2.0
 
     /// Call at launch and after a backup import. Unreadable settings leave the current ones in place.
     func load() async {
         guard let (equalizer, enhancements) = try? await database.soundSettings() else { return }
-        self.equalizer = equalizer
+        common = equalizer
         self.enhancements = enhancements
         if enhancements.crossfade > 0 { lastCrossfade = enhancements.crossfade }
-        onChange?(equalizer, enhancements)
+        showEqualizer()
     }
 
     /// A change that is still waiting must not reach a library that was just made new.
     func stopSaving() {
         saveTask?.cancel()
         lastCrossfade = 2
+    }
+
+    // MARK: - Devices
+
+    var usesDeviceEqualizers: Bool {
+        get { devices.isOn }
+        set {
+            devices.isOn = newValue
+            showEqualizer()
+        }
+    }
+
+    /// The sound now comes out of something else.
+    func show(_ output: OutputInfo) {
+        let key = DeviceEqualizers.key(of: output)
+        guard key != device else { return }
+        device = key
+        showEqualizer()
+    }
+
+    func resetDevices() {
+        devices.clear()
+    }
+
+    private func showEqualizer() {
+        let wanted = (devices.isOn ? devices[device] : nil) ?? common
+        if equalizer != wanted { equalizer = wanted }
+        onChange?(equalizer, enhancements)
     }
 
     // MARK: - Bindings for controls
@@ -69,14 +101,14 @@ final class SoundStore: ObservableObject {
 
     func setEqualizerEnabled(_ isEnabled: Bool) {
         equalizer.isEnabled = isEnabled
-        changed()
+        equalizerChanged()
     }
 
     /// Someone who picks a sound wants to hear it, so this also switches the equalizer on.
     func select(_ preset: EqualizerPreset) {
         equalizer.preset = preset
         equalizer.isEnabled = true
-        changed()
+        equalizerChanged()
     }
 
     func setPreamp(_ value: Double) {
@@ -96,6 +128,11 @@ final class SoundStore: ObservableObject {
         var curve = equalizer.curve
         change(&curve)
         equalizer = EqualizerSettings(isEnabled: true, preset: .custom, custom: curve)
+        equalizerChanged()
+    }
+
+    private func equalizerChanged() {
+        if devices.isOn { devices[device] = equalizer } else { common = equalizer }
         changed()
     }
 
@@ -129,8 +166,9 @@ final class SoundStore: ObservableObject {
     }
 
     private func save() async {
+        devices.save()
         do {
-            try await database.saveSound(equalizer, enhancements)
+            try await database.saveSound(common, enhancements)
             hasSaveFailed = false
         } catch {
             hasSaveFailed = true

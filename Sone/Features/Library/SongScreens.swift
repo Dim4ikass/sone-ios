@@ -67,6 +67,7 @@ struct AlbumScreen: View {
                     }
                     Text(String(format: localization[.trackCount], album.trackIDs.count))
                         .font(.footnote)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)

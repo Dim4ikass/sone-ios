@@ -2,9 +2,6 @@ import Foundation
 
 enum OnlineSite: String, CaseIterable {
     case youtube, soundcloud, deezer, spotify
-
-    /// Deezer and Spotify only describe songs. The audio comes from one of the other two.
-    var hasAudio: Bool { self == .youtube || self == .soundcloud }
 }
 
 /// A song as a source describes it, before it has a row in the library.

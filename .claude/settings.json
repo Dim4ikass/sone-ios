@@ -6,6 +6,8 @@
       "Read(/Sone/Wallpapers/**)",
       "Read(**/*.png)",
       "Read(**/*.jpg)",
+      "Read(**/*.jpeg)",
+      "Read(**/*.webp)",
       "Read(**/*.ipa)"
     ]
   }

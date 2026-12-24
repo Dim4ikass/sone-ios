@@ -162,6 +162,11 @@ enum Deezer {
         try await rows("artist/\(artist)/top", limit: limit).compactMap { song($0, album: $0["album"]) }
     }
 
+    /// Songs of this artist and of similar ones, mixed.
+    static func radio(_ artist: Int64, limit: Int) async throws -> [DeezerSong] {
+        try await rows("artist/\(artist)/radio", limit: limit).compactMap { song($0, album: $0["album"]) }
+    }
+
     static func songs(of release: DeezerRelease, limit: Int) async throws -> [DeezerSong] {
         try await rows("album/\(release.id)/tracks", limit: limit).compactMap {
             song($0, title: release.title, cover: release.cover, date: release.date)

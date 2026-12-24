@@ -7,11 +7,12 @@ struct RoundGlassButton: View {
     let title: String
     /// Moves symbols whose visual weight is not in the middle, in points downwards.
     var shift: CGFloat = 0
+    var iconSize: CGFloat = 16
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            RoundGlassIcon(symbolName: symbolName, shift: shift)
+            RoundGlassIcon(symbolName: symbolName, shift: shift, iconSize: iconSize)
         }
         .roundGlass(title)
     }
@@ -40,12 +41,13 @@ struct RoundShareButton: View {
 private struct RoundGlassIcon: View {
     let symbolName: String
     let shift: CGFloat
+    var iconSize: CGFloat = 16
 
     var body: some View {
         Image(systemName: symbolName)
-            .font(.system(size: 16, weight: .semibold))
+            .font(.system(size: iconSize, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
-            .offset(y: shift)
+            .offset(x: symbolName == "play.fill" ? Metrics.playShift(iconSize) : 0, y: shift)
             .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
             .contentShape(Circle())
     }
@@ -54,7 +56,7 @@ private struct RoundGlassIcon: View {
 private extension View {
     func roundGlass(_ title: String) -> some View {
         buttonStyle(.pressable(haptic: true))
-            .glassSurface(in: Circle(), interactive: true)
+            .glassSurface(in: ControlShape(), interactive: true)
             .accessibilityLabel(title)
     }
 }

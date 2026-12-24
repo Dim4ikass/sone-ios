@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The search page before anything was typed: four tiles, playlists from the internet and the ones that are played
+/// The search page before anything was typed: four tiles, the radio, playlists from the internet and the ones that are played
 /// most often here.
 struct ExploreOverview: View {
     @EnvironmentObject private var explore: ExploreService
@@ -29,6 +29,7 @@ struct ExploreOverview: View {
                 }
             }
 
+            RadioTile()
             onlinePlaylists
 
             SectionView(localization[.mostPlayedPlaylists]) {
@@ -38,7 +39,7 @@ struct ExploreOverview: View {
                     CoverShelf(items: explore.mostPlayed) { item in
                         NavigationLink(value: AppRoute.playlist(item.id)) {
                             CoverCard(
-                                track: cover(of: item),
+                                art: art(of: item),
                                 title: item.title,
                                 subtitle: String(format: localization[.trackCount], item.trackCount)
                             )
@@ -88,8 +89,8 @@ struct ExploreOverview: View {
         }
     }
 
-    private func cover(of item: PlayedPlaylist) -> Track? {
-        library.data.playlists.first { $0.id == item.id }.flatMap { library.cover(of: $0.entries) }
+    private func art(of item: PlayedPlaylist) -> CoverArt {
+        library.playlist(item.id).map { library.art(of: $0) } ?? CoverArt()
     }
 }
 
@@ -117,7 +118,7 @@ private struct TopicTile: View {
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
         .background(alignment: .bottomTrailing) {
             if let cover {
-                CoverView(track: cover, cornerRadius: 10, size: .row)
+                CoverView(track: cover, cornerRadius: Metrics.rowRadius, size: .row)
                     .frame(width: Self.coverSize, height: Self.coverSize)
                     .rotationEffect(.degrees(18))
                     .offset(x: 14, y: 18)

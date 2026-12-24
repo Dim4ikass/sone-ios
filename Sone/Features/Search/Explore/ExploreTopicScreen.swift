@@ -20,7 +20,7 @@ struct ExploreTopicScreen: View {
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
                     ForEach(explore.genres) { genre in
                         NavigationLink(value: AppRoute.genre(genre)) {
-                            CompactCard(track: .picture(genre.cover, seed: genre.name), title: genre.name, isGlass: false)
+                            CompactCard(art: CoverArt(.picture(genre.cover, seed: genre.name)), title: genre.name, isGlass: false)
                         }
                         .buttonStyle(.pressable)
                     }
@@ -53,8 +53,8 @@ struct ExploreTopicScreen: View {
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 18)
                 .frame(minHeight: Metrics.touchTarget)
-                .contentShape(Capsule())
-                .glassSurface(in: Capsule(), interactive: true)
+                .contentShape(ControlShape())
+                .glassSurface(in: ControlShape(), interactive: true)
             }
             .accessibilityLabel(localization[.chartCountry])
             .accessibilityValue(name(of: country))

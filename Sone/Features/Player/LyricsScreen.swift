@@ -38,7 +38,7 @@ struct LyricsScreen: View {
 
     private var header: some View {
         HStack(spacing: Metrics.gap) {
-            CoverView(track: audio.currentTrack, cornerRadius: 10)
+            CoverView(track: audio.currentTrack, cornerRadius: Metrics.rowRadius)
                 .frame(width: 48, height: 48)
             VStack(alignment: .leading, spacing: 1) {
                 Text(audio.currentTrack.map { localization.title(of: $0) } ?? localization[.nothingPlaying])

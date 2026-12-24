@@ -9,12 +9,16 @@ extension AppContainer {
         let onListen = audio.onListen
         audio.onListen = nil
         sleepTimer.set(.off)
+        radio.stop()
         audio.stop()
         audio.setShuffle(.off)
         audio.setRepeat(.off)
         audio.onListen = onListen
         search.reset()
         sound.stopSaving()
+        sound.resetDevices()
+        playback.reset()
+        stations.reset()
         await recommendations.reset()
         await downloads.reset()
         await AudioStreamCache.shared.clear()
@@ -23,6 +27,7 @@ extension AppContainer {
         await Task.detached(priority: .userInitiated) {
             CoverImageCache.clear()
             CoverCache.clear()
+            PlaylistCoverStore.clear()
             BackupExporter.clear()
         }.value
         await library.reset()
@@ -32,6 +37,7 @@ extension AppContainer {
         appearance.resetAll()
         theme.appearance = .standard
         layout.reset()
+        pins.reset()
         updates.reset()
         explore.reset()
         stats.reset()

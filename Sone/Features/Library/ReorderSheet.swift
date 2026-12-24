@@ -46,7 +46,7 @@ struct ReorderSheet: View {
     private func row(_ id: String) -> some View {
         let item = library.data.items[id]
         return HStack(spacing: Metrics.gap) {
-            CoverView(track: item?.playable, cornerRadius: 8, size: .row).frame(width: 40, height: 40)
+            CoverView(track: item?.playable, cornerRadius: max(0, Metrics.rowRadius - 2), size: .row).frame(width: 40, height: 40)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item?.title ?? "").font(.body.weight(.medium))
                 Text(item?.artist ?? "").font(.footnote).foregroundStyle(.secondary)

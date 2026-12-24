@@ -27,8 +27,8 @@ struct EmptyStateView: View {
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 18)
                         .frame(minHeight: Metrics.touchTarget)
-                        .insetSurface(in: Capsule())
-                        .contentShape(Capsule())
+                        .insetSurface(in: ControlShape())
+                        .contentShape(ControlShape())
                 }
                 .buttonStyle(.pressable)
                 .padding(.top, 8)
@@ -54,7 +54,7 @@ struct LoadingRows: View {
         VStack(spacing: 0) {
             ForEach(0..<count, id: \.self) { index in
                 HStack(spacing: Metrics.gap) {
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous)
                         .fill(Color.primary.opacity(0.1))
                         .frame(width: 50, height: 50)
                     VStack(alignment: .leading, spacing: 8) {

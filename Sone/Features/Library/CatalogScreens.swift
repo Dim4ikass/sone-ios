@@ -23,13 +23,14 @@ struct ArtistsScreen: View {
                     ForEach(shown) { artist in
                         NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name))) {
                             CatalogRow(
-                                cover: library.cover(ofSongs: artist.trackIDs),
+                                art: CoverArt(library.cover(ofSongs: artist.trackIDs)),
                                 title: artist.name,
                                 subtitle: String(format: localization[.trackCount], artist.trackIDs.count),
                                 isRound: true
                             )
                         }
                         .buttonStyle(.pressable)
+                        .contextMenu { PinButton(pin: Pin(artist)) }
                     }
                 }
             } else {
@@ -74,6 +75,7 @@ struct AlbumsScreen: View {
                             )
                         }
                         .buttonStyle(.pressable)
+                        .contextMenu { PinButton(pin: Pin(album)) }
                     }
                 }
             } else {
@@ -88,18 +90,18 @@ struct AlbumsScreen: View {
 
 /// Playlist or artist in a list.
 struct CatalogRow: View {
-    let cover: Track?
+    let art: CoverArt
     let title: String
     let subtitle: String
     var isRound = false
 
     var body: some View {
         HStack(spacing: Metrics.gap) {
-            CoverView(track: cover, cornerRadius: isRound ? 28 : 10, size: .row)
+            ArtCover(art: art, cornerRadius: isRound ? 28 : 10, size: .row)
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                Text(subtitle).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer(minLength: Metrics.gap)

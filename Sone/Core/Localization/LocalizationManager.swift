@@ -92,6 +92,11 @@ final class LocalizationManager: ObservableObject {
         return "\(number) \(self[.secondsShort])"
     }
 
+    /// "1.25×".
+    func speed(_ rate: Double) -> String {
+        rate.formatted(.number.precision(.fractionLength(1...2)).locale(locale)) + "×"
+    }
+
     func channels(_ count: Int) -> String {
         switch count {
         case 1: return self[.mono]

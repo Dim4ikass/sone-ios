@@ -26,9 +26,13 @@ extension LibraryDatabase {
     }
 
     /// Adds songs at the end. One that is in the list already stays where it is.
-    func add(_ tracks: [String], toPlaylist id: String) throws {
+    /// - Parameter moved: Songs of the list that go to its end instead, because the schema allows no second entry.
+    func add(_ tracks: [String], toPlaylist id: String, moving moved: Set<String> = []) throws {
         let db = try open()
         try db.transaction {
+            for track in moved {
+                try db.rows("DELETE FROM playlist_tracks WHERE playlist_id=? AND track_id=?", [id, track])
+            }
             for track in tracks {
                 try db.rows("UPDATE tracks SET preview=0 WHERE id=? AND preview=1", [track])
                 try Self.append(track, to: id, in: db)
@@ -46,6 +50,7 @@ extension LibraryDatabase {
         try db.transaction {
             try db.rows("DELETE FROM saved WHERE kind='collection' AND id=?", [id])
             try db.rows("DELETE FROM playlists WHERE id=?", [id])
+            try saveNote("", ofPlaylist: id)
         }
     }
 

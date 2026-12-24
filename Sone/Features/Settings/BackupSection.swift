@@ -51,8 +51,8 @@ struct BackupSection: View {
                 .foregroundStyle(.white)
                 .padding(.horizontal, 18)
                 .frame(minHeight: Metrics.touchTarget)
-                .background(Color.red, in: Capsule())
-                .contentShape(Capsule())
+                .background(Color.red, in: ControlShape())
+                .contentShape(ControlShape())
             }
             .buttonStyle(.pressable(haptic: true))
             .disabled(reset.isRunning)

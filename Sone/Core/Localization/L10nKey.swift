@@ -146,10 +146,6 @@ enum L10nKey: String, CaseIterable {
     case themeSystem
     case language
     case wallpaper
-    case wallpaperGraphite
-    case wallpaperSilk
-    case wallpaperDunes
-    case wallpaperMoss
     case wallpaperPhoto
     case choosePhoto
     case photoFailedTitle
@@ -317,7 +313,6 @@ enum L10nKey: String, CaseIterable {
     case wallpaperGeometry
     case wallpaperAurora
     case wallpaperPaper
-    case wallpaperPlain
     case wallpaperAdaptive
     case wallpaperAdaptiveHint
     case wallpaperReset
@@ -363,6 +358,8 @@ enum L10nKey: String, CaseIterable {
     case deleteDownloadsText
     case downloading
     case downloadsFailed
+    case downloadedOne
+    case downloadedMany
     case downloadedHint
     case linkImport
     case resetAll
@@ -370,4 +367,123 @@ enum L10nKey: String, CaseIterable {
     case resetAllQuestion
     case resetAllText
     case resetAllConfirm
+
+    // Autoplay, speed, devices, quality, radio
+    case wallpaperResetQuestion
+    case wallpaperResetText
+    case wallpaperResetConfirm
+    case autoplay
+    case autoplayHint
+    case speed
+    case speedSlowed
+    case speedNormal
+    case speedSpedUp
+    case speedPitch
+    case speedPitchHint
+    case activeDevice
+    case deviceSpeaker
+    case deviceEqualizer
+    case deviceEqualizerHint
+    case clearQueue
+    case qualityWiFi
+    case qualityCellular
+    case qualitySaver
+    case qualityStandard
+    case qualityMax
+    case qualityHint
+    case downloadsOnlyWiFi
+    case downloadsOnlyWiFiHint
+    case downloadsWaitForWiFi
+    case radio
+    case radioHint
+    case radioRussian
+    case radioGerman
+    case radioFavorites
+    case radioStations
+    case radioSearchPrompt
+    case radioLive
+    case radioConnecting
+    case radioStationFailed
+    case radioFailed
+    case radioFavoritesEmpty
+    case radioFavoritesEmptyText
+    case radioAddFavorite
+    case radioRemoveFavorite
+    case radioTurnOff
+    case radioSoundHint
+
+    // Pins, folders, covers, duplicates, smart playlists
+    case pin
+    case unpin
+    case pinned
+    case unpinned
+    case pinLimit
+    case newFolder
+    case folderName
+    case moveToFolder
+    case removeFromFolder
+    case playlistCount
+    case folderEmpty
+    case deleteFolder
+    case deleteFolderQuestion
+    case deleteFolderText
+    case editPlaylist
+    case playlistNote
+    case playlistNoteHint
+    case playlistCover
+    case chooseCover
+    case automaticCover
+    case playlistSaveFailed
+    case duplicateOne
+    case duplicateMany
+    case duplicateSkip
+    case duplicateAdd
+    case duplicateSameText
+    case duplicateAlikeText
+    case removeDuplicates
+    case duplicatesRemoved
+    case duplicatesNone
+    case shuffle
+    case smartPlaylists
+    case smartTop
+    case smartTopHint
+    case smartRecentHint
+    case smartForgotten
+    case smartForgottenHint
+
+    // Designs and news
+    case design
+    case designHint
+    case designLiquidGlass
+    case designLiquidGlassHint
+    case designAura
+    case designAuraHint
+    case designSwiss
+    case designSwissHint
+    case designScrapbook
+    case designScrapbookHint
+    case wallpaperAuraAmber
+    case wallpaperAuraSilver
+    case wallpaperAuraSunset
+    case wallpaperAuraCover
+    case wallpaperSwissGrid
+    case wallpaperSwissMono
+    case wallpaperSwissWaves
+    case wallpaperScrapbookPaper
+    case wallpaperScrapbookPine
+    case wallpaperScrapbookCity
+    case whatsNew
+    case whatsNewDone
+    case newDesigns
+    case newDesignsText
+    case newRadio
+    case newRadioText
+    case newSound
+    case newSoundText
+    case newPlaylists
+    case newPlaylistsText
+    case newDownloads
+    case newDownloadsText
+    case newGlass
+    case newGlassText
 }

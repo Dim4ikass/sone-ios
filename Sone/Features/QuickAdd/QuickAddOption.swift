@@ -2,7 +2,7 @@ import SwiftUI
 
 /// A large button of the "+" menu: symbol, title and a line that explains it.
 struct QuickAddOption: View {
-    static let cardShape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+    static var cardShape: RoundedRectangle { RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous) }
 
     let title: String
     let hint: String

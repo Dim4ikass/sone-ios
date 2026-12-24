@@ -32,6 +32,7 @@ struct UpdatesScreen: View {
 
     var body: some View {
         ScreenScaffold(title: localization[.updates]) {
+            WhatsNewButton()
             if updates.releases.isEmpty, updates.events.isEmpty {
                 EmptyStateView(symbolName: "bell", title: localization[.updatesEmpty], text: localization[.newReleasesHint])
             }
@@ -43,10 +44,10 @@ struct UpdatesScreen: View {
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 18)
                         .frame(minHeight: Metrics.touchTarget)
-                        .contentShape(Capsule())
+                        .contentShape(ControlShape())
                 }
                 .buttonStyle(.pressable(haptic: true))
-                .glassSurface(in: Capsule(), interactive: true)
+                .glassSurface(in: ControlShape(), interactive: true)
                 .transition(.opacity)
             }
             if !updates.events.isEmpty { events }
