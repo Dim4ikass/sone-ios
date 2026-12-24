@@ -27,16 +27,16 @@ struct ProfileEditSheet: View {
                             .font(.subheadline.weight(.semibold))
                             .padding(.horizontal, 18)
                             .frame(minHeight: 44)
-                            .contentShape(Capsule())
+                            .contentShape(ControlShape())
                     }
-                    .insetSurface(in: Capsule())
+                    .insetSurface(in: ControlShape())
                     if profile.avatar != nil {
                         Button(role: .destructive) {
                             profile.removeAvatar()
                         } label: {
                             Image(systemName: "trash")
                                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                                .insetSurface(in: Circle())
+                                .insetSurface(in: ControlShape())
                                 .contentShape(Circle())
                         }
                         .buttonStyle(.pressable)
@@ -52,7 +52,7 @@ struct ProfileEditSheet: View {
                     .onSubmit { dismiss() }
                     .padding(.horizontal, Metrics.margin)
                     .frame(minHeight: 50)
-                    .insetSurface(in: Capsule())
+                    .insetSurface(in: ControlShape())
                     .accessibilityLabel(localization[.profileName])
 
                 Text(localization[.profileLocal])

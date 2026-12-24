@@ -138,7 +138,7 @@ struct LyricsCard: View {
         Image(systemName: symbolName)
             .font(.system(size: 15, weight: .semibold))
             .frame(width: 36, height: 36)
-            .insetSurface(in: Circle())
+            .insetSurface(in: ControlShape())
             .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
             .contentShape(Circle())
     }

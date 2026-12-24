@@ -3,7 +3,7 @@
 Создаёт `scripts/gen_index.py`, не править. Строка: файл, число строк, типы {функции(метки параметров)} без private.
 `{` после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`.
 У объектов — и первые 3 свойства состояния. Остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (408 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (437 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer+Radio 41 {connectRadio() showRadio()}
@@ -13,7 +13,7 @@ AppRouter 107 AppTab; AppRoute; QuickAddPage; {tab isPlayerPresented isDrawerOpe
 DataResetService 15 {isRunning run()}
 DrawerLayer 99 DrawerPull {progress isMoving begin() move(by) release(_,router)} {init(pull)}
 MenuLayer 92
-RootView 108
+RootView 110
 RouteView 29
 SoneApp 34
 TabPager 133 {shift neighbor width begin(_,side) catchPages() drag(to) end(_,select) place(of,current)} +AppTab {neighbor(side)} TabPagePlace {init(pager,tab,current)} StillBackground
@@ -48,7 +48,7 @@ PlayableSource 90 {duration fileURL init(content,platform,fileKind)} AudioSource
 PlaybackModels 93 PlaybackState; PlaybackError {init(_)} AudioPlatform; SourceInfo; +AudioPlatform {init?(_)} OutputInfo; TrackPresentation
 PlaybackPreferences 103 PlaybackSpeed {rate(_)} StreamQuality {< (left,right)} {autoplays speed wifiQuality reset()}
 PlaybackQueue 188 ShuffleMode; RepeatMode; {start(_,at) move(to,isBack) setShuffle(_) apply(_) remove(_) move(from,to) removeOthers() insertNext(_) append(_) show(covers) clear()}
-SleepTimer 62 {mode end onEnd set(_) trackDidEnd()}
+SleepTimer 63 {mode end onEnd set(_) trackDidEnd()}
 SmartShuffle 113 {order(of,first) weight(plays,lastPlayed,now) arrange(_,first,now) primaryArtist(of)}
 SoundSettings 103 EqualizerCurve; EqualizerPreset; EqualizerSettings; PlaybackEnhancements {crossfade(_) fade(from,to,left)}
 SoundStore 183 {equalizer enhancements hasSaveFailed load() stopSaving() show(_) resetDevices() setEqualizerEnabled(_) select(_) setPreamp(_) setBand(_,to) resetCurve() setNormalization(_) setCrossfade(_) setGapless(_)} +Comparable {clamped(to)}
@@ -115,48 +115,55 @@ RecommendationStore 266 {mixes releases subscriptions isDisliked(_) isFollowed(_
 Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptions() subscription(_,deezerID) subscribe(_,deezerID,cover) unsubscribe(_) credits() librarySongs(of) watchedArtists(profile) dueArtists(_,force) save(_,for) cleanReleases(watched) releaseFeed(watched,limit) markRead(_) markAllRead()}
 
 ## Core/Theme
+AppDesignStyle 125 ActiveDesign {tokens} +EnvironmentValues {appDesign designGlow} DesignRoot; ControlShape {init(_,padding) path(in) inset(by)}
 Appearance 27
-AppearanceStore 170 WallpaperLook; {wallpaper isAdaptive smoothing show(_) loadPhoto() setPhoto(_,crop) setCrop(_) reset() resetAll()}
+AppearanceStore 189 WallpaperLook; {design wallpaper isAdaptive show(_) loadPhoto() setPhoto(_,crop) setCrop(_) reset() resetAll()}
 ColorSampler 101 {sample(_)}
 CoverTones 146 ToneCurve {init(_,isDark) color(at)}
-GlassSurface 169 SurfaceTone {rgb(isDark)} GlassGroup; +View {withoutTopEdgeEffect() glassSheet() glassSurface(in,interactive,isDense) glassPanel(isDense) insetSurface(in)}
+DesignSurface 133 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
+DesignTokens 114 {palette(isDark)}
+GlassSurface 137 SurfaceTone {rgb(isDark)} GlassGroup; +View {withoutTopEdgeEffect() glassSheet() glassSurface(in,interactive,isDense) glassPanel(isDense) insetSurface(in)}
 LCH 74 {turn(from,to)}
-Metrics 48 {innerRadius(of,padding) playShift(_)} Motion {release(velocity,distance) projected(_,velocity)}
+Metrics 53 {innerRadius(of,padding) playShift(_)} Motion {release(velocity,distance) projected(_,velocity)}
 PlaceholderArtwork 83 {image(for)}
 RGB 57 {contrast(with) mixed(with,amount) readable(on,ratio)}
 ThemeManager 98 {appearance wallpaperAccent cover applyAppearance() clearCover() updateCover(_,key) accent(for) onAccent(for)}
 UIImage+Downscale 34 {downscaled(toLongSide) squared(_,side)}
-Wallpaper 113 {picture(isDark) plainColor(isDark) palette(isDark)} WallpaperPalette {repainted(_,isDark)}
+Wallpaper 186 {presets(for) suits(_) picture(isDark) plainColor(isDark) scene(isDark)} WallpaperScene {repainted(_)}
 WallpaperCrop 50 {frame(of,in)} WallpaperSmoothing
-WallpaperPainter 202 actor {paint(_)}
-WallpaperPhotoStore 67 WallpaperPhoto {Tone {apply(_)} tone(isDark)} {open(_) save(_) load() delete()}
+WallpaperPainter 210 actor {paint(_)}
+WallpaperPhotoStore 75 WallpaperPhoto {Tone {apply(_)} tone(isDark)} {open(_) save(_) load() delete()}
 WallpaperPixels 221 PixelPlane {soften(spread)} BrightnessLevels; ToneTable {middle(isDark)} Dither {round(_,_)}
 
 ## SharedUI
 AppBackground 83 PlayerBackdrop
 AvatarView 37
-CoverShelf 105 CoverCard; CardGrid; CompactCard; +Track {picture(_,seed)}
+CoverShelf 107 CoverCard; CardGrid; CompactCard; +Track {picture(_,seed)}
 CoverView 63
 Crossfade 38
+DesignPreview 79
 DirectionalPan 118 PanValue; +UIView {usesSidewaysTouches isScrolledToTop}
 EdgeFade 107 WallpaperFade; BarFade; +View {fadesAtTop(of) fadesAtSides(margin)}
-LensBar 171 LensPicker
+LensBar 205 LensPicker
 LiveValue 38 +View {reports(_,to)}
 MarqueeText 93
 PlaylistCover 77 CoverArt; +LibraryStore {art(of) art(ofSongs)} ArtCover
 PressableButtonStyle 25 +ButtonStyle {pressable pressable(haptic)}
 RoundGlassButton 62 RoundShareButton
 RowSwipe 125 RowAction; +View {rowSwipe(right,farRight,left)}
+ScaleTicks 64 ScaleBar
 ScreenEnvironment 81 TabPresence; +EnvironmentValues {tabPresence isActiveTab barHeight} +UIApplication {endEditing()} +View {tabEntrance() clearsBars() dismissesKeyboard()}
-ScreenScaffold 199 TabScaffold; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 202 TabScaffold; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField 79 ListTools
-SettingControls 77 ValueSlider; HintedToggle; TransitionControls
+SettingControls 91 ValueSlider; HintedToggle; TransitionControls
 StateViews 81 EmptyStateView; LoadingRows
 TabBar 85
 Toast 98 ToastCenter {toast} ToastLayer
 TrackMenu 172 TrackMenuExtras; DislikeButton; +RecommendationStore {hide(_,blockArtist,from,skips)}
 TrackRow 97
-WallpaperView 124 CroppedPhoto; WallpaperPresetView
+WallpaperPreview 58
+WallpaperScenes 173 WallpaperSceneView
+WallpaperView 44 CroppedPhoto
 
 ## Features/Home
 HomeScreen 155
@@ -189,7 +196,7 @@ AboutArtistCard 234
 ArtistScreen 182 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details(of) day(_) releaseDate(_) day(_,_)}
 DeviceEqualizerPanel 56
 EngineStatusView 101 +PlaybackError {messageKey} +PlaybackState {indicatorColor}
-EqualizerScreen 246
+EqualizerScreen 260
 LyricsCard 145 LyricsModel {content textID attempt} +[LyricLine] {joinedText isSynced} LyricsClock
 LyricsScreen 275
 MiniPlayer 186
@@ -199,8 +206,9 @@ PlayerLayer 267 PlayerDock {tabFrame menuFrame}
 PlayerScreen 224
 QueueSheet 173
 RoutePicker 43 OutputPill
-SeekBar 88 +TimeInterval {playbackText}
-SleepTimerMenu 49 SleepTimerNote
+SeekBar 95 +TimeInterval {playbackText}
+SleepTimerMenu 75 SleepTimerNote
+SleepTimerSheet 107
 SpeedSheet 61
 TrackSlide 72
 
@@ -214,9 +222,10 @@ ProfileEditSheet 121
 RecentsScreen 19
 ReleaseScreen 61
 StatsScreen 263 +LocalizationManager {listeningTime(_)}
-UpdatesScreen 113 +LocalizationManager {title(of)}
-UpdatesService 139 AppEvent; {releases events onReadReleases} AppVersion
+UpdatesScreen 114 +LocalizationManager {title(of)}
+UpdatesService 149 AppEvent; {releases events isWhatsNewPresented} AppVersion
 UserProfileStore 74 {name avatar initials}
+WhatsNewSheet 180 WhatsNew; WhatsNewPresentation; WhatsNewButton
 
 ## Features/QuickAdd
 QuickAddOption 37
@@ -245,12 +254,13 @@ GenreScreen 58
 OnlinePlaylistScreen 104
 
 ## Features/Settings
-AppearanceSection 24
+AppearanceSection 25
 BackupSection 62
+DesignPicker 54
 PhotoCropScreen 222 PhotoToCrop; CropWindow; CropPosition
 PlaybackSettings 32
 SettingsAccordion 59
-SettingsScreen 55
+SettingsScreen 56
 SoundSection 42
 WallpaperPhotoBar 57
-WallpaperPicker 183
+WallpaperPicker 147

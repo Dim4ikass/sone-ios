@@ -75,7 +75,7 @@ struct FolderRow: View {
                     .font(.system(size: 24, weight: .medium))
                     .foregroundStyle(.tint)
                     .frame(width: 56, height: 56)
-                    .insetSurface(in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.rowRadius, style: .continuous))
                 VStack(alignment: .leading, spacing: 2) {
                     Text(folder.title).font(.body.weight(.medium))
                     Text(String(format: localization[.playlistCount], library.playlists(in: folder.id).count))

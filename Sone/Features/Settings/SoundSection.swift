@@ -20,8 +20,8 @@ struct SoundSection: View {
                 .lineLimit(1)
                 .padding(.horizontal, Metrics.margin)
                 .frame(minHeight: 50)
-                .insetSurface(in: Capsule())
-                .contentShape(Capsule())
+                .insetSurface(in: ControlShape())
+                .contentShape(ControlShape())
             }
             .buttonStyle(.pressable(haptic: true))
 

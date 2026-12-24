@@ -100,7 +100,7 @@ private struct RowSwipe: ViewModifier {
             .padding(.horizontal, 4)
             .frame(width: max(0, abs(pull) - 8))
             .frame(maxHeight: .infinity)
-            .background(action.color.opacity(isArmed ? 1 : 0.55), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .background(action.color.opacity(isArmed ? 1 : 0.55), in: RoundedRectangle(cornerRadius: min(14, Metrics.cardRadius), style: .continuous))
             .clipped()
             .animation(Motion.snappy, value: armed?.stage)
             .accessibilityHidden(true)

@@ -49,7 +49,7 @@ struct PhotoCropScreen: View {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 18)
                         .padding(.vertical, 10)
-                        .glassSurface(in: Capsule())
+                        .glassSurface(in: ControlShape())
                         .allowsHitTesting(false)
                 }
                 .padding(Metrics.margin)
@@ -78,10 +78,10 @@ struct PhotoCropScreen: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 18)
                 .frame(minHeight: Metrics.touchTarget)
-                .contentShape(Capsule())
+                .contentShape(ControlShape())
         }
         .buttonStyle(.pressable(haptic: true))
-        .glassSurface(in: Capsule(), interactive: true)
+        .glassSurface(in: ControlShape(), interactive: true)
     }
 }
 

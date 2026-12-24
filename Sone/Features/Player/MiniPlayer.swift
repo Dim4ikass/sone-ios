@@ -13,7 +13,7 @@ struct MiniPlayer: View {
 
     private static let padding: CGFloat = 8
     private static let coverSide: CGFloat = 44
-    static let coverRadius = Metrics.innerRadius(of: Metrics.panelRadius, padding: padding)
+    static var coverRadius: CGFloat { Metrics.innerRadius(of: Metrics.panelRadius, padding: padding) }
 
     /// Where the cover lies in the bar with this frame.
     static func coverFrame(in frame: CGRect) -> CGRect {

@@ -29,7 +29,7 @@ struct RadioPlayerScreen: View {
                         titles
                         status
                         RadioPlayButton(iconSize: 32, targetSize: 78)
-                            .glassSurface(in: Circle(), interactive: true)
+                            .glassSurface(in: ControlShape(), interactive: true)
                         services
                         Text(localization[.radioSoundHint])
                             .font(.footnote)

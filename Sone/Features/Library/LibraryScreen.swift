@@ -55,7 +55,7 @@ struct LibraryScreen: View {
                         icon("checklist", .editCategories) { isEditing = true }
                     }
                     .padding(.horizontal, 4)
-                    .glassSurface(in: Capsule(), interactive: true)
+                    .glassSurface(in: ControlShape(), interactive: true)
                     ProfileButton()
                 }
                 .transition(.scale(scale: 0.9, anchor: .trailing).combined(with: .opacity))

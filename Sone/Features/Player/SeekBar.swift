@@ -23,7 +23,7 @@ struct SeekBar: View {
                     Spacer()
                     Text("-" + max(0, duration - time).playbackText)
                 }
-                .font(.caption.weight(.medium))
+                .font(ActiveDesign.tokens.clockFont)
                 .monospacedDigit()
                 .foregroundStyle(isScrubbing ? .primary : .secondary)
             }
@@ -42,14 +42,21 @@ struct SeekBar: View {
     }
 
     private func bar(fraction: Double) -> some View {
-        GeometryReader { geometry in
+        let tokens = ActiveDesign.tokens
+        return GeometryReader { geometry in
             let width = geometry.size.width
-            ZStack(alignment: .leading) {
-                Rectangle().fill(Color.primary.opacity(0.16))
-                Rectangle().fill(.tint).frame(width: width * fraction)
+            Group {
+                if tokens.hasScales {
+                    ScaleBar(fraction: fraction, steps: 60, longEvery: 10, isHeld: isScrubbing)
+                } else {
+                    ZStack(alignment: .leading) {
+                        Rectangle().fill(Color.primary.opacity(0.16))
+                        Rectangle().fill(.tint).frame(width: width * fraction)
+                    }
+                    .frame(height: isScrubbing ? tokens.barHeight * 2 : tokens.barHeight)
+                    .clipShape(RoundedRectangle(cornerRadius: tokens.hasSquareBars ? 0 : tokens.barHeight, style: .continuous))
+                }
             }
-            .frame(height: isScrubbing ? 12 : 6)
-            .clipShape(Capsule())
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
             .gesture(

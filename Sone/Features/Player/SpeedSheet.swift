@@ -39,7 +39,7 @@ struct SpeedSheet: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             }
-            .insetSurface(in: Capsule())
+            .insetSurface(in: ControlShape())
             ValueSlider(
                 title: localization[.speed],
                 valueText: localization.speed(playback.rate),

@@ -12,7 +12,7 @@
 
 ## Проверка на Windows
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
-RU/DE/EN, `project.yml` и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
+RU/DE/EN, `project.yml`, обои и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
 - Swift 6.4.4 распакован в `%TEMP%`, путь записан в начале скрипта. Другое место задаёт `SONE_SWIFT_HOME`.
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
 
@@ -50,7 +50,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `AudioSessionController` — `AVAudioSession`; `NowPlayingController` — системный плеер и кнопки наушников, `Broadcast` — станция вместо трека
 - `SoundSettings`, `SoundStore` — эквалайзер, нормализация, кроссфейд; `LoudnessMeter` — измерение громкости
 - `DeviceEqualizers` — своя кривая для каждого аудиовыхода (`UserDefaults`); общая остаётся в базе и действует, пока своей нет
-- `SleepTimer` — таймер сна: минуты считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
+- `SleepTimer` — таймер сна: любое число минут считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
 - `LibraryStore` — библиотека для интерфейса (импорт, избранное, сброс); `AudioImporter` — копирование файлов
   - `+Playlists` — изменение и импорт плейлистов, их название, описание и обложка; `+Covers` — фоновый поиск недостающих обложек
   - `+Folders` — папки и расчёт умных плейлистов; `+Duplicates` — `offer`: добавление с вопросом о дубликатах.
@@ -99,15 +99,20 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `ArtistLink` — ссылка на страницу артиста; `AutoplayService` — похожие треки через Deezer, запасной путь — YouTube
 
 ### Core/Theme — вид
-- `ThemeManager`, `Appearance` — тема и акцент; `AppearanceStore`, `Wallpaper`, `WallpaperPhotoStore` — обои
+- `AppDesignStyle` — 4 дизайна (Liquid Glass, Aura, Swiss, Scrapbook); `ActiveDesign` — текущий; `ControlShape` — форма кнопок
+  (капсула или прямоугольник); `DesignRoot` передаёт дизайн экранам и шторкам; `DesignTokens` — размеры, шрифты и цвета каждого
+- `ThemeManager`, `Appearance` — тема и акцент; `AppearanceStore` — выбранный дизайн и обои; `WallpaperPhotoStore` — своё фото
+- `Wallpaper` — обои по дизайнам (`presets(for:)`), `WallpaperScene` — рисованные без картинок, их рисует `SharedUI/WallpaperScenes`
 - `WallpaperPainter` — сглаживание и перекраска обоев в тона обложки, как на ПК; `WallpaperPixels` — расчёты над пикселями;
   `WallpaperCrop` — кадр своего фото и `WallpaperSmoothing`
-- `GlassSurface` — Liquid Glass iOS 26 и замена для iOS 18 (единственное место с API iOS 26), `isDense` — плотное стекло для панелей; `Metrics` — размеры, `Motion`
+- `GlassSurface` — модификаторы поверхностей, Liquid Glass iOS 26 и замена для iOS 18 (единственное место с API iOS 26), `isDense` —
+  плотная поверхность для панелей; `DesignSurface` — заливка, рамка и фон шторок в каждом дизайне; `Metrics` — размеры, `Motion`
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
 
 ## SharedUI — общие компоненты
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
-- `AppBackground`, `WallpaperView` — фон; `Crossfade` — плавная смена поверх старого
+- `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
+- `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
 - `EdgeFade` — растворение контента в обоях: `fadesAtTop` под статус-баром и шапкой, `BarFade` под нижними панелями,
   `fadesAtSides` по краям каруселей. Маска поверх стекла отключает его размытие, поэтому сверху и снизу лежат сами обои
 - `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
@@ -136,26 +141,37 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
   - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
   - `PlayerLayer` — слой плеера, жест закрытия и переход обложки в мини-плеер; `PlayerScreen`, `MiniPlayer`, `PlayerHeader`
-  - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackSlide` (сдвиг при смене трека), `SleepTimerMenu`
+  - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackSlide` (сдвиг при смене трека), `SleepTimerMenu`,
+    `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера
   - `LyricsScreen`, `QueueSheet` (системный `List`: перенос и свайпы), `SpeedSheet`, `EqualizerScreen`, `DeviceEqualizerPanel`, `ArtistScreen`
 - `Profile/` — `ProfileDrawerView`, `ProfileEditSheet`, `UserProfileStore` — имя и аватар; `ProfileAvatar` — аватар и кнопка меню
   - `StatsScreen`, `ListeningStatsService` — статистика; `UpdatesScreen`, `UpdatesService` — лента и версия
+  - `WhatsNewSheet` — «Что нового»: сам открывается один раз (`lastSeenWhatsNewVersion`), кнопка — в обновлениях и настройках.
+    Новый список новинок — новое значение `WhatsNew.edition`: номер версии в CI не меняется, меняется только номер сборки
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
-- `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
+- `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
   `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (Autoplay, качество, загрузки), `BackupSection`
 
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:
+- `Core/Theme/DesignTokens` — числа и цвета дизайна: скругления, рамки, шкалы, шрифт, светлая и тёмная палитра
+- `Core/Theme/DesignSurface` — из чего сделаны карточки, панели и шторки; линза переключателей — `SharedUI/LensBar`
 - `Core/Theme/ThemeManager` — цвета: акцент из обложки или обоев, цвет текста на нём, светлая и тёмная тема
-- `Core/Theme/Metrics` — скругления (`panelRadius`, `cardRadius`, `coverRadius`, концентрические через `innerRadius`), отступы и анимации `Motion`
-- `Core/Theme/GlassSurface` — стекло: `glassSurface`, `glassPanel`, `glassSheet`, плоская подложка `insetSurface`, цвет поверхностей `SurfaceTone`
+- `Core/Theme/Metrics` — скругления текущего дизайна (`panelRadius`, `cardRadius`, `coverRadius`, `rowRadius`, концентрические через
+  `innerRadius`), отступы и анимации `Motion`
+- `Core/Theme/GlassSurface` — `glassSurface`, `glassPanel`, `glassSheet`, плоская подложка `insetSurface`, цвет поверхностей `SurfaceTone`
 - `SharedUI/CoverShelf` — карточки: `CoverCard`, `CompactCard`, сетка `CardGrid`
 - `SharedUI/ScreenScaffold` — рамка экрана, заголовки разделов `SectionView`, кнопка `AccentButton`
 
-Шрифты не вынесены: экраны сами берут системные стили (`.font(.headline)` и т. п.). Мелкие скругления обложек
-в строках (8–12) тоже заданы на месте, искать `cornerRadius:`. Фоны — `Core/Theme/Wallpaper` и `AppearanceStore`.
+Правила:
+- Скругления из `Metrics` и `ControlShape()` читать в `body` или в вычисляемом свойстве. В `static let` они не сменятся вместе с дизайном.
+- Кнопкам на поверхностях давать `ControlShape()`, а не `Capsule()` или `Circle()`.
+- Новый дизайн: `case` в `AppDesignStyle`, набор в `DesignTokens`, ветки в `DesignSurface` и `LensBar`, обои в `Wallpaper`.
+- Новая картинка обоев: файл в `Sone/Wallpapers/<Дизайн>` с уникальным именем и `case` в `Wallpaper`. В бандле все картинки лежат рядом.
+
+Размеры шрифтов экраны берут из системных стилей (`.font(.headline)` и т. п.), гарнитуру задаёт `DesignRoot`.
 
 ## Сборка
 - `project.yml` — XcodeGen; HTTP без TLS разрешён только для медиа (`NSAllowsArbitraryLoadsInMedia`), так вещает треть станций; `.github/workflows/build-ios.yml` — IPA без подписи и релиз; `scripts/make_source.py` — `apps.json`

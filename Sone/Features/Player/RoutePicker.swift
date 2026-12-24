@@ -32,7 +32,7 @@ struct OutputPill: View {
         }
         .padding(.horizontal, 16)
         .frame(minHeight: Metrics.touchTarget)
-        .glassSurface(in: Capsule(), interactive: true)
+        .glassSurface(in: ControlShape(), interactive: true)
         .animation(Motion.snappy, value: audio.outputInfo)
         .overlay {
             RoutePicker()

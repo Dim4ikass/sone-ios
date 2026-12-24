@@ -40,7 +40,9 @@ struct RootView: View {
             QuickAddSheet(page: page)
                 .tint(theme.accent(for: colorScheme))
         }
+        .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented))
         .tint(theme.accent(for: colorScheme))
+        .modifier(DesignRoot())
         .environment(\.locale, localization.locale)
         .onAppear { theme.applyAppearance() }
         .onChange(of: scenePhase) { _, phase in

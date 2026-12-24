@@ -5,6 +5,16 @@ struct WallpaperPhoto: Equatable {
     struct Tone {
         let shift: Double
 
+        /// - Parameter brightness: Average of the whole photo.
+        init(brightness: Double, isDark: Bool) {
+            shift = isDark ? -min(0.45, max(0, brightness - 0.18)) : min(0.45, max(0, 0.78 - brightness))
+        }
+
+        /// For photos that come with the app.
+        init(of image: UIImage, isDark: Bool) {
+            self.init(brightness: ColorSampler.sample(image)?.brightness ?? 0.5, isDark: isDark)
+        }
+
         func apply(_ value: Double) -> Double { (value - 0.5) * Self.contrast + 0.5 + shift }
 
         static let contrast = 0.9
@@ -18,9 +28,7 @@ struct WallpaperPhoto: Equatable {
     static func == (left: WallpaperPhoto, right: WallpaperPhoto) -> Bool { left.id == right.id }
 
     /// Keeps text readable above the photo.
-    func tone(isDark: Bool) -> Tone {
-        Tone(shift: isDark ? -min(0.45, max(0, brightness - 0.18)) : min(0.45, max(0, 0.78 - brightness)))
-    }
+    func tone(isDark: Bool) -> Tone { Tone(brightness: brightness, isDark: isDark) }
 }
 
 /// Keeps the user's wallpaper in Application Support. Call it off the main thread.

@@ -46,7 +46,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
                 Button { onSelect(item) } label: {
                     cell(item, item == marked)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(Capsule())
+                        .contentShape(ControlShape())
                 }
                 .buttonStyle(.pressable)
                 .disabled(!isEnabled(item))
@@ -61,7 +61,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
         }
         .padding(Self.padding)
         .frame(height: height)
-        .contentShape(Capsule())
+        .contentShape(ControlShape())
         .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: follow, onEnd: drop))
         .sensoryFeedback(.selection, trigger: marked) { _, new in hold != nil && new != nil }
         .sensoryFeedback(.impact(weight: .light), trigger: dropCount)
@@ -70,7 +70,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
 
     private var lens: some View {
         let isHeld = hold != nil
-        return Lens(isHeld: isHeld)
+        return Lens(isHeld: isHeld, padding: Self.padding)
             .frame(width: cellWidth)
             .scaleEffect(isHeld && !reduceMotion ? 1.1 : 1)
             .offset(x: (hold ?? selectedPlace.map { $0 + lean } ?? lastPlace) * cellWidth)
@@ -116,8 +116,42 @@ struct LensBar<Item: Hashable, Cell: View>: View {
     }
 }
 
-/// Drawn instead of real glass, because glass must not lie on glass.
+/// The mark below the chosen cell in the current design.
 private struct Lens: View {
+    @Environment(\.appDesign) private var design
+    @Environment(\.designGlow) private var glow
+    @Environment(\.colorScheme) private var colorScheme
+
+    let isHeld: Bool
+    /// Distance to the edge of the bar.
+    let padding: CGFloat
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        let shape = ControlShape(design, padding: padding)
+        switch design {
+        case .liquidGlass:
+            GlassLens(isHeld: isHeld)
+        case .aura:
+            shape
+                .fill(Color.white.opacity(isDark ? 0.1 : 0.72))
+                .overlay { shape.fill(glow.opacity(isHeld ? 0.34 : 0.24)) }
+                .overlay { shape.strokeBorder(glow.opacity(0.6), lineWidth: 0.5) }
+        case .swiss:
+            shape
+                .fill(Color.primary.opacity(isHeld ? 0.2 : 0.12))
+                .overlay { shape.strokeBorder(Color.primary.opacity(0.7), lineWidth: 1) }
+        case .scrapbook:
+            shape
+                .fill(isDark ? RGB(0x4A3C30).color : RGB(0xFFFDF8).color)
+                .overlay { shape.strokeBorder(design.tokens.palette(isDark: isDark).edge, lineWidth: 1) }
+                .shadow(color: .black.opacity(isHeld ? 0.2 : 0.1), radius: isHeld ? 6 : 2, y: 1)
+        }
+    }
+}
+
+/// Drawn instead of real glass, because glass must not lie on glass.
+private struct GlassLens: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let isHeld: Bool
@@ -164,7 +198,7 @@ struct LensPicker<Item: Hashable>: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, 6)
         }
-        .insetSurface(in: Capsule())
+        .insetSurface(in: ControlShape())
         .sensoryFeedback(.selection, trigger: selection)
         .accessibilityLabel(title)
     }

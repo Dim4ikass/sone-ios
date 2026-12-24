@@ -29,7 +29,7 @@ struct TrackRow: View {
             }
         } label: {
             HStack(spacing: Metrics.gap) {
-                CoverView(track: track, cornerRadius: 10, size: .row)
+                CoverView(track: track, cornerRadius: Metrics.rowRadius, size: .row)
                     .frame(width: 50, height: 50)
                     .overlay(alignment: .bottomTrailing) {
                         if isDownloaded {

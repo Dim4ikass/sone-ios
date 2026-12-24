@@ -21,6 +21,8 @@ targets:
     dependencies:
       - sdk: libsqlite3.tbd
     sources:
+      # Pictures below Sone/Wallpapers, with the folders of the designs, become resources by themselves. All of them end
+      # up side by side in the root of the bundle, so their names must be unique. scripts/typecheck.ps1 checks that.
       - path: Sone
         excludes: ["Core/Database/*.sql"]
       - path: Sone/Core/Database

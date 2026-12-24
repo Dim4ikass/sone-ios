@@ -100,7 +100,7 @@ struct QuickAddSheet: View {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .semibold))
                         .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .insetSurface(in: Circle())
+                        .insetSurface(in: ControlShape())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.pressable)
@@ -152,7 +152,7 @@ struct QuickAddSheet: View {
                 .onSubmit(create)
                 .padding(.horizontal, Metrics.margin)
                 .frame(minHeight: 50)
-                .insetSurface(in: Capsule())
+                .insetSurface(in: ControlShape())
             AccentButton(title: localization[.create], symbolName: "plus", action: create)
                 .disabled(isNameEmpty || library.isBusy)
             if hasCreateFailed {
@@ -221,12 +221,12 @@ struct QuickAddSheet: View {
                     .onSubmit(importLink)
                     .padding(.horizontal, Metrics.margin)
                     .frame(minHeight: Metrics.touchTarget)
-                    .insetSurface(in: Capsule())
+                    .insetSurface(in: ControlShape())
                 Button(action: importLink) {
                     Image(systemName: "arrow.right")
                         .font(.system(size: 16, weight: .semibold))
                         .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .insetSurface(in: Circle())
+                        .insetSurface(in: ControlShape())
                         .contentShape(Circle())
                 }
                 .buttonStyle(.pressable(haptic: true))

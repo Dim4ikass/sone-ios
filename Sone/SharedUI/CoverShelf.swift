@@ -68,7 +68,9 @@ struct CompactCard: View {
     var isGlass = true
 
     private static let height: CGFloat = 58
-    private static let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
+    private static var shape: RoundedRectangle {
+        RoundedRectangle(cornerRadius: min(12, Metrics.cardRadius), style: .continuous)
+    }
 
     var body: some View {
         if isGlass {

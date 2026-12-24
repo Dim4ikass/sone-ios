@@ -78,8 +78,8 @@ private struct ToastCapsule: View {
         .padding(.leading, 14)
         .padding(.trailing, 20)
         .frame(minHeight: 48)
-        .glassSurface(in: Capsule(), isDense: true)
-        .contentShape(Capsule())
+        .glassSurface(in: ControlShape(), isDense: true)
+        .contentShape(ControlShape())
         .offset(y: pull)
         .onTapGesture(perform: onHide)
         .gesture(

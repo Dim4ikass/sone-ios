@@ -56,7 +56,7 @@ private struct RoundGlassIcon: View {
 private extension View {
     func roundGlass(_ title: String) -> some View {
         buttonStyle(.pressable(haptic: true))
-            .glassSurface(in: Circle(), interactive: true)
+            .glassSurface(in: ControlShape(), interactive: true)
             .accessibilityLabel(title)
     }
 }

@@ -32,7 +32,7 @@ struct WallpaperPhotoBar: View {
             .minimumScaleFactor(0.8)
             .padding(.horizontal, 10)
         }
-        .insetSurface(in: Capsule())
+        .insetSurface(in: ControlShape())
         .alert(localization[.wallpaperResetQuestion], isPresented: $isQuestionPresented) {
             Button(localization[.cancel], role: .cancel) {}
             Button(localization[.wallpaperResetConfirm], role: .destructive) { appearance.reset() }

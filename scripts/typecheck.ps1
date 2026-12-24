@@ -1,6 +1,6 @@
 # Checks the project on Windows without Xcode. Exit code 0 means: no errors, no warnings.
 #
-#   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml, migrations,
+#   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml, migrations, wallpapers,
 #                                                    imports, iOS 26 guards, and writes docs/AI_INDEX.md
 #   powershell -File scripts/typecheck.ps1 -Quick   the same with -typecheck only (faster, finds less)
 #
@@ -206,10 +206,32 @@ function Test-Migrations {
     Write-Result "Migrations, $($files.Count) files" $problems
 }
 
+# The app opens its wallpapers by name in the root of the bundle, whatever folder they come from.
+function Test-Wallpapers {
+    $problems = @()
+    $files = @(Get-ChildItem "$root\Sone\Wallpapers" -Recurse -File)
+    $files | Group-Object Name | Where-Object { $_.Count -gt 1 } | ForEach-Object {
+        $problems += "$($_.Name) is there $($_.Count) times"
+    }
+    $code = [IO.File]::ReadAllText("$root\Sone\Core\Theme\Wallpaper.swift")
+    $names = @([regex]::Matches($code, '"((?:wallpaper|swiss|scrapbook)-[a-z\-]+)"') | ForEach-Object { $_.Groups[1].Value })
+    foreach ($name in 'standard', 'waves', 'geometry', 'aurora', 'silk') {
+        $names += "wallpaper-$name-dark", "wallpaper-$name-light"
+    }
+    $names = @($names | Sort-Object -Unique)
+    $names | Where-Object { $files.Name -cnotcontains "$_.jpg" } | ForEach-Object { $problems += "$_.jpg is missing" }
+    $files | Where-Object { $names -cnotcontains $_.BaseName } | ForEach-Object { $problems += "$($_.Name) is not used" }
+    $project = [IO.File]::ReadAllText("$root\project.yml") -replace "`r", ''
+    if (-not $project.Contains("- path: Sone`n        excludes: [`"Core/Database/*.sql`"]")) {
+        $problems += 'project.yml does not take the whole folder Sone'
+    }
+    Write-Result "Wallpapers, $($files.Count) files" $problems
+}
+
 # Rules of AGENTS.md that the compiler with its stubs cannot see.
 function Test-Rules {
     $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'CoreGraphics', 'CryptoKit', 'Foundation', 'ImageIO',
-        'MediaPlayer', 'Network', 'PhotosUI', 'SQLite3', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
+        'MediaPlayer', 'Network', 'Observation', 'PhotosUI', 'SQLite3', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
     $problems = @()
     $long = @()
     $files = @(Get-ChildItem "$root\Sone" -Recurse -Filter *.swift)
@@ -332,6 +354,7 @@ try {
     Test-Project
     Test-Migrations
     Test-Texts
+    Test-Wallpapers
     Test-Rules
     Update-Index
     Test-Sources

@@ -1,21 +1,47 @@
 import SwiftUI
 
-/// Moon in the header of the queue. A tap shows how long the music may go on.
+/// Moon in the header of the queue. A tap shows how long the music may go on: in a menu, or on a ruler in the designs
+/// with scales.
 struct SleepTimerMenu: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var timer: SleepTimer
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    @State private var isRulerPresented = false
 
     var body: some View {
-        Menu {
-            Picker(localization[.sleepTimer], selection: $timer.choice) {
-                ForEach(SleepTimer.Mode.allCases, id: \.self) { mode in Text(title(of: mode)).tag(mode) }
+        Group {
+            if ActiveDesign.tokens.hasScales {
+                Button { isRulerPresented = true } label: { icon }
+                    .buttonStyle(.pressable)
+            } else {
+                Menu {
+                    Picker(localization[.sleepTimer], selection: $timer.choice) {
+                        ForEach(choices, id: \.self) { mode in Text(title(of: mode)).tag(mode) }
+                    }
+                } label: {
+                    icon
+                }
             }
-        } label: {
-            ModeIcon(symbolName: timer.mode == .off ? "moon.zzz" : "moon.zzz.fill", isOn: timer.mode != .off)
+        }
+        .sheet(isPresented: $isRulerPresented) {
+            SleepTimerSheet()
+                .tint(theme.accent(for: colorScheme))
         }
         .sensoryFeedback(.selection, trigger: timer.mode)
         .accessibilityLabel(localization[.sleepTimer])
         .accessibilityValue(title(of: timer.mode))
+    }
+
+    private var icon: some View {
+        ModeIcon(symbolName: timer.mode == .off ? "moon.zzz" : "moon.zzz.fill", isOn: timer.mode != .off)
+    }
+
+    /// The ruler may have set a number of minutes that the menu does not offer.
+    private var choices: [SleepTimer.Mode] {
+        let common = SleepTimer.Mode.common
+        return common.contains(timer.mode) ? common : common + [timer.mode]
     }
 
     private func title(of mode: SleepTimer.Mode) -> String {

@@ -81,10 +81,10 @@ struct OnlinePlaylistScreen: View {
                 .font(.subheadline.weight(.semibold))
                 .padding(.horizontal, 18)
                 .frame(minHeight: Metrics.touchTarget)
-                .contentShape(Capsule())
+                .contentShape(ControlShape())
             }
             .buttonStyle(.pressable(haptic: true))
-            .glassSurface(in: Capsule(), interactive: true)
+            .glassSurface(in: ControlShape(), interactive: true)
             .disabled(library.isBusy)
             if let savedMessage {
                 Text(savedMessage)

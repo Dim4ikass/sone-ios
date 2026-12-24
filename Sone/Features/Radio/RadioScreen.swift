@@ -62,7 +62,7 @@ private struct StationRow: View {
         HStack(spacing: 0) {
             Button { radio.play(station) } label: {
                 HStack(spacing: Metrics.gap) {
-                    StationLogo(station: station, cornerRadius: 10, size: .row)
+                    StationLogo(station: station, cornerRadius: Metrics.rowRadius, size: .row)
                         .frame(width: 50, height: 50)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(station.name)

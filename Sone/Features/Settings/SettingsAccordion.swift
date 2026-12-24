@@ -35,7 +35,7 @@ struct SettingsAccordion<Content: View>: View {
                         .font(.system(size: 13, weight: .bold))
                         .rotationEffect(.degrees(isOpen ? 180 : 0))
                         .frame(width: 32, height: 32)
-                        .insetSurface(in: Circle())
+                        .insetSurface(in: ControlShape())
                 }
                 .padding(Metrics.margin)
                 .contentShape(Rectangle())

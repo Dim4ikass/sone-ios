@@ -38,7 +38,7 @@ struct PlayerScreen: View {
     private static let sideMargin: CGFloat = 24
     /// Height of everything on the first page except the cover, and the part of the next card that looks out
     /// from below.
-    private static let controlsHeight: CGFloat = 388
+    private static var controlsHeight: CGFloat { ActiveDesign.tokens.hasScales ? 398 : 388 }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -178,7 +178,7 @@ struct PlayerScreen: View {
             SkipButton(direction: .back, iconSize: 26, targetSize: 60)
             Spacer(minLength: 0)
             PlayPauseButton(iconSize: 32, targetSize: 78)
-                .glassSurface(in: Circle(), interactive: true)
+                .glassSurface(in: ControlShape(), interactive: true)
             Spacer(minLength: 0)
             SkipButton(direction: .forward, iconSize: 26, targetSize: 60)
             Spacer(minLength: 0)

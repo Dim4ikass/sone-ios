@@ -146,10 +146,6 @@ enum L10nKey: String, CaseIterable {
     case themeSystem
     case language
     case wallpaper
-    case wallpaperGraphite
-    case wallpaperSilk
-    case wallpaperDunes
-    case wallpaperMoss
     case wallpaperPhoto
     case choosePhoto
     case photoFailedTitle
@@ -317,7 +313,6 @@ enum L10nKey: String, CaseIterable {
     case wallpaperGeometry
     case wallpaperAurora
     case wallpaperPaper
-    case wallpaperPlain
     case wallpaperAdaptive
     case wallpaperAdaptiveHint
     case wallpaperReset
@@ -455,4 +450,40 @@ enum L10nKey: String, CaseIterable {
     case smartRecentHint
     case smartForgotten
     case smartForgottenHint
+
+    // Designs and news
+    case design
+    case designHint
+    case designLiquidGlass
+    case designLiquidGlassHint
+    case designAura
+    case designAuraHint
+    case designSwiss
+    case designSwissHint
+    case designScrapbook
+    case designScrapbookHint
+    case wallpaperAuraAmber
+    case wallpaperAuraSilver
+    case wallpaperAuraSunset
+    case wallpaperAuraCover
+    case wallpaperSwissGrid
+    case wallpaperSwissMono
+    case wallpaperSwissWaves
+    case wallpaperScrapbookPaper
+    case wallpaperScrapbookPine
+    case wallpaperScrapbookCity
+    case whatsNew
+    case whatsNewDone
+    case newDesigns
+    case newDesignsText
+    case newRadio
+    case newRadioText
+    case newSound
+    case newSoundText
+    case newPlaylists
+    case newPlaylistsText
+    case newDownloads
+    case newDownloadsText
+    case newGlass
+    case newGlassText
 }

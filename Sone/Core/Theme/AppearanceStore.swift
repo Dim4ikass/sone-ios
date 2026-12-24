@@ -8,7 +8,7 @@ struct WallpaperLook: Equatable {
         case picture(UIImage)
         /// The user's photo. The view shows the part that was chosen, see `WallpaperCrop`.
         case photo(UIImage)
-        case drawing(WallpaperPalette)
+        case scene(WallpaperScene)
         case color(RGB)
     }
 
@@ -19,14 +19,26 @@ struct WallpaperLook: Equatable {
     static func == (left: WallpaperLook, right: WallpaperLook) -> Bool { left.id == right.id }
 }
 
-/// The background of the app: a built-in wallpaper or a photo, on request in the colors of the current cover.
+/// The design of the app and its background: a wallpaper of this design or a photo, on request in the colors of the
+/// current cover.
 @MainActor
 final class AppearanceStore: ObservableObject {
     private enum StorageKey {
+        static let design = "settings.design"
         static let wallpaper = "settings.wallpaper"
         static let isAdaptive = "settings.adaptiveWallpaper"
         static let smoothing = "settings.wallpaperSmoothing"
         static let crop = "settings.wallpaperCrop"
+    }
+
+    /// A wallpaper of another design gives way to the default one. The user's photo stays.
+    @Published var design: AppDesignStyle {
+        didSet {
+            guard design != oldValue else { return }
+            defaults.set(design.rawValue, forKey: StorageKey.design)
+            ActiveDesign.shared.style = design
+            if !wallpaper.suits(design) { wallpaper = design.defaultWallpaper }
+        }
     }
 
     @Published var wallpaper: Wallpaper {
@@ -69,7 +81,11 @@ final class AppearanceStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let wallpaper = defaults.string(forKey: StorageKey.wallpaper).flatMap(Wallpaper.init(rawValue:)) ?? .standard
+        let design = defaults.string(forKey: StorageKey.design).flatMap(AppDesignStyle.init(rawValue:)) ?? .standard
+        self.design = design
+        ActiveDesign.shared.style = design
+        let stored = defaults.string(forKey: StorageKey.wallpaper).flatMap(Wallpaper.init(rawValue:))
+        let wallpaper = stored.flatMap { $0.suits(design) ? $0 : nil } ?? design.defaultWallpaper
         self.wallpaper = wallpaper
         isAdaptive = defaults.object(forKey: StorageKey.isAdaptive) as? Bool ?? true
         smoothing = defaults.string(forKey: StorageKey.smoothing).flatMap(WallpaperSmoothing.init(rawValue:)) ?? .light
@@ -93,7 +109,7 @@ final class AppearanceStore: ObservableObject {
         guard tones != self.tones else { return }
         self.tones = tones
         // Somebody who skips through a list does not need every wallpaper on the way.
-        if isAdaptive { render(after: .milliseconds(180)) }
+        if paintsCover { render(after: .milliseconds(180)) }
     }
 
     // MARK: - Photo
@@ -106,7 +122,7 @@ final class AppearanceStore: ObservableObject {
         isPhotoLoaded = true
         photo = stored
         guard wallpaper == .photo else { return }
-        if stored == nil { wallpaper = .standard } else { photoChanged() }
+        if stored == nil { wallpaper = design.defaultWallpaper } else { photoChanged() }
     }
 
     func setPhoto(_ image: UIImage, crop: WallpaperCrop) async throws {
@@ -121,17 +137,18 @@ final class AppearanceStore: ObservableObject {
         defaults.set(try? JSONEncoder().encode(crop), forKey: StorageKey.crop)
     }
 
-    /// Back to the standard wallpaper. The photo is deleted.
+    /// Back to the default wallpaper of the design. The photo is deleted.
     func reset() {
         WallpaperPhotoStore.delete()
         isPhotoLoaded = true
         photo = nil
-        wallpaper = .standard
+        wallpaper = design.defaultWallpaper
     }
 
     /// Everything as after installing.
     func resetAll() {
         reset()
+        design = .standard
         isAdaptive = true
         smoothing = .light
         setCrop(WallpaperCrop())
@@ -149,6 +166,8 @@ final class AppearanceStore: ObservableObject {
 
     // MARK: - Painting
 
+    private var paintsCover: Bool { isAdaptive && !wallpaper.keepsColors || wallpaper.followsCover }
+
     private func render(after delay: Duration = .zero) {
         renderTask?.cancel()
         renderTask = Task { [weak self] in
@@ -161,7 +180,7 @@ final class AppearanceStore: ObservableObject {
                 photo: photo,
                 isDark: isDark,
                 smoothing: smoothing,
-                tones: isAdaptive ? tones : nil
+                tones: paintsCover ? tones : nil
             ))
             guard !Task.isCancelled else { return }
             look = WallpaperLook(id: look.id + 1, content: content)

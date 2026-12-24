@@ -34,9 +34,9 @@ struct SearchField: View {
         .padding(.leading, Metrics.margin)
         .padding(.trailing, text.isEmpty ? Metrics.margin : 0)
         .frame(minHeight: height)
-        .contentShape(Capsule())
+        .contentShape(ControlShape())
         .onTapGesture { isFocused = true }
-        .glassSurface(in: Capsule())
+        .glassSurface(in: ControlShape())
     }
 }
 
@@ -71,7 +71,7 @@ struct ListTools: View {
                     .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                     .contentShape(Circle())
             }
-            .glassSurface(in: Circle(), interactive: true)
+            .glassSurface(in: ControlShape(), interactive: true)
             .accessibilityLabel(localization[.sortOrder])
             .accessibilityValue(localization[order.titleKey])
         }

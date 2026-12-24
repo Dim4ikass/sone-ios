@@ -77,8 +77,8 @@ struct QueueSheet: View {
                         .lineLimit(1)
                         .padding(.horizontal, 14)
                         .frame(minHeight: 36)
-                        .insetSurface(in: Capsule())
-                        .contentShape(Capsule())
+                        .insetSurface(in: ControlShape())
+                        .contentShape(ControlShape())
                 }
                 .buttonStyle(.pressable(haptic: true))
                 // The song that plays stays.
@@ -105,9 +105,9 @@ struct QueueSheet: View {
                 .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .padding(.horizontal, 14)
                 .frame(minHeight: 36)
-                .insetSurface(in: Capsule())
-                .overlay { Capsule().strokeBorder(.tint, lineWidth: 1.5).opacity(isOn ? 1 : 0) }
-                .contentShape(Capsule())
+                .insetSurface(in: ControlShape())
+                .overlay { ControlShape().strokeBorder(.tint, lineWidth: 1.5).opacity(isOn ? 1 : 0) }
+                .contentShape(ControlShape())
         }
         .buttonStyle(.pressable)
         .animation(Motion.snappy, value: isOn)
@@ -123,7 +123,7 @@ struct QueueSheet: View {
             if isCurrent { audio.togglePlayPause() } else { audio.jump(to: entry.place) }
         } label: {
             HStack(spacing: Metrics.gap) {
-                CoverView(track: entry.track, cornerRadius: 10, size: .row)
+                CoverView(track: entry.track, cornerRadius: Metrics.rowRadius, size: .row)
                     .frame(width: 46, height: 46)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.title(of: entry.track))

@@ -49,7 +49,7 @@ struct TabBar: View {
             onSelect: select,
             cell: cell
         )
-        .glassSurface(in: Capsule(), interactive: true, isDense: true)
+        .glassSurface(in: ControlShape(), interactive: true, isDense: true)
         .sensoryFeedback(.selection, trigger: router.tab)
         .accessibilityAddTraits(.isTabBar)
     }

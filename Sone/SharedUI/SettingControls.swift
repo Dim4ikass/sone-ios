@@ -9,13 +9,19 @@ struct ValueSlider: View {
     let range: ClosedRange<Double>
     var step = 0.5
 
+    /// One mark for each step, as long as the marks do not melt into each other.
+    private var marks: Int {
+        let steps = Int(((range.upperBound - range.lowerBound) / step).rounded())
+        return steps > 60 ? 60 : max(1, steps)
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
                 Text(title)
                 Spacer()
                 Text(valueText)
-                    .fontWeight(.semibold)
+                    .font(ActiveDesign.tokens.valueFont)
                     .monospacedDigit()
                     .foregroundStyle(Color.primary.opacity(0.8))
             }
@@ -24,6 +30,14 @@ struct ValueSlider: View {
                 Text(title)
             }
             .accessibilityValue(valueText)
+            if ActiveDesign.tokens.hasScales {
+                // The knob of the slider stops half of its width before the ends.
+                ScaleTicks(steps: marks, longEvery: marks % 6 == 0 ? 6 : 5)
+                    .fill(Color.primary.opacity(0.3))
+                    .frame(height: 7)
+                    .padding(.horizontal, 13)
+                    .accessibilityHidden(true)
+            }
             if let hint {
                 Text(hint)
                     .font(.footnote)

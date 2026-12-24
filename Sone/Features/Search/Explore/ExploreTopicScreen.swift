@@ -53,8 +53,8 @@ struct ExploreTopicScreen: View {
                 .foregroundStyle(.primary)
                 .padding(.horizontal, 18)
                 .frame(minHeight: Metrics.touchTarget)
-                .contentShape(Capsule())
-                .glassSurface(in: Capsule(), interactive: true)
+                .contentShape(ControlShape())
+                .glassSurface(in: ControlShape(), interactive: true)
             }
             .accessibilityLabel(localization[.chartCountry])
             .accessibilityValue(name(of: country))

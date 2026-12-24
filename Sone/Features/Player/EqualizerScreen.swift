@@ -85,11 +85,11 @@ struct EqualizerScreen: View {
             if isSelected {
                 label
                     .foregroundStyle(theme.onAccent(for: colorScheme))
-                    .background(theme.accent(for: colorScheme), in: Capsule())
+                    .background(theme.accent(for: colorScheme), in: ControlShape())
                     .opacity(sound.equalizer.isEnabled ? 1 : 0.5)
             } else {
                 // Glass would lose its blur below the soft edges of the row.
-                label.insetSurface(in: Capsule()).contentShape(Capsule())
+                label.insetSurface(in: ControlShape()).contentShape(ControlShape())
             }
         }
         .buttonStyle(.pressable)
@@ -135,8 +135,8 @@ struct EqualizerScreen: View {
                         .font(.footnote.weight(.semibold))
                         .padding(.horizontal, 16)
                         .frame(minHeight: Metrics.touchTarget)
-                        .insetSurface(in: Capsule())
-                        .contentShape(Capsule())
+                        .insetSurface(in: ControlShape())
+                        .contentShape(ControlShape())
                 }
                 .buttonStyle(.pressable)
             }
@@ -205,24 +205,38 @@ private struct BandFader: View {
         let travel = max(1, height - Self.knobSize)
         let offset = CGFloat(-value / (range.upperBound - range.lowerBound)) * travel
 
+        let tokens = ActiveDesign.tokens
+        let thickness: CGFloat = tokens.hasScales ? 1.5 : tokens.hasSquareBars ? 2 : 4
+
         return ZStack {
+            if tokens.hasScales {
+                // One mark for each decibel, long ones at 0, 6 and 12.
+                ScaleTicks(.vertical, steps: Int(range.upperBound - range.lowerBound), longEvery: 6)
+                    .fill(Color.primary.opacity(0.3))
+                    .frame(width: 18, height: travel)
+            }
             Capsule()
                 .fill(Color.primary.opacity(0.16))
-                .frame(width: 4)
+                .frame(width: thickness)
             Capsule()
                 .fill(.tint)
-                .frame(width: 4, height: abs(offset))
+                .frame(width: thickness, height: abs(offset))
                 .offset(y: offset / 2)
-            Circle()
-                .fill(.tint)
-                .frame(width: Self.knobSize, height: Self.knobSize)
-                .offset(y: offset)
+            knob(tokens).offset(y: offset)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .contentShape(Rectangle())
         .highPriorityGesture(drag(travel: travel))
         .onTapGesture(count: 2) { onChange(0) }
         .animation(startValue != nil || reduceMotion ? nil : Motion.smooth, value: value)
+    }
+
+    /// Round, a flat block, or a needle across the scale.
+    private func knob(_ tokens: DesignTokens) -> some View {
+        let height: CGFloat = tokens.hasScales ? 5 : tokens.hasSquareBars ? 10 : Self.knobSize
+        return RoundedRectangle(cornerRadius: tokens.hasSquareBars ? 1 : height / 2, style: .circular)
+            .fill(.tint)
+            .frame(width: tokens.hasScales ? 24 : Self.knobSize, height: height)
     }
 
     private func drag(travel: CGFloat) -> some Gesture {

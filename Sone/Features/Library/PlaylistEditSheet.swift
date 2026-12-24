@@ -101,17 +101,17 @@ struct PlaylistEditSheet: View {
                     .font(.subheadline.weight(.semibold))
                     .padding(.horizontal, 18)
                     .frame(minHeight: 44)
-                    .contentShape(Capsule())
+                    .contentShape(ControlShape())
             }
-            .insetSurface(in: Capsule())
+            .insetSurface(in: ControlShape())
             if art.picture != nil {
                 Button { cover = .automatic } label: {
                     Label(localization[.automaticCover], systemImage: "arrow.uturn.backward")
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 18)
                         .frame(minHeight: Metrics.touchTarget)
-                        .insetSurface(in: Capsule())
-                        .contentShape(Capsule())
+                        .insetSurface(in: ControlShape())
+                        .contentShape(ControlShape())
                 }
                 .buttonStyle(.pressable)
                 .transition(.opacity)

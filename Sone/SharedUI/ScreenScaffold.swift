@@ -62,7 +62,8 @@ struct TabScaffold<Actions: View, Content: View>: View {
     private var header: some View {
         HStack(spacing: Metrics.gap) {
             Text(title)
-                .font(.largeTitle.weight(.bold))
+                .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
+                .tracking(ActiveDesign.tokens.titleTracking)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
@@ -103,9 +104,11 @@ struct SectionView<Accessory: View, Content: View>: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
+            if ActiveDesign.tokens.hasRules { Rectangle().fill(Color.primary.opacity(0.5)).frame(height: 1) }
             HStack(spacing: Metrics.gap) {
                 Text(title)
-                    .font(.title3.weight(.bold))
+                    .font(.title3.weight(ActiveDesign.tokens.titleWeight))
+                    .tracking(ActiveDesign.tokens.titleTracking / 2)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 // A long title breaks into two lines, the button stays as it is.
@@ -192,7 +195,7 @@ struct AccentButton: View {
                 .foregroundStyle(theme.onAccent(for: colorScheme))
                 .padding(.horizontal, 18)
                 .frame(minHeight: Metrics.touchTarget)
-                .background(theme.accent(for: colorScheme), in: Capsule())
+                .background(theme.accent(for: colorScheme), in: ControlShape())
         }
         .buttonStyle(.pressable(haptic: true))
     }

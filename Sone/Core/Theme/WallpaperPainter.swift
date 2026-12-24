@@ -21,11 +21,14 @@ actor WallpaperPainter {
 
     private var relief: Relief?
 
+    /// Enough for the largest iPhone screen. The photos of some designs may be larger.
+    private static let longSide: CGFloat = 2800
+
     func paint(_ request: Request) -> WallpaperLook.Content {
         let (wallpaper, isDark) = (request.wallpaper, request.isDark)
         let curve = request.tones.map { ToneCurve($0, isDark: isDark) }
-        if let palette = wallpaper.palette(isDark: isDark) {
-            return .drawing(curve.map { palette.repainted($0, isDark: isDark) } ?? palette)
+        if let scene = wallpaper.scene(isDark: isDark) {
+            return .scene(curve.map { scene.repainted($0) } ?? scene)
         }
         guard let image = picture(for: request) else {
             let color = curve?.color(at: ToneTable.middle(isDark: isDark)).rgb ?? Wallpaper.plainColor(isDark: isDark)
@@ -43,7 +46,8 @@ actor WallpaperPainter {
 
     private func picture(for request: Request) -> UIImage? {
         if request.wallpaper == .photo { return request.photo?.image }
-        return request.wallpaper.picture(isDark: request.isDark).flatMap { UIImage(contentsOfFile: $0.path) }
+        let image = request.wallpaper.picture(isDark: request.isDark).flatMap { UIImage(contentsOfFile: $0.path) }
+        return request.wallpaper.needsTone ? image?.downscaled(toLongSide: Self.longSide) : image
     }
 
     private func key(of request: Request) -> String {
@@ -69,8 +73,12 @@ actor WallpaperPainter {
     // MARK: - Own colors
 
     private func soften(_ image: UIImage, request: Request) -> UIImage? {
-        let isPhoto = request.wallpaper == .photo
-        let tone = isPhoto ? request.photo?.tone(isDark: request.isDark) : nil
+        let tone: WallpaperPhoto.Tone?
+        if request.wallpaper == .photo {
+            tone = request.photo?.tone(isDark: request.isDark)
+        } else {
+            tone = request.wallpaper.needsTone ? WallpaperPhoto.Tone(of: image, isDark: request.isDark) : nil
+        }
         // Decoded here, otherwise the main thread would do it in the first frame.
         guard request.smoothing != .off || tone != nil else { return image.preparingForDisplay() }
         guard let source = Bitmap(image) else { return nil }

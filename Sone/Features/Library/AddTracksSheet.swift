@@ -89,7 +89,7 @@ struct AddTracksSheet: View {
             Task { await library.offer([track.id], toPlaylist: playlistID) }
         } label: {
             HStack(spacing: Metrics.gap) {
-                CoverView(track: track, cornerRadius: 10, size: .row).frame(width: 46, height: 46)
+                CoverView(track: track, cornerRadius: Metrics.rowRadius, size: .row).frame(width: 46, height: 46)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.title(of: track)).font(.body.weight(.medium))
                     Text(localization.artist(of: track)).font(.subheadline).foregroundStyle(.secondary)
