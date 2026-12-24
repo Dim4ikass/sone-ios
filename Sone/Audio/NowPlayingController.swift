@@ -30,7 +30,8 @@ final class NowPlayingController {
 
     private let commandCenter = MPRemoteCommandCenter.shared()
     private let infoCenter = MPNowPlayingInfoCenter.default()
-    private var artwork: (id: String, value: MPMediaItemArtwork)?
+    /// Made again when the cover of a track arrives from the internet.
+    private var artwork: (image: UIImage, value: MPMediaItemArtwork)?
 
     init() {
         register(commandCenter.playCommand) { _ in .play }
@@ -57,8 +58,9 @@ final class NowPlayingController {
     }
 
     func update(_ item: Item) {
-        if artwork?.id != item.id {
-            artwork = (item.id, Self.makeArtwork(item.presentation.artwork))
+        let image = item.presentation.artwork
+        if artwork?.image !== image {
+            artwork = (image, Self.makeArtwork(image))
         }
 
         var info: [String: Any] = [

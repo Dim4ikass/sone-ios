@@ -1,36 +1,106 @@
 import SwiftUI
 
-/// Searches the imported tracks. Online sources will add their results here later.
+/// Searches the library, YouTube and SoundCloud at the same time.
 struct SearchScreen: View {
-    @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var search: SearchStore
 
-    @State private var query = ""
+    /// More library songs than this would push the online ones out of sight.
+    private let libraryPreview = 5
 
     var body: some View {
-        let results = library.tracks(matching: query)
-
         ScreenScaffold(title: localization[.search]) {
-            SearchField(text: $query)
+            SearchField(text: $search.query)
 
-            if query.trimmingCharacters(in: .whitespaces).isEmpty {
+            if search.query.trimmingCharacters(in: .whitespaces).isEmpty {
                 EmptyStateView(
                     symbolName: "magnifyingglass",
                     title: localization[.searchIdleTitle],
                     text: localization[.searchIdleText]
                 )
-            } else if results.isEmpty {
-                EmptyStateView(
-                    symbolName: "questionmark.circle",
-                    title: localization[.searchEmptyTitle],
-                    text: localization[.searchEmptyText]
-                )
             } else {
-                LazyVStack(spacing: 0) {
-                    ForEach(results) { track in
-                        TrackRow(track: track, queue: results)
+                Picker(localization[.searchScope], selection: $search.scope) {
+                    Text(localization[.searchAll]).tag(SearchScope.all)
+                    Text(localization[.library]).tag(SearchScope.library)
+                    Text(OnlineSite.youtube.title).tag(SearchScope.youtube)
+                    Text(OnlineSite.soundcloud.title).tag(SearchScope.soundcloud)
+                }
+                .pickerStyle(.segmented)
+                results
+            }
+        }
+        .task(id: search.query) { await search.search() }
+    }
+
+    @ViewBuilder
+    private var results: some View {
+        switch search.scope {
+        case .all:
+            if !search.library.isEmpty {
+                SectionView(localization[.library]) {
+                    TrackList(tracks: Array(search.library.prefix(libraryPreview)), queue: search.library)
+                    if search.library.count > libraryPreview {
+                        Button(localization[.showAll]) { search.scope = .library }
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: Metrics.touchTarget)
                     }
                 }
+            }
+            if !search.online.all.isEmpty {
+                SectionView(localization[.searchOnline]) {
+                    TrackList(tracks: search.online.all, queue: search.online.all, showsSite: true)
+                }
+            }
+            status(isEmpty: search.library.isEmpty && search.online.all.isEmpty)
+        case .library:
+            TrackList(tracks: search.library, queue: search.library)
+            if search.library.isEmpty { noResults }
+        case .youtube, .soundcloud:
+            let tracks = search.scope.site.flatMap { search.online.bySite[$0] } ?? []
+            TrackList(tracks: tracks, queue: tracks)
+            status(isEmpty: tracks.isEmpty)
+        }
+    }
+
+    @ViewBuilder
+    private func status(isEmpty: Bool) -> some View {
+        let failed = search.online.failed.filter { search.scope.site == nil || search.scope.site == $0 }
+        if search.isSearching {
+            HStack(spacing: Metrics.gap) {
+                ProgressView()
+                Text(localization[.searchRunning]).font(.footnote).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity)
+        } else if !failed.isEmpty {
+            Text(String(format: localization[.searchPartly], failed.map(\.title).joined(separator: ", ")))
+                .font(.footnote)
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity)
+        } else if isEmpty {
+            noResults
+        }
+    }
+
+    private var noResults: some View {
+        EmptyStateView(
+            symbolName: "questionmark.circle",
+            title: localization[.searchEmptyTitle],
+            text: localization[.searchEmptyText]
+        )
+    }
+}
+
+/// Rows of tracks that play as one queue.
+struct TrackList: View {
+    let tracks: [Track]
+    let queue: [Track]
+    var showsSite = false
+    var linksArtist = true
+
+    var body: some View {
+        LazyVStack(spacing: 0) {
+            ForEach(tracks) { track in
+                TrackRow(track: track, queue: queue, showsSite: showsSite, linksArtist: linksArtist)
             }
         }
     }

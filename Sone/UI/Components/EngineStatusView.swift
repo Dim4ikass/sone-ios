@@ -6,6 +6,8 @@ extension PlaybackError {
         case .session: return .errorSession
         case .engine: return .errorEngine
         case .unreadableSource: return .errorSource
+        case .offline: return .errorOffline
+        case .notFound: return .errorNotFound
         }
     }
 }

@@ -53,10 +53,10 @@ extension Strings {
         // Search
         .searchPrompt: "Track or artist",
         .clearSearch: "Clear search",
-        .searchIdleTitle: "Search your library",
-        .searchIdleText: "Type a track title or an artist.",
+        .searchIdleTitle: "Search for music",
+        .searchIdleText: "Type a title or an artist. The search covers your library, YouTube and SoundCloud.",
         .searchEmptyTitle: "No results",
-        .searchEmptyText: "Check the spelling or add the file to your library.",
+        .searchEmptyText: "Check the spelling.",
 
         // Player
         .nowPlaying: "Now playing",
@@ -139,6 +139,61 @@ extension Strings {
         .choosePhoto: "Choose photo",
         .photoFailedTitle: "Could not open the photo",
         .photoFailedText: "Please try another picture.",
-        .version: "Version"
+        .version: "Version",
+
+        // Online
+        .searchScope: "Search in",
+        .searchAll: "All",
+        .searchOnline: "Online",
+        .searchRunning: "Searching YouTube and SoundCloud…",
+        .searchPartly: "%@: no answer right now",
+        .showAll: "Show all",
+        .tryAgain: "Try again",
+        .trackCount: "Tracks: %d",
+        .errorOffline: "No internet connection",
+        .errorNotFound: "Track is not available right now",
+
+        // Recommendations
+        .recommendations: "Recommendations",
+        .mixes: "Mixes for you",
+        .mixDaily: "Daily Mix",
+        .mixWeekly: "Weekly Mix",
+        .mixReleases: "New Releases",
+        .mixHint: "Mixes appear after you have played or liked a few tracks.",
+        .refreshMixes: "Refresh mixes",
+        .recommendationsFailure: "Could not refresh the recommendations",
+        .newReleases: "New from your artists",
+        .newReleasesHint: "Follow artists to see their new releases here.",
+        .dislike: "Don’t like, don’t suggest",
+        .blockArtist: "Don’t suggest this artist",
+        .allowAgain: "Suggest again",
+        .dislikes: "Hidden from recommendations",
+        .dislikesHint: "Tracks you mark with “−” appear here.",
+        .wholeArtist: "Everything by this artist",
+
+        // Artist
+        .goToArtist: "Go to artist",
+        .follow: "Follow",
+        .following: "Following",
+        .followHint: "New releases appear on the home screen",
+        .unfollowHint: "Stops following",
+        .followedArtists: "Followed artists",
+        .popular: "Popular",
+        .releases: "Releases",
+        .relatedArtists: "Similar artists",
+        .artistOffline: "The catalog is out of reach right now. Showing tracks from the library.",
+        .artistUnknown: "Artist not found",
+        .artistUnknownText: "The Deezer catalog has no artist with this name.",
+        .releaseFailed: "Could not load the tracks",
+        .typeAlbum: "Album",
+        .typeSingle: "Single",
+        .typeEP: "EP",
+        .typeCompilation: "Compilation",
+
+        // Lyrics
+        .lyrics: "Lyrics",
+        .lyricsLoading: "Loading lyrics…",
+        .lyricsMissing: "No lyrics found",
+        .lyricsFailed: "Could not load the lyrics"
     ]
 }

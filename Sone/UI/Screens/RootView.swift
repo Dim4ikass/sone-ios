@@ -5,6 +5,7 @@ struct RootView: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -24,13 +25,22 @@ struct RootView: View {
         .sheet(isPresented: $router.isPlayerPresented) {
             PlayerScreen()
         }
+        .sheet(item: $router.artist) { link in
+            NavigationStack { ArtistScreen(link: link, isSheet: true) }
+                .tint(theme.accent(for: colorScheme))
+        }
         .tint(theme.accent(for: colorScheme))
         .environment(\.locale, localization.locale)
         .onAppear { theme.applyAppearance() }
         .onChange(of: scenePhase) { _, phase in
-            if phase == .active { theme.applyAppearance() }
+            guard phase == .active else { return }
+            theme.applyAppearance()
+            Task { await recommendations.refresh() }
         }
         .task { await theme.loadPhoto() }
-        .task { await library.reload() }
+        .task {
+            await library.reload()
+            await recommendations.refresh()
+        }
     }
 }

@@ -50,15 +50,7 @@ struct LibraryRows: View {
             ForEach(items) { item in
                 HStack {
                     if let track = item.playable {
-                        TrackRow(track: contextual(track), queue: queue)
-                            .contextMenu {
-                                if let action = onDelete {
-                                    Button(role: .destructive) { action(track) } label: {
-                                        Label(localization[.delete], systemImage: "trash")
-                                    }
-                                    .disabled(library.isBusy)
-                                }
-                            }
+                        TrackRow(track: contextual(track), queue: queue, onDelete: onDelete)
                     } else {
                         VStack(alignment: .leading) {
                             Text(item.title).lineLimit(1)

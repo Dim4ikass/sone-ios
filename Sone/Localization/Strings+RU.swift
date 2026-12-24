@@ -51,10 +51,10 @@ extension Strings {
         // Search
         .searchPrompt: "Трек или исполнитель",
         .clearSearch: "Очистить поиск",
-        .searchIdleTitle: "Поиск по библиотеке",
-        .searchIdleText: "Введите название трека или имя исполнителя.",
+        .searchIdleTitle: "Поиск музыки",
+        .searchIdleText: "Введи название или артиста. Ищем в медиатеке, на YouTube и SoundCloud.",
         .searchEmptyTitle: "Ничего не найдено",
-        .searchEmptyText: "Проверьте написание или добавьте файл в библиотеку.",
+        .searchEmptyText: "Проверь, как написано название.",
 
         // Player
         .nowPlaying: "Сейчас играет",
@@ -137,6 +137,61 @@ extension Strings {
         .choosePhoto: "Выбрать фото",
         .photoFailedTitle: "Не удалось открыть фото",
         .photoFailedText: "Попробуйте выбрать другое изображение.",
-        .version: "Версия"
+        .version: "Версия",
+
+        // Online
+        .searchScope: "Где искать",
+        .searchAll: "Всё",
+        .searchOnline: "В интернете",
+        .searchRunning: "Ищем на YouTube и SoundCloud…",
+        .searchPartly: "%@: сейчас нет ответа",
+        .showAll: "Показать все",
+        .tryAgain: "Повторить",
+        .trackCount: "Треков: %d",
+        .errorOffline: "Нет подключения к интернету",
+        .errorNotFound: "Трек сейчас недоступен",
+
+        // Recommendations
+        .recommendations: "Рекомендации",
+        .mixes: "Миксы для тебя",
+        .mixDaily: "Микс дня",
+        .mixWeekly: "Микс недели",
+        .mixReleases: "Новые релизы",
+        .mixHint: "Миксы появятся, когда ты послушаешь или отметишь лайком несколько треков.",
+        .refreshMixes: "Обновить миксы",
+        .recommendationsFailure: "Не удалось обновить рекомендации",
+        .newReleases: "Новинки твоих артистов",
+        .newReleasesHint: "Подпишись на артистов, и их новые релизы появятся здесь.",
+        .dislike: "Не нравится, не предлагать",
+        .blockArtist: "Не предлагать этого артиста",
+        .allowAgain: "Снова предлагать",
+        .dislikes: "Скрыто из рекомендаций",
+        .dislikesHint: "Треки, которые ты отметишь знаком «−», появятся здесь.",
+        .wholeArtist: "Все треки артиста",
+
+        // Artist
+        .goToArtist: "Перейти к артисту",
+        .follow: "Подписаться",
+        .following: "В подписках",
+        .followHint: "Новые релизы появятся на главной",
+        .unfollowHint: "Отменяет подписку",
+        .followedArtists: "Подписки",
+        .popular: "Популярное",
+        .releases: "Релизы",
+        .relatedArtists: "Похожие артисты",
+        .artistOffline: "Каталог сейчас недоступен. Показаны треки из медиатеки.",
+        .artistUnknown: "Артист не найден",
+        .artistUnknownText: "В каталоге Deezer нет артиста с таким именем.",
+        .releaseFailed: "Не удалось загрузить треки",
+        .typeAlbum: "Альбом",
+        .typeSingle: "Сингл",
+        .typeEP: "EP",
+        .typeCompilation: "Сборник",
+
+        // Lyrics
+        .lyrics: "Текст песни",
+        .lyricsLoading: "Загрузка текста…",
+        .lyricsMissing: "Текст не найден",
+        .lyricsFailed: "Не удалось загрузить текст"
     ]
 }

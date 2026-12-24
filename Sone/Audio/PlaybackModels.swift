@@ -14,6 +14,19 @@ enum PlaybackError: Error, Equatable {
     case session
     case engine
     case unreadableSource
+    /// The track is on the internet, and there is no connection.
+    case offline
+    /// No site has the track, or not in a form that can be played.
+    case notFound
+
+    init(_ error: Error) {
+        switch error {
+        case let error as PlaybackError: self = error
+        case is URLError: self = .offline
+        case is OnlineFailure: self = .notFound
+        default: self = .unreadableSource
+        }
+    }
 }
 
 /// Format of the audio that is loaded into the engine.

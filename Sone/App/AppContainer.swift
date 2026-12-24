@@ -1,18 +1,21 @@
 import Combine
 import Foundation
 
-/// Creates the services and connects them. The services do not know each other, so a database or a
-/// stream resolver can be added here without touching the screens.
+/// Creates the services and connects them. The services do not know each other, only this
+/// type and the screens bring them together.
 @MainActor
 final class AppContainer: ObservableObject {
     let localization = LocalizationManager()
     let theme = ThemeManager()
     let audio = AudioEngineManager()
     let library = LibraryStore()
+    let recommendations = RecommendationStore()
+    let search = SearchStore()
     let sound = SoundStore()
     let router = AppRouter()
 
     private var cancellables = Set<AnyCancellable>()
+    private var coverTask: Task<Void, Never>?
 
     init() {
         let localization = self.localization
@@ -29,15 +32,20 @@ final class AppContainer: ObservableObject {
         sound.onChange = { [audio] equalizer, enhancements in audio.apply(equalizer, enhancements) }
         Task { [sound] in await sound.load() }
 
-        // A backup brings its own equalizer.
+        // A backup brings its own equalizer and its own taste.
         library.$summary
             .compactMap { $0 }
-            .sink { [sound] _ in Task { await sound.load() } }
+            .sink { [sound, recommendations] _ in
+                Task {
+                    await sound.load()
+                    await recommendations.refresh()
+                }
+            }
             .store(in: &cancellables)
 
         audio.$currentTrack
             .removeDuplicates()
-            .sink { [theme] track in theme.updateAccent(from: track?.artwork) }
+            .sink { [weak self] track in self?.show(track) }
             .store(in: &cancellables)
 
         // `@Published` fires before the value changes, the main queue delivers it right after.
@@ -46,5 +54,17 @@ final class AppContainer: ObservableObject {
             .receive(on: DispatchQueue.main)
             .sink { [audio] _ in audio.updateNowPlaying() }
             .store(in: &cancellables)
+    }
+
+    /// Colors and lock screen follow the cover, which may still have to be loaded.
+    private func show(_ track: Track?) {
+        coverTask?.cancel()
+        theme.updateAccent(from: track?.artwork)
+        guard let track, track.artwork == nil, let address = track.coverURL else { return }
+        coverTask = Task { [weak self] in
+            guard let image = await RemoteCovers.load(address), !Task.isCancelled else { return }
+            self?.theme.updateAccent(from: image)
+            self?.audio.updateNowPlaying()
+        }
     }
 }

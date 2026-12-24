@@ -78,6 +78,8 @@ final class LibraryStore: ObservableObject {
         do {
             let favorites = try await db.toggleFavorite(id)
             data.favorites = favorites
+            // A like brings a song from the internet into the library.
+            if data.items[id] == nil { data = try await db.snapshot() }
         } catch { problem = .libraryFailure }
     }
 
@@ -97,16 +99,10 @@ final class LibraryStore: ObservableObject {
 
     func record(_ session: ListeningSession) {
         Task {
-            do { try await db.record(session) } catch { problem = .libraryFailure }
-        }
-    }
-
-    func tracks(matching query: String) -> [Track] {
-        let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return [] }
-        return tracks.filter { track in
-            track.title.localizedStandardContains(query)
-                || (track.artist?.localizedStandardContains(query) ?? false)
+            do {
+                try await db.record(session)
+                if data.items[session.track.id] == nil { data = try await db.snapshot() }
+            } catch { problem = .libraryFailure }
         }
     }
 }

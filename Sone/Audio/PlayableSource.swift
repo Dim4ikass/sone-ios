@@ -7,7 +7,7 @@ final class PlayableSource: @unchecked Sendable {
     enum Content {
         case loop(AVAudioPCMBuffer)
         case file(AVAudioFile)
-        /// A file that is still loading. Its length comes from the track, not from the file.
+        /// A file that is still loading. Its length comes from the server, not from the file.
         case stream(StreamDecoder, duration: TimeInterval)
     }
 
@@ -61,8 +61,8 @@ enum AudioSourceLoader {
             }.value
         case .file(let url):
             return try await open(url)
-        case .stream(let location):
-            return try await open(location, duration: track.duration, isComplete: isComplete)
+        case .online:
+            return try await open(track, isComplete: isComplete)
         }
     }
 
@@ -75,27 +75,20 @@ enum AudioSourceLoader {
         }.value
     }
 
-    private static func open(
-        _ location: StreamLocation,
-        duration: TimeInterval,
-        isComplete: Bool
-    ) async throws -> PlayableSource {
+    private static func open(_ track: Track, isComplete: Bool) async throws -> PlayableSource {
         let cache = AudioStreamCache.shared
-        if !isComplete, case .growing(let file) = try await cache.open(location),
+        if !isComplete, case .growing(let file, let duration) = try await cache.open(track),
            let decoder = try? await StreamDecoder.open(file) {
-            return PlayableSource(
-                content: .stream(decoder, duration: duration),
-                fileKind: location.fileExtension.uppercased()
-            )
+            return PlayableSource(content: .stream(decoder, duration: duration), fileKind: "AAC")
         }
 
         // Core Audio cannot read every kind of file before its end has arrived.
-        let url = try await cache.file(for: location)
+        let url = try await cache.file(for: track)
         do {
             return try await open(url)
         } catch {
-            // An error page of the server, for example. It must not stay in the cache.
-            await cache.remove(location)
+            // A damaged file must not stay in the cache.
+            await cache.remove(track)
             throw error
         }
     }

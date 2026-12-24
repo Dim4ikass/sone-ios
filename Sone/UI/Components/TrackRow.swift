@@ -7,6 +7,11 @@ struct TrackRow: View {
     let track: Track
     /// The list the track is played from, "next" continues in it.
     let queue: [Track]
+    /// Names the site next to the artist.
+    var showsSite = false
+    /// False where the row is on the page of the artist already.
+    var linksArtist = true
+    var onDelete: ((Track) -> Void)? = nil
 
     private var isCurrent: Bool { audio.currentTrack?.id == track.id }
 
@@ -26,7 +31,7 @@ struct TrackRow: View {
                     Text(localization.title(of: track))
                         .font(.body.weight(.medium))
                         .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    Text(localization.artist(of: track))
+                    Text(subtitle)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
@@ -40,7 +45,7 @@ struct TrackRow: View {
                         .foregroundStyle(.tint)
                         .accessibilityHidden(true)
                 } else {
-                    Text(track.duration.playbackText)
+                    Text(track.duration > 0 ? track.duration.playbackText : "–")
                         .font(.footnote)
                         .monospacedDigit()
                         .foregroundStyle(.secondary)
@@ -51,5 +56,12 @@ struct TrackRow: View {
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
+        .contextMenu { TrackMenu(track: track, linksArtist: linksArtist, onDelete: onDelete) }
+    }
+
+    private var subtitle: String {
+        let artist = localization.artist(of: track)
+        guard showsSite, let site = track.site else { return artist }
+        return "\(artist) · \(site.title)"
     }
 }

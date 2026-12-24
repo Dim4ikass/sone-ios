@@ -8,6 +8,7 @@ struct SettingsScreen: View {
 
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var sound: SoundStore
+    @EnvironmentObject private var recommendations: RecommendationStore
     @State private var pickingBackup = false
 
     var body: some View {
@@ -39,6 +40,26 @@ struct SettingsScreen: View {
                         Spacer(minLength: 0)
                         Text(localization[sound.equalizer.isEnabled ? sound.equalizer.preset.titleKey : .off])
                             .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    .padding(Metrics.margin)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .glassPanel()
+            }
+
+            SectionView(localization[.recommendations]) {
+                NavigationLink {
+                    DislikesScreen()
+                } label: {
+                    HStack(spacing: Metrics.gap) {
+                        Label(localization[.dislikes], systemImage: "minus.circle")
+                        Spacer(minLength: 0)
+                        Text(String(recommendations.dislikes.count)).monospacedDigit().foregroundStyle(.secondary)
                         Image(systemName: "chevron.right")
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(.secondary)

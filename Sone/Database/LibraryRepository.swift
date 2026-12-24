@@ -31,22 +31,16 @@ extension LibraryDatabase {
         let db = try open()
         var result = LibrarySnapshot()
         let rows = try db.rows("""
-        SELECT t.id,t.title,t.artist,t.duration_sec,t.file_path,t.cover_path,
-          EXISTS(SELECT 1 FROM folder_tracks f JOIN library_folders l ON l.id=f.folder_id
-            WHERE l.path='ios:Documents' AND f.track_id=t.id) AS present
-        FROM tracks t ORDER BY t.added_at DESC,t.id DESC
+        SELECT \(Self.trackColumns) FROM tracks t
+        WHERE t.preview=0 OR EXISTS(SELECT 1 FROM playlist_tracks p WHERE p.track_id=t.id)
+          OR EXISTS(SELECT 1 FROM favorites f WHERE f.track_id=t.id)
+        ORDER BY t.added_at DESC,t.id DESC
         """)
         for row in rows {
             guard let id = row["id"], let title = row["title"] else { throw LibraryFailure.invalid }
             let artist = row["artist"] ?? ""
-            var playable: Track?
-            if row["present"] == "1", let path = row["file_path"], let url = LocalLibraryScanner.url(path),
-               let duration = Double(row["duration_sec"] ?? ""), duration.isFinite, duration > 0 {
-                let track = Track(id: id, source: .file(url), title: title, artist: artist.isEmpty ? nil : artist,
-                                  duration: duration, coverName: row["cover_path"])
-                playable = track
-                result.tracks.append(track)
-            }
+            let playable = Self.track(row)
+            if let track = playable { result.tracks.append(track) }
             result.items[id] = LibraryItem(id: id, title: title, artist: artist, playable: playable)
         }
         result.favorites = try db.rows("SELECT track_id FROM favorites ORDER BY added_at DESC,rowid DESC")
@@ -70,6 +64,7 @@ extension LibraryDatabase {
         let db = try open()
         return try db.transaction {
             if try db.rows("SELECT 1 FROM favorites WHERE track_id=?", [id]).isEmpty {
+                try db.rows("UPDATE tracks SET preview=0 WHERE id=? AND preview=1", [id])
                 try db.rows("""
                 INSERT INTO favorites(track_id,added_at)
                 SELECT ?,max(CAST(unixepoch('subsec')*1000 AS INTEGER),coalesce(max(added_at)+1,0)) FROM favorites
@@ -89,14 +84,6 @@ extension LibraryDatabase {
         try open().rows("SELECT kind,id FROM saved ORDER BY rowid DESC")
     }
 
-    func subscriptions() throws -> [SQLRow] {
-        try open().rows("SELECT * FROM artist_subscriptions ORDER BY subscribed_at DESC")
-    }
-
-    func dislikes() throws -> [SQLRow] {
-        try open().rows("SELECT * FROM disliked_recommendations ORDER BY created_at DESC")
-    }
-
     func history() throws -> [SQLRow] {
         try open().rows("SELECT * FROM play_history ORDER BY started_at DESC,id DESC")
     }
@@ -111,6 +98,8 @@ extension LibraryDatabase {
         UPDATE play_history SET listened_sec=max(listened_sec,CAST(? AS REAL)) WHERE track_id=? AND started_at=? RETURNING id
         """, [seconds, session.track.id, started])
         guard known.isEmpty else { return }
+        // Whatever was played belongs to the library, and to the taste that the mixes follow.
+        try db.rows("UPDATE tracks SET preview=0 WHERE id=? AND preview=1", [session.track.id])
         try db.rows("""
         INSERT INTO play_history(track_id,started_at,listened_sec,source_playlist_id)
         SELECT id,?,?,(SELECT id FROM playlists WHERE id=?) FROM tracks WHERE id=?

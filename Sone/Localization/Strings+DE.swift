@@ -51,10 +51,10 @@ extension Strings {
         // Search
         .searchPrompt: "Titel oder Interpret",
         .clearSearch: "Suche leeren",
-        .searchIdleTitle: "Suche in der Bibliothek",
-        .searchIdleText: "Gib einen Titel oder Interpreten ein.",
+        .searchIdleTitle: "Musik suchen",
+        .searchIdleText: "Gib einen Titel oder Interpreten ein. Gesucht wird in der Bibliothek, auf YouTube und SoundCloud.",
         .searchEmptyTitle: "Keine Treffer",
-        .searchEmptyText: "Prüfe die Schreibweise oder füge die Datei zur Bibliothek hinzu.",
+        .searchEmptyText: "Prüfe die Schreibweise.",
 
         // Player
         .nowPlaying: "Aktuelle Wiedergabe",
@@ -137,6 +137,61 @@ extension Strings {
         .choosePhoto: "Foto auswählen",
         .photoFailedTitle: "Foto konnte nicht geöffnet werden",
         .photoFailedText: "Bitte wähle ein anderes Bild.",
-        .version: "Version"
+        .version: "Version",
+
+        // Online
+        .searchScope: "Suchbereich",
+        .searchAll: "Alles",
+        .searchOnline: "Im Internet",
+        .searchRunning: "Suche auf YouTube und SoundCloud…",
+        .searchPartly: "%@: gerade keine Antwort",
+        .showAll: "Alle anzeigen",
+        .tryAgain: "Erneut versuchen",
+        .trackCount: "%d Titel",
+        .errorOffline: "Keine Internetverbindung",
+        .errorNotFound: "Titel ist gerade nicht verfügbar",
+
+        // Recommendations
+        .recommendations: "Empfehlungen",
+        .mixes: "Mixe für dich",
+        .mixDaily: "Mix des Tages",
+        .mixWeekly: "Mix der Woche",
+        .mixReleases: "Neuerscheinungen",
+        .mixHint: "Mixe erscheinen, sobald du einige Titel gehört oder mit „Gefällt mir“ markiert hast.",
+        .refreshMixes: "Mixe aktualisieren",
+        .recommendationsFailure: "Empfehlungen konnten nicht aktualisiert werden",
+        .newReleases: "Neues von deinen Künstlern",
+        .newReleasesHint: "Folge Künstlern, dann erscheinen ihre neuen Veröffentlichungen hier.",
+        .dislike: "Gefällt mir nicht, nicht mehr vorschlagen",
+        .blockArtist: "Diesen Künstler nicht vorschlagen",
+        .allowAgain: "Wieder vorschlagen",
+        .dislikes: "Aus Empfehlungen ausgeblendet",
+        .dislikesHint: "Titel, die du mit „−“ markierst, erscheinen hier.",
+        .wholeArtist: "Alle Titel des Künstlers",
+
+        // Artist
+        .goToArtist: "Zum Künstler",
+        .follow: "Folgen",
+        .following: "Gefolgt",
+        .followHint: "Neue Veröffentlichungen erscheinen auf der Startseite",
+        .unfollowHint: "Beendet das Folgen",
+        .followedArtists: "Gefolgte Künstler",
+        .popular: "Beliebt",
+        .releases: "Veröffentlichungen",
+        .relatedArtists: "Ähnliche Künstler",
+        .artistOffline: "Der Katalog ist gerade nicht erreichbar. Es werden Titel aus der Bibliothek gezeigt.",
+        .artistUnknown: "Künstler nicht gefunden",
+        .artistUnknownText: "Im Katalog von Deezer gibt es keinen Künstler mit diesem Namen.",
+        .releaseFailed: "Titel konnten nicht geladen werden",
+        .typeAlbum: "Album",
+        .typeSingle: "Single",
+        .typeEP: "EP",
+        .typeCompilation: "Compilation",
+
+        // Lyrics
+        .lyrics: "Songtext",
+        .lyricsLoading: "Songtext wird geladen…",
+        .lyricsMissing: "Kein Songtext gefunden",
+        .lyricsFailed: "Songtext konnte nicht geladen werden"
     ]
 }

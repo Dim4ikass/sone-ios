@@ -1,15 +1,5 @@
 import Foundation
 
-/// Audio on a server.
-struct StreamLocation: Equatable {
-    /// Short name that stays the same when the link expires, such as "soundcloud:123".
-    let key: String
-    let url: URL
-    var headers: [String: String] = [:]
-    /// Such as "m4a" or "mp3". Core Audio cannot open WebM and Opus.
-    let fileExtension: String
-}
-
 /// Loads audio from the internet into `Caches/AudioCache` and keeps it there for the next time.
 ///
 /// A track can play while the rest of it is still loading. The bytes go from the network to the disk
@@ -21,7 +11,7 @@ actor AudioStreamCache {
 
     enum Stream {
         case complete(URL)
-        case growing(GrowingFile)
+        case growing(GrowingFile, duration: TimeInterval)
     }
 
     private struct Download {
@@ -32,31 +22,27 @@ actor AudioStreamCache {
         var filling: Task<URL, Error>?
     }
 
-    private static let attempts = 3
+    /// Every client of YouTube gets a second chance.
+    private static let renewals = YouTube.clients.count * 2
     private static let partSuffix = ".part"
+    /// Core Audio cannot open WebM and Opus.
+    private static let formats = ["m4a", "mp3"]
 
     private let folder = URL.cachesDirectory.appendingPathComponent("AudioCache", isDirectory: true)
-    private let network: URLSession
     private var downloads: [String: Download] = [:]
-    /// Names of the files that must not be deleted now.
+    /// Names of the tracks that must not be deleted now.
     private var kept: Set<String> = []
     private var isPrepared = false
 
-    private init() {
-        let configuration = URLSessionConfiguration.default
-        configuration.urlCache = nil
-        configuration.timeoutIntervalForRequest = 20
-        network = URLSession(configuration: configuration)
-    }
+    private init() {}
 
     // MARK: - Access
 
     /// Returns as soon as the first piece is there.
-    func open(_ location: StreamLocation) async throws -> Stream {
+    func open(_ track: Track) async throws -> Stream {
         try prepare()
-        let name = fileName(location)
-        let url = folder.appendingPathComponent(name)
-        if FileManager.default.fileExists(atPath: url.path) {
+        guard let name = Self.name(track) else { throw OnlineFailure.unavailable }
+        if let url = stored(name) {
             // The date is the last access, `trim` goes by it.
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
             return .complete(url)
@@ -64,12 +50,10 @@ actor AudioStreamCache {
         if let download = downloads[name] { return try await download.opening.value }
 
         let id = UUID()
-        let opening = Task { try await self.begin(location, name: name, id: id) }
+        let opening = Task { try await self.begin(track, name: name, id: id) }
         downloads[name] = Download(id: id, opening: opening)
         do {
-            let stream = try await opening.value
-            if case .complete = stream { forget(name, id: id) }
-            return stream
+            return try await opening.value
         } catch {
             forget(name, id: id)
             throw error
@@ -77,23 +61,21 @@ actor AudioStreamCache {
     }
 
     /// Returns when the whole track is on disk.
-    func file(for location: StreamLocation) async throws -> URL {
-        switch try await open(location) {
+    func file(for track: Track) async throws -> URL {
+        switch try await open(track) {
         case .complete(let url):
             return url
-        case .growing:
-            let name = fileName(location)
-            guard let filling = downloads[name]?.filling else { return folder.appendingPathComponent(name) }
-            return try await filling.value
+        case .growing(let file, _):
+            guard let name = Self.name(track) else { throw OnlineFailure.unavailable }
+            if let filling = downloads[name]?.filling { return try await filling.value }
+            guard let url = stored(name) else { throw file.failure ?? CancellationError() }
+            return url
         }
     }
 
     /// Protects these tracks and stops all other downloads.
     func keep(_ tracks: [Track]) {
-        kept = Set(tracks.compactMap { track -> String? in
-            guard case .stream(let location) = track.source else { return nil }
-            return fileName(location)
-        })
+        kept = Set(tracks.compactMap(Self.name))
         for (name, download) in downloads where !kept.contains(name) {
             download.opening.cancel()
             download.filling?.cancel()
@@ -101,98 +83,81 @@ actor AudioStreamCache {
         }
     }
 
+    /// Names of the tracks that play without the network, such as "youtube:abc".
+    func storedKeys() throws -> [String] {
+        try prepare()
+        return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { Self.formats.contains($0.pathExtension) }
+            .compactMap { $0.deletingPathExtension().lastPathComponent.removingPercentEncoding }
+    }
+
     /// A cancelled download may end when a new one for the same track is already running.
     private func forget(_ name: String, id: UUID) {
         if downloads[name]?.id == id { downloads[name] = nil }
     }
 
-    func remove(_ location: StreamLocation) {
-        try? FileManager.default.removeItem(at: folder.appendingPathComponent(fileName(location)))
+    func remove(_ track: Track) {
+        guard let url = Self.name(track).flatMap(stored) else { return }
+        try? FileManager.default.removeItem(at: url)
     }
 
     // MARK: - Network
 
-    private func begin(_ location: StreamLocation, name: String, id: UUID) async throws -> Stream {
-        guard let scheme = location.url.scheme?.lowercased(), ["http", "https"].contains(scheme) else {
-            throw URLError(.unsupportedURL)
-        }
-        let (part, response) = try await request(location, bytes: 0..<GrowingFile.pieceSize)
-        defer { try? FileManager.default.removeItem(at: part) }
-
-        guard response.statusCode == 206 else {
-            // The server does not send pieces, this is already the whole file.
-            return .complete(try store(part, as: name))
-        }
-        guard let size = totalSize(response) else { throw URLError(.cannotParseResponse) }
-        if size <= GrowingFile.pieceSize { return .complete(try store(part, as: name)) }
+    private func begin(_ track: Track, name: String, id: UUID) async throws -> Stream {
+        var audio = try await SongResolver.audio(for: track)
+        let first = try await load(0..<min(GrowingFile.pieceSize, audio.size), of: &audio)
 
         guard downloads[name]?.id == id else { throw CancellationError() }
-        let file = try GrowingFile(url: folder.appendingPathComponent(id.uuidString + Self.partSuffix), size: size)
-        try file.write(Data(contentsOf: part), piece: 0)
-        downloads[name]?.filling = Task { try await self.fill(file, from: location, name: name, id: id) }
-        return .growing(file)
+        let part = folder.appendingPathComponent(id.uuidString + Self.partSuffix)
+        let file = try GrowingFile(url: part, size: audio.size)
+        try file.write(first, piece: 0)
+        let rest = audio
+        downloads[name]?.filling = Task { try await self.fill(file, from: rest, name: name, id: id) }
+        return .growing(file, duration: audio.duration)
     }
 
-    private func fill(
-        _ file: GrowingFile,
-        from location: StreamLocation,
-        name: String,
-        id: UUID
-    ) async throws -> URL {
+    private func fill(_ file: GrowingFile, from source: RemoteAudio, name: String, id: UUID) async throws -> URL {
         defer { forget(name, id: id) }
+        var audio = source
         do {
             while let piece = file.missingPiece() {
-                let (part, response) = try await request(location, bytes: file.range(of: piece))
-                defer { try? FileManager.default.removeItem(at: part) }
-                guard response.statusCode == 206, totalSize(response) == file.size else {
-                    throw URLError(.cannotParseResponse)
-                }
-                try file.write(Data(contentsOf: part), piece: piece)
+                try file.write(try await load(file.range(of: piece), of: &audio), piece: piece)
             }
             // Open readers keep their access, renaming does not touch the content.
-            return try store(file.url, as: name)
+            return try store(file.url, as: "\(name).\(audio.fileExtension)")
         } catch {
-            file.fail()
+            file.fail(error)
             try? FileManager.default.removeItem(at: file.url)
             throw error
         }
     }
 
-    /// Returns a temporary file. The caller deletes it.
-    private func request(_ location: StreamLocation, bytes: Range<Int64>) async throws -> (URL, HTTPURLResponse) {
-        var request = URLRequest(url: location.url)
-        for (field, value) in location.headers { request.setValue(value, forHTTPHeaderField: field) }
-        request.setValue("bytes=\(bytes.lowerBound)-\(bytes.upperBound - 1)", forHTTPHeaderField: "Range")
-
-        var attempt = 1
+    /// Asks for a new link when the server does not accept the old one any more. Links to audio expire,
+    /// and YouTube refuses some clients in the middle of a track.
+    private func load(_ range: Range<Int64>, of audio: inout RemoteAudio) async throws -> Data {
+        var renewals = 0
         while true {
             do {
-                let (url, response) = try await network.download(for: request)
-                if let response = response as? HTTPURLResponse, [200, 206].contains(response.statusCode) {
-                    return (url, response)
-                }
-                try? FileManager.default.removeItem(at: url)
-                throw URLError(.badServerResponse)
-            } catch {
-                guard attempt < Self.attempts, !Task.isCancelled else { throw error }
-                // Also ends the loop when the download is cancelled in the meantime.
-                try await Task.sleep(for: .seconds(attempt))
-                attempt += 1
+                return try await audio.bytes(range)
+            } catch let error as OnlineFailure {
+                guard error.isExpiredLink, renewals < Self.renewals else { throw error }
+                renewals += 1
+                audio = try await audio.renewed()
             }
         }
-    }
-
-    /// From "bytes 0-524287/8123456".
-    private func totalSize(_ response: HTTPURLResponse) -> Int64? {
-        response.value(forHTTPHeaderField: "Content-Range")?.split(separator: "/").last.flatMap { Int64($0) }
     }
 
     // MARK: - Disk
 
     /// Percent encoding keeps every key unique and leaves no character with a meaning in a path.
-    private func fileName(_ location: StreamLocation) -> String {
-        let name = location.key.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? "stream"
-        return "\(name).\(location.fileExtension)"
+    private static func name(_ track: Track) -> String? {
+        guard case .online(let song) = track.source else { return nil }
+        return "\(song.site.rawValue):\(song.id)".addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+    }
+
+    private func stored(_ name: String) -> URL? {
+        Self.formats.map { folder.appendingPathComponent("\(name).\($0)") }
+            .first { FileManager.default.fileExists(atPath: $0.path) }
     }
 
     /// Removes the remains of downloads that ended with the app.
@@ -224,8 +189,8 @@ actor AudioStreamCache {
         }
         var total = files.reduce(0) { $0 + $1.size }
         for file in files.sorted(by: { $0.used < $1.used }) where total > limit {
-            let name = file.url.lastPathComponent
-            guard !kept.contains(name), !name.hasSuffix(Self.partSuffix) else { continue }
+            let name = file.url.deletingPathExtension().lastPathComponent
+            guard !kept.contains(name), !file.url.lastPathComponent.hasSuffix(Self.partSuffix) else { continue }
             guard (try? FileManager.default.removeItem(at: file.url)) != nil else { continue }
             total -= file.size
         }

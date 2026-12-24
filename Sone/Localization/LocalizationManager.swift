@@ -37,14 +37,14 @@ final class LocalizationManager: ObservableObject {
     func title(of track: Track) -> String {
         switch track.source {
         case .testTone: return self[.testToneTitle]
-        case .file, .stream: return track.title
+        case .file, .online: return track.title
         }
     }
 
     func artist(of track: Track) -> String {
         switch track.source {
         case .testTone: return self[.testToneArtist]
-        case .file, .stream: return track.artist ?? self[.unknownArtist]
+        case .file, .online: return track.artist ?? self[.unknownArtist]
         }
     }
 

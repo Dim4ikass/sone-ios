@@ -1,23 +1,39 @@
 import SwiftUI
 
 struct HomeScreen: View {
+    @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
 
     private let recentLimit = 12
 
     var body: some View {
         ScreenScaffold(title: localization[.home]) {
-            TestToneCard()
+            mixes
+            newReleases
 
             SectionView(localization[.recentlyAdded]) {
                 if library.tracks.isEmpty {
                     emptyLibrary
                 } else {
-                    RecentShelf(tracks: Array(library.tracks.prefix(recentLimit)))
+                    let tracks = Array(library.tracks.prefix(recentLimit))
+                    CoverShelf(items: tracks) { track in
+                        Button { audio.play(track, in: tracks) } label: {
+                            CoverCard(
+                                track: track,
+                                title: localization.title(of: track),
+                                subtitle: localization.artist(of: track)
+                            )
+                        }
+                        .buttonStyle(.pressable)
+                        .contextMenu { TrackMenu(track: track) }
+                    }
                 }
             }
+
+            TestToneCard()
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -27,6 +43,67 @@ struct HomeScreen: View {
                     Image(systemName: "gearshape")
                 }
                 .accessibilityLabel(localization[.settings])
+            }
+        }
+    }
+
+    private var mixes: some View {
+        SectionView(localization[.mixes]) {
+            if recommendations.mixes.isEmpty {
+                if recommendations.isRefreshing {
+                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
+                } else {
+                    Text(localization[.mixHint]).font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                CoverShelf(items: recommendations.mixes) { mix in
+                    NavigationLink {
+                        MixScreen(kind: mix.kind)
+                    } label: {
+                        CoverCard(
+                            track: mix.tracks[0],
+                            title: localization[mix.kind.titleKey],
+                            subtitle: String(format: localization[.trackCount], mix.tracks.count)
+                        )
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+            if let problem = recommendations.problem {
+                Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)
+            }
+            Button {
+                Task { await recommendations.refresh(force: true) }
+            } label: {
+                Label(localization[.refreshMixes], systemImage: "arrow.clockwise")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: Metrics.touchTarget)
+            }
+            .disabled(recommendations.isRefreshing)
+        }
+    }
+
+    /// From new to old, the same order as in the full list.
+    private var newReleases: some View {
+        SectionView(localization[.newReleases]) {
+            if recommendations.releases.isEmpty {
+                Text(localization[.newReleasesHint]).font(.subheadline).foregroundStyle(.secondary)
+            } else {
+                CoverShelf(items: Array(recommendations.releases.prefix(recentLimit))) { item in
+                    FollowedReleaseLink(item: item) {
+                        CoverCard(
+                            track: .picture(item.release.cover, seed: item.release.title),
+                            title: item.release.title,
+                            subtitle: item.artist,
+                            isNew: item.isUnread
+                        )
+                    }
+                }
+            }
+            if !recommendations.releases.isEmpty || !recommendations.subscriptions.isEmpty {
+                NavigationLink(localization[.showAll]) { ReleaseFeedScreen() }
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: Metrics.touchTarget)
             }
         }
     }
@@ -83,39 +160,5 @@ private struct TestToneCard: View {
         .padding(Metrics.margin)
         .frame(maxWidth: .infinity, alignment: .leading)
         .glassPanel()
-    }
-}
-
-/// Horizontal row of covers.
-private struct RecentShelf: View {
-    @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var localization: LocalizationManager
-
-    let tracks: [Track]
-
-    var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(alignment: .top, spacing: Metrics.gap) {
-                ForEach(tracks) { track in
-                    Button {
-                        audio.play(track, in: tracks)
-                    } label: {
-                        VStack(alignment: .leading, spacing: 2) {
-                            CoverView(track: track)
-                                .padding(.bottom, 6)
-                            Text(localization.title(of: track))
-                                .font(.subheadline.weight(.medium))
-                            Text(localization.artist(of: track))
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                        }
-                        .lineLimit(1)
-                        .frame(width: 140)
-                    }
-                    .buttonStyle(.pressable)
-                }
-            }
-        }
-        .scrollClipDisabled()
     }
 }

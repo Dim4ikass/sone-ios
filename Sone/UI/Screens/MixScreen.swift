@@ -1,0 +1,43 @@
+import SwiftUI
+
+extension MixKind {
+    var titleKey: L10nKey {
+        switch self {
+        case .daily: return .mixDaily
+        case .weekly: return .mixWeekly
+        case .releases: return .mixReleases
+        }
+    }
+}
+
+/// The tracks of one mix. "−" removes a track and keeps it out of later mixes.
+struct MixScreen: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
+
+    let kind: MixKind
+
+    var body: some View {
+        let tracks = recommendations.mixes.first { $0.kind == kind }?.tracks ?? []
+        ScreenScaffold(title: localization[kind.titleKey]) {
+            if let first = tracks.first {
+                AccentButton(title: localization[.play], symbolName: "play.fill") { audio.play(first, in: tracks) }
+                LazyVStack(spacing: 0) {
+                    ForEach(tracks) { track in
+                        HStack(spacing: 0) {
+                            TrackRow(track: track, queue: tracks)
+                            DislikeButton(track: track)
+                        }
+                    }
+                }
+            } else {
+                EmptyStateView(
+                    symbolName: "square.stack",
+                    title: localization[.emptyList],
+                    text: localization[.mixHint]
+                )
+            }
+        }
+    }
+}

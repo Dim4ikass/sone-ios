@@ -316,12 +316,11 @@ final class AudioEngineManager: ObservableObject {
             // database, which may be busy with a scan.
             var gain: Double?
             if isMeasured { gain = await LoudnessMeter.storedGain(of: track) }
-            let source = try? await AudioSourceLoader.load(track)
+            let result = await Result { try await AudioSourceLoader.load(track) }
             guard !Task.isCancelled else { return }
-            if let source {
-                self?.finishLoading(LoadedTrack(track: track, source: source, gain: gain))
-            } else {
-                self?.fail(.unreadableSource)
+            switch result {
+            case .success(let source): self?.finishLoading(LoadedTrack(track: track, source: source, gain: gain))
+            case .failure(let error): self?.fail(PlaybackError(error))
             }
         }
     }
@@ -585,7 +584,7 @@ final class AudioEngineManager: ObservableObject {
         switch next {
         case nil:
             // A download needs more time than a file that is already here.
-            guard left <= (track.isStream ? 60 : 10) else { return }
+            guard left <= (track.site != nil ? 60 : 10) else { return }
             if track.id == voice.item.track.id {
                 next = .ready(voice.item)
             } else {

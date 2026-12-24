@@ -11,6 +11,8 @@ struct PlayerScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var isEqualizerPresented = false
+    @State private var isLyricsPresented = false
+    @State private var artist: ArtistLink?
 
     private let sideMargin: CGFloat = 28
 
@@ -40,6 +42,14 @@ struct PlayerScreen: View {
             NavigationStack { EqualizerScreen(isSheet: true) }
                 .tint(theme.accent(for: colorScheme))
         }
+        .sheet(isPresented: $isLyricsPresented) {
+            NavigationStack { LyricsScreen() }
+                .tint(theme.accent(for: colorScheme))
+        }
+        .sheet(item: $artist) { link in
+            NavigationStack { ArtistScreen(link: link, isSheet: true) }
+                .tint(theme.accent(for: colorScheme))
+        }
     }
 
     // MARK: - Parts
@@ -52,6 +62,8 @@ struct PlayerScreen: View {
             HStack {
                 headerButton("chevron.down", title: .closePlayer) { dismiss() }
                 Spacer()
+                headerButton("quote.bubble", title: .lyrics) { isLyricsPresented = true }
+                    .disabled(audio.currentTrack == nil || audio.currentTrack == .testTone)
                 headerButton("slider.vertical.3", title: .equalizer) { isEqualizerPresented = true }
                     .foregroundStyle(sound.equalizer.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             }
@@ -88,16 +100,34 @@ struct PlayerScreen: View {
     }
 
     private var titles: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(audio.currentTrack.map { localization.title(of: $0) } ?? localization[.nothingPlaying])
-                .font(.title2.weight(.bold))
-                .lineLimit(2)
-            Text(audio.currentTrack.map { localization.artist(of: $0) } ?? " ")
-                .font(.title3)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+        HStack(alignment: .top, spacing: Metrics.gap) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(audio.currentTrack.map { localization.title(of: $0) } ?? localization[.nothingPlaying])
+                    .font(.title2.weight(.bold))
+                    .lineLimit(2)
+                artistName
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if let track = audio.currentTrack, track != .testTone {
+                DislikeButton(track: track, skips: true)
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Leads to the page of the artist.
+    @ViewBuilder
+    private var artistName: some View {
+        let label = Text(audio.currentTrack.map { localization.artist(of: $0) } ?? " ")
+            .font(.title3)
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+        if let name = audio.currentTrack?.artist.flatMap(Credits.primary) {
+            Button { artist = ArtistLink(name: name) } label: { label.contentShape(Rectangle()) }
+                .buttonStyle(.pressable)
+                .accessibilityHint(localization[.goToArtist])
+        } else {
+            label
+        }
     }
 
     private var transport: some View {

@@ -138,4 +138,59 @@ enum L10nKey: String, CaseIterable {
     case photoFailedTitle
     case photoFailedText
     case version
+
+    // Online
+    case searchScope
+    case searchAll
+    case searchOnline
+    case searchRunning
+    case searchPartly
+    case showAll
+    case tryAgain
+    case trackCount
+    case errorOffline
+    case errorNotFound
+
+    // Recommendations
+    case recommendations
+    case mixes
+    case mixDaily
+    case mixWeekly
+    case mixReleases
+    case mixHint
+    case refreshMixes
+    case recommendationsFailure
+    case newReleases
+    case newReleasesHint
+    case dislike
+    case blockArtist
+    case allowAgain
+    case dislikes
+    case dislikesHint
+    case wholeArtist
+
+    // Artist
+    case goToArtist
+    case follow
+    case following
+    case followHint
+    case unfollowHint
+    case followedArtists
+    case popular
+    case releases
+    case relatedArtists
+    case artistOffline
+    case artistUnknown
+    case artistUnknownText
+    case releaseFailed
+    case typeAlbum
+    case typeSingle
+    case typeEP
+    case typeCompilation
+
+    // Lyrics
+    case lyrics
+    case lyricsLoading
+    case lyricsMissing
+    case lyricsFailed
 }

@@ -14,7 +14,7 @@ final class GrowingFile: @unchecked Sendable {
     private var isPresent: [Bool]
     /// The piece that a reader is waiting for.
     private var wanted: Int?
-    private var hasFailed = false
+    private var problem: Error?
 
     init(url: URL, size: Int64) throws {
         descriptor = open(url.path, O_RDWR | O_CREAT | O_TRUNC, 0o600)
@@ -29,6 +29,9 @@ final class GrowingFile: @unchecked Sendable {
     deinit {
         if descriptor >= 0 { close(descriptor) }
     }
+
+    /// Why the missing pieces will not come.
+    var failure: Error? { condition.withLock { problem } }
 
     func range(of piece: Int) -> Range<Int64> {
         let start = Int64(piece) * Self.pieceSize
@@ -59,7 +62,7 @@ final class GrowingFile: @unchecked Sendable {
         defer { condition.unlock() }
         for piece in pieces {
             while !isPresent[piece] {
-                guard !hasFailed else { return false }
+                guard problem == nil else { return false }
                 wanted = piece
                 condition.wait()
             }
@@ -97,9 +100,9 @@ final class GrowingFile: @unchecked Sendable {
     }
 
     /// Wakes the readers, the missing pieces will not come.
-    func fail() {
+    func fail(_ error: Error) {
         condition.lock()
-        hasFailed = true
+        problem = error
         condition.broadcast()
         condition.unlock()
     }
