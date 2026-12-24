@@ -116,6 +116,35 @@ struct PlaybackQueue {
         revision += 1
     }
 
+    /// The track plays after the current one. Shuffle does not matter.
+    mutating func insertNext(_ track: Track) {
+        guard current?.id != track.id else { return }
+        remove(track.id)
+        guard let position = currentPosition else { return start([track], at: 0) }
+        // Next to the current track in the original order too, for the time when shuffle is switched off.
+        list.insert(track, at: position + 1)
+        order = order.map { $0 > position ? $0 + 1 : $0 }
+        order.insert(position + 1, at: index + 1)
+        revision += 1
+    }
+
+    /// The track plays after all others.
+    mutating func append(_ track: Track) {
+        guard current?.id != track.id else { return }
+        remove(track.id)
+        guard !order.isEmpty else { return start([track], at: 0) }
+        list.append(track)
+        order.append(list.count - 1)
+        revision += 1
+    }
+
+    /// Covers that were found while the tracks were in the queue.
+    mutating func show(covers: [Track.ID: String]) {
+        for index in list.indices {
+            if let address = covers[list[index].id] { list[index].coverURL = address }
+        }
+    }
+
     mutating func clear() {
         list = []
         order = []

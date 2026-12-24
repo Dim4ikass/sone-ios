@@ -4,6 +4,8 @@ import SwiftUI
 struct CoverView: View {
     let track: Track?
     var cornerRadius: CGFloat = Metrics.coverRadius
+    /// Rows of a list get by with a small picture.
+    var size = CoverImageCache.Size.full
     /// For large covers. In lists many spinners would only flicker.
     var showsProgress = false
 
@@ -36,8 +38,8 @@ struct CoverView: View {
             }
             .accessibilityHidden(true)
             .task(id: track?.coverURL) {
-                guard let track, track.artwork == nil, let address = track.coverURL else { return }
-                let image = await RemoteCovers.load(address)
+                guard let track, track.artwork(size) == nil, let address = track.coverURL else { return }
+                let image = await RemoteCovers.load(address, size)
                 guard !Task.isCancelled else { return }
                 if let image {
                     loaded = (address, image)
@@ -50,8 +52,12 @@ struct CoverView: View {
     /// Nil while the cover is on its way.
     private var picture: UIImage? {
         if let loaded, loaded.address == track?.coverURL { return loaded.image }
-        if let artwork = track?.artwork { return artwork }
-        if let address = track?.coverURL, address != failedAddress { return nil }
+        if let artwork = track?.artwork(size) { return artwork }
+        if let address = track?.coverURL {
+            // The other size is better than nothing until this one arrives.
+            if let other = RemoteCovers.stored(address, size == .row ? .full : .row) { return other }
+            if address != failedAddress { return nil }
+        }
         return PlaceholderArtwork.image(for: track)
     }
 }

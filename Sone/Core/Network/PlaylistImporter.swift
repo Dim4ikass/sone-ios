@@ -103,17 +103,17 @@ enum Spotify {
         let entity = data["props"]["pageProps"]["state"]["data"]["entity"]
         guard let title = (entity["title"].string ?? entity["name"].string) else { throw OnlineFailure.unavailable }
 
-        let common = cover(entity)
+        // The songs of a playlist have no cover here. The picture of the playlist is not theirs, `CoverFinder`
+        // gets the right ones. An album shares one cover.
+        let common = kind == .playlist ? nil : cover(entity)
         let rows = kind == .track ? [entity] : entity["trackList"].list
         let tracks = rows.compactMap { row -> OnlineTrack? in
-            let own = kind == .track ? common : cover(row)
-            return track(row, id: kind == .track ? id : nil, album: kind == .album ? title : nil,
-                         cover: own ?? common, isGeneric: own == nil && kind != .album)
+            track(row, id: kind == .track ? id : nil, album: kind == .album ? title : nil, cover: cover(row) ?? common)
         }
         return ImportedPlaylist(key: key, title: title, tracks: tracks, isPartial: tracks.count >= songLimit)
     }
 
-    private static func track(_ row: JSON, id known: String?, album: String?, cover: String?, isGeneric: Bool) -> OnlineTrack? {
+    private static func track(_ row: JSON, id known: String?, album: String?, cover: String?) -> OnlineTrack? {
         let prefix = "spotify:track:"
         let own = row["uri"].string.flatMap { $0.hasPrefix(prefix) ? String($0.dropFirst(prefix.count)) : nil }
         guard let id = own ?? known, PlaylistLink.isSpotifyID(id),
@@ -127,18 +127,21 @@ enum Spotify {
         return OnlineTrack(
             site: .spotify, id: id, page: "https://open.spotify.com/track/\(id)", title: title, artist: artist,
             album: album ?? row["album"]["name"].string ?? title, duration: max(0, length) / 1000,
-            cover: cover, hasGenericCover: isGeneric
+            cover: cover, hasGenericCover: cover == nil
         )
     }
 
     private static func cover(_ entity: JSON) -> String? {
+        func largest(_ images: [JSON]) -> String? {
+            images.max { ($0["maxWidth"].int ?? $0["width"].int ?? 0) < ($1["maxWidth"].int ?? $1["width"].int ?? 0) }?["url"].string
+        }
         let addresses = [
-            entity["visualIdentity"]["image"].list.first?["url"].string,
+            largest(entity["visualIdentity"]["image"].list),
             entity["visualIdentity"]["image"]["url"].string,
-            entity["coverArt"]["sources"].list.first?["url"].string,
-            entity["album"]["coverArt"]["sources"].list.first?["url"].string,
+            largest(entity["coverArt"]["sources"].list),
+            largest(entity["album"]["coverArt"]["sources"].list),
             entity["imageUrl"].string
         ]
-        return addresses.compactMap { $0 }.first(where: RemoteCovers.isAllowed)
+        return addresses.compactMap { $0 }.first(where: RemoteCovers.isAllowed).map(CoverAddress.best)
     }
 }

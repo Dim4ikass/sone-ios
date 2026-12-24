@@ -81,6 +81,30 @@ enum PlaylistLink: Equatable {
         }
     }
 
+    var site: OnlineSite {
+        switch self {
+        case .youtubePlaylist, .youtubeVideo: return .youtube
+        case .soundcloud: return .soundcloud
+        case .spotify: return .spotify
+        case .deezer: return .deezer
+        }
+    }
+
+    /// One song instead of a list.
+    var isSong: Bool {
+        switch self {
+        case .youtubeVideo, .spotify(.track, _), .deezer(.track, _): return true
+        case .youtubePlaylist, .spotify, .deezer: return false
+        case .soundcloud(let address): return !address.contains("/sets/")
+        }
+    }
+
+    /// True when `resolve` can do something with the text. Does not ask the network.
+    static func isLink(_ text: String) -> Bool {
+        if PlaylistLink(text) != nil { return true }
+        return address(in: text)?.host.map { shorteners.contains($0.lowercased()) } ?? false
+    }
+
     /// Short links of the apps lead to the real address.
     static func resolve(_ text: String) async throws -> PlaylistLink? {
         if let link = PlaylistLink(text) { return link }

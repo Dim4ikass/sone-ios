@@ -86,6 +86,12 @@ final class UpdatesService: ObservableObject {
 
     func clearEvents() { events = [] }
 
+    func reset() {
+        releases = []
+        events = []
+        defaults.removeObject(forKey: StorageKey.checkedAt)
+    }
+
     // MARK: - New versions
 
     /// Once a day. A failure stays silent, because nobody asked for the answer.

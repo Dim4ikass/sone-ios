@@ -48,6 +48,22 @@ struct RemoteAudio {
         return loaded.reduce(into: Data(header[Int(first.lowerBound)..<Int(first.upperBound)])) { $0.append($1) }
     }
 
+    /// Asks for a new link when the server does not accept the old one any more. Links to audio expire, and
+    /// YouTube refuses some clients in the middle of a track.
+    mutating func load(_ range: Range<Int64>) async throws -> Data {
+        // Every client of YouTube gets a second chance.
+        var renewalsLeft = YouTube.clients.count * 2
+        while true {
+            do {
+                return try await bytes(range)
+            } catch let error as OnlineFailure {
+                guard error.isExpiredLink, renewalsLeft > 0 else { throw error }
+                renewalsLeft -= 1
+                self = try await renewed()
+            }
+        }
+    }
+
     /// The same bytes under new links. YouTube is asked through another client every time.
     func renewed() async throws -> RemoteAudio {
         switch origin {

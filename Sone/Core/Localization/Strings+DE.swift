@@ -24,7 +24,7 @@ extension Strings {
 
         // Library
         .categoryEmpty: "Füge Musik über „+“ hinzu oder markiere Titel in der Suche mit „Gefällt mir“.",
-        .playlistEmptyHint: "Halte einen Titel gedrückt und wähle „Zur Playlist hinzufügen“.",
+        .playlistEmptyHint: "Tippe oben auf „+“ oder halte einen Titel gedrückt und wähle „Zur Playlist hinzufügen“.",
         .addToPlaylist: "Zur Playlist hinzufügen",
         .moveUp: "Nach oben",
         .moveDown: "Nach unten",
@@ -332,6 +332,43 @@ extension Strings {
         .categorySongs: "Titel",
         .categoryDownloaded: "Geladen",
         .editCategories: "Kategorien bearbeiten",
-        .sourceLocal: "Lokal"
+        .sourceLocal: "Lokal",
+
+        // Playlists, downloads, reset
+        .more: "Mehr",
+        .save: "Sichern",
+        .select: "Auswählen",
+        .selectTracks: "Mehrere auswählen",
+        .selectAll: "Alle auswählen",
+        .selectedCount: "Ausgewählt: %ld",
+        .rename: "Umbenennen",
+        .reorderTracks: "Titel neu anordnen",
+        .deletePlaylist: "Playlist löschen",
+        .deletePlaylistQuestion: "Playlist „%@“ löschen?",
+        .deletePlaylistText: "Die Titel selbst, Likes und Downloads bleiben erhalten.",
+        .addTracks: "Titel hinzufügen",
+        .added: "Hinzugefügt",
+        .playNext: "Als Nächstes",
+        .addToQueue: "Ans Ende der Warteschlange",
+        .removeFromPlaylist: "Aus Playlist entfernen",
+        .addToOtherPlaylist: "Zu anderer Playlist hinzufügen",
+        .sortTitle: "Nach Titel",
+        .sortArtist: "Nach Künstler",
+        .filterPrompt: "In der Liste suchen",
+        .download: "Herunterladen",
+        .downloadPlaylist: "Offline laden",
+        .cancelDownload: "Download abbrechen",
+        .deleteDownload: "Download löschen",
+        .deleteDownloadsQuestion: "Downloads dieser Playlist löschen?",
+        .deleteDownloadsText: "Die Titel bleiben in der Playlist, spielen aber nicht mehr ohne Internet.",
+        .downloading: "Wird geladen: %ld",
+        .downloadsFailed: "Nicht geladen: %ld",
+        .downloadedHint: "Lade einen Titel über sein Menü oder eine ganze Playlist über den Pfeil.",
+        .linkImport: "Playlist importieren",
+        .resetAll: "Alle Daten zurücksetzen",
+        .resetAllHint: "Die App ist danach wie frisch installiert. Die Sprache bleibt.",
+        .resetAllQuestion: "Alle Daten zurücksetzen?",
+        .resetAllText: "Profil, Playlists, Likes, Verlauf, Einstellungen und heruntergeladene Titel werden unwiderruflich gelöscht. Deine importierten Audiodateien bleiben.",
+        .resetAllConfirm: "Endgültig löschen"
     ]
 }

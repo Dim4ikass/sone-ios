@@ -22,8 +22,6 @@ actor AudioStreamCache {
         var filling: Task<URL, Error>?
     }
 
-    /// Every client of YouTube gets a second chance.
-    private static let renewals = YouTube.clients.count * 2
     private static let partSuffix = ".part"
     /// Core Audio cannot open WebM and Opus.
     private static let formats = ["m4a", "mp3"]
@@ -41,7 +39,7 @@ actor AudioStreamCache {
     /// Returns as soon as the first piece is there.
     func open(_ track: Track) async throws -> Stream {
         try prepare()
-        guard let name = Self.name(track) else { throw OnlineFailure.unavailable }
+        guard let name = track.storageName else { throw OnlineFailure.unavailable }
         if let url = stored(name) {
             // The date is the last access, `trim` goes by it.
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: url.path)
@@ -66,7 +64,7 @@ actor AudioStreamCache {
         case .complete(let url):
             return url
         case .growing(let file, _):
-            guard let name = Self.name(track) else { throw OnlineFailure.unavailable }
+            guard let name = track.storageName else { throw OnlineFailure.unavailable }
             if let filling = downloads[name]?.filling { return try await filling.value }
             guard let url = stored(name) else { throw file.failure ?? CancellationError() }
             return url
@@ -75,7 +73,7 @@ actor AudioStreamCache {
 
     /// Protects these tracks and stops all other downloads.
     func keep(_ tracks: [Track]) {
-        kept = Set(tracks.compactMap(Self.name))
+        kept = Set(tracks.compactMap(\.storageName))
         for (name, download) in downloads where !kept.contains(name) {
             download.opening.cancel()
             download.filling?.cancel()
@@ -96,8 +94,18 @@ actor AudioStreamCache {
         if downloads[name]?.id == id { downloads[name] = nil }
     }
 
+    /// Nil unless the whole track is here.
+    func storedFile(for track: Track) -> URL? { track.storageName.flatMap(stored) }
+
+    /// Stops all downloads and deletes everything.
+    func clear() {
+        keep([])
+        try? FileManager.default.removeItem(at: folder)
+        isPrepared = false
+    }
+
     func remove(_ track: Track) {
-        guard let url = Self.name(track).flatMap(stored) else { return }
+        guard let url = track.storageName.flatMap(stored) else { return }
         try? FileManager.default.removeItem(at: url)
     }
 
@@ -105,7 +113,7 @@ actor AudioStreamCache {
 
     private func begin(_ track: Track, name: String, id: UUID) async throws -> Stream {
         var audio = try await SongResolver.audio(for: track)
-        let first = try await load(0..<min(GrowingFile.pieceSize, audio.size), of: &audio)
+        let first = try await audio.load(0..<min(GrowingFile.pieceSize, audio.size))
 
         guard downloads[name]?.id == id else { throw CancellationError() }
         let part = folder.appendingPathComponent(id.uuidString + Self.partSuffix)
@@ -121,7 +129,7 @@ actor AudioStreamCache {
         var audio = source
         do {
             while let piece = file.missingPiece() {
-                try file.write(try await load(file.range(of: piece), of: &audio), piece: piece)
+                try file.write(try await audio.load(file.range(of: piece)), piece: piece)
             }
             // Open readers keep their access, renaming does not touch the content.
             return try store(file.url, as: "\(name).\(audio.fileExtension)")
@@ -132,28 +140,7 @@ actor AudioStreamCache {
         }
     }
 
-    /// Asks for a new link when the server does not accept the old one any more. Links to audio expire,
-    /// and YouTube refuses some clients in the middle of a track.
-    private func load(_ range: Range<Int64>, of audio: inout RemoteAudio) async throws -> Data {
-        var renewals = 0
-        while true {
-            do {
-                return try await audio.bytes(range)
-            } catch let error as OnlineFailure {
-                guard error.isExpiredLink, renewals < Self.renewals else { throw error }
-                renewals += 1
-                audio = try await audio.renewed()
-            }
-        }
-    }
-
     // MARK: - Disk
-
-    /// Percent encoding keeps every key unique and leaves no character with a meaning in a path.
-    private static func name(_ track: Track) -> String? {
-        guard case .online(let song) = track.source else { return nil }
-        return "\(song.site.rawValue):\(song.id)".addingPercentEncoding(withAllowedCharacters: .alphanumerics)
-    }
 
     private func stored(_ name: String) -> URL? {
         Self.formats.map { folder.appendingPathComponent("\(name).\($0)") }

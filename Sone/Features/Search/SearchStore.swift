@@ -8,6 +8,9 @@ final class SearchStore: ObservableObject {
     @Published private(set) var online = OnlineSearch.Results()
     @Published private(set) var isSearching = false
 
+    /// The query is a link to a playlist or an album, or a short link that may lead to one.
+    var hasPlaylistLink: Bool { PlaylistLink.isLink(query) && PlaylistLink(query)?.isSong != true }
+
     /// The query that the results belong to.
     private var finished = ""
 
@@ -18,6 +21,11 @@ final class SearchStore: ObservableObject {
         guard query != finished else { return }
         finished = ""
         online = OnlineSearch.Results()
+        if PlaylistLink.isLink(query) {
+            library = []
+            await open(query)
+            return
+        }
         let words = SongText.words(query)
         guard !words.isEmpty else {
             library = []
@@ -41,6 +49,36 @@ final class SearchStore: ObservableObject {
             if Task.isCancelled { return }
             online.failed = OnlineSearch.sites
         }
+        isSearching = false
+    }
+
+    /// A link to one song shows this song. For a playlist, the screen offers the import.
+    private func open(_ query: String) async {
+        guard let link = PlaylistLink(query), link.isSong else {
+            isSearching = false
+            return
+        }
+        isSearching = true
+        do {
+            try await Task.sleep(for: .milliseconds(300))
+            let songs = try await PlaylistImporter.load(query).tracks
+            let tracks = try await LibraryDatabase.shared.store(songs)
+            try Task.checkCancellation()
+            online.all = tracks
+            finished = query
+        } catch {
+            if Task.isCancelled { return }
+            // An empty answer reads as "nothing found".
+            if !(error is PlaylistImportFailure) { online.failed = [link.site] }
+        }
+        isSearching = false
+    }
+
+    func reset() {
+        query = ""
+        library = []
+        online = OnlineSearch.Results()
+        finished = ""
         isSearching = false
     }
 }

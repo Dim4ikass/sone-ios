@@ -11,6 +11,25 @@ extension AudioEngineManager {
         loadCurrent()
     }
 
+    /// Starts the track when nothing else is there.
+    func playNext(_ track: Track) {
+        guard currentTrack != nil else { return play(track, in: [track]) }
+        queue.insertNext(track)
+        followingChanged()
+    }
+
+    func enqueue(_ track: Track) {
+        guard currentTrack != nil else { return play(track, in: [track]) }
+        queue.append(track)
+        followingChanged()
+    }
+
+    /// Covers that were found while the tracks were in the queue.
+    func show(covers: [Track.ID: String]) {
+        queue.show(covers: covers)
+        if let id = currentTrack?.id, let address = covers[id] { currentTrack?.coverURL = address }
+    }
+
     func setShuffle(_ mode: ShuffleMode) {
         guard mode != queue.shuffle else { return }
         queue.setShuffle(mode)

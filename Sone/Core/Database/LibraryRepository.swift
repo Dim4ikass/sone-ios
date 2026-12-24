@@ -23,6 +23,8 @@ struct LibrarySnapshot {
     var items: [String: LibraryItem] = [:]
     var tracks: [Track] = []
     var favorites: [String] = []
+    /// Songs from the internet that are on the device for good, newest first.
+    var downloads: [String] = []
     var playlists: [LibraryPlaylist] = []
 }
 
@@ -45,6 +47,7 @@ extension LibraryDatabase {
         }
         result.favorites = try db.rows("SELECT track_id FROM favorites ORDER BY added_at DESC,rowid DESC")
             .compactMap { $0["track_id"] }
+        result.downloads = try downloads()
         var entries: [String: [PlaylistEntry]] = [:]
         for row in try db.rows("SELECT playlist_id,track_id,position,added_at FROM playlist_tracks ORDER BY playlist_id,position") {
             guard let list = row["playlist_id"], let track = row["track_id"],

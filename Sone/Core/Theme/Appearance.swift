@@ -5,6 +5,8 @@ enum Appearance: String, CaseIterable, Identifiable {
     case light
     case system
 
+    static let standard = Appearance.dark
+
     var id: String { rawValue }
 
     var titleKey: L10nKey {

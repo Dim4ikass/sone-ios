@@ -64,6 +64,11 @@ enum AudioSourceLoader {
     }
 
     private static func open(_ track: Track, isComplete: Bool) async throws -> PlayableSource {
+        // A download of the user needs no network.
+        if let url = OfflineStorage.file(for: track) {
+            let platform = await SongResolver.platform(of: track)
+            if let source = try? await open(url, platform: platform) { return source }
+        }
         let cache = AudioStreamCache.shared
         if !isComplete, case .growing(let file, let duration) = try await cache.open(track),
            let decoder = try? await StreamDecoder.open(file) {

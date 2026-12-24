@@ -32,14 +32,14 @@ enum SongResolver {
         var failure: Error = OnlineFailure.noMatch
 
         /// Nil when this page does not have the song. Only a lost connection ends the search.
-        func attempt(_ page: String, cover: String?) async throws -> RemoteAudio? {
+        func attempt(_ page: String) async throws -> RemoteAudio? {
             guard tried.insert(page).inserted else { return nil }
             do {
                 let audio = try await audio(ofPage: page)
                 guard track.duration <= 0 || abs(audio.duration - track.duration) <= SongRanking.tolerance else {
                     return nil
                 }
-                try? await library.saveResolved(page, cover: cover, duration: audio.duration, of: track.id)
+                try? await library.saveResolved(page, duration: audio.duration, of: track.id)
                 return audio
             } catch let error as OnlineFailure {
                 failure = error
@@ -47,13 +47,13 @@ enum SongResolver {
             }
         }
 
-        if let page = try await library.resolvedPage(of: track.id), let audio = try await attempt(page, cover: nil) {
+        if let page = try await library.resolvedPage(of: track.id), let audio = try await attempt(page) {
             return audio
         }
         for site in [OnlineSite.youtube, .soundcloud] {
             if site == .soundcloud,
                let page = try await library.soundCloudPage(title: track.title, artist: artist, duration: track.duration),
-               let audio = try await attempt(page, cover: nil) {
+               let audio = try await attempt(page) {
                 return audio
             }
             let found: [OnlineTrack]
@@ -65,7 +65,7 @@ enum SongResolver {
             }
             let candidates = SongRanking.candidates(found, artist: artist, title: track.title, duration: track.duration)
             for candidate in candidates.prefix(attempts) {
-                if let audio = try await attempt(candidate.page, cover: candidate.cover) { return audio }
+                if let audio = try await attempt(candidate.page) { return audio }
             }
         }
         throw failure

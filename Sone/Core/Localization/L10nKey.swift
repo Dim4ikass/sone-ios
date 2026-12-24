@@ -333,4 +333,41 @@ enum L10nKey: String, CaseIterable {
     case categoryDownloaded
     case editCategories
     case sourceLocal
+
+    // Playlists, downloads, reset
+    case more
+    case save
+    case select
+    case selectTracks
+    case selectAll
+    case selectedCount
+    case rename
+    case reorderTracks
+    case deletePlaylist
+    case deletePlaylistQuestion
+    case deletePlaylistText
+    case addTracks
+    case added
+    case playNext
+    case addToQueue
+    case removeFromPlaylist
+    case addToOtherPlaylist
+    case sortTitle
+    case sortArtist
+    case filterPrompt
+    case download
+    case downloadPlaylist
+    case cancelDownload
+    case deleteDownload
+    case deleteDownloadsQuestion
+    case deleteDownloadsText
+    case downloading
+    case downloadsFailed
+    case downloadedHint
+    case linkImport
+    case resetAll
+    case resetAllHint
+    case resetAllQuestion
+    case resetAllText
+    case resetAllConfirm
 }

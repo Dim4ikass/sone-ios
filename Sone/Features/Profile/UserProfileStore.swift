@@ -30,6 +30,11 @@ final class UserProfileStore: ObservableObject {
         defaults.set(self.name, forKey: StorageKey.name)
     }
 
+    func reset() {
+        rename("")
+        removeAvatar()
+    }
+
     func loadAvatar() async {
         guard avatar == nil else { return }
         avatar = await Task.detached(priority: .userInitiated) { AvatarStore.load() }.value

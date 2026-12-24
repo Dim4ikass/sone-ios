@@ -6,8 +6,8 @@
 
 ## Слои
 Исходники лежат в `Sone/`: `App`, `Features`, `SharedUI`, `Core`. Сигнатуры всех файлов — в `docs/AI_INDEX.md`.
-Это папки одного модуля, компилятор границы не проверяет. Типы навигации из `App/AppRouter` (`AppRoute`, `ArtistLink`)
-используют все слои; остальной `Core` от верхних слоёв не зависит. `Sone/Wallpapers` и `Sone/Assets.xcassets` — картинки.
+Это папки одного модуля, компилятор границы не проверяет. Тип навигации `AppRoute` из `App/AppRouter`
+используют все слои; `Core` от верхних слоёв не зависит. `Sone/Wallpapers` и `Sone/Assets.xcassets` — картинки.
 
 ## Проверка на Windows
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
@@ -17,6 +17,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ## App — запуск, навигация и слои главного окна
 - `SoneApp` — вход; `AppContainer` — сервисы и связи между ними
+- `AppContainer+Reset` — полный сброс: порядок остановки и очистки; `DataResetService` — его состояние для настроек
 - `AppRouter` — вкладки, `AppRoute`, экраны из меню, переходы; `RouteView` — экран для `AppRoute`
 - `RootView` — порядок слоёв, снизу вверх:
   - `TabPages`, `TabPager` — вкладки рядом друг с другом, свайпы между ними и от левого края
@@ -27,7 +28,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ### Core/Audio — воспроизведение
 - `AudioEngineManager` — состояние, транспорт (play/pause/seek/skip); остальное в расширениях:
-  - `+Queue` — переход по очереди, повтор, перемешивание
+  - `+Queue` — переход по очереди, «следующим» и «в конец», повтор, перемешивание
   - `+Loading` — открытие трека, буферизация и нехватка данных потока
   - `+Playback` — запуск и остановка голосов, конец трека, ошибки, громкость
   - `+Crossfade` — таймер, подготовка следующего трека, стык без паузы и кроссфейд
@@ -35,11 +36,15 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `AudioGraph` — `AVAudioEngine`, две деки, эквалайзер; `Voice` — трек, который звучит на деке
 - `PlayableSource` — открытый файл или поток и `AudioSourceLoader`; `Track` — модель трека
 - `StreamDecoder`, `GrowingFile` — воспроизведение ещё не докачанного файла; `AudioStreamCache` — кэш на диске
+- `OfflineStorage` — скачанные навсегда треки (`Application Support/OfflineTracks`) и их отметка в базе;
+  `OfflineDownloadManager` — очередь загрузок, прогресс и ошибки
 - `PlaybackModels` — состояния, ошибки, `SourceInfo`; `PlaybackQueue` — порядок; `SmartShuffle` — умное перемешивание
 - `AudioSessionController` — `AVAudioSession`; `NowPlayingController` — системный плеер и кнопки наушников
 - `SoundSettings`, `SoundStore` — эквалайзер, нормализация, кроссфейд; `LoudnessMeter` — измерение громкости
 - `SleepTimer` — таймер сна: минуты считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
-- `LibraryStore` — библиотека для интерфейса (импорт, избранное, плейлисты); `AudioImporter` — копирование файлов
+- `LibraryStore` — библиотека для интерфейса (импорт, избранное, сброс); `AudioImporter` — копирование файлов
+  - `+Playlists` — изменение и импорт плейлистов; `+Covers` — фоновый поиск недостающих обложек
+- `ListOrder` — сортировка и поиск внутри списков
 
 ### Core/Database — SQLite
 - `SQLite` — обёртка, актор `LibraryDatabase` и миграции; `001.sql`…`007.sql` — миграции по порядку
@@ -48,7 +53,8 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 #### Схема v7 (`PRAGMA user_version`)
 - `tracks` — id INTEGER, source local/youtube/soundcloud/spotify/deezer, file_path или external_id + source_url,
-  title, artist, album, duration_sec, format NOT NULL, cover_*, resolved_url, cached_path, preview, loudness_gain_db
+  title, artist, album, duration_sec, format NOT NULL, cover_*, resolved_url, cached_path, preview, loudness_gain_db.
+  На iOS `cached_path` занят только загрузками: `offline:<имя файла>`; экспорт его очищает, импорт не читает
 - `playlists` (id TEXT, folder_id, source_url, legacy, exclude_from_mixes, custom_cover_path), `folders`
 - `playlist_tracks` (position, added_at в мс), `favorites` (track_id, added_at в мс)
 - `library_folders`, `folder_tracks` — папки на диске; `saved` (kind, id)
@@ -63,13 +69,16 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ### Core/Network — сеть
 - `HTTP` — запросы, `OnlineFailure`, `JSON`; `YouTube`, `SoundCloud` — поиск и плейлисты, `+Audio` — ссылки на звук; `Deezer` — каталог
-- `OnlineTrack` — модель; `OnlineSearch` — общий поиск; `RemoteCovers` — обложки
+- `OnlineTrack` — модель; `OnlineSearch` — общий поиск
+- `RemoteCovers` — загрузка обложек; `CoverAddress` — адреса нужного размера; `CoverImageCache` — кэш в памяти и на диске;
+  `CoverFinder` — поиск обложки для трека без неё
 - `SongResolver`, `SongRanking`, `SongText` — подбор звука к треку; `RemoteAudio`, `FragmentedAudio` — fMP4 → M4A
 - `PlaylistLink`, `PlaylistImporter`, `ExportifyCSV` — импорт плейлистов; `Lyrics` — LRCLIB и разбор LRC
 - `ArtistProfiles` — фото и фанаты артиста из Deezer и биография; `Wikipedia` — поиск статьи; `ReleaseDates` — дата выхода
 
 ### Core/Recommendations — миксы и релизы
 - `RecommendationStore` — состояние; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
+- `ArtistLink` — ссылка на страницу артиста
 
 ### Core/Theme — вид
 - `ThemeManager`, `Appearance` — тема и акцент; `AppearanceStore`, `Wallpaper`, `WallpaperPhotoStore` — обои
@@ -82,20 +91,25 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
 - `AppBackground`, `WallpaperView` — фон; `Crossfade` — плавная смена поверх старого
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
+- `RowSwipe` — свайпы по строке (только внутренние экраны); `SearchField` — поле поиска и `ListTools` (поиск с сортировкой)
 - `TrackRow`, `TrackMenu`, `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
 - `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 
 ## Features — экраны и их сервисы
 - `Home/` — `HomeScreen`
-- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `ExploreService` — чарты и жанры Deezer
+- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `LinkImportCard` — импорт по вставленной ссылке; `ExploreService` — чарты и жанры Deezer
   - `Explore/` — `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
-- `Library/` — `LibraryScreen`, `CategoryScreen`, `PlaylistScreen`; `LibraryLayoutStore` — порядок категорий
+- `Library/` — `LibraryScreen`; `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
+  - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `PlaylistsScreen`
+  - `SongRows` — строки песен: выбор, свайпы, меню; `SongList` — они же с поиском и сортировкой
+  - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶ + ↓), `PlaylistDialogs` — переименование и удаление
+  - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
   - `PlayerLayer` — слой плеера, жест закрытия и переход обложки в мини-плеер; `PlayerScreen`, `MiniPlayer`
   - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackSlide` (сдвиг при смене трека), `SleepTimerMenu`
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера
   - `LyricsScreen`, `QueueSheet`, `EqualizerScreen`, `ArtistScreen`
-- `Profile/` — `ProfileDrawerView`, `ProfileEditSheet`, `UserProfileStore` — имя и аватар
+- `Profile/` — `ProfileDrawerView`, `ProfileEditSheet`, `UserProfileStore` — имя и аватар; `ProfileAvatar` — аватар и кнопка меню
   - `StatsScreen`, `ListeningStatsService` — статистика; `UpdatesScreen`, `UpdatesService` — лента и версия
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
@@ -106,4 +120,5 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ## Инструкции для ИИ-агентов
 - `AGENTS.md` — все правила; `CLAUDE.md`, `GEMINI.md`, `.agent/rules/project.md` только указывают на него
+- `.claude/settings.json` — запрет Claude Code читать картинки и IPA
 - `.ignore`, `.claudeignore`, `.geminiignore` — одинаковые списки исключений (картинки и IPA)

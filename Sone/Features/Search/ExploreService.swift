@@ -125,6 +125,14 @@ final class ExploreService: ObservableObject {
         }
     }
 
+    /// Forgets the chosen country. Everything is loaded again when the page is opened.
+    func reset() {
+        defaults.removeObject(forKey: StorageKey.country)
+        chartRun += 1
+        (country, loadedAt, problem) = (nil, nil, nil)
+        (chart, mostPlayed, trends) = ([], [], GenreTrends())
+    }
+
     func choose(_ country: ChartCountry) async {
         self.country = country
         defaults.set(country.code, forKey: StorageKey.country)

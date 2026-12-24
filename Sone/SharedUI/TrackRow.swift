@@ -9,7 +9,8 @@ struct TrackRow: View {
     let queue: [Track]
     /// False where the row is on the page of the artist already.
     var linksArtist = true
-    var onDelete: ((Track) -> Void)? = nil
+    var isDownloaded = false
+    var extras = TrackMenuExtras()
 
     @State private var tapCount = 0
 
@@ -28,16 +29,24 @@ struct TrackRow: View {
             }
         } label: {
             HStack(spacing: Metrics.gap) {
-                CoverView(track: track, cornerRadius: 10)
+                CoverView(track: track, cornerRadius: 10, size: .row)
                     .frame(width: 50, height: 50)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.title(of: track))
                         .font(.body.weight(.medium))
                         .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    Text(localization.artist(of: track))
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        if isDownloaded {
+                            Image(systemName: "arrow.down.circle.fill")
+                                .font(.caption)
+                                .foregroundStyle(.tint)
+                                .accessibilityLabel(localization[.categoryDownloaded])
+                        }
+                        Text(localization.artist(of: track))
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                    }
                 }
                 .lineLimit(1)
 
@@ -66,6 +75,6 @@ struct TrackRow: View {
         .buttonStyle(.pressable)
         .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
-        .contextMenu { TrackMenu(track: track, linksArtist: linksArtist, onDelete: onDelete) }
+        .contextMenu { TrackMenu(track: track, linksArtist: linksArtist, extras: extras) }
     }
 }

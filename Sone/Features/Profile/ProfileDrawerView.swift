@@ -41,7 +41,7 @@ struct ProfileDrawerView: View {
             isEditing = true
         } label: {
             HStack(spacing: Metrics.margin) {
-                AvatarView(size: 60)
+                ProfileAvatar(size: 60)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(profile.name.isEmpty ? localization[.profileNameHint] : profile.name)
                         .font(.title3.weight(.bold))

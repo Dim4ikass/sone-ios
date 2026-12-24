@@ -140,7 +140,9 @@ extension LibraryDatabase {
         return try db.rows("""
         INSERT INTO tracks(source,external_id,source_url,title,artist,album,duration_sec,cover_url,format,preview)
         VALUES('deezer',?1,'https://www.deezer.com/track/'||?1,?2,?3,?4,?5,?6,'',1)
-        ON CONFLICT(source,external_id) DO UPDATE SET cover_url=coalesce(cover_url,excluded.cover_url) RETURNING id
+        ON CONFLICT(source,external_id) DO UPDATE SET cover_url=coalesce(cover_url,excluded.cover_url),
+        generic_cover=CASE WHEN cover_url IS NULL AND excluded.cover_url IS NOT NULL THEN 0 ELSE generic_cover END
+        RETURNING id
         """, [String(song.id), song.title, song.artist, song.album, String(song.duration), song.cover]).first?["id"]
     }
 }

@@ -5,12 +5,16 @@ import UniformTypeIdentifiers
 /// Writes the library as a .sonebackup that the Windows version can open too: one SQLite file with
 /// schema 7, without the audio cache and without anything that means something only on this phone.
 enum BackupExporter {
+    private static let folder = FileManager.default.temporaryDirectory
+        .appendingPathComponent("SoneExport", isDirectory: true)
+
+    /// Deletes the last export.
+    static func clear() { try? FileManager.default.removeItem(at: folder) }
+
     /// The file lies in a temporary folder until `BackupDocument` hands it to the system.
     static func create() async throws -> URL {
         let manager = FileManager.default
-        let folder = manager.temporaryDirectory.appendingPathComponent("SoneExport", isDirectory: true)
-        // The remains of the last export.
-        try? manager.removeItem(at: folder)
+        clear()
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(name(for: Date()))
         do {

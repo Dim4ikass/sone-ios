@@ -26,6 +26,8 @@ struct SearchScreen: View {
             SearchField(text: $search.query)
             if isIdle {
                 ExploreOverview().transition(.opacity)
+            } else if search.hasPlaylistLink {
+                LinkImportCard(link: search.query).transition(.opacity)
             } else {
                 results.transition(.opacity)
             }
@@ -105,43 +107,5 @@ struct TrackList: View {
                 TrackRow(track: track, queue: queue, linksArtist: linksArtist)
             }
         }
-    }
-}
-
-/// Own field instead of `.searchable`: the system cancel button would ignore the in-app language.
-private struct SearchField: View {
-    @EnvironmentObject private var localization: LocalizationManager
-    @FocusState private var isFocused: Bool
-
-    @Binding var text: String
-
-    var body: some View {
-        HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(.secondary)
-                .accessibilityHidden(true)
-            TextField(localization[.searchPrompt], text: $text)
-                .focused($isFocused)
-                .submitLabel(.search)
-                .autocorrectionDisabled()
-                .textInputAutocapitalization(.never)
-            if !text.isEmpty {
-                Button {
-                    text = ""
-                } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                        .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(localization[.clearSearch])
-            }
-        }
-        .padding(.leading, Metrics.margin)
-        .padding(.trailing, text.isEmpty ? Metrics.margin : 0)
-        .frame(minHeight: 48)
-        .contentShape(Capsule())
-        .onTapGesture { isFocused = true }
-        .glassSurface(in: Capsule())
     }
 }

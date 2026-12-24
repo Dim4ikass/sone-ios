@@ -31,6 +31,11 @@ enum CoverCache {
             return name
         } catch { return nil }
     }
+
+    static func clear() {
+        images.removeAllObjects()
+        try? FileManager.default.removeItem(at: directory)
+    }
 }
 
 struct ScannedAudio {

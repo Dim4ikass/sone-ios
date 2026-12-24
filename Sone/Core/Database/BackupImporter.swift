@@ -99,7 +99,13 @@ extension LibraryDatabase {
               format,sample_rate,bit_depth,added_at,modified,external_id,source_url,cover_url,resolved_url,preview,
               generic_cover,loudness_gain_db FROM incoming.tracks WHERE true
             ON CONFLICT DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,
-              source_url=excluded.source_url,cover_url=excluded.cover_url,resolved_url=excluded.resolved_url,
+              source_url=excluded.source_url,resolved_url=excluded.resolved_url,
+              cover_url=CASE WHEN tracks.cover_url IS NOT NULL AND NOT tracks.generic_cover
+              AND (excluded.cover_url IS NULL OR excluded.generic_cover)
+              THEN tracks.cover_url ELSE excluded.cover_url END,
+              generic_cover=CASE WHEN tracks.cover_url IS NOT NULL AND NOT tracks.generic_cover
+              AND (excluded.cover_url IS NULL OR excluded.generic_cover)
+              THEN 0 ELSE excluded.generic_cover END,
               duration_sec=excluded.duration_sec,preview=min(tracks.preview,excluded.preview);
             INSERT INTO track_map SELECT t.id,CASE WHEN t.source='local'
               THEN (SELECT id FROM main.tracks WHERE file_path=\(Self.localPath("t.file_path")))

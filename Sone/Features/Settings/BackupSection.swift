@@ -9,6 +9,9 @@ struct BackupSection: View {
     let isSaved: Bool
     let export: () -> Void
 
+    @EnvironmentObject private var reset: DataResetService
+    @State private var isResetQuestionPresented = false
+
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             Text(localization[.backupHint]).font(.footnote).foregroundStyle(.secondary)
@@ -26,6 +29,34 @@ struct BackupSection: View {
             } else if let result = library.summary {
                 Text(localization.summary(of: result)).font(.footnote).monospacedDigit()
             }
+            Divider().padding(.vertical, 4)
+            resetButton
+        }
+        .alert(localization[.resetAllQuestion], isPresented: $isResetQuestionPresented) {
+            Button(localization[.cancel], role: .cancel) {}
+            Button(localization[.resetAllConfirm], role: .destructive) { Task { await reset.run() } }
+        } message: {
+            Text(localization[.resetAllText])
+        }
+    }
+
+    private var resetButton: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button { isResetQuestionPresented = true } label: {
+                HStack(spacing: 8) {
+                    if reset.isRunning { ProgressView() } else { Image(systemName: "trash") }
+                    Text(localization[.resetAll])
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.white)
+                .padding(.horizontal, 18)
+                .frame(minHeight: Metrics.touchTarget)
+                .background(Color.red, in: Capsule())
+                .contentShape(Capsule())
+            }
+            .buttonStyle(.pressable(haptic: true))
+            .disabled(reset.isRunning)
+            Text(localization[.resetAllHint]).font(.footnote).foregroundStyle(.secondary)
         }
     }
 }

@@ -164,7 +164,7 @@ private struct TopRow: View {
 
     var body: some View {
         HStack(spacing: Metrics.gap) {
-            CoverView(track: cover, cornerRadius: isRound ? 25 : 10)
+            CoverView(track: cover, cornerRadius: isRound ? 25 : 10, size: .row)
                 .frame(width: 50, height: 50)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(alignment: .firstTextBaseline) {

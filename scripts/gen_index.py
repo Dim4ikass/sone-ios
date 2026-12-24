@@ -1,4 +1,6 @@
-"""Writes docs/AI_INDEX.md: every Swift file by layer, its length and its non-private signatures, without bodies.
+"""Writes docs/AI_INDEX.md: every Swift file by layer, its length and what other files can use of it.
+
+App and Core: types, functions and properties. SharedUI and Features: types and the values that they are created with.
 
     python scripts/gen_index.py
 
@@ -13,8 +15,12 @@ ROOT = Path(__file__).resolve().parent.parent
 SOURCES = ROOT / "Sone"
 OUTPUT = ROOT / "docs" / "AI_INDEX.md"
 LAYERS = ["App", "Core", "SharedUI", "Features"]
-# The list of all texts would be longer than everything else together.
-WITHOUT_CASES = {"L10nKey.swift"}
+VIEW_LAYERS = {"SharedUI", "Features"}
+# The texts would be longer than everything else together.
+TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
+# Every agent reads the index at the start of a session.
+LIMIT = 20 * 1024
+MAX_VALUES = 3
 
 TYPES = {"struct", "class", "enum", "actor", "protocol", "extension"}
 CLOSING = {"(": ")", "[": "]", "{": "}"}
@@ -137,23 +143,47 @@ def tidy(text):
     return re.sub(r"([(\[]) | ([)\]])", r"\1\2", text)
 
 
-def prefix(found):
-    """Modifiers that matter for the caller. Of the attributes only those that change how something is used."""
-    words = re.findall(r"@\w+(?:\([^()]*\))?|\w+(?:\(\w+\))?", found["prefix"])
-    kept = [w for w in words if not w.startswith("@") or w in ("@MainActor", "@Published", "@ViewBuilder")]
-    return "".join(w + " " for w in kept if w not in ("internal", "final", "override"))
+def split(text):
+    """The parts between the commas that are not inside of brackets."""
+    parts, depth, start = [], 0, 0
+    for i, char in enumerate(text):
+        if char in "([{<":
+            depth += 1
+        elif char in ")]}" or char == ">" and text[i - 1] != "-":
+            depth -= 1
+        elif char == "," and not depth:
+            parts.append(text[start:i])
+            start = i + 1
+    return [part.strip() for part in parts + [text[start:]] if part.strip()]
 
 
-def value(code, text, i):
-    """The start value of a property without a type, if it is short."""
-    end = signature_end(code, i + 1, "{")
-    found = tidy(text[i + 1:end])
-    is_short = len(found) <= 60 and not code.startswith("{", end)
-    return f" = {found}" if is_short else " = …"
+def labels(signature):
+    """func play(_ track: Track, in queue: [Track]) async -> Bool   becomes   play(_:in:)"""
+    opening = signature.find("(")
+    if opening < 0:
+        return signature
+    inside = signature[opening + 1:close(signature, opening) - 1]
+    inside = inside.replace("@ViewBuilder ", "")
+    names = "".join(part.split(":")[0].split()[-2 if len(part.split(":")[0].split()) > 1 else -1] + ":"
+                    for part in split(inside))
+    return re.sub(r"<.*>$", "", signature[:opening]) + f"({names})"
 
 
-def members(code, text, i, end, depth, cases=True, parent=None):
-    lines = []
+def heading(found, text, stop):
+    """Name and parents of a type. Protocols that say nothing to the caller are left out."""
+    line = tidy(text[found.start("keyword"):stop])
+    line = re.sub(r"^(?:struct|class|enum) ", "", re.sub(r"^extension ", "+", line))
+    line = re.sub(r"<.*?>(?=:|$| where)", "", line)
+    name, _, parents = line.partition(":")
+    silent = {"View", "Equatable", "Hashable", "Sendable", "Identifiable", "Codable", "ViewModifier",
+              "ObservableObject", "CaseIterable", "String", "NSObject", "@unchecked Sendable"}
+    kept = [p for p in split(parents.split(" where ")[0]) if p not in silent]
+    return name.strip() + (": " + ", ".join(kept) if kept else "")
+
+
+def members(code, text, i, end, is_view, parent=None, depth=0):
+    """One string per declaration. A type holds its members in braces."""
+    result, values = [], []
     is_start = True
     while i < end:
         char = code[i]
@@ -179,74 +209,104 @@ def members(code, text, i, end, depth, cases=True, parent=None):
             continue
 
         keyword = found["keyword"]
+        words = found["prefix"].split()
         is_hidden = bool(HIDDEN.search(found["prefix"]))
-        stops = "{" if keyword in TYPES | {"func", "init", "subscript", "case"} else "{="
-        stop = signature_end(code, found.end(), stops)
-        line = prefix(found) + tidy(text[found.start("keyword"):stop])
+        stop = signature_end(code, found.end(), "{" if keyword in TYPES | {"func", "init", "subscript", "case"} else "{=")
+        line = tidy(text[found.end("keyword"):stop])
         i = stop
         if keyword in TYPES:
             if not code.startswith("{", stop):
                 raise ValueError(f"no body: {line}")
             i = close(code, stop)
-            if is_hidden:
-                continue
-            inner = members(code, text, stop + 1, i - 1, depth + 1, cases, keyword)
-            lines.append("  " * depth + line)
-            lines += inner
+            if not is_hidden:
+                inner = members(code, text, stop + 1, i - 1, is_view, keyword, depth + 1)
+                name = heading(found, text, stop)
+                # The inner types matter only together with what they can do.
+                is_plain = depth and not any("(" in member for member in inner)
+                if not is_plain and (inner or not name.startswith("+")):
+                    result.append(name + (" {" + ", ".join(inner) + "}" if inner else ""))
             continue
-        if keyword in ("var", "let") and code.startswith("=", stop) and ":" not in line:
-            line += value(code, text, stop)
         if keyword == "typealias":
             i = signature_end(code, stop + 1, "")
-            line += " " + tidy(text[stop:i])
-        if is_hidden or (keyword == "case" and (parent != "enum" or not cases)):
+        if is_hidden or "override" in words:
             continue
-        lines.append("  " * depth + line)
-    return lines
+        if keyword == "func":
+            if not is_view or parent in (None, "extension"):
+                name = labels(line)
+                if name not in result and name not in ("body(content:)", "hash(into:)"):
+                    result.append(name)
+        elif keyword == "init":
+            name = labels("init" + line)
+            # A struct whose values are listed is created with them.
+            if name not in ("init()", "init(from:)", "init(defaults:)") and not values:
+                result.append(name)
+        elif keyword in ("var", "let"):
+            is_stored = keyword == "let" or not code.startswith("{", stop) or "@ViewBuilder" in words
+            # A view is only created with its stored values. Its state is not one of them.
+            is_wrapped = any(word.startswith("@") and word not in ("@Binding", "@ViewBuilder", "@Bindable")
+                             for word in words)
+            if is_view and parent == "struct" and (not is_stored or is_wrapped or "static" in words):
+                continue
+            # Of an object only the state that it publishes and what it works out, not its inner parts.
+            is_inner = is_stored and parent in ("class", "actor") and not {"@Published", "static"} & set(words)
+            if is_inner and not re.match(r"on[A-Z]", line):
+                continue
+            name = line.split(":")[0].split("=")[0].strip()
+            if name not in ("body", "id", "description", "errorDescription"):
+                values.append(name)
+    # The first values tell enough about what a type holds.
+    return values[:MAX_VALUES] + ["…"] * (len(values) > MAX_VALUES) + result
 
 
 def index(path):
     source = path.read_text(encoding="utf-8")
     code, text = blank(source)
-    lines = members(code, text, 0, len(code), 0, path.name not in WITHOUT_CASES)
-    if path.name in WITHOUT_CASES:
-        lines.append(f"  // {len(re.findall(r'^ *case ', code, re.M))} cases, see the file")
-    return source.count("\n"), lines
+    is_view = path.relative_to(SOURCES).parts[0] in VIEW_LAYERS
+    return source.count("\n"), members(code, text, 0, len(code), is_view)
 
 
 def main():
     files = sorted(
-        (p for p in SOURCES.rglob("*.swift") if not p.name.startswith("Strings+")),
+        (p for p in SOURCES.rglob("*.swift") if not TEXTS.match(p.name)),
         key=lambda p: (p.relative_to(SOURCES).parent.as_posix(), p.name),
     )
     strays = [p for p in files if p.relative_to(SOURCES).parts[0] not in LAYERS]
     if strays:
         sys.exit("outside of the layers: " + ", ".join(p.relative_to(ROOT).as_posix() for p in strays))
+    keys = (SOURCES / "Core/Localization/L10nKey.swift").read_text(encoding="utf-8")
+    count = len(re.findall(r"^ *case ", keys, re.M))
 
     result = [
-        "# Индекс сигнатур",
+        "# Индекс кода",
         "",
-        "Создаёт `scripts/gen_index.py`, руками не править. Только объявления без тел; `private` пропущено.",
-        "Число после имени файла — строки. Описание модулей — в `ARCHITECTURE.md`. Тексты `Strings+*.swift` не входят.",
+        "Создаёт `scripts/gen_index.py`, руками не править. Строка: файл, число строк, что в нём доступно снаружи.",
+        "`+Тип` — расширение (`+DB` — `LibraryDatabase`), в скобках члены. App и Core: функции (метки параметров) и свойства, без внутренних.",
+        "SharedUI и Features: типы и входные параметры. `…` — есть ещё,\n`{` сразу после имени файла или `·` — тип с именем файла. Полные сигнатуры — в файле, назначение — в `ARCHITECTURE.md`.",
+        f"Тексты не расписаны: `Core/Localization/L10nKey.swift` ({count} ключей) и `Strings+RU/DE/EN.swift`.",
     ]
+    folder = None
     for layer in LAYERS:
-        own = [p for p in files if p.relative_to(SOURCES).parts[0] == layer]
-        result += ["", f"## {layer}"]
-        folder = None
-        for path in own:
+        for path in (p for p in files if p.relative_to(SOURCES).parts[0] == layer):
             place = path.relative_to(SOURCES).parent.as_posix()
             if place != folder:
                 folder = place
-                result += ["", f"### Sone/{folder}/"]
+                result += ["", f"## {folder}"]
             try:
                 count, lines = index(path)
             except ValueError as error:
                 sys.exit(f"{path.relative_to(ROOT).as_posix()}: {error}")
-            result += ["", f"**{path.name}** · {count}", "```swift", *lines, "```"]
+            # The type that gives the file its name is written as a dot.
+            lines = [re.sub(rf"^{re.escape(path.stem)}\b(?=$|[ :])", "·", line) for line in lines]
+            shown = "" if lines == ["·"] else ": " + "; ".join(lines).replace("· {", "{")
+            result.append(f"- {path.stem} {count}{shown}")
 
+    text = ("\n".join(result) + "\n").replace("+LibraryDatabase", "+DB")
+    data = text.encode("utf-8")
     OUTPUT.parent.mkdir(exist_ok=True)
-    OUTPUT.write_text("\n".join(result) + "\n", encoding="utf-8", newline="\n")
-    print(f"docs/AI_INDEX.md: {len(files)} files, {len(result)} lines")
+    OUTPUT.write_bytes(data)
+    if len(data) > LIMIT:
+        sys.exit(f"docs/AI_INDEX.md has {len(data)} bytes, the limit is {LIMIT}")
+    print(f"docs/AI_INDEX.md, {len(files)} files, {len(data)} bytes")
 
 
 if __name__ == "__main__":

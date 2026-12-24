@@ -26,7 +26,7 @@ extension Strings {
 
         // Library
         .categoryEmpty: "Add music with “+” or like a track in the search.",
-        .playlistEmptyHint: "Touch and hold any track and choose “Add to playlist”.",
+        .playlistEmptyHint: "Tap “+” above, or touch and hold any track and choose “Add to playlist”.",
         .addToPlaylist: "Add to playlist",
         .moveUp: "Move up",
         .moveDown: "Move down",
@@ -334,6 +334,43 @@ extension Strings {
         .categorySongs: "Songs",
         .categoryDownloaded: "Downloaded",
         .editCategories: "Edit categories",
-        .sourceLocal: "Local"
+        .sourceLocal: "Local",
+
+        // Playlists, downloads, reset
+        .more: "More",
+        .save: "Save",
+        .select: "Select",
+        .selectTracks: "Select several",
+        .selectAll: "Select all",
+        .selectedCount: "Selected: %ld",
+        .rename: "Rename",
+        .reorderTracks: "Reorder tracks",
+        .deletePlaylist: "Delete playlist",
+        .deletePlaylistQuestion: "Delete the playlist “%@”?",
+        .deletePlaylistText: "The songs, likes and downloads stay.",
+        .addTracks: "Add songs",
+        .added: "Added",
+        .playNext: "Play next",
+        .addToQueue: "Add to queue",
+        .removeFromPlaylist: "Remove from playlist",
+        .addToOtherPlaylist: "Add to another playlist",
+        .sortTitle: "By title",
+        .sortArtist: "By artist",
+        .filterPrompt: "Search this list",
+        .download: "Download",
+        .downloadPlaylist: "Download for offline",
+        .cancelDownload: "Cancel download",
+        .deleteDownload: "Delete download",
+        .deleteDownloadsQuestion: "Delete the downloads of this playlist?",
+        .deleteDownloadsText: "The songs stay in the playlist but no longer play without the internet.",
+        .downloading: "Downloading: %ld",
+        .downloadsFailed: "Could not download: %ld",
+        .downloadedHint: "Download a song from its menu, or a whole playlist with the arrow button.",
+        .linkImport: "Import playlist",
+        .resetAll: "Reset All Data",
+        .resetAllHint: "The app will be as it was after installing. The language stays.",
+        .resetAllQuestion: "Reset all data?",
+        .resetAllText: "Your profile, playlists, likes, history, settings and downloaded songs will be deleted for good. Audio files that you imported stay.",
+        .resetAllConfirm: "Delete for good"
     ]
 }

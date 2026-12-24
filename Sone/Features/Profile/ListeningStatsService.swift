@@ -99,6 +99,12 @@ final class ListeningStatsService: ObservableObject {
         }
     }
 
+    func reset() {
+        run += 1
+        period = .week
+        (stats, recent, problem, isLoading) = (nil, [], nil, false)
+    }
+
     /// The old list stays if the library cannot be read.
     func loadRecent() async {
         guard let tracks = try? await LibraryDatabase.shared.recentTracks(), tracks != recent else { return }

@@ -19,6 +19,8 @@ final class AppContainer: ObservableObject {
     let updates = UpdatesService()
     let profile = UserProfileStore()
     let layout = LibraryLayoutStore()
+    let downloads = OfflineDownloadManager()
+    let reset = DataResetService()
     let router = AppRouter()
 
     private var cancellables = Set<AnyCancellable>()
@@ -46,9 +48,10 @@ final class AppContainer: ObservableObject {
         // A backup brings its own equalizer and its own taste.
         library.$summary
             .compactMap { $0 }
-            .sink { [sound, recommendations, updates] summary in
+            .sink { [sound, recommendations, updates, downloads] summary in
                 updates.add(.backupImported(playlists: summary.playlists, favorites: summary.favorites))
                 Task {
+                    await downloads.synchronize()
                     await sound.load()
                     await recommendations.refresh()
                 }
@@ -65,6 +68,10 @@ final class AppContainer: ObservableObject {
             .store(in: &cancellables)
 
         connectUpdates()
+
+        library.onCovers = { [audio] covers in audio.show(covers: covers) }
+        downloads.onChange = { [library] in await library.reloadDownloads() }
+        reset.work = { [weak self] in await self?.resetEverything() }
 
         audio.$currentTrack
             .removeDuplicates()

@@ -15,6 +15,9 @@ enum ExportifyCSV {
     private static let durations = ["duration (ms)", "duration", "duration ms", "duration_ms"]
     private static let songs = ["track uri", "spotify uri", "spotify track uri", "track id"]
 
+    /// Only some versions of Exportify write it.
+    private static let covers = ["album image url"]
+
     static func tracks(_ data: Data) throws -> [OnlineTrack] {
         guard data.count <= sizeLimit else { throw Failure.tooLarge }
         guard var text = String(data: data, encoding: .utf8) else { throw Failure.unreadable }
@@ -30,6 +33,7 @@ enum ExportifyCSV {
         }
         let album = column(albums)
         let duration = column(durations)
+        let cover = column(covers)
 
         var seen: Set<String> = []
         let result = rows.compactMap { row -> OnlineTrack? in
@@ -40,9 +44,11 @@ enum ExportifyCSV {
             // Local files and podcasts have no number that could be looked up.
             guard let id = id(field(song)), !field(title).isEmpty, seen.insert(id).inserted else { return nil }
             let length = duration.map { seconds(field($0), column: header[$0]) } ?? 0
+            let image = RemoteCovers.isAllowed(field(cover)) ? CoverAddress.best(field(cover)) : nil
             return OnlineTrack(
                 site: .spotify, id: id, page: "https://open.spotify.com/track/\(id)", title: field(title),
-                artist: names(field(artist)), album: field(album), duration: length, cover: nil, hasGenericCover: true
+                artist: names(field(artist)), album: field(album), duration: length, cover: image,
+                hasGenericCover: image == nil
             )
         }
         guard !result.isEmpty else { throw Failure.noSongs }

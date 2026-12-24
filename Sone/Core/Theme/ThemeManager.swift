@@ -27,7 +27,7 @@ final class ThemeManager: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        appearance = defaults.string(forKey: StorageKey.appearance).flatMap(Appearance.init(rawValue:)) ?? .dark
+        appearance = defaults.string(forKey: StorageKey.appearance).flatMap(Appearance.init(rawValue:)) ?? .standard
     }
 
     // MARK: - Appearance

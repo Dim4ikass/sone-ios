@@ -1,0 +1,41 @@
+import Foundation
+
+extension AppContainer {
+    /// Back to the state after installing. Only the language and the audio files of the user stay.
+    ///
+    /// First everything that writes is stopped, then the files go, and at last every store reads its new, empty state.
+    func resetEverything() async {
+        // The last session of listening must not end up in the new library.
+        let onListen = audio.onListen
+        audio.onListen = nil
+        sleepTimer.set(.off)
+        audio.stop()
+        audio.setShuffle(.off)
+        audio.setRepeat(.off)
+        audio.onListen = onListen
+        search.reset()
+        sound.stopSaving()
+        await recommendations.reset()
+        await downloads.reset()
+        await AudioStreamCache.shared.clear()
+
+        // The covers of the audio files are made again while the library reads these files.
+        await Task.detached(priority: .userInitiated) {
+            CoverImageCache.clear()
+            CoverCache.clear()
+            BackupExporter.clear()
+        }.value
+        await library.reset()
+
+        await sound.load()
+        profile.reset()
+        appearance.resetAll()
+        theme.appearance = .standard
+        layout.reset()
+        updates.reset()
+        explore.reset()
+        stats.reset()
+        router.reset()
+        await recommendations.refresh()
+    }
+}

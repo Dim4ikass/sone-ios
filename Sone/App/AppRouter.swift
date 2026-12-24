@@ -7,12 +7,6 @@ enum AppTab: Hashable, CaseIterable {
     case library
 }
 
-/// Leads to the page of an artist. The number is known when the link comes from Deezer.
-struct ArtistLink: Hashable {
-    let name: String
-    var deezerID: Int64? = nil
-}
-
 /// Every screen that can be opened on top of a tab, see `RouteView`.
 enum AppRoute: Hashable {
     case stats, recents, updates, settings
@@ -79,6 +73,21 @@ final class AppRouter: ObservableObject {
             guard paths[tab]?.last != route else { return }
             paths[tab, default: []].append(route)
         }
+    }
+
+    func openPlaylist(_ id: String) {
+        if tab != .library { select(.library) }
+        open(.playlist(id))
+    }
+
+    /// The first screen of the app, with nothing on top of it.
+    func reset() {
+        closeMenuScreen()
+        paths = [:]
+        tab = .home
+        isPlayerPresented = false
+        isDrawerOpen = false
+        quickAdd = nil
     }
 
     /// Opens a screen from the menu of the profile. The menu stays open below it until it is covered.

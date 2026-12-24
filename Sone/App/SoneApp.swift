@@ -22,6 +22,8 @@ struct SoneApp: App {
                 .environmentObject(container.updates)
                 .environmentObject(container.profile)
                 .environmentObject(container.layout)
+                .environmentObject(container.downloads)
+                .environmentObject(container.reset)
         }
     }
 }

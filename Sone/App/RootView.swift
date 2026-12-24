@@ -9,6 +9,7 @@ struct RootView: View {
     @EnvironmentObject private var updates: UpdatesService
     @EnvironmentObject private var profile: UserProfileStore
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var downloads: OfflineDownloadManager
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
     @Environment(\.colorScheme) private var colorScheme
@@ -53,8 +54,12 @@ struct RootView: View {
         .task { await profile.loadAvatar() }
         .task {
             await library.reload()
+            await downloads.synchronize()
             await recommendations.refresh()
             await updates.checkVersion()
+        }
+        .task(priority: .background) {
+            await Task.detached(priority: .background) { CoverImageCache.trim() }.value
         }
         .onOpenURL(perform: open)
         .confirmationDialog(

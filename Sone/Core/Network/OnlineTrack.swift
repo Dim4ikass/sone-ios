@@ -17,7 +17,7 @@ struct OnlineTrack: Equatable {
     var album: String
     let duration: TimeInterval
     let cover: String?
-    /// The cover belongs to the whole playlist. The first real one replaces it.
+    /// The source did not name a cover of this song. `CoverFinder` looks for it later.
     var hasGenericCover = false
 }
 
@@ -47,7 +47,7 @@ extension OnlineTrack {
         if artist == nil, let (left, right) = Self.split(title) { (name, title) = (left, right) }
         self.init(
             site: .soundcloud, id: id, page: page, title: title, artist: name, album: title, duration: duration,
-            cover: cover.flatMap { RemoteCovers.isAllowed($0) ? $0 : nil }
+            cover: cover.flatMap { RemoteCovers.isAllowed($0) ? CoverAddress.best($0) : nil }
         )
     }
 

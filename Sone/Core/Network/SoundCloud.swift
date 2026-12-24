@@ -67,7 +67,7 @@ actor SoundCloud {
             artist: entry["publisher_metadata"]["artist"].string,
             user: entry["user"]["username"].string ?? "",
             duration: (entry["duration"].double ?? 0) / 1000,
-            cover: cover?.replacingOccurrences(of: "-large.", with: "-t500x500.")
+            cover: cover
         )
     }
 

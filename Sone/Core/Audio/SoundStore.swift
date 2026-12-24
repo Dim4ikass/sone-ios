@@ -25,6 +25,12 @@ final class SoundStore: ObservableObject {
         onChange?(equalizer, enhancements)
     }
 
+    /// A change that is still waiting must not reach a library that was just made new.
+    func stopSaving() {
+        saveTask?.cancel()
+        lastCrossfade = 2
+    }
+
     // MARK: - Bindings for controls
 
     var isEqualizerOn: Bool {

@@ -25,12 +25,59 @@ extension LibraryDatabase {
         }
     }
 
-    /// Adds a song at the end. One that is in the list already stays where it is.
-    func add(_ track: String, toPlaylist id: String) throws {
+    /// Adds songs at the end. One that is in the list already stays where it is.
+    func add(_ tracks: [String], toPlaylist id: String) throws {
         let db = try open()
         try db.transaction {
-            try db.rows("UPDATE tracks SET preview=0 WHERE id=? AND preview=1", [track])
-            try Self.append(track, to: id, in: db)
+            for track in tracks {
+                try db.rows("UPDATE tracks SET preview=0 WHERE id=? AND preview=1", [track])
+                try Self.append(track, to: id, in: db)
+            }
+        }
+    }
+
+    func renamePlaylist(_ id: String, to title: String) throws {
+        try open().rows("UPDATE playlists SET title=? WHERE id=?", [title, id])
+    }
+
+    /// The songs stay in the library.
+    func deletePlaylist(_ id: String) throws {
+        let db = try open()
+        try db.transaction {
+            try db.rows("DELETE FROM saved WHERE kind='collection' AND id=?", [id])
+            try db.rows("DELETE FROM playlists WHERE id=?", [id])
+        }
+    }
+
+    func remove(_ tracks: Set<String>, fromPlaylist id: String) throws {
+        let json = String(decoding: try JSONEncoder().encode(Array(tracks)), as: UTF8.self)
+        try open().rows("""
+        DELETE FROM playlist_tracks WHERE playlist_id=?
+        AND track_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?))
+        """, [id, json])
+    }
+
+    /// Songs that `tracks` does not name, because they were added in the meantime, stay behind the others.
+    func reorder(_ tracks: [String], inPlaylist id: String) throws {
+        let json = String(decoding: try JSONEncoder().encode(tracks), as: UTF8.self)
+        let db = try open()
+        try db.transaction {
+            let order = try db.rows("""
+            SELECT p.track_id FROM playlist_tracks p
+            LEFT JOIN json_each(?) j ON CAST(j.value AS INTEGER)=p.track_id
+            WHERE p.playlist_id=? ORDER BY j.key IS NULL,j.key,p.position
+            """, [json, id]).compactMap { $0["track_id"] }
+            // No two songs may share a position, not even for a moment.
+            guard let last = try db.rows("""
+            SELECT coalesce(max(position),-1)+1 AS free FROM playlist_tracks WHERE playlist_id=?
+            """, [id]).first?["free"].flatMap(Int.init) else { throw LibraryFailure.invalid }
+            for start in [max(last, order.count), 0] {
+                for (place, track) in order.enumerated() {
+                    try db.rows("""
+                    UPDATE playlist_tracks SET position=CAST(? AS INTEGER) WHERE playlist_id=? AND track_id=?
+                    """, [String(start + place), id, track])
+                }
+            }
         }
     }
 

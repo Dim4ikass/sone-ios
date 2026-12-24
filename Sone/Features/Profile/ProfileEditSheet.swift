@@ -17,7 +17,7 @@ struct ProfileEditSheet: View {
 
         ScrollView {
             VStack(spacing: Metrics.margin) {
-                AvatarView(size: 112)
+                ProfileAvatar(size: 112)
                     .accessibilityHidden(true)
 
                 HStack(spacing: Metrics.gap) {

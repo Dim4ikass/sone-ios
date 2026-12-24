@@ -12,9 +12,20 @@ extension OnlineSite {
     }
 }
 
+/// What only some lists can do with a track.
+struct TrackMenuExtras {
+    /// Takes the track out of the playlist that is shown.
+    var onRemove: (() -> Void)?
+    /// Starts choosing several tracks with this one.
+    var onSelect: (() -> Void)?
+    /// Deletes a file of the user.
+    var onDelete: (() -> Void)?
+}
+
 /// Context menu of a track.
 struct TrackMenu: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var downloads: OfflineDownloadManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
@@ -22,7 +33,7 @@ struct TrackMenu: View {
 
     let track: Track
     var linksArtist = true
-    var onDelete: ((Track) -> Void)? = nil
+    var extras = TrackMenuExtras()
 
     var body: some View {
         let isLiked = library.data.favorites.contains(track.id)
@@ -35,7 +46,7 @@ struct TrackMenu: View {
 
         Menu {
             ForEach(library.data.playlists) { list in
-                Button(list.title) { Task { await library.add(track, toPlaylist: list.id) } }
+                Button(list.title) { Task { await library.add([track.id], toPlaylist: list.id) } }
             }
             Button { router.quickAdd = .create } label: {
                 Label(localization[.createPlaylist], systemImage: "plus")
@@ -44,6 +55,8 @@ struct TrackMenu: View {
             Label(localization[.addToPlaylist], systemImage: "text.badge.plus")
         }
         .disabled(library.isBusy)
+
+        if track.site != nil { download }
 
         if linksArtist, let artist = track.artist.flatMap(Credits.primary) {
             Button { router.open(.artist(ArtistLink(name: artist))) } label: {
@@ -64,12 +77,34 @@ struct TrackMenu: View {
             }
         }
 
-        // Only files are on the device for good.
-        if let onDelete, case .file = track.source {
-            Button(role: .destructive) { onDelete(track) } label: {
-                Label(localization[.delete], systemImage: "trash")
+        if let onRemove = extras.onRemove {
+            Button(role: .destructive, action: onRemove) {
+                Label(localization[.removeFromPlaylist], systemImage: "text.badge.minus")
             }
-            .disabled(library.isBusy)
+        }
+        if let onSelect = extras.onSelect {
+            Button(action: onSelect) { Label(localization[.select], systemImage: "checkmark.circle") }
+        }
+        if let onDelete = extras.onDelete, case .file = track.source {
+            Button(role: .destructive, action: onDelete) { Label(localization[.delete], systemImage: "trash") }
+                .disabled(library.isBusy)
+        }
+    }
+
+    @ViewBuilder
+    private var download: some View {
+        if downloads.progress[track.id] != nil {
+            Button { downloads.cancel([track.id]) } label: {
+                Label(localization[.cancelDownload], systemImage: "stop.circle")
+            }
+        } else if library.data.downloads.contains(track.id) {
+            Button(role: .destructive) { Task { await downloads.delete([track]) } } label: {
+                Label(localization[.deleteDownload], systemImage: "trash")
+            }
+        } else {
+            Button { downloads.download([track]) } label: {
+                Label(localization[.download], systemImage: "arrow.down.circle")
+            }
         }
     }
 

@@ -3,6 +3,7 @@ import SwiftUI
 /// Everything that plays, in the order in which it plays.
 struct QueueSheet: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var sleepTimer: SleepTimer
 
@@ -73,7 +74,7 @@ struct QueueSheet: View {
                 if isCurrent { audio.togglePlayPause() } else { audio.jump(to: entry.place) }
             } label: {
                 HStack(spacing: Metrics.gap) {
-                    CoverView(track: entry.track, cornerRadius: 10)
+                    CoverView(track: entry.track, cornerRadius: 10, size: .row)
                         .frame(width: 46, height: 46)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(localization.title(of: entry.track))
@@ -112,6 +113,11 @@ struct QueueSheet: View {
                 .accessibilityLabel(localization[.removeFromQueue])
             }
         }
+        .rowSwipe(
+            right: isCurrent ? nil : .playNext(entry.track, audio, localization),
+            farRight: isCurrent ? nil : .enqueue(entry.track, audio, localization),
+            left: .like(entry.track, library, localization)
+        )
         .transition(.opacity)
     }
 }

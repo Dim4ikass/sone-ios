@@ -17,6 +17,8 @@ final class RecommendationStore: ObservableObject {
     private var isCleaned = false
     /// Something has changed during a refresh.
     private var isStale = false
+    private var refreshing: Task<Void, Never>?
+    private var checking: Task<Void, Never>?
     private let db = LibraryDatabase.shared
 
     func isDisliked(_ track: Track) -> Bool {
@@ -35,11 +37,27 @@ final class RecommendationStore: ObservableObject {
             return
         }
         isRefreshing = true
-        repeat {
-            isStale = false
-            await update(force: force)
-        } while isStale && !Task.isCancelled
+        // A task of its own, so that `reset` can stop it.
+        let task = Task {
+            repeat {
+                isStale = false
+                await update(force: force)
+            } while isStale && !Task.isCancelled
+        }
+        refreshing = task
+        await task.value
         isRefreshing = false
+    }
+
+    /// Returns when nothing writes into the library any more.
+    func reset() async {
+        for task in [refreshing, checking] {
+            task?.cancel()
+            await task?.value
+        }
+        (mixes, releases, subscriptions, dislikes) = ([], [], [], [])
+        hidden = HiddenMusic()
+        problem = nil
     }
 
     private func update(force: Bool) async {
@@ -49,7 +67,8 @@ final class RecommendationStore: ObservableObject {
                 isCleaned = true
                 try await db.removeUnusedPreviews()
             }
-            let profile = try await db.mixProfile(cached: (try? await AudioStreamCache.shared.storedKeys()) ?? [])
+            let cached = (try? await AudioStreamCache.shared.storedKeys()) ?? []
+            let profile = try await db.mixProfile(cached: cached + OfflineStorage.storedKeys())
             try await reload(profile)
             try await refreshMixes(profile, force: force)
             try await refreshReleases(profile)
@@ -63,13 +82,17 @@ final class RecommendationStore: ObservableObject {
     func checkReleases() async {
         guard !isRefreshing, !isCheckingReleases else { return }
         isCheckingReleases = true
-        defer { isCheckingReleases = false }
         problem = nil
-        do {
-            let profile = try await db.mixProfile(cached: [])
-            try await refreshReleases(profile, force: true)
-            try await reload(profile)
-        } catch { problem = .recommendationsFailure }
+        let task = Task {
+            do {
+                let profile = try await db.mixProfile(cached: [])
+                try await refreshReleases(profile, force: true)
+                try await reload(profile)
+            } catch { problem = .recommendationsFailure }
+        }
+        checking = task
+        await task.value
+        isCheckingReleases = false
     }
 
     private func reload(_ profile: MixProfile) async throws {
@@ -110,6 +133,7 @@ final class RecommendationStore: ObservableObject {
     private func refreshReleases(_ profile: MixProfile, force: Bool = false) async throws {
         let watched = try await db.watchedArtists(profile: profile)
         for artist in try await db.dueArtists(watched, force: force) {
+            try Task.checkCancellation()
             do {
                 guard let found = try await Deezer.artist(artist.name, id: artist.deezerID) else {
                     try await db.save(nil, for: artist)

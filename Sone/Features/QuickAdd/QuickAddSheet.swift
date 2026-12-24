@@ -155,16 +155,11 @@ struct QuickAddSheet: View {
         hasCreateFailed = false
         Task {
             if let id = await library.createPlaylist(name) {
-                openPlaylist(id)
+                router.openPlaylist(id)
             } else {
                 hasCreateFailed = true
             }
         }
-    }
-
-    private func openPlaylist(_ id: String) {
-        if router.tab != .library { router.select(.library) }
-        router.open(.playlist(id))
     }
 
     // MARK: - Import
@@ -183,7 +178,7 @@ struct QuickAddSheet: View {
             } else if let outcome {
                 Text(outcome.text).font(.footnote)
                 if let id = outcome.playlistID {
-                    AccentButton(title: localization[.openPlaylist], symbolName: "music.note.list") { openPlaylist(id) }
+                    AccentButton(title: localization[.openPlaylist], symbolName: "music.note.list") { router.openPlaylist(id) }
                 }
             }
         }

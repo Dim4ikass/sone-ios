@@ -129,7 +129,7 @@ struct ReleaseRow: View {
 
     var body: some View {
         HStack(spacing: Metrics.gap) {
-            CoverView(track: .picture(release.cover, seed: release.title), cornerRadius: 10)
+            CoverView(track: .picture(release.cover, seed: release.title), cornerRadius: 10, size: .row)
                 .frame(width: 50, height: 50)
             VStack(alignment: .leading, spacing: 2) {
                 Text(release.title).font(.body.weight(.medium))

@@ -1,7 +1,7 @@
 # Checks the project on Windows without Xcode. Exit code 0 means: no errors, no warnings.
 #
-#   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml,
-#                                                    migrations, and writes docs/AI_INDEX.md
+#   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml, migrations,
+#                                                    imports, iOS 26 guards, and writes docs/AI_INDEX.md
 #   powershell -File scripts/typecheck.ps1 -Quick   the same with -typecheck only (faster, finds less)
 #
 # The Apple frameworks are small hand-written stubs in %LOCALAPPDATA%\sone-ios-dev\stubs. An API that is new to
@@ -180,6 +180,23 @@ function Test-Migrations {
         $name = '{0:d3}.sql' -f ($i + 1)
         if ($files[$i].Name -ne $name) { $problems += "$($files[$i].Name) instead of $name" }
     }
+    # Every file raises the version by one, and the app has to know the last one.
+    for ($i = 0; $i -lt $files.Count; $i++) {
+        $sql = [IO.File]::ReadAllText($files[$i].FullName)
+        $versions = @([regex]::Matches($sql, '(?im)^\s*PRAGMA\s+user_version\s*=\s*(\d+)') |
+            ForEach-Object { [int]$_.Groups[1].Value })
+        if ($versions.Count -ne 1 -or $versions[0] -ne $i + 1) {
+            $problems += "$($files[$i].Name) sets user_version to '$($versions -join ', ')' instead of $($i + 1)"
+        }
+    }
+    $code = [IO.File]::ReadAllText("$folder\SQLite.swift")
+    foreach ($part in "version <= $($files.Count) else", "for number in 1...$($files.Count) where") {
+        if (-not $code.Contains($part)) { $problems += "SQLite.swift lacks '$part'" }
+    }
+    # A migration that is in the last commit already ran on devices.
+    $changed = @(& git -C $root diff --name-only --diff-filter=MDR HEAD -- 'Sone/Core/Database/*.sql')
+    $changed | ForEach-Object { $problems += "$_ is an old migration and must not change" }
+
     $project = [IO.File]::ReadAllText("$root\project.yml") -replace "`r", ''
     $parts = 'excludes: ["Core/Database/*.sql"]',
         "- path: Sone/Core/Database`n        includes: [`"*.sql`"]`n        buildPhase: resources"
@@ -189,9 +206,49 @@ function Test-Migrations {
     Write-Result "Migrations, $($files.Count) files" $problems
 }
 
+# Rules of AGENTS.md that the compiler with its stubs cannot see.
+function Test-Rules {
+    $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'CoreGraphics', 'CryptoKit', 'Foundation', 'ImageIO',
+        'MediaPlayer', 'PhotosUI', 'SQLite3', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
+    $problems = @()
+    $long = @()
+    $files = @(Get-ChildItem "$root\Sone" -Recurse -Filter *.swift)
+    foreach ($file in $files) {
+        $path = $file.FullName.Substring($root.Length + 1)
+        $number = 0
+        # One entry per open #if: whether the code in it needs Xcode 26.
+        $guards = New-Object Collections.Generic.List[bool]
+        foreach ($line in [IO.File]::ReadAllLines($file.FullName)) {
+            $number++
+            $code = $line -replace '//.*$', ''
+            if ($code -match '^\s*(?:@\w+(?:\([^)]*\))?\s+)*import\s+(?:(?:struct|class|enum|protocol|func|var|let|typealias)\s+)?(\w+)') {
+                if ($allowed -cnotcontains $Matches[1]) { $problems += "${path}:$number import $($Matches[1])" }
+            }
+            if ($code -match '^\s*#if\b') { $guards.Add($code -match 'compiler\(>=\s*6\.2\)') }
+            elseif ($code -match '^\s*#else' -and $guards.Count) { $guards[$guards.Count - 1] = $false }
+            elseif ($code -match '^\s*#endif' -and $guards.Count) { $guards.RemoveAt($guards.Count - 1) }
+            if ($code -match '[#@]available\(\s*iOS 26' -and -not $guards.Contains($true)) {
+                $problems += "${path}:$number iOS 26 outside of #if compiler(>=6.2)"
+            }
+        }
+        if ($number -gt 300 -and $file.Name -notmatch '^(Strings\+\w+|L10nKey)\.swift$') { $long += "$path has $number lines" }
+    }
+    Get-ChildItem "$root\Sone" -Recurse -File | Group-Object Name | Where-Object {
+        $_.Count -gt 1 -and $_.Name -like '*.swift'
+    } | ForEach-Object { $problems += "$($_.Name) is there $($_.Count) times" }
+    Write-Result "Imports, iOS 26 guards, file names, $($files.Count) files" $problems
+    # Only a hint: it does not fail the check.
+    $long | ForEach-Object { Write-Host "note  $_, split it above 280" -ForegroundColor Yellow }
+}
+
 function Update-Index {
-    $output = @(& python "$PSScriptRoot\gen_index.py")
-    if ($LASTEXITCODE -eq 0) { Write-Result "$output" @() } else { Write-Result 'gen_index.py' @("exit code $LASTEXITCODE") }
+    # The reason of a failure is on stderr, which Windows PowerShell would turn into an exception.
+    $process = Start-Process python -ArgumentList "`"$PSScriptRoot\gen_index.py`"" -NoNewWindow -PassThru `
+        -RedirectStandardError "$work\index.log" -RedirectStandardOutput "$work\index.out"
+    $null = $process.Handle
+    $process.WaitForExit()
+    if ($process.ExitCode -eq 0) { Write-Result "$(Get-Content "$work\index.out")" @() }
+    else { Write-Result 'gen_index.py' @(Get-Content "$work\index.log") }
 }
 
 # Windows has no YAML parser. This reads the simple form that project.yml uses, block maps and lists with values on
@@ -274,6 +331,7 @@ try {
     Test-Project
     Test-Migrations
     Test-Texts
+    Test-Rules
     Update-Index
     Test-Sources
 } finally {

@@ -186,7 +186,7 @@ extension DeezerSong {
     var track: OnlineTrack {
         OnlineTrack(
             site: .deezer, id: String(id), page: "https://www.deezer.com/track/\(id)", title: title, artist: artist,
-            album: album, duration: TimeInterval(duration), cover: cover
+            album: album, duration: TimeInterval(duration), cover: cover.map(CoverAddress.best)
         )
     }
 }

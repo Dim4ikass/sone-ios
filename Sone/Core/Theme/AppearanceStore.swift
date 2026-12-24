@@ -129,6 +129,14 @@ final class AppearanceStore: ObservableObject {
         wallpaper = .standard
     }
 
+    /// Everything as after installing.
+    func resetAll() {
+        reset()
+        isAdaptive = true
+        smoothing = .light
+        setCrop(WallpaperCrop())
+    }
+
     private func photoChanged() {
         updateAccent()
         render()

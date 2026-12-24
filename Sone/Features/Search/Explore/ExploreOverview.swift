@@ -117,7 +117,7 @@ private struct TopicTile: View {
         .frame(maxWidth: .infinity, minHeight: 112, alignment: .topLeading)
         .background(alignment: .bottomTrailing) {
             if let cover {
-                CoverView(track: cover, cornerRadius: 10)
+                CoverView(track: cover, cornerRadius: 10, size: .row)
                     .frame(width: Self.coverSize, height: Self.coverSize)
                     .rotationEffect(.degrees(18))
                     .offset(x: 14, y: 18)

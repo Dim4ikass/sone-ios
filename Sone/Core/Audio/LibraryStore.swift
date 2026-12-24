@@ -1,21 +1,28 @@
 import Combine
 import Foundation
 
+/// The library as the screens show it. The parts are in `LibraryStore+….swift` and share the members below, so
+/// these cannot be private. The screens only read them.
 @MainActor
 final class LibraryStore: ObservableObject {
-    @Published private(set) var data = LibrarySnapshot()
-    @Published private(set) var isBusy = false
+    @Published var data = LibrarySnapshot()
+    @Published var isBusy = false
     @Published private(set) var failedImports: [String] = []
-    @Published private(set) var problem: L10nKey?
+    @Published var problem: L10nKey?
     @Published private(set) var summary: ImportSummary?
     @Published private(set) var backupError: L10nKey?
-    @Published private(set) var importedPlaylist: PlaylistImportResult?
-    @Published private(set) var playlistError: L10nKey?
+    @Published var importedPlaylist: PlaylistImportResult?
+    @Published var playlistError: L10nKey?
     /// Changes when a play was written down, for lists that are made from the history.
     @Published private(set) var historyRevision = 0
     /// Receives the number of new songs after every import of files.
     var onFilesImported: ((Int) -> Void)?
-    private let db = LibraryDatabase.shared
+    /// Receives covers that were found later, by the ID of the song.
+    var onCovers: (([String: String]) -> Void)?
+    let db = LibraryDatabase.shared
+    var coverTask: Task<Void, Never>?
+    /// Songs that were asked for since the launch.
+    var coverAttempts: Set<String> = []
     var tracks: [Track] { data.tracks }
 
     func reload() async {
@@ -29,6 +36,7 @@ final class LibraryStore: ObservableObject {
             let (snapshot, skipped) = try await LocalLibraryScanner.scan()
             data = snapshot
             failedImports = skipped
+            fillCovers()
         } catch { problem = .libraryFailure }
     }
 
@@ -102,6 +110,7 @@ final class LibraryStore: ObservableObject {
             summary = try await BackupImporter.load(url)
             data = try await db.snapshot()
             historyRevision += 1
+            fillCovers()
         } catch LibraryFailure.newer { backupError = .backupNewer }
         catch { backupError = .backupFailed }
     }
@@ -120,33 +129,66 @@ final class LibraryStore: ObservableObject {
         }
     }
 
-    // MARK: - Playlists of the user
-
-    /// Returns the ID of the new playlist, or nil when it could not be saved.
-    func createPlaylist(_ title: String) async -> String? {
-        let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !isBusy, !title.isEmpty else { return nil }
-        isBusy = true
-        defer { isBusy = false }
-        do {
-            let id = try await db.createPlaylist(title)
-            data = try await db.snapshot()
-            return id
-        } catch {
-            problem = .libraryFailure
-            return nil
+    /// Call after songs were added to the device or deleted from it.
+    func reloadDownloads() async {
+        guard let ids = try? await db.downloads() else { return }
+        if ids.allSatisfy({ data.items[$0] != nil }) {
+            if data.downloads != ids { data.downloads = ids }
+        } else if let snapshot = try? await db.snapshot() {
+            // A download brings a song from the internet into the library.
+            data = snapshot
         }
     }
 
-    func add(_ track: Track, toPlaylist id: String) async {
-        guard !isBusy else { return }
+    // MARK: - Changes
+
+    /// Runs one change after the other and shows its result. Returns false when it could not be saved.
+    @discardableResult
+    func change(_ work: (LibraryDatabase) async throws -> Void) async -> Bool {
+        await waitUntilIdle()
         isBusy = true
         defer { isBusy = false }
+        problem = nil
         do {
-            try await db.add(track.id, toPlaylist: id)
+            try await work(db)
             data = try await db.snapshot()
-        } catch { problem = .libraryFailure }
+            return true
+        } catch {
+            problem = .libraryFailure
+            return false
+        }
     }
+
+    /// An import from the internet takes some seconds.
+    private func waitUntilIdle() async {
+        while isBusy, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
+    }
+
+    /// Everything is gone, except for the files in the folder of the app: they are read again.
+    func reset() async {
+        // A running import or scan would write into the new library.
+        await waitUntilIdle()
+        isBusy = true
+        coverTask?.cancel()
+        coverTask = nil
+        coverAttempts = []
+        do {
+            try await db.reset()
+            problem = nil
+        } catch { problem = .libraryFailure }
+        data = (try? await db.snapshot()) ?? LibrarySnapshot()
+        summary = nil
+        backupError = nil
+        importedPlaylist = nil
+        playlistError = nil
+        historyRevision += 1
+        isBusy = false
+        let failure = problem
+        await reload()
+        if let failure { problem = failure }
+    }
+
+    // MARK: - Songs of a list
 
     /// The songs of a list that can be played.
     /// - Parameter playlistID: Lets the statistics know where the songs were started from.
@@ -171,48 +213,7 @@ final class LibraryStore: ObservableObject {
         return first
     }
 
-    // MARK: - Playlists from elsewhere
-
-    /// - Parameter link: A playlist, an album or a song on YouTube, SoundCloud, Spotify or Deezer.
-    func importPlaylist(link: String) async -> PlaylistImportResult? {
-        await importPlaylist { try await PlaylistImporter.load(link) }
-    }
-
-    /// - Parameter csv: A file from Exportify.
-    func importPlaylist(csv: URL) async -> PlaylistImportResult? {
-        await importPlaylist {
-            try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(csv: csv) }.value
-        }
-    }
-
-    private func importPlaylist(_ load: () async throws -> ImportedPlaylist) async -> PlaylistImportResult? {
-        guard !isBusy else { return nil }
-        isBusy = true
-        defer { isBusy = false }
-        importedPlaylist = nil
-        playlistError = nil
-        do {
-            let result = try await db.save(await load())
-            data = try await db.snapshot()
-            importedPlaylist = result
-            return result
-        } catch {
-            playlistError = Self.message(for: error)
-            return nil
-        }
-    }
-
-    private static func message(for error: Error) -> L10nKey {
-        switch error {
-        case PlaylistImportFailure.link: return .playlistLinkUnsupported
-        case PlaylistImportFailure.file: return .playlistFileInvalid
-        case PlaylistImportFailure.empty: return .playlistEmpty
-        case OnlineFailure.rateLimited: return .playlistRateLimited
-        case is URLError: return .errorOffline
-        case is LibraryFailure: return .libraryFailure
-        default: return .playlistImportFailed
-        }
-    }
+    // MARK: - History
 
     func record(_ session: ListeningSession) {
         Task {

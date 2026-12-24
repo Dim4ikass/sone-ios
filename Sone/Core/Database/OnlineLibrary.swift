@@ -3,9 +3,10 @@ import Foundation
 /// Songs from the internet live in the same table as the files. `preview=1` marks those that were only
 /// found: they are not part of the library until somebody plays or likes them.
 extension LibraryDatabase {
-    /// Everything that `track(_:)` needs, from `tracks t`.
+    /// Everything that `track(_:)` needs, from `tracks t`. The picture of a playlist is not the cover of its songs.
     static let trackColumns = """
-    t.id,t.source,t.external_id,t.source_url,t.title,t.artist,t.duration_sec,t.file_path,t.cover_path,t.cover_url,t.preview,
+    t.id,t.source,t.external_id,t.source_url,t.title,t.artist,t.duration_sec,t.file_path,t.cover_path,
+      CASE WHEN t.generic_cover=1 THEN NULL ELSE t.cover_url END AS cover_url,t.preview,
       EXISTS(SELECT 1 FROM folder_tracks f JOIN library_folders l ON l.id=f.folder_id
         WHERE l.path='ios:Documents' AND f.track_id=t.id) AS present
     """
@@ -132,12 +133,10 @@ extension LibraryDatabase {
         """, [title, artist, String(duration)]).first?["page"]
     }
 
-    func saveResolved(_ page: String, cover: String?, duration: TimeInterval, of id: String) throws {
+    func saveResolved(_ page: String, duration: TimeInterval, of id: String) throws {
         try open().rows("""
-        UPDATE tracks SET resolved_url=?,duration_sec=CAST(? AS REAL),
-        cover_url=CASE WHEN cover_path IS NULL AND (generic_cover OR cover_url IS NULL)
-            THEN coalesce(?,cover_url) ELSE cover_url END WHERE id=?
-        """, [page, String(duration), cover, id])
+        UPDATE tracks SET resolved_url=?,duration_sec=CAST(? AS REAL) WHERE id=?
+        """, [page, String(duration), id])
     }
 
     // MARK: - Lyrics

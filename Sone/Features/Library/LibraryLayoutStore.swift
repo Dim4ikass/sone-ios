@@ -68,6 +68,8 @@ final class LibraryLayoutStore: ObservableObject {
         entries[index].isVisible = isVisible
     }
 
+    func reset() { entries = Self.standard }
+
     /// Categories that a newer version brings go to the end, unknown ones are dropped.
     static func restore(_ stored: [[String: String]]) -> [Entry] {
         var entries: [Entry] = []
