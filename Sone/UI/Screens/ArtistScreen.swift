@@ -5,11 +5,8 @@ import SwiftUI
 struct ArtistScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
-    @Environment(\.dismiss) private var dismiss
 
     let link: ArtistLink
-    /// Opened over another screen, so it needs a button to close it.
-    var isSheet = false
 
     @State private var page: ArtistPage?
     @State private var hasFailed = false
@@ -24,7 +21,7 @@ struct ArtistScreen: View {
     private var deezerID: Int64? { page?.artist?.id ?? link.deezerID }
 
     var body: some View {
-        ScreenScaffold(title: name, showsMiniPlayer: !isSheet) {
+        ScreenScaffold(title: name) {
             header
             if let page {
                 content(page)
@@ -37,14 +34,6 @@ struct ArtistScreen: View {
                 )
             } else {
                 LoadingRows()
-            }
-        }
-        .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            if isSheet {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(localization[.done]) { dismiss() }
-                }
             }
         }
         .task(id: Request(link: link, attempt: attempt)) {
@@ -89,9 +78,7 @@ struct ArtistScreen: View {
             SectionView(localization[.releases]) {
                 LazyVStack(spacing: 0) {
                     ForEach(page.releases, id: \.id) { release in
-                        NavigationLink {
-                            ReleaseScreen(release: release, artist: name, isSheet: isSheet)
-                        } label: {
+                        NavigationLink(value: AppRoute.release(release, artist: name)) {
                             ReleaseRow(release: release)
                         }
                         .buttonStyle(.pressable)
@@ -107,7 +94,7 @@ struct ArtistScreen: View {
         if !page.related.isEmpty {
             SectionView(localization[.relatedArtists]) {
                 CoverShelf(items: page.related.map { ArtistCard(name: $0.name, deezerID: $0.id, cover: $0.cover) }) {
-                    ArtistCardLink(artist: $0, isSheet: isSheet)
+                    ArtistCardLink(artist: $0)
                 }
             }
         }
@@ -127,12 +114,9 @@ struct ArtistCard: Identifiable {
 
 struct ArtistCardLink: View {
     let artist: ArtistCard
-    var isSheet = false
 
     var body: some View {
-        NavigationLink {
-            ArtistScreen(link: ArtistLink(name: artist.name, deezerID: artist.deezerID), isSheet: isSheet)
-        } label: {
+        NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name, deezerID: artist.deezerID))) {
             CoverCard(track: .picture(artist.cover, seed: artist.name), title: artist.name, subtitle: "", isRound: true)
         }
         .buttonStyle(.pressable)
@@ -170,17 +154,23 @@ extension LocalizationManager {
         case "compile": type = .typeCompilation
         default: type = .typeAlbum
         }
-        return [self[type], release.date.map(day)].compactMap { $0 }.joined(separator: " · ")
+        return [self[type], release.date.map { day($0) }].compactMap { $0 }.joined(separator: " · ")
     }
 
     /// From YYYY-MM-DD.
-    private func day(_ text: String) -> String {
+    func day(_ text: String) -> String {
+        day(text, Date.FormatStyle(date: .abbreviated, time: .omitted))
+    }
+
+    /// - Parameter style: What to show of the date. Language and time zone are set here.
+    func day(_ text: String, _ style: Date.FormatStyle) -> String {
         let parts = text.split(separator: "-").compactMap { Int($0) }
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = .gmt
         guard parts.count == 3, let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
         else { return text }
-        var style = Date.FormatStyle(date: .abbreviated, time: .omitted, locale: locale, calendar: calendar)
+        var style = style.locale(locale)
+        style.calendar = calendar
         style.timeZone = .gmt
         return date.formatted(style)
     }

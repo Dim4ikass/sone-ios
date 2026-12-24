@@ -1,6 +1,11 @@
 /// Every text of the interface. Each language needs an entry for every key.
 enum L10nKey: String, CaseIterable {
     // Navigation
+    case back
+    case refresh
+    case closeMenu
+    case expanded
+    case collapsed
     case home
     case search
     case library
@@ -14,16 +19,19 @@ enum L10nKey: String, CaseIterable {
     case unknownArtist
 
     // Home
-    case soundCheck
-    case soundCheckHint
+    case homePlaylistsHint
+    case recents
+    case recentsEmpty
     case recentlyAdded
-    case openLibrary
 
     // Library
-    case libraryTracks
+    case categoryEmpty
+    case playlistEmptyHint
+    case addToPlaylist
+    case moveUp
+    case moveDown
     case favorites
     case playlists
-    case scanFiles
     case emptyList
     case sortOrder
     case originalOrder
@@ -41,22 +49,26 @@ enum L10nKey: String, CaseIterable {
     case backupSummary
     case libraryEmptyTitle
     case libraryEmptyText
-    case importFiles
     case importing
-    case importFailedTitle
     case importFailedText
     case delete
     case deleteQuestion
 
     // Search
+    case inLibrary
+    case saveToLibrary
     case searchPrompt
     case clearSearch
-    case searchIdleTitle
-    case searchIdleText
     case searchEmptyTitle
     case searchEmptyText
 
     // Player
+    case outputDevice
+    case share
+    case expand
+    case queue
+    case queueEmpty
+    case removeFromQueue
     case nowPlaying
     case nothingPlaying
     case openPlayer
@@ -92,7 +104,6 @@ enum L10nKey: String, CaseIterable {
     case preamp
     case preampNote
     case reset
-    case playback
     case normalization
     case normalizationHint
     case crossfade
@@ -123,6 +134,7 @@ enum L10nKey: String, CaseIterable {
     case channelsShort
 
     // Settings
+    case appearanceSection
     case theme
     case themeDark
     case themeLight
@@ -140,8 +152,6 @@ enum L10nKey: String, CaseIterable {
     case version
 
     // Online
-    case searchScope
-    case searchAll
     case searchOnline
     case searchRunning
     case searchPartly
@@ -154,13 +164,11 @@ enum L10nKey: String, CaseIterable {
     case errorNotFound
 
     // Recommendations
-    case recommendations
     case mixes
     case mixDaily
     case mixWeekly
     case mixReleases
     case mixHint
-    case refreshMixes
     case recommendationsFailure
     case newReleases
     case newReleasesHint
@@ -201,4 +209,111 @@ enum L10nKey: String, CaseIterable {
     case copyLyrics
     case lyricsCopied
     case lyricsInterlude
+
+    // Playlists from elsewhere
+    case quickAdd
+    case createPlaylist
+    case createPlaylistHint
+    case playlistName
+    case create
+    case playlistCreateFailed
+    case openPlaylist
+    case importMusic
+    case importMusicHint
+    case importAudio
+    case importAudioHint
+    case importCSV
+    case importCSVHint
+    case importPlaylist
+    case importPlaylistHint
+    case playlistLink
+    case importAction
+    case playlistImported
+    case playlistPartial
+    case playlistLinkUnsupported
+    case playlistFileInvalid
+    case playlistEmpty
+    case playlistRateLimited
+    case playlistImportFailed
+
+    // Backup export
+    case exportBackup
+    case backupExported
+    case backupExportFailed
+    case openBackupQuestion
+
+    // Explore
+    case charts
+    case chartCountry
+    case genres
+    case trends
+    case popularArtists
+    case popularPlaylists
+    case mostPlayedPlaylists
+    case mostPlayedEmpty
+    case exploreFailed
+
+    // Listening stats
+    case stats
+    case statsLocal
+    case statsPeriod
+    case statsWeek
+    case statsMonth
+    case statsTotal
+    case statsPlays
+    case statsAverage
+    case statsPerDay
+    case statsMore
+    case statsLess
+    case statsSame
+    case statsPlaysPerDay
+    case statsPlaysFew
+    case statsPeak
+    case statsUnderMinute
+    case statsTopTracks
+    case statsTopArtists
+    case statsShare
+    case statsEmpty
+    case statsEmptyHint
+    case statsEmptyTop
+    case statsFailed
+
+    // Updates
+    case updates
+    case updatesEvents
+    case updatesEmpty
+    case updatesMarkRead
+    case updatesClear
+    case updatesUnread
+    case eventPlaylist
+    case eventFiles
+    case eventBackup
+    case eventVersion
+
+    // Profile
+    case myProfile
+    case editProfile
+    case profile
+    case profileName
+    case profileNameHint
+    case profileRemoveAvatar
+    case profileLocal
+
+    // Wallpapers and library layout
+    case wallpaperStandard
+    case wallpaperWaves
+    case wallpaperLiquidSilk
+    case wallpaperGeometry
+    case wallpaperAurora
+    case wallpaperPaper
+    case wallpaperPlain
+    case wallpaperAdaptive
+    case wallpaperAdaptiveHint
+    case wallpaperReset
+    case categoryArtists
+    case categoryAlbums
+    case categorySongs
+    case categoryDownloaded
+    case editCategories
+    case sourceLocal
 }

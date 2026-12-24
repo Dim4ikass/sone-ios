@@ -15,7 +15,7 @@ final class PlayableSource: @unchecked Sendable {
     let format: AVAudioFormat
     let info: SourceInfo
 
-    init(content: Content, fileKind: String?) {
+    init(content: Content, platform: AudioPlatform?, fileKind: String?) {
         self.content = content
         switch content {
         case .loop(let buffer): format = buffer.format
@@ -23,6 +23,7 @@ final class PlayableSource: @unchecked Sendable {
         case .stream(let decoder, _): format = decoder.format
         }
         info = SourceInfo(
+            platform: platform,
             fileKind: fileKind,
             sampleRate: format.sampleRate,
             channelCount: Int(format.channelCount)
@@ -57,21 +58,21 @@ enum AudioSourceLoader {
         case .testTone:
             return try await Task.detached(priority: .userInitiated) {
                 guard let buffer = ChordSynthesizer.makeLoop() else { throw PlaybackError.unreadableSource }
-                return PlayableSource(content: .loop(buffer), fileKind: nil)
+                return PlayableSource(content: .loop(buffer), platform: .synthesizer, fileKind: nil)
             }.value
         case .file(let url):
-            return try await open(url)
+            return try await open(url, platform: .local)
         case .online:
             return try await open(track, isComplete: isComplete)
         }
     }
 
-    private static func open(_ url: URL) async throws -> PlayableSource {
+    private static func open(_ url: URL, platform: AudioPlatform?) async throws -> PlayableSource {
         try await Task.detached(priority: .userInitiated) {
             guard let file = try? AVAudioFile(forReading: url), file.length > 0 else {
                 throw PlaybackError.unreadableSource
             }
-            return PlayableSource(content: .file(file), fileKind: url.pathExtension.uppercased())
+            return PlayableSource(content: .file(file), platform: platform, fileKind: url.pathExtension.uppercased())
         }.value
     }
 
@@ -79,13 +80,15 @@ enum AudioSourceLoader {
         let cache = AudioStreamCache.shared
         if !isComplete, case .growing(let file, let duration) = try await cache.open(track),
            let decoder = try? await StreamDecoder.open(file) {
-            return PlayableSource(content: .stream(decoder, duration: duration), fileKind: "AAC")
+            let platform = await SongResolver.platform(of: track)
+            return PlayableSource(content: .stream(decoder, duration: duration), platform: platform, fileKind: "AAC")
         }
 
         // Core Audio cannot read every kind of file before its end has arrived.
         let url = try await cache.file(for: track)
+        let platform = await SongResolver.platform(of: track)
         do {
-            return try await open(url)
+            return try await open(url, platform: platform)
         } catch {
             // A damaged file must not stay in the cache.
             await cache.remove(track)

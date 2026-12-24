@@ -8,21 +8,9 @@ struct LyricsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
 
-    private enum Content: Equatable {
-        case loading
-        case failed(isOffline: Bool)
-        case lines([LyricLine])
-    }
+    /// Loaded by the player, which shows a part of the text itself.
+    @ObservedObject var model: LyricsModel
 
-    private struct Request: Equatable {
-        let track: Track.ID?
-        let attempt: Int
-    }
-
-    @State private var content = Content.loading
-    /// Changes with every text, so that a new one never starts at the scroll position of the last.
-    @State private var textID = UUID()
-    @State private var attempt = 0
     @State private var copyCount = 0
     @State private var isCopied = false
 
@@ -36,7 +24,7 @@ struct LyricsScreen: View {
                 .padding(.bottom, Metrics.gap)
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(Motion.reveal, value: content)
+                .animation(Motion.reveal, value: model.content)
             controls
                 .padding(.horizontal, sideMargin)
                 .padding(.bottom, Metrics.gap)
@@ -44,7 +32,6 @@ struct LyricsScreen: View {
         .background { PlayerBackdrop() }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
-        .task(id: Request(track: audio.currentTrack?.id, attempt: attempt)) { await load() }
     }
 
     // MARK: - Parts
@@ -64,7 +51,7 @@ struct LyricsScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
-            if let text = copyableText { copyButton(text) }
+            if !model.lines.isEmpty { copyButton(model.lines.joinedText) }
             RoundGlassButton(symbolName: "chevron.down", title: localization[.done], shift: 1) { dismiss() }
         }
     }
@@ -88,7 +75,7 @@ struct LyricsScreen: View {
 
     @ViewBuilder
     private var page: some View {
-        switch content {
+        switch model.content {
         case .loading:
             VStack(spacing: Metrics.gap) {
                 ProgressView()
@@ -102,7 +89,7 @@ struct LyricsScreen: View {
                 symbolName: isOffline ? "wifi.slash" : "exclamationmark.triangle",
                 title: localization[.lyricsFailed],
                 text: isOffline ? localization[.checkConnection] : String(format: localization[.searchPartly], "LRCLIB"),
-                retry: { attempt += 1 }
+                retry: { model.retry() }
             )
             .transition(.opacity)
         case .lines(let lines):
@@ -111,16 +98,16 @@ struct LyricsScreen: View {
                     symbolName: "quote.bubble",
                     title: localization[.lyricsMissing],
                     text: localization[.lyricsMissingText],
-                    retry: { attempt += 1 }
+                    retry: { model.retry() }
                 )
                 .transition(.opacity)
-            } else if lines.contains(where: { $0.time != nil }) {
+            } else if lines.isSynced {
                 SyncedLyrics(lines: lines, sideMargin: sideMargin)
-                    .id(textID)
+                    .id(model.textID)
                     .transition(.opacity)
             } else {
                 plainText(lines)
-                    .id(textID)
+                    .id(model.textID)
                     .transition(.opacity)
             }
         }
@@ -129,7 +116,7 @@ struct LyricsScreen: View {
     /// Text without times is there to be read, so nothing in it is dimmed.
     private func plainText(_ lines: [LyricLine]) -> some View {
         ScrollView {
-            Text(Self.joined(lines))
+            Text(lines.joinedText)
                 .font(.title3.weight(.medium))
                 .lineSpacing(8)
                 .multilineTextAlignment(.leading)
@@ -153,33 +140,6 @@ struct LyricsScreen: View {
         }
         .frame(maxWidth: 480)
     }
-
-    // MARK: - Text
-
-    private var copyableText: String? {
-        guard case .lines(let lines) = content, !lines.isEmpty else { return nil }
-        return Self.joined(lines)
-    }
-
-    private static func joined(_ lines: [LyricLine]) -> String {
-        lines.map(\.text).joined(separator: "\n")
-    }
-
-    private func load() async {
-        content = .loading
-        guard let track = audio.currentTrack, track != .testTone else {
-            content = .lines([])
-            return
-        }
-        do {
-            let lyrics = try await LyricsLoader.lyrics(for: track)
-            guard !Task.isCancelled else { return }
-            textID = UUID()
-            content = .lines(LyricsParser.lines(lyrics?.synced ?? lyrics?.plain ?? ""))
-        } catch {
-            if !Task.isCancelled { content = .failed(isOffline: error is URLError) }
-        }
-    }
 }
 
 /// Keeps the active line in the upper third. After scrolling by hand the text stays where it is
@@ -202,8 +162,6 @@ private struct SyncedLyrics: View {
         let isPlaying: Bool
     }
 
-    /// Lines light up a little early, so that they can be read in time.
-    private static let lead: TimeInterval = 0.2
     /// Place of the active line as a share of the height.
     private static let focus: CGFloat = 0.3
 
@@ -244,7 +202,7 @@ private struct SyncedLyrics: View {
                 .onChange(of: hold) { _, _ in follow(proxy, isAnimated: true) }
             }
         }
-        .background { clock }
+        .background { LyricsClock(lines: lines, active: $active) }
         // While the music is paused nobody sings along, and the text waits as well.
         .task(id: Rest(hold: hold, isPlaying: audio.isPlaying)) {
             guard hold == .resting, audio.isPlaying else { return }
@@ -253,16 +211,8 @@ private struct SyncedLyrics: View {
         }
     }
 
-    /// Looks for the active line several times a second. The rows are drawn again only when it changes.
-    private var clock: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying)) { _ in
-            Color.clear.onChange(of: currentLine, initial: true) { _, line in active = line }
-        }
-        .accessibilityHidden(true)
-    }
-
     private var currentLine: LyricLine.ID? {
-        LyricsParser.activeLine(lines, at: audio.currentTime + Self.lead)
+        LyricsParser.activeLine(lines, at: audio.currentTime + LyricsClock.lead)
     }
 
     private func follow(_ proxy: ScrollViewProxy, isAnimated: Bool) {

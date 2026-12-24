@@ -19,11 +19,13 @@ struct EqualizerScreen: View {
     }
 
     var body: some View {
-        ScreenScaffold(title: localization[.equalizer], showsMiniPlayer: !isSheet) {
+        ScreenScaffold(title: localization[.equalizer]) {
             equalizerSwitch
             presets
             curvePanel
-            transitionPanel
+            HintedToggle(title: localization[.gapless], hint: localization[.gaplessHint], isOn: $sound.isGaplessOn)
+                .padding(Metrics.margin)
+                .glassPanel()
             if sound.hasSaveFailed {
                 Text(localization[.soundSaveFailed])
                     .font(.footnote)
@@ -31,7 +33,6 @@ struct EqualizerScreen: View {
             }
         }
         .scrollDisabled(isFaderMoving)
-        .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             if isSheet {
                 ToolbarItem(placement: .confirmationAction) {
@@ -64,7 +65,7 @@ struct EqualizerScreen: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            .animation(Motion.press, value: sound.equalizer.preset)
+            .animation(Motion.snappy, value: sound.equalizer.preset)
             .sensoryFeedback(.selection, trigger: sound.equalizer.preset)
         }
     }
@@ -139,36 +140,6 @@ struct EqualizerScreen: View {
         .padding(Metrics.margin)
         .opacity(sound.equalizer.isEnabled ? 1 : 0.55)
         .glassPanel()
-    }
-
-    // MARK: - Transitions
-
-    private var transitionPanel: some View {
-        SectionView(localization[.playback]) {
-            VStack(spacing: Metrics.margin) {
-                HintedToggle(
-                    title: localization[.normalization],
-                    hint: localization[.normalizationHint],
-                    isOn: $sound.isNormalizationOn
-                )
-                Divider()
-                ValueSlider(
-                    title: localization[.crossfade],
-                    valueText: localization.seconds(sound.enhancements.crossfade),
-                    hint: localization[.crossfadeHint],
-                    value: $sound.crossfade,
-                    range: PlaybackEnhancements.crossfadeRange
-                )
-                Divider()
-                HintedToggle(
-                    title: localization[.gapless],
-                    hint: localization[.gaplessHint],
-                    isOn: $sound.isGaplessOn
-                )
-            }
-            .padding(Metrics.margin)
-            .glassPanel()
-        }
     }
 }
 
@@ -247,7 +218,7 @@ private struct BandFader: View {
         .contentShape(Rectangle())
         .highPriorityGesture(drag(travel: travel))
         .onTapGesture(count: 2) { onChange(0) }
-        .animation(startValue != nil || reduceMotion ? nil : Motion.standard, value: value)
+        .animation(startValue != nil || reduceMotion ? nil : Motion.smooth, value: value)
     }
 
     private func drag(travel: CGFloat) -> some Gesture {
@@ -267,53 +238,5 @@ private struct BandFader: View {
 
     private var shortFrequency: String {
         frequency >= 1_000 ? "\(Int(frequency / 1_000))k" : "\(Int(frequency))"
-    }
-}
-
-/// Slider with its title and value above and an explanation below.
-private struct ValueSlider: View {
-    let title: String
-    let valueText: String
-    var hint: String? = nil
-    @Binding var value: Double
-    let range: ClosedRange<Double>
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title)
-                Spacer()
-                Text(valueText)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityHidden(true)
-            Slider(value: $value, in: range, step: 0.5) {
-                Text(title)
-            }
-            .accessibilityValue(valueText)
-            if let hint {
-                Text(hint)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-    }
-}
-
-private struct HintedToggle: View {
-    let title: String
-    let hint: String
-    @Binding var isOn: Bool
-
-    var body: some View {
-        Toggle(isOn: $isOn) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                Text(hint)
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
     }
 }

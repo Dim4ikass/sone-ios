@@ -1,12 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// Appearance, wallpaper and the accent color that follows the track or the wallpaper.
+/// Light and dark, and the accent color that follows the track or the wallpaper.
 @MainActor
 final class ThemeManager: ObservableObject {
     private enum StorageKey {
         static let appearance = "settings.appearance"
-        static let wallpaper = "settings.wallpaper"
     }
 
     @Published var appearance: Appearance {
@@ -16,13 +15,10 @@ final class ThemeManager: ObservableObject {
         }
     }
 
-    @Published var wallpaper: Wallpaper {
-        didSet { defaults.set(wallpaper.rawValue, forKey: StorageKey.wallpaper) }
-    }
-
-    @Published private(set) var photo: WallpaperPhoto?
+    /// From `AppearanceStore`, for tracks without a cover.
+    @Published var wallpaperAccent = Wallpaper.standard.accent
     /// Colors of the current cover. Nil without one.
-    @Published private var cover: ColorSampler.Result?
+    @Published private(set) var cover: ColorSampler.Result?
 
     private let defaults: UserDefaults
     private var coverTask: Task<Void, Never>?
@@ -32,7 +28,6 @@ final class ThemeManager: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         appearance = defaults.string(forKey: StorageKey.appearance).flatMap(Appearance.init(rawValue:)) ?? .dark
-        wallpaper = defaults.string(forKey: StorageKey.wallpaper).flatMap(Wallpaper.init(rawValue:)) ?? .graphite
     }
 
     // MARK: - Appearance
@@ -47,29 +42,10 @@ final class ThemeManager: ObservableObject {
         }
     }
 
-    // MARK: - Wallpaper photo
-
-    func loadPhoto() async {
-        guard photo == nil else { return }
-        photo = await Task.detached(priority: .userInitiated) {
-            WallpaperPhotoStore.load()
-        }.value
-        if photo == nil, wallpaper == .photo {
-            wallpaper = .graphite
-        }
-    }
-
-    func setPhoto(from data: Data) async throws {
-        photo = try await Task.detached(priority: .userInitiated) {
-            try WallpaperPhotoStore.save(data)
-        }.value
-        wallpaper = .photo
-    }
-
     // MARK: - Colors of the cover
 
-    /// Background of the player. Nil without a cover, the player then shows the wallpaper.
-    var coverPalette: CoverPalette? { cover?.palette }
+    /// Colors for the backgrounds that follow the cover. Nil without one, they then show the wallpaper.
+    var coverTones: CoverTones? { cover?.tones }
 
     /// Tracks without artwork use the color of the wallpaper.
     func clearCover() {
@@ -112,8 +88,6 @@ final class ThemeManager: ObservableObject {
     }
 
     private var baseAccent: RGB {
-        if let accent = cover?.accent { return accent }
-        if wallpaper == .photo, let accent = photo?.accent { return accent }
-        return wallpaper.accent
+        cover?.accent ?? wallpaperAccent
     }
 }

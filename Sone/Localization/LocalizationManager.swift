@@ -48,6 +48,27 @@ final class LocalizationManager: ObservableObject {
         }
     }
 
+    func title(of platform: AudioPlatform) -> String {
+        switch platform {
+        case .youtube: return OnlineSite.youtube.title
+        case .soundcloud: return OnlineSite.soundcloud.title
+        case .local: return self[.sourceLocal]
+        case .synthesizer: return self[.synthesizer]
+        }
+    }
+
+    // MARK: - Imports
+
+    func summary(of result: PlaylistImportResult) -> String {
+        let text = String(format: self[.playlistImported], result.title, result.added, result.total)
+        return result.isPartial ? text + "\n" + self[.playlistPartial] : text
+    }
+
+    func summary(of result: ImportSummary) -> String {
+        String(format: self[.backupSummary], result.playlists, result.favorites, result.subscriptions,
+               result.history, result.eqKeys)
+    }
+
     // MARK: - Formatting
 
     /// "44.1 kHz" / "44,1 кГц".

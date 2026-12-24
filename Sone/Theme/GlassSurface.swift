@@ -47,7 +47,48 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
+/// Glass shapes that lie close together. On iOS 26 they are drawn in one pass and flow into each other.
+struct GlassGroup<Content: View>: View {
+    let spacing: CGFloat
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            GlassEffectContainer(spacing: spacing, content: content)
+        } else {
+            content()
+        }
+        #else
+        content()
+        #endif
+    }
+}
+
+/// A sheet that lets the screen below shine through. iOS 26 does that by itself.
+private struct GlassSheet: ViewModifier {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    func body(content: Content) -> some View {
+        if reduceTransparency {
+            content
+        } else {
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                content
+            } else {
+                content.presentationBackground(.ultraThinMaterial)
+            }
+            #else
+            content.presentationBackground(.ultraThinMaterial)
+            #endif
+        }
+    }
+}
+
 extension View {
+    func glassSheet() -> some View { modifier(GlassSheet()) }
+
     func glassSurface<S: InsettableShape>(in shape: S, interactive: Bool = false) -> some View {
         modifier(GlassSurface(shape: shape, isInteractive: interactive))
     }

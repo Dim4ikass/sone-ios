@@ -7,8 +7,6 @@ enum OnlineSearch {
     struct Results {
         /// Every recording once, best first, without those that the library shows anyway.
         var all: [Track] = []
-        /// The complete answer of each site.
-        var bySite: [OnlineSite: [Track]] = [:]
         /// Sites without an answer. The others still count.
         var failed: [OnlineSite] = []
     }
@@ -30,21 +28,15 @@ enum OnlineSearch {
         }
         try Task.checkCancellation()
 
-        let database = LibraryDatabase.shared
         var results = Results()
         results.failed = answers.filter { $0.1 == nil }.map(\.0)
-        for (site, found) in answers {
-            guard let found else { continue }
-            let ranked = SongRanking.rank([found], query: words, known: [], matching: 0)
-            results.bySite[site] = try await database.store(ranked)
-        }
         let merged = SongRanking.rank(
             answers.map { $0.1 ?? [] },
             query: words,
             known: library.map(\.print),
             matching: library.filter { $0.rank < 4 }.count
         )
-        results.all = try await database.store(merged)
+        results.all = try await LibraryDatabase.shared.store(merged)
         return results
     }
 }

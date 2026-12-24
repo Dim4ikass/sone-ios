@@ -31,7 +31,9 @@ struct CoverView: View {
             }
             .animation(Motion.reveal, value: picture == nil)
             .clipShape(shape)
-            .overlay { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
+            .overlay {
+                if cornerRadius > 0 { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
+            }
             .accessibilityHidden(true)
             .task(id: track?.coverURL) {
                 guard let track, track.artwork == nil, let address = track.coverURL else { return }

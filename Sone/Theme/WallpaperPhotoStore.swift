@@ -1,6 +1,6 @@
 import UIKit
 
-struct WallpaperPhoto {
+struct WallpaperPhoto: Equatable {
     let image: UIImage
     let accent: RGB?
     let brightness: Double
@@ -36,6 +36,8 @@ enum WallpaperPhotoStore {
         else { return nil }
         return makePhoto(image)
     }
+
+    static func delete() { try? FileManager.default.removeItem(at: fileURL) }
 
     private static func makePhoto(_ image: UIImage) -> WallpaperPhoto {
         let sample = ColorSampler.sample(image)

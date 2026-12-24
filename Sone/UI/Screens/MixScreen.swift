@@ -38,6 +38,22 @@ struct MixScreen: View {
                     text: localization[.mixHint]
                 )
             }
+
+            NavigationLink(value: AppRoute.dislikes) {
+                HStack(spacing: Metrics.gap) {
+                    Label(localization[.dislikes], systemImage: "minus.circle")
+                    Spacer(minLength: 0)
+                    Text(String(recommendations.dislikes.count)).monospacedDigit().foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .lineLimit(1)
+                .padding(Metrics.margin)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            .glassPanel()
         }
     }
 }

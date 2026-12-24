@@ -1,22 +1,9 @@
 import Combine
 import Foundation
 
-enum SearchScope: Hashable, CaseIterable {
-    case all, library, youtube, soundcloud
-
-    var site: OnlineSite? {
-        switch self {
-        case .all, .library: return nil
-        case .youtube: return .youtube
-        case .soundcloud: return .soundcloud
-        }
-    }
-}
-
 @MainActor
 final class SearchStore: ObservableObject {
     @Published var query = ""
-    @Published var scope = SearchScope.all
     @Published private(set) var library: [Track] = []
     @Published private(set) var online = OnlineSearch.Results()
     @Published private(set) var isSearching = false

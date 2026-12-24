@@ -1,19 +1,22 @@
 import SwiftUI
 
-/// Floating player above the tab bar. Appears with the first track.
+/// Floating player above the tab bar, the same one on all tabs. Appears with the first track.
 struct MiniPlayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Connects it with the full-screen player.
+    let namespace: Namespace.ID
+
     var body: some View {
         ZStack {
             if let track = audio.currentTrack {
-                MiniPlayerBar(track: track)
+                MiniPlayerBar(track: track, namespace: namespace)
                     .transition(entrance)
             }
         }
         .frame(maxWidth: .infinity)
-        .animation(Motion.standard, value: audio.currentTrack == nil)
+        .animation(Motion.smooth, value: audio.currentTrack == nil)
     }
 
     private var entrance: AnyTransition {
@@ -35,14 +38,15 @@ private struct MiniPlayerBar: View {
     /// Where the next title comes from: 1 is the right side, -1 the left one.
     @State private var side: CGFloat = 1
     @State private var swipeCount = 0
-    @State private var sourceID = UUID()
 
     private let track: Track
+    private let namespace: Namespace.ID
 
     private static let swipeDistance: CGFloat = 80
 
-    init(track: Track) {
+    init(track: Track, namespace: Namespace.ID) {
         self.track = track
+        self.namespace = namespace
     }
 
     var body: some View {
@@ -55,8 +59,8 @@ private struct MiniPlayerBar: View {
                 }
                 .offset(x: pull)
                 .opacity(1 - Double(min(abs(pull) / 240, 0.5)))
-                .animation(pull == 0 ? Motion.standard : nil, value: pull)
-                .animation(Motion.standard, value: track.id)
+                .animation(pull == 0 ? Motion.smooth : nil, value: pull)
+                .animation(Motion.smooth, value: track.id)
                 .clipped()
                 .contentShape(Rectangle())
             }
@@ -69,12 +73,10 @@ private struct MiniPlayerBar: View {
         .padding(8)
         .overlay(alignment: .bottom) { progressLine }
         .glassPanel()
-        .playerTransitionSource(id: sourceID)
+        .playerTransitionSource(in: namespace)
         .highPriorityGesture(swipe)
         .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
         .onChange(of: track.id) { _, _ in side = 1 }
-        .padding(.horizontal, Metrics.gap)
-        .padding(.bottom, 8)
     }
 
     private var title: some View {
@@ -161,6 +163,6 @@ private struct MiniPlayerBar: View {
     }
 
     private func open() {
-        router.openPlayer(from: sourceID)
+        router.isPlayerPresented = true
     }
 }

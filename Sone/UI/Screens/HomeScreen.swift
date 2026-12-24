@@ -2,68 +2,88 @@ import SwiftUI
 
 struct HomeScreen: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var explore: ExploreService
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var stats: ListeningStatsService
+    @Environment(\.isActiveTab) private var isActiveTab
 
-    private let recentLimit = 12
+    private struct History: Equatable {
+        let isActive: Bool
+        let revision: Int
+    }
+
+    private static let playlistCount = 4
+    private static let shelfLimit = 12
 
     var body: some View {
-        ScreenScaffold(title: localization[.home]) {
+        TabScaffold(title: localization[.home]) {
+            ProfileButton()
+        } content: {
+            playlists
             mixes
             newReleases
+            recents
+        }
+        .task(id: History(isActive: isActiveTab, revision: library.historyRevision)) {
+            guard isActiveTab else { return }
+            await explore.loadMostPlayed()
+            await stats.loadRecent()
+        }
+    }
 
-            SectionView(localization[.recentlyAdded]) {
-                if library.tracks.isEmpty {
-                    emptyLibrary
-                } else {
-                    let tracks = Array(library.tracks.prefix(recentLimit))
-                    CoverShelf(items: tracks) { track in
-                        Button { audio.play(track, in: tracks) } label: {
-                            CoverCard(
-                                track: track,
-                                title: localization.title(of: track),
-                                subtitle: localization.artist(of: track)
-                            )
+    // MARK: - Playlists
+
+    /// What is played most often. New playlists fill the places that are left.
+    private var topPlaylists: [LibraryPlaylist] {
+        let all = library.data.playlists
+        let played = explore.mostPlayed.compactMap { entry in all.first { $0.id == entry.id } }
+        let rest = all.filter { list in !played.contains { $0.id == list.id } }
+        return Array((played + rest).prefix(Self.playlistCount))
+    }
+
+    private var playlists: some View {
+        SectionView(localization[.mostPlayedPlaylists]) {
+            let lists = topPlaylists
+            if lists.isEmpty {
+                VStack(alignment: .leading, spacing: Metrics.gap) {
+                    hint(.homePlaylistsHint)
+                    AccentButton(title: localization[.quickAdd], symbolName: "plus") { router.quickAdd = .menu }
+                }
+            } else {
+                LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
+                    ForEach(lists) { list in
+                        NavigationLink(value: AppRoute.playlist(list.id)) {
+                            CompactCard(track: library.cover(of: list.entries), title: list.title)
                         }
                         .buttonStyle(.pressable)
-                        .contextMenu { TrackMenu(track: track) }
                     }
                 }
-            }
-
-            TestToneCard()
-        }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                NavigationLink {
-                    SettingsScreen()
-                } label: {
-                    Image(systemName: "gearshape")
-                }
-                .accessibilityLabel(localization[.settings])
+                .animation(Motion.smooth, value: lists.map(\.id))
             }
         }
     }
 
+    // MARK: - Recommendations
+
     private var mixes: some View {
         SectionView(localization[.mixes]) {
+            RefreshButton(isRunning: recommendations.isRefreshing) {
+                Task { await recommendations.refresh(force: true) }
+            }
+        } content: {
             if recommendations.mixes.isEmpty {
-                if recommendations.isRefreshing {
-                    ProgressView().frame(maxWidth: .infinity).padding(.vertical, 24)
-                } else {
-                    Text(localization[.mixHint]).font(.subheadline).foregroundStyle(.secondary)
-                }
+                hint(.mixHint)
             } else {
                 CoverShelf(items: recommendations.mixes) { mix in
-                    NavigationLink {
-                        MixScreen(kind: mix.kind)
-                    } label: {
+                    NavigationLink(value: AppRoute.mix(mix.kind)) {
                         CoverCard(
-                            track: mix.tracks[0],
+                            track: mix.tracks.first,
                             title: localization[mix.kind.titleKey],
-                            subtitle: String(format: localization[.trackCount], mix.tracks.count)
+                            subtitle: String(format: localization[.trackCount], mix.tracks.count),
+                            width: 156
                         )
                     }
                     .buttonStyle(.pressable)
@@ -72,93 +92,64 @@ struct HomeScreen: View {
             if let problem = recommendations.problem {
                 Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)
             }
-            Button {
-                Task { await recommendations.refresh(force: true) }
-            } label: {
-                Label(localization[.refreshMixes], systemImage: "arrow.clockwise")
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: Metrics.touchTarget)
-            }
-            .disabled(recommendations.isRefreshing)
         }
     }
 
     /// From new to old, the same order as in the full list.
     private var newReleases: some View {
         SectionView(localization[.newReleases]) {
+            // A refresh of the mixes looks for releases as well.
+            RefreshButton(isRunning: recommendations.isCheckingReleases || recommendations.isRefreshing) {
+                Task { await recommendations.checkReleases() }
+            }
+        } content: {
             if recommendations.releases.isEmpty {
-                Text(localization[.newReleasesHint]).font(.subheadline).foregroundStyle(.secondary)
+                hint(.newReleasesHint)
             } else {
-                CoverShelf(items: Array(recommendations.releases.prefix(recentLimit))) { item in
+                CoverShelf(items: Array(recommendations.releases.prefix(Self.shelfLimit))) { item in
                     FollowedReleaseLink(item: item) {
                         CoverCard(
                             track: .picture(item.release.cover, seed: item.release.title),
                             title: item.release.title,
                             subtitle: item.artist,
-                            isNew: item.isUnread
+                            isNew: item.isUnread,
+                            width: 156
                         )
                     }
                 }
             }
-            if !recommendations.releases.isEmpty || !recommendations.subscriptions.isEmpty {
-                NavigationLink(localization[.showAll]) { ReleaseFeedScreen() }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minHeight: Metrics.touchTarget)
+        }
+    }
+
+    // MARK: - Recently played
+
+    private var recents: some View {
+        SectionView(localization[.recents]) {
+            if !stats.recent.isEmpty { SectionLink(title: localization[.showAll], route: .recents) }
+        } content: {
+            if stats.recent.isEmpty {
+                hint(.recentsEmpty)
+            } else {
+                CoverShelf(items: Array(stats.recent.prefix(Self.shelfLimit))) { track in
+                    Button { audio.play(track, in: stats.recent) } label: {
+                        CoverCard(
+                            track: track,
+                            title: localization.title(of: track),
+                            subtitle: localization.artist(of: track),
+                            width: 116
+                        )
+                    }
+                    .buttonStyle(.pressable(haptic: true))
+                    .contextMenu { TrackMenu(track: track) }
+                }
             }
         }
     }
 
-    private var emptyLibrary: some View {
-        VStack(spacing: 0) {
-            EmptyStateView(
-                symbolName: "music.note",
-                title: localization[.libraryEmptyTitle],
-                text: localization[.libraryEmptyText]
-            )
-            Button(localization[.openLibrary]) { router.tab = .library }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: Metrics.touchTarget)
-                .padding(.bottom, Metrics.gap)
-        }
-        .frame(maxWidth: .infinity)
-        .glassPanel()
-    }
-}
-
-/// Plays the synthesized chords, no files needed.
-private struct TestToneCard: View {
-    @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var localization: LocalizationManager
-
-    private var isCurrent: Bool { audio.currentTrack == .testTone }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: Metrics.gap) {
-                CoverView(track: .testTone)
-                    .frame(width: 64, height: 64)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localization[.soundCheck]).font(.headline)
-                    Text(localization[.soundCheckHint])
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-
-            AccentButton(
-                title: localization[isCurrent && audio.isActive ? .pause : .testToneTitle],
-                symbolName: isCurrent && audio.isActive ? "pause.fill" : "play.fill"
-            ) {
-                if isCurrent {
-                    audio.togglePlayPause()
-                } else {
-                    audio.playTestTone()
-                }
-            }
-        }
-        .padding(Metrics.margin)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassPanel()
+    private func hint(_ key: L10nKey) -> some View {
+        Text(localization[key])
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

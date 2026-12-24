@@ -10,7 +10,8 @@ final class AudioEngineManager: ObservableObject {
     @Published private(set) var state: PlaybackState = .idle
     @Published private(set) var currentTrack: Track?
     @Published private(set) var queue = PlaybackQueue()
-    @Published private(set) var sourceInfo: SourceInfo?
+    /// Together with `state` and `outputInfo` everything about the engine. Never missing, only incomplete.
+    @Published private(set) var sourceInfo = SourceInfo()
     @Published private(set) var outputInfo = OutputInfo()
     /// Grows with every jump, so that a paused progress bar redraws.
     @Published private(set) var seekCount = 0
@@ -100,10 +101,6 @@ final class AudioEngineManager: ObservableObject {
 
     // MARK: - Transport
 
-    func playTestTone() {
-        play(.testTone, in: [.testTone])
-    }
-
     func play(_ track: Track, in tracks: [Track]) {
         if let position = tracks.firstIndex(where: { $0.id == track.id }) {
             queue.start(tracks, at: position)
@@ -156,7 +153,7 @@ final class AudioEngineManager: ObservableObject {
         disarm()
         graph.pause()
         loaded = nil
-        sourceInfo = nil
+        sourceInfo = SourceInfo()
         currentTrack = nil
         queue.clear()
         basePosition = 0
@@ -208,6 +205,13 @@ final class AudioEngineManager: ObservableObject {
     }
 
     // MARK: - Queue
+
+    /// Plays the track at a place of the playing order.
+    func jump(to place: Int) {
+        guard queue.playingOrder.indices.contains(place), place != queue.index else { return }
+        queue.move(to: place)
+        loadCurrent()
+    }
 
     func setShuffle(_ mode: ShuffleMode) {
         guard mode != queue.shuffle else { return }
@@ -310,7 +314,7 @@ final class AudioEngineManager: ObservableObject {
         haltVoices()
         disarm()
         loaded = nil
-        sourceInfo = nil
+        sourceInfo = SourceInfo(expecting: track)
         currentTrack = track
         basePosition = position
         startsWhenReady = starts

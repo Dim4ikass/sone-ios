@@ -4,17 +4,17 @@ import SwiftUI
 struct ReleaseScreen: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
 
     let release: DeezerRelease
     let artist: String
-    var isSheet = false
 
     @State private var tracks: [Track]?
     @State private var hasFailed = false
     @State private var attempt = 0
 
     var body: some View {
-        ScreenScaffold(title: release.title, showsMiniPlayer: !isSheet) {
+        ScreenScaffold(title: release.title) {
             HStack(spacing: Metrics.margin) {
                 CoverView(track: .picture(release.cover, seed: release.title), showsProgress: true).frame(width: 110, height: 110)
                 VStack(alignment: .leading, spacing: 6) {
@@ -47,7 +47,11 @@ struct ReleaseScreen: View {
                 LoadingRows()
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
+        .task {
+            // Opened is seen, no matter from where.
+            guard let item = recommendations.releases.first(where: { $0.id == release.id }) else { return }
+            await recommendations.markRead(item)
+        }
         .task(id: attempt) {
             guard tracks == nil else { return }
             hasFailed = false

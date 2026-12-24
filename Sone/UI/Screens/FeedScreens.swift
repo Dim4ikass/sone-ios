@@ -18,36 +18,37 @@ struct ReleaseFeedScreen: View {
                 EmptyStateView(symbolName: "bell", title: localization[.emptyList], text: localization[.newReleasesHint])
             }
             LazyVStack(spacing: 0) {
-                ForEach(recommendations.releases) { item in
-                    FollowedReleaseLink(item: item) {
-                        VStack(alignment: .leading, spacing: 0) {
-                            HStack(spacing: 5) {
-                                if item.isUnread { Circle().fill(.tint).frame(width: 7, height: 7) }
-                                Text(item.artist).font(.caption).foregroundStyle(.secondary)
-                            }
-                            ReleaseRow(release: item.release)
-                        }
-                    }
-                }
+                ForEach(recommendations.releases) { item in FollowedReleaseRow(item: item) }
             }
         }
     }
 }
 
-/// Opens a release and marks it as seen.
+/// A release with its artist, for lists.
+struct FollowedReleaseRow: View {
+    let item: FollowedRelease
+
+    var body: some View {
+        FollowedReleaseLink(item: item) {
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(spacing: 5) {
+                    if item.isUnread { Circle().fill(.tint).frame(width: 7, height: 7) }
+                    Text(item.artist).font(.caption).foregroundStyle(.secondary)
+                }
+                ReleaseRow(release: item.release)
+            }
+        }
+    }
+}
+
+/// Opens a release, which marks it as seen.
 struct FollowedReleaseLink<Label: View>: View {
-    @EnvironmentObject private var recommendations: RecommendationStore
     let item: FollowedRelease
     @ViewBuilder let label: () -> Label
 
     var body: some View {
-        NavigationLink {
-            ReleaseScreen(release: item.release, artist: item.artist)
-                .task { await recommendations.markRead(item) }
-        } label: {
-            label()
-        }
-        .buttonStyle(.pressable)
+        NavigationLink(value: AppRoute.release(item.release, artist: item.artist), label: label)
+            .buttonStyle(.pressable)
     }
 }
 
@@ -80,6 +81,5 @@ struct DislikesScreen: View {
                 }
             }
         }
-        .navigationBarTitleDisplayMode(.inline)
     }
 }

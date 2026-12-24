@@ -42,6 +42,9 @@ struct PlaybackQueue {
     /// Changes with the list and with the current track. A late answer for an older queue can be recognized.
     private(set) var revision = 0
 
+    /// All tracks as they play one after another. `index` points into this list.
+    var playingOrder: [Track] { order.map { list[$0] } }
+
     var current: Track? { order.isEmpty ? nil : self[index] }
 
     /// Position of the current track in `list`.

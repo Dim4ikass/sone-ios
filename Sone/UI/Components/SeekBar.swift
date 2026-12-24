@@ -21,7 +21,7 @@ struct SeekBar: View {
                 HStack {
                     Text(time.playbackText)
                     Spacer()
-                    Text("−" + max(0, duration - time).playbackText)
+                    Text("-" + max(0, duration - time).playbackText)
                 }
                 .font(.caption.weight(.medium))
                 .monospacedDigit()
@@ -63,7 +63,7 @@ struct SeekBar: View {
             )
         }
         .frame(height: 32)
-        .animation(reduceMotion ? nil : Motion.press, value: isScrubbing)
+        .animation(reduceMotion ? nil : Motion.snappy, value: isScrubbing)
     }
 
     private static func fraction(at x: CGFloat, width: CGFloat) -> Double {
