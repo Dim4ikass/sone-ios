@@ -13,6 +13,8 @@ final class OfflineDownloadManager: ObservableObject {
 
     /// Songs were added to the device or deleted from it.
     var onChange: (() async -> Void)?
+    /// Nothing waits or loads anymore. Gets the number of songs that have arrived since the last time.
+    var onFinish: ((Int) -> Void)?
 
     private struct Run {
         let token: UUID
@@ -22,6 +24,7 @@ final class OfflineDownloadManager: ObservableObject {
     private static let parallel = 2
     private var waiting: [Track] = []
     private var running: [Track.ID: Run] = [:]
+    private var arrived = 0
     private let db = LibraryDatabase.shared
 
     // MARK: - Commands
@@ -43,6 +46,8 @@ final class OfflineDownloadManager: ObservableObject {
             progress[id] = nil
             failed[id] = nil
         }
+        // Whoever stops a download does not wait for a message.
+        if waiting.isEmpty, running.isEmpty { arrived = 0 }
         startNext()
     }
 
@@ -106,8 +111,13 @@ final class OfflineDownloadManager: ObservableObject {
         if case .failure(let error) = result {
             failed[track.id] = track
             if (error as? URLError)?.code == .notConnectedToInternet { failWaiting() }
+        } else {
+            arrived += 1
         }
         startNext()
+        guard waiting.isEmpty, running.isEmpty, arrived > 0 else { return }
+        onFinish?(arrived)
+        arrived = 0
     }
 
     /// Without a connection, the others would fail as well, only later.

@@ -225,9 +225,10 @@ private struct CategoryList: View {
         }
         .background {
             if isHeld {
-                RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
+                // As round as the panel, whose first or last row it may be.
+                RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
                     .fill(.regularMaterial)
-                    .shadow(color: .black.opacity(0.25), radius: 10, y: 4)
+                    .shadow(color: .black.opacity(0.16), radius: 10, y: 4)
             }
         }
         .overlay(alignment: .bottom) {

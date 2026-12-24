@@ -139,6 +139,7 @@ struct DislikeButton: View {
         } label: {
             Image(systemName: isDisliked ? "minus.circle.fill" : "minus.circle")
                 .font(.system(size: 20, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(isDisliked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                 .contentShape(Circle())

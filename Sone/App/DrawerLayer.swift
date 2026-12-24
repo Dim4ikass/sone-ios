@@ -10,12 +10,17 @@ final class DrawerPull: ObservableObject {
     /// Reaches a little further, so that the shadow is gone as well.
     static let distance = width + 24
 
-    func open(by translation: CGFloat) {
-        progress = min(1, max(0, translation / Self.distance))
-    }
+    /// What can be seen, also in the middle of an animation.
+    let live = LiveValue()
 
-    func close(by translation: CGFloat) {
-        progress = min(1, max(0, 1 + translation / Self.distance))
+    /// Neither open nor closed at the moment.
+    var isMoving: Bool { live.value > 0.02 && live.value < 0.98 }
+
+    /// The menu goes on from where it is, even if it was just sliding away.
+    func begin() { live.grab() }
+
+    func move(by translation: CGFloat) {
+        progress = min(1, max(0, live.grabbed + translation / Self.distance))
     }
 
     /// Goes to the end where the movement leads. Without a value it goes back to where it came from.
@@ -38,6 +43,7 @@ struct DrawerLayer: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var pull: DrawerPull
 
     init(pull: DrawerPull) {
@@ -59,16 +65,28 @@ struct DrawerLayer: View {
 
             ProfileDrawerView()
                 .frame(width: DrawerPull.width)
-                .shadow(color: .black.opacity(0.3), radius: 12)
+                .overlay(alignment: .trailing) {
+                    // In the dark the edge is a line of light, a shadow could not be seen there.
+                    Rectangle()
+                        .fill(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.5))
+                        .frame(width: 0.5)
+                        .ignoresSafeArea()
+                }
+                .shadow(color: .black.opacity(colorScheme == .dark ? 0.12 : 0.22), radius: 12)
                 .offset(x: reduceMotion ? 0 : -DrawerPull.distance * (1 - progress))
                 .opacity(reduceMotion ? progress : 1)
                 .accessibilityAction(.escape, close)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .reports(progress, to: pull.live)
         .gesture(DirectionalPan(
             axis: .horizontal,
-            canBegin: { value, _ in router.isDrawerOpen && value.velocity.x < 0 },
-            onChange: { pull.close(by: $0.translation.x) },
+            canBegin: { value, _ in
+                guard router.isDrawerOpen, value.velocity.x < 0 || pull.isMoving else { return false }
+                pull.begin()
+                return true
+            },
+            onChange: { pull.move(by: $0.translation.x) },
             onEnd: { pull.release($0, router: router) }
         ))
         .allowsHitTesting(router.isDrawerOpen)

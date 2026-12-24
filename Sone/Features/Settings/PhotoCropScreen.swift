@@ -9,11 +9,14 @@ struct PhotoToCrop: Identifiable {
     var isCurrent = false
 }
 
-/// The photo as large as the screen, exactly as it will lie behind the app. Two fingers zoom, one moves it.
+/// The photo as large as the screen, exactly as it will lie behind the app, or below a circle for the picture of the
+/// profile. Two fingers zoom, one moves it.
 struct PhotoCropScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     let photo: PhotoToCrop
+    /// The crop then belongs to the square around the circle.
+    var isRound = false
     let onCancel: () -> Void
     let onDone: (WallpaperCrop) -> Void
 
@@ -21,7 +24,7 @@ struct PhotoCropScreen: View {
     @State private var position = CropPosition()
 
     var body: some View {
-        CropView(image: photo.image, start: photo.crop, position: position)
+        picture
             .ignoresSafeArea()
             .accessibilityLabel(localization[.wallpaperPhoto])
             .overlay {
@@ -45,6 +48,21 @@ struct PhotoCropScreen: View {
             .background { Color.black.ignoresSafeArea() }
     }
 
+    @ViewBuilder
+    private var picture: some View {
+        if isRound {
+            GeometryReader { geometry in
+                let side = max(1, min(geometry.size.width, geometry.size.height) - 2 * Metrics.margin)
+                CropView(image: photo.image, start: photo.crop, position: position, showsSurroundings: true)
+                    .frame(width: side, height: side)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .overlay { CircleWindow(side: side) }
+            }
+        } else {
+            CropView(image: photo.image, start: photo.crop, position: position, showsSurroundings: false)
+        }
+    }
+
     private func button(_ title: L10nKey, symbolName: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Label(localization[title], systemImage: symbolName)
@@ -55,6 +73,31 @@ struct PhotoCropScreen: View {
         }
         .buttonStyle(.pressable(haptic: true))
         .glassSurface(in: Capsule(), interactive: true)
+    }
+}
+
+/// Darkens everything that will not be part of the round picture.
+private struct CircleWindow: View {
+    let side: CGFloat
+
+    private struct Surroundings: Shape {
+        let side: CGFloat
+
+        nonisolated func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.addRect(rect)
+            path.addEllipse(in: CGRect(x: rect.midX - side / 2, y: rect.midY - side / 2, width: side, height: side))
+            return path
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            Surroundings(side: side).fill(Color.black.opacity(0.62), style: FillStyle(eoFill: true))
+            Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1.5).frame(width: side, height: side)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
@@ -69,12 +112,15 @@ private struct CropView: UIViewRepresentable {
     let image: UIImage
     let start: WallpaperCrop
     let position: CropPosition
+    /// Draws the photo beyond the frame as well.
+    let showsSurroundings: Bool
 
     func makeCoordinator() -> Coordinator { Coordinator(position: position) }
 
     func makeUIView(context: Context) -> CropScrollView {
         let view = CropScrollView()
         view.delegate = context.coordinator
+        view.clipsToBounds = !showsSurroundings
         view.show(image, start: start)
         return view
     }

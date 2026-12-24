@@ -5,6 +5,8 @@ struct RowAction {
     let title: String
     let symbolName: String
     let color: Color
+    /// Takes something away, so it needs a real pull and not only a flick.
+    var isDestructive = false
     let perform: () -> Void
 }
 
@@ -16,10 +18,13 @@ private struct RowSwipe: ViewModifier {
     let left: RowAction?
 
     @State private var pull: CGFloat = 0
+    @State private var live = LiveValue()
     @State private var doneCount = 0
 
     private static let nearDistance: CGFloat = 70
     private static let farDistance: CGFloat = 170
+    /// A flick has to move the row at least this far.
+    private static let flickDistance: CGFloat = 24
     /// From here on the row follows only reluctantly.
     private static let limit: CGFloat = 200
 
@@ -31,21 +36,38 @@ private struct RowSwipe: ViewModifier {
         return nil
     }
 
+    /// What happens when the finger is lifted at this speed. A short flick reaches the near action, a movement back
+    /// calls everything off.
+    private func chosen(velocity: CGFloat) -> RowAction? {
+        let end = Motion.projected(pull, velocity: velocity)
+        guard end * pull > 0 else { return nil }
+        if let armed { return armed.action }
+        guard abs(pull) >= Self.flickDistance, abs(end) >= Self.nearDistance else { return nil }
+        guard let action = pull > 0 ? right : left, !action.isDestructive else { return nil }
+        return action
+    }
+
     func body(content: Content) -> some View {
         content
             .offset(x: pull)
+            .reports(pull, to: live)
             .background(alignment: pull > 0 ? .leading : .trailing) { if pull != 0 { label } }
             .contentShape(Rectangle())
             .gesture(DirectionalPan(
                 axis: .horizontal,
                 isExclusive: true,
                 canBegin: { value, view in
-                    (value.velocity.x > 0 ? right != nil : left != nil) && view?.usesSidewaysTouches != true
+                    let isPossible = value.velocity.x > 0 ? right != nil : left != nil
+                    // A row on its way back can be taken again in both directions.
+                    guard isPossible || abs(live.value) > 1, view?.usesSidewaysTouches != true else { return false }
+                    live.grab()
+                    return true
                 },
-                onChange: { value in pull = resisted(value.translation.x) },
+                onChange: { value in pull = resisted(live.grabbed + value.translation.x) },
                 onEnd: { value in
-                    let action = value == nil ? nil : armed?.action
-                    withAnimation(Motion.snappy) { pull = 0 }
+                    let velocity = value?.velocity.x ?? 0
+                    let action = value == nil ? nil : chosen(velocity: velocity)
+                    withAnimation(Motion.release(velocity: velocity, distance: -pull)) { pull = 0 }
                     guard let action else { return }
                     doneCount += 1
                     action.perform()

@@ -5,11 +5,14 @@ struct MiniPlayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Another layer lies over it, so nothing in it has to move.
+    var isCovered = false
     /// Gets its frame on the screen, from which the full-screen player grows.
     let onPlace: (CGRect) -> Void
 
     private static let padding: CGFloat = 8
     private static let coverSide: CGFloat = 44
+    static let coverRadius = Metrics.innerRadius(of: Metrics.panelRadius, padding: padding)
 
     /// Where the cover lies in the bar with this frame.
     static func coverFrame(in frame: CGRect) -> CGRect {
@@ -19,7 +22,7 @@ struct MiniPlayer: View {
     var body: some View {
         ZStack {
             if let track = audio.currentTrack {
-                MiniPlayerBar(track: track, padding: Self.padding, coverSide: Self.coverSide)
+                MiniPlayerBar(track: track, padding: Self.padding, coverSide: Self.coverSide, isCovered: isCovered)
                     .onGeometryChange(for: CGRect.self) { geometry in
                         geometry.frame(in: .global)
                     } action: { frame in
@@ -52,53 +55,62 @@ private struct MiniPlayerBar: View {
     private let track: Track
     private let padding: CGFloat
     private let coverSide: CGFloat
+    private let isCovered: Bool
 
     private static let swipeDistance: CGFloat = 80
+    /// Three buttons have to leave enough room for the title.
+    private static let buttonWidth: CGFloat = 40
 
-    init(track: Track, padding: CGFloat, coverSide: CGFloat) {
+    init(track: Track, padding: CGFloat, coverSide: CGFloat, isCovered: Bool) {
         self.track = track
         self.padding = padding
         self.coverSide = coverSide
+        self.isCovered = isCovered
     }
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 0) {
             Button(action: open) {
                 TrackSlide(track: track) { title($0 ?? track) }
                     .offset(x: pull)
                     .animation(pull == 0 ? Motion.smooth : nil, value: pull)
                     .clipped()
-                .contentShape(Rectangle())
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .accessibilityHint(localization[.openPlayer])
 
-            PlayPauseButton()
-            SkipButton(direction: .forward, iconSize: 17)
+            HStack(spacing: 0) {
+                SkipButton(direction: .back, iconSize: 16, targetWidth: Self.buttonWidth)
+                PlayPauseButton()
+                SkipButton(direction: .forward, iconSize: 16, targetWidth: Self.buttonWidth)
+            }
+            .padding(.leading, 6)
         }
         .padding(padding)
         .overlay(alignment: .bottom) { progressLine }
-        .glassPanel()
+        .glassPanel(isDense: true)
         .highPriorityGesture(swipe)
         .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
     }
 
     private func title(_ track: Track) -> some View {
         HStack(spacing: Metrics.gap) {
-            CoverView(track: track, cornerRadius: 12)
+            CoverView(track: track, cornerRadius: MiniPlayer.coverRadius)
                 .frame(width: coverSide, height: coverSide)
             VStack(alignment: .leading, spacing: 1) {
-                Text(localization.title(of: track))
+                MarqueeText(localization.title(of: track), isRunning: isSeen)
                     .font(.subheadline.weight(.semibold))
-                Text(subtitle(of: track))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                MarqueeText(subtitle(of: track), isRunning: isSeen)
+                    .font(.caption.weight(.medium))
+                    // Lighter grays disappear on glass above a colorful cover.
+                    .foregroundStyle(Color.primary.opacity(0.72))
             }
-            .lineLimit(1)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
+    private var isSeen: Bool { !isCovered && !router.isPlayerPresented }
 
     private var progressLine: some View {
         TimelineView(.animation(minimumInterval: 0.5, paused: !audio.isPlaying)) { _ in

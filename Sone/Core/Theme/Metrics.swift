@@ -11,6 +11,12 @@ enum Metrics {
 
     /// Smallest comfortable touch target.
     static let touchTarget: CGFloat = 44
+
+    /// Corner radius of something that lies in a rounded surface: both curves then have the same center.
+    static func innerRadius(of outer: CGFloat, padding: CGFloat) -> CGFloat { max(4, outer - padding) }
+
+    /// Most of a play triangle lies on its left side. In a round button it has to move to the right by this much.
+    static func playShift(_ iconSize: CGFloat) -> CGFloat { min(2, max(1.5, iconSize * 0.06)) }
 }
 
 /// The springs of the whole app. All of them can be interrupted at any moment.

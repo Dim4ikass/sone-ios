@@ -65,6 +65,7 @@ struct EqualizerScreen: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            .fadesAtSides()
             .animation(Motion.snappy, value: sound.equalizer.preset)
             .sensoryFeedback(.selection, trigger: sound.equalizer.preset)
         }
@@ -86,7 +87,8 @@ struct EqualizerScreen: View {
                     .background(theme.accent(for: colorScheme), in: Capsule())
                     .opacity(sound.equalizer.isEnabled ? 1 : 0.5)
             } else {
-                label.glassSurface(in: Capsule(), interactive: true)
+                // Glass would lose its blur below the soft edges of the row.
+                label.insetSurface(in: Capsule()).contentShape(Capsule())
             }
         }
         .buttonStyle(.pressable)
@@ -121,6 +123,7 @@ struct EqualizerScreen: View {
                 if sound.equalizer.preset == .bassBoosted {
                     Text(String(format: localization[.preampNote], localization.decibels(curve.preamp)))
                         .font(.footnote)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
@@ -138,7 +141,7 @@ struct EqualizerScreen: View {
             }
         }
         .padding(Metrics.margin)
-        .opacity(sound.equalizer.isEnabled ? 1 : 0.55)
+        .opacity(sound.equalizer.isEnabled ? 1 : 0.72)
         .glassPanel()
     }
 }
@@ -170,14 +173,14 @@ private struct BandFader: View {
     var body: some View {
         VStack(spacing: 8) {
             Text(localization.signedNumber(value))
-                .foregroundStyle(value == 0 ? .secondary : .primary)
+                .fontWeight(.bold)
             GeometryReader { geometry in
                 track(height: geometry.size.height)
             }
             Text(shortFrequency)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.8))
         }
-        .font(.caption2.weight(.medium))
+        .font(.caption.weight(.semibold))
         .monospacedDigit()
         .lineLimit(1)
         .minimumScaleFactor(0.7)

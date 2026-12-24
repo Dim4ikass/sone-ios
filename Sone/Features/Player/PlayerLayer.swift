@@ -9,11 +9,6 @@ final class PlayerDock: ObservableObject {
     @Published var menuFrame = CGRect.zero
 }
 
-/// The value of an animation that is on the screen right now, for a finger that takes hold in the middle of it.
-private final class LiveValue {
-    var value: CGFloat = 0
-}
-
 /// The full-screen player above everything else. A pull down moves it together with the finger, all the way into the
 /// mini player, and at any moment back again.
 struct PlayerLayer: View {
@@ -138,6 +133,7 @@ struct PlayerLayer: View {
 /// Draws the player for one step between the mini player and the whole screen.
 private struct PlayerCard<Content: View>: View, Animatable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
 
     private var progress: CGFloat
     private let size: CGSize
@@ -202,9 +198,9 @@ private struct PlayerCard<Content: View>: View, Animatable {
         let small = MiniPlayer.coverFrame(in: mini)
         let large = (cover.width > 0 ? cover : fallbackCover).scaled(by: coverScale).offsetBy(dx: 0, dy: top)
         let frame = small.blended(to: large, progress)
-        return CoverView(track: track, cornerRadius: 12 + (Metrics.panelRadius * coverScale - 12) * progress)
+        return CoverView(track: track, cornerRadius: MiniPlayer.coverRadius.blended(to: Metrics.panelRadius * coverScale, progress))
             .frame(width: frame.width, height: frame.height)
-            .shadow(color: .black.opacity(0.3 * progress), radius: 18, y: 10)
+            .shadow(color: PlayerScreen.coverShadow(isDark: colorScheme == .dark, part: progress), radius: 18, y: 10)
             .offset(x: frame.minX, y: frame.minY)
             .opacity(isMoving ? 1 : 0)
             .allowsHitTesting(false)
@@ -237,12 +233,15 @@ private struct CardShape: Shape {
     }
 }
 
+private extension CGFloat {
+    func blended(to other: CGFloat, _ part: CGFloat) -> CGFloat { self + (other - self) * part }
+}
+
 private extension CGRect {
     func blended(to other: CGRect, _ part: CGFloat) -> CGRect {
-        func mix(_ from: CGFloat, _ to: CGFloat) -> CGFloat { from + (to - from) * part }
-        return CGRect(
-            x: mix(minX, other.minX), y: mix(minY, other.minY),
-            width: max(0, mix(width, other.width)), height: max(0, mix(height, other.height))
+        CGRect(
+            x: minX.blended(to: other.minX, part), y: minY.blended(to: other.minY, part),
+            width: max(0, width.blended(to: other.width, part)), height: max(0, height.blended(to: other.height, part))
         )
     }
 

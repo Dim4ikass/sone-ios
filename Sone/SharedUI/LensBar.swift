@@ -125,7 +125,9 @@ private struct Lens: View {
     var body: some View {
         let isDark = colorScheme == .dark
         Capsule()
-            .fill(Color.primary.opacity(isHeld ? 0.09 : 0.13))
+            .fill(Color.white.opacity(isDark ? (isHeld ? 0.12 : 0.17) : (isHeld ? 0.5 : 0.78)))
+            // Without it a white lens would have no end on a white picture.
+            .overlay { Capsule().strokeBorder(Color.black.opacity(isDark ? 0 : 0.08), lineWidth: 0.5) }
             .overlay {
                 // Light gathers at the upper edge and a little at the lower one.
                 Capsule().strokeBorder(
@@ -140,9 +142,9 @@ private struct Lens: View {
                     ),
                     lineWidth: 1
                 )
-                .opacity(isHeld ? 1 : 0.35)
+                .opacity(isHeld ? 1 : 0.55)
             }
-            .shadow(color: .black.opacity(isHeld ? 0.22 : 0), radius: 8, y: 3)
+            .shadow(color: .black.opacity(isHeld ? (isDark ? 0.12 : 0.18) : 0), radius: 8, y: 3)
     }
 }
 

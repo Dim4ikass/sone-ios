@@ -97,14 +97,19 @@ struct SearchScreen: View {
 
 /// Rows of tracks that play as one queue.
 struct TrackList: View {
+    @EnvironmentObject private var library: LibraryStore
+
     let tracks: [Track]
     let queue: [Track]
     var linksArtist = true
 
     var body: some View {
+        let downloaded = Set(library.data.downloads)
         LazyVStack(spacing: 0) {
             ForEach(tracks) { track in
-                TrackRow(track: track, queue: queue, linksArtist: linksArtist)
+                TrackRow(
+                    track: track, queue: queue, linksArtist: linksArtist, isDownloaded: downloaded.contains(track.id)
+                )
             }
         }
     }

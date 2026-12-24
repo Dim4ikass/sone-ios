@@ -89,8 +89,7 @@ final class ThemeManager: ObservableObject {
     }
 
     private func readableAccent(for scheme: ColorScheme) -> RGB {
-        let surface = scheme == .dark ? RGB(0x23262C) : RGB(0xE6E9ED)
-        return baseAccent.readable(on: surface)
+        baseAccent.readable(on: SurfaceTone.rgb(isDark: scheme == .dark))
     }
 
     private var baseAccent: RGB {

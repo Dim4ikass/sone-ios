@@ -36,6 +36,10 @@ struct TabPages: View {
             pager.width = max(1, width)
         }
         .overlay {
+            // The end of a list must not mix with the title of the track and the names of the tabs.
+            BarFade(barHeight: barHeight)
+        }
+        .overlay {
             bars
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 // The keyboard may cover them. Above it they would take the space of the results.
@@ -68,7 +72,7 @@ struct TabPages: View {
 
     private var bars: some View {
         VStack(spacing: 8) {
-            MiniPlayer { dock.tabFrame = $0 }
+            MiniPlayer(isCovered: router.menuRoot != nil) { dock.tabFrame = $0 }
             TabBar(pager: pager)
         }
         .padding(.horizontal, TabBar.margin)
@@ -85,9 +89,20 @@ struct TabPages: View {
 
     private func begin(_ value: PanValue, on view: UIView?) -> Bool {
         guard router.isAtFirstScreen, !router.isDrawerOpen else { return false }
+        // Whatever is still moving can be taken again at any place.
+        if drawer.isMoving {
+            drag = .menu
+            drawer.begin()
+            return true
+        }
+        if pager.catchPages() {
+            drag = .pages
+            return true
+        }
         let side: CGFloat = value.velocity.x < 0 ? 1 : -1
         if router.tab == .home, side < 0, value.start.x < Self.edge {
             drag = .menu
+            drawer.begin()
         } else if view?.usesSidewaysTouches != true, let neighbor = router.tab.neighbor(side: side) {
             drag = .pages
             visited.insert(neighbor)
@@ -102,7 +117,7 @@ struct TabPages: View {
     private func move(_ value: PanValue) {
         switch drag {
         case .pages?: pager.drag(to: value.translation.x)
-        case .menu?: drawer.open(by: value.translation.x)
+        case .menu?: drawer.move(by: value.translation.x)
         case nil: break
         }
     }

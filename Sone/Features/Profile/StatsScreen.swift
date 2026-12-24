@@ -76,6 +76,7 @@ struct StatsScreen: View {
                 .foregroundStyle(.secondary)
             Text(value)
                 .font(isLarge ? .largeTitle.weight(.bold) : .title2.weight(.bold))
+                .monospacedDigit()
                 .contentTransition(.numericText())
                 .lineLimit(1)
                 .minimumScaleFactor(0.6)

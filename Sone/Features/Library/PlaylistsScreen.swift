@@ -53,7 +53,7 @@ struct PlaylistsScreen: View {
                 Label(localization[.deletePlaylist], systemImage: "trash")
             }
         }
-        .rowSwipe(left: RowAction(title: localization[.delete], symbolName: "trash", color: .red) {
+        .rowSwipe(left: RowAction(title: localization[.delete], symbolName: "trash", color: .red, isDestructive: true) {
             dialogs.delete(list)
         })
     }

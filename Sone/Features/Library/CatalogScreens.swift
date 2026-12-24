@@ -99,7 +99,7 @@ struct CatalogRow: View {
                 .frame(width: 56, height: 56)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title).font(.body.weight(.medium))
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                Text(subtitle).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
             }
             .lineLimit(1)
             Spacer(minLength: Metrics.gap)

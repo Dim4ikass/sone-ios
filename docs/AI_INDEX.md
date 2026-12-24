@@ -3,20 +3,20 @@
 Создаёт `scripts/gen_index.py`, не править. Строка: файл, число строк, типы {функции(метки параметров)} без private.
 `{` после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`.
 У объектов — и первые 3 свойства состояния. Остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (327 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (329 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer+Reset 41 {resetEverything()}
-AppContainer 124
+AppContainer 128
 AppRouter 105 AppTab; AppRoute; QuickAddPage; {tab isPlayerPresented isDrawerOpen select(_) open(_) openPlaylist(_) reset() openMenuScreen(_) closeMenuScreen()}
 DataResetService 15 {isRunning run()}
-DrawerLayer 81 DrawerPull {progress open(by) close(by) release(_,router)} {init(pull)}
-MenuLayer 82
-RootView 106
+DrawerLayer 99 DrawerPull {progress isMoving begin() move(by) release(_,router)} {init(pull)}
+MenuLayer 92
+RootView 107
 RouteView 27
-SoneApp 29
-TabPager 115 {shift neighbor width begin(_,side) drag(to) end(_,select) place(of,current)} +AppTab {neighbor(side)} TabPagePlace {init(pager,tab,current)} StillBackground
-TabPages 118
+SoneApp 30
+TabPager 133 {shift neighbor width begin(_,side) catchPages() drag(to) end(_,select) place(of,current)} +AppTab {neighbor(side)} TabPagePlace {init(pager,tab,current)} StillBackground
+TabPages 133
 
 ## Core/Audio
 AudioEngineManager+Crossfade 174 {startMonitor() advance() disarm()}
@@ -36,7 +36,7 @@ LibraryStore 227 {data isBusy failedImports reload() importFiles(_) delete(_) to
 ListOrder 79 {arrange(_,matching,age,names)} +LibraryStore {arrange(_,by,matching,age)}
 LoudnessMeter 82 {gain(of,at) storedGain(of) gain(blocks,peak)}
 NowPlayingController 109 {onCommand update(_) clear()}
-OfflineDownloadManager 121 {progress failed onChange download(_) cancel(_) delete(_) synchronize() reset()}
+OfflineDownloadManager 131 {progress failed onChange download(_) cancel(_) delete(_) synchronize() reset()}
 OfflineStorage 170 actor {file(for) contains(file) size(of) files() storedKeys() key(of) save(_,onProgress) remove(_) clear()} +DB {downloads() saveDownload(_,of) removeDownload(of) synchronizeDownloads()}
 PlayableSource 90 {duration fileURL init(content,platform,fileKind)} AudioSourceLoader {load(_,isComplete)}
 PlaybackModels 93 PlaybackState; PlaybackError {init(_)} AudioPlatform; SourceInfo; +AudioPlatform {init?(_)} OutputInfo; TrackPresentation
@@ -102,39 +102,43 @@ Appearance 27
 AppearanceStore 170 WallpaperLook; {wallpaper isAdaptive smoothing show(_) loadPhoto() setPhoto(_,crop) setCrop(_) reset() resetAll()}
 ColorSampler 101 {sample(_)}
 CoverTones 146 ToneCurve {init(_,isDark) color(at)}
-GlassSurface 122 GlassGroup; +View {withoutTopEdgeEffect() glassSheet() glassSurface(in,interactive) glassPanel() insetSurface(in)}
+GlassSurface 169 SurfaceTone {rgb(isDark)} GlassGroup; +View {withoutTopEdgeEffect() glassSheet() glassSurface(in,interactive,isDense) glassPanel(isDense) insetSurface(in)}
 LCH 74 {turn(from,to)}
-Metrics 42 Motion {release(velocity,distance) projected(_,velocity)}
+Metrics 48 {innerRadius(of,padding) playShift(_)} Motion {release(velocity,distance) projected(_,velocity)}
 PlaceholderArtwork 75 {image(for)}
 RGB 57 {contrast(with) mixed(with,amount) readable(on,ratio)}
-ThemeManager 99 {appearance wallpaperAccent cover applyAppearance() clearCover() updateCover(_,key) accent(for) onAccent(for)}
-UIImage+Downscale 22 {downscaled(toLongSide)}
+ThemeManager 98 {appearance wallpaperAccent cover applyAppearance() clearCover() updateCover(_,key) accent(for) onAccent(for)}
+UIImage+Downscale 34 {downscaled(toLongSide) squared(_,side)}
 Wallpaper 113 {picture(isDark) plainColor(isDark) palette(isDark)} WallpaperPalette {repainted(_,isDark)}
-WallpaperCrop 48 {frame(of,in)} WallpaperSmoothing
+WallpaperCrop 50 {frame(of,in)} WallpaperSmoothing
 WallpaperPainter 202 actor {paint(_)}
 WallpaperPhotoStore 67 WallpaperPhoto {Tone {apply(_)} tone(isDark)} {open(_) save(_) load() delete()}
-WallpaperPixels 154 PixelPlane {soften(spread)} BrightnessLevels; ToneTable {middle(isDark)} Dither {round(_,_)}
+WallpaperPixels 221 PixelPlane {soften(spread)} BrightnessLevels; ToneTable {middle(isDark)} Dither {round(_,_)}
 
 ## SharedUI
 AppBackground 83 PlayerBackdrop
 AvatarView 37
-CoverShelf 95 CoverCard; CardGrid; CompactCard; +Track {picture(_,seed)}
+CoverShelf 97 CoverCard; CardGrid; CompactCard; +Track {picture(_,seed)}
 CoverView 63
 Crossfade 38
 DirectionalPan 118 PanValue; +UIView {usesSidewaysTouches isScrolledToTop}
-LensBar 169 LensPicker
+EdgeFade 107 WallpaperFade; BarFade; +View {fadesAtTop(of) fadesAtSides(margin)}
+LensBar 171 LensPicker
+LiveValue 38 +View {reports(_,to)}
+MarqueeText 93
 PressableButtonStyle 25 +ButtonStyle {pressable pressable(haptic)}
-RoundGlassButton 60 RoundShareButton
-RowSwipe 103 RowAction; +View {rowSwipe(right,farRight,left)}
+RoundGlassButton 62 RoundShareButton
+RowSwipe 125 RowAction; +View {rowSwipe(right,farRight,left)}
 ScreenEnvironment 81 TabPresence; +EnvironmentValues {tabPresence isActiveTab barHeight} +UIApplication {endEditing()} +View {tabEntrance() clearsBars() dismissesKeyboard()}
-ScreenScaffold 194 TabScaffold; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 199 TabScaffold; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField 75 ListTools
-SettingControls 76 ValueSlider; HintedToggle; TransitionControls
+SettingControls 77 ValueSlider; HintedToggle; TransitionControls
 StateViews 81 EmptyStateView; LoadingRows
 TabBar 85
-TrackMenu 171 TrackMenuExtras; DislikeButton; +RecommendationStore {hide(_,blockArtist,from,skips)}
-TrackRow 80
-WallpaperView 123 CroppedPhoto; WallpaperPresetView
+Toast 98 ToastCenter {toast} ToastLayer
+TrackMenu 172 TrackMenuExtras; DislikeButton; +RecommendationStore {hide(_,blockArtist,from,skips)}
+TrackRow 97
+WallpaperView 124 CroppedPhoto; WallpaperPresetView
 
 ## Features/Home
 HomeScreen 155
@@ -144,27 +148,27 @@ AddTracksSheet 110
 CatalogScreens 134 ArtistsScreen; AlbumsScreen; CatalogRow; SongAges; +LibraryStore {ages}
 CategoryScreen 17
 LibraryLayoutStore 87 LibraryCategory; {entries}
-LibraryScreen 270
+LibraryScreen 271
 PlaylistDialogs 65 +View {playlistDialogs(_,onDelete)}
-PlaylistHeader 155 DownloadButton; DownloadNote
+PlaylistHeader 162 DownloadButton; DownloadNote
 PlaylistScreen 151
 PlaylistsScreen 66
 ReorderSheet 64
 SelectionBar 117 PlaylistPickerSheet
-SongRows 221 +RowAction {playNext(_,_,_) enqueue(_,_,_) like(_,_,_)} SongList; NothingFound
-SongScreens 113 FavoritesScreen; SongsScreen; DownloadedScreen; AlbumScreen
+SongRows 222 +RowAction {playNext(_,_,_) enqueue(_,_,_) like(_,_,_)} SongList; NothingFound
+SongScreens 114 FavoritesScreen; SongsScreen; DownloadedScreen; AlbumScreen
 
 ## Features/Player
 AboutArtistCard 164
 ArtistScreen 182 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details(of) day(_) releaseDate(_) day(_,_)}
 EngineStatusView 101 +PlaybackError {messageKey} +PlaybackState {indicatorColor}
-EqualizerScreen 242
+EqualizerScreen 245
 LyricsCard 145 LyricsModel {content textID attempt} +[LyricLine] {joinedText isSynced} LyricsClock
 LyricsScreen 275
-MiniPlayer 160
-PlaybackControls 190 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
-PlayerLayer 252 PlayerDock {tabFrame menuFrame}
-PlayerScreen 231
+MiniPlayer 172
+PlaybackControls 193 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
+PlayerLayer 251 PlayerDock {tabFrame menuFrame}
+PlayerScreen 234
 QueueSheet 123
 RoutePicker 51 OutputPill
 SeekBar 88 +TimeInterval {playbackText}
@@ -177,24 +181,24 @@ ListeningStatsService 198 StatsPeriod; ListeningStats; {period stats isLoading} 
 MixScreen 59
 ProfileAvatar 41 ProfileButton
 ProfileDrawerView 102
-ProfileEditSheet 102
+ProfileEditSheet 121
 RecentsScreen 19
 ReleaseScreen 61
-StatsScreen 262 +LocalizationManager {listeningTime(_)}
+StatsScreen 263 +LocalizationManager {listeningTime(_)}
 UpdatesScreen 113 +LocalizationManager {title(of)}
 UpdatesService 139 AppEvent; {releases events onReadReleases} AppVersion
-UserProfileStore 73 {name avatar initials}
+UserProfileStore 74 {name avatar initials}
 
 ## Features/QuickAdd
 QuickAddOption 37
-QuickAddSheet 267
+QuickAddSheet 279
 
 ## Features/Search
 Deezer+Explore 64 {chartCountries() genres(language) trendingSongs(genre,limit) trendingArtists(genre,limit) trendingPlaylists(genre,limit) songs(inPlaylist,limit)}
 ExploreModels 65 ChartCountry; DeezerGenre; DeezerPlaylist; ExploreTopic; GenreTrends; PlayedPlaylist
 ExploreService 151 {countries country chart} +DB {mostPlayedPlaylists(limit)}
 LinkImportCard 89
-SearchScreen 111 TrackList
+SearchScreen 116 TrackList
 SearchStore 84 {query library online}
 
 ## Features/Search/Explore
@@ -202,12 +206,12 @@ ExploreOverview 133
 ExploreParts 55 PlaylistShelf; ExploreProblem; PlayableList
 ExploreTopicScreen 114
 GenreScreen 58
-OnlinePlaylistScreen 103
+OnlinePlaylistScreen 104
 
 ## Features/Settings
 AppearanceSection 24
 BackupSection 62
-PhotoCropScreen 155 PhotoToCrop; CropPosition
+PhotoCropScreen 201 PhotoToCrop; CropPosition
 SettingsAccordion 59
 SettingsScreen 55
 SoundSection 40

@@ -35,6 +35,7 @@ struct CroppedPhoto: View {
             let frame = crop.frame(of: image.size, in: geometry.size)
             Image(uiImage: image)
                 .resizable()
+                .interpolation(.high)
                 .frame(width: frame.width, height: frame.height)
                 .offset(x: frame.minX, y: frame.minY)
         }

@@ -19,4 +19,16 @@ extension UIImage {
             draw(in: CGRect(origin: .zero, size: target))
         }
     }
+
+    /// The chosen part as a square picture with this many pixels at each side.
+    func squared(_ crop: WallpaperCrop, side: CGFloat) -> UIImage {
+        let square = CGSize(width: side, height: side)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        format.opaque = true
+        format.preferredRange = .standard
+        return UIGraphicsImageRenderer(size: square, format: format).image { _ in
+            draw(in: crop.frame(of: size, in: square))
+        }
+    }
 }

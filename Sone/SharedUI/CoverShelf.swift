@@ -12,6 +12,7 @@ struct CoverShelf<Item: Identifiable, Card: View>: View {
             }
         }
         .scrollClipDisabled()
+        .fadesAtSides()
     }
 }
 
@@ -36,6 +37,7 @@ struct CoverCard: View {
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.caption)
+                    .monospacedDigit()
                     .foregroundStyle(.secondary)
             }
         }

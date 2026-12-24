@@ -15,16 +15,20 @@ struct ScreenScaffold<Content: View>: View {
             ScreenStack { content }
         }
         .dismissesKeyboard()
+        .withoutTopEdgeEffect()
         .clearsBars()
         .tabEntrance()
+        .fadesAtTop()
         .background { AppBackground() }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
+        // `fadesAtTop` clears the space behind the title. The bar of iOS 18 would lay a gray strip over it.
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     }
 }
 
-/// First screen of a tab: a large title with its buttons above the content. Both scroll away together, so nothing
-/// has to be blurred behind the title.
+/// First screen of a tab: a large title with its buttons above the content. Both scroll away together and
+/// dissolve below the status bar.
 struct TabScaffold<Actions: View, Content: View>: View {
     let tab: AppTab
     let title: String
@@ -49,6 +53,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
         .withoutTopEdgeEffect()
         .clearsBars()
         .tabEntrance()
+        .fadesAtTop(of: tab)
         .background { AppBackground().modifier(StillBackground(tab: tab)) }
         .navigationTitle(title)
         .toolbar(.hidden, for: .navigationBar)

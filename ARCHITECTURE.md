@@ -22,7 +22,8 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `RootView` — порядок слоёв, снизу вверх:
   - `TabPages`, `TabPager` — вкладки рядом друг с другом, свайпы между ними и от левого края
   - `DrawerLayer` — меню профиля и затемнение; `MenuLayer` — экраны из меню поверх таб-бара
-  - `PlayerLayer` (в `Features/Player`) — плеер
+  - `PlayerLayer` (в `Features/Player`) — плеер; `ToastLayer` (в `SharedUI/Toast`) — всплывающие сообщения
+- На экранах настроек мини-плеера нет, это решает `MenuLayer`
 
 ## Core — логика без экранов
 
@@ -84,12 +85,16 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `ThemeManager`, `Appearance` — тема и акцент; `AppearanceStore`, `Wallpaper`, `WallpaperPhotoStore` — обои
 - `WallpaperPainter` — сглаживание и перекраска обоев в тона обложки, как на ПК; `WallpaperPixels` — расчёты над пикселями;
   `WallpaperCrop` — кадр своего фото и `WallpaperSmoothing`
-- `GlassSurface` — Liquid Glass iOS 26 и замена для iOS 18 (единственное место с API iOS 26); `Metrics` — размеры, `Motion`
+- `GlassSurface` — Liquid Glass iOS 26 и замена для iOS 18 (единственное место с API iOS 26), `isDense` — плотное стекло для панелей; `Metrics` — размеры, `Motion`
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
 
 ## SharedUI — общие компоненты
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
 - `AppBackground`, `WallpaperView` — фон; `Crossfade` — плавная смена поверх старого
+- `EdgeFade` — растворение контента в обоях: `fadesAtTop` под статус-баром и шапкой, `BarFade` под нижними панелями,
+  `fadesAtSides` по краям каруселей. Маска поверх стекла отключает его размытие, поэтому сверху и снизу лежат сами обои
+- `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
+- `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
 - `RowSwipe` — свайпы по строке (только внутренние экраны); `SearchField` — поле поиска и `ListTools` (поиск с сортировкой)
 - `TrackRow`, `TrackMenu`, `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
@@ -103,7 +108,7 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 - `Library/` — `LibraryScreen`; `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
   - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `PlaylistsScreen`
   - `SongRows` — строки песен: выбор, свайпы, меню; `SongList` — они же с поиском и сортировкой
-  - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶ + ↓), `PlaylistDialogs` — переименование и удаление
+  - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistDialogs` — переименование и удаление
   - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
   - `PlayerLayer` — слой плеера, жест закрытия и переход обложки в мини-плеер; `PlayerScreen`, `MiniPlayer`
@@ -114,13 +119,13 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
   - `StatsScreen`, `ListeningStatsService` — статистика; `UpdatesScreen`, `UpdatesService` — лента и версия
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
-- `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `WallpaperPicker`, `PhotoCropScreen`, `SoundSection`, `BackupSection`
+- `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `WallpaperPicker`, `PhotoCropScreen` (обои и круглый аватар), `SoundSection`, `BackupSection`
 
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:
 - `Core/Theme/ThemeManager` — цвета: акцент из обложки или обоев, цвет текста на нём, светлая и тёмная тема
-- `Core/Theme/Metrics` — скругления (`panelRadius`, `cardRadius`, `coverRadius`), отступы и анимации `Motion`
-- `Core/Theme/GlassSurface` — стекло: `glassSurface`, `glassPanel`, `glassSheet` и плоская подложка `insetSurface`
+- `Core/Theme/Metrics` — скругления (`panelRadius`, `cardRadius`, `coverRadius`, концентрические через `innerRadius`), отступы и анимации `Motion`
+- `Core/Theme/GlassSurface` — стекло: `glassSurface`, `glassPanel`, `glassSheet`, плоская подложка `insetSurface`, цвет поверхностей `SurfaceTone`
 - `SharedUI/CoverShelf` — карточки: `CoverCard`, `CompactCard`, сетка `CardGrid`
 - `SharedUI/ScreenScaffold` — рамка экрана, заголовки разделов `SectionView`, кнопка `AccentButton`
 

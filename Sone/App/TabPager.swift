@@ -10,18 +10,34 @@ final class TabPager: ObservableObject {
     @Published private(set) var neighbor: (tab: AppTab, side: CGFloat)?
     @Published var width: CGFloat = 1
 
+    /// Where the current page can be seen, also in the middle of an animation.
+    let live = LiveValue()
+
     /// Tells a finished animation whether another swipe has begun since.
     private var generation = 0
+    private var origin: CGFloat = 0
 
     func begin(_ tab: AppTab, side: CGFloat) {
         generation += 1
+        origin = 0
         neighbor = (tab, side)
+    }
+
+    /// Takes hold of pages that are still sliding. False if they stand still.
+    func catchPages() -> Bool {
+        guard neighbor != nil, abs(live.value) > 1 else { return false }
+        generation += 1
+        live.grab()
+        origin = live.grabbed
+        shift = origin
+        return true
     }
 
     /// The finger cannot pull the neighbor away from its side.
     func drag(to translation: CGFloat) {
         guard let neighbor else { return }
-        shift = neighbor.side > 0 ? min(0, max(-width, translation)) : max(0, min(width, translation))
+        let place = origin + translation
+        shift = neighbor.side > 0 ? min(0, max(-width, place)) : max(0, min(width, place))
     }
 
     /// Slides to the neighbor or back again. `select` makes the neighbor the current tab.
@@ -80,11 +96,13 @@ struct TabPagePlace: ViewModifier {
     func body(content: Content) -> some View {
         let isCurrent = tab == current
         let isNeighbor = !isCurrent && pager.neighbor?.tab == tab
+        let place = pager.place(of: tab, current: current)
         content
             .environment(\.tabPresence, isCurrent ? .shown : isNeighbor ? .beside : .hidden)
             // The wallpaper of the page stands still, see `StillBackground`, and must not reach the page beside it.
             .clipShape(PageShape())
-            .offset(x: pager.place(of: tab, current: current))
+            .offset(x: place)
+            .reports(place, to: isCurrent ? pager.live : nil)
             // The screens fade in by themselves, see `tabEntrance`. The background must not fade.
             .opacity(isCurrent || isNeighbor ? 1 : 0)
             .allowsHitTesting(isCurrent)

@@ -363,6 +363,8 @@ enum L10nKey: String, CaseIterable {
     case deleteDownloadsText
     case downloading
     case downloadsFailed
+    case downloadedOne
+    case downloadedMany
     case downloadedHint
     case linkImport
     case resetAll

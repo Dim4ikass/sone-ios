@@ -15,8 +15,9 @@ struct ValueSlider: View {
                 Text(title)
                 Spacer()
                 Text(valueText)
+                    .fontWeight(.semibold)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.8))
             }
             .accessibilityHidden(true)
             Slider(value: $value, in: range, step: step) {

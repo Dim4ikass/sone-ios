@@ -127,7 +127,7 @@ struct PlayerScreen: View {
         // The gap lets a cover leave the screen completely before it is taken away.
         TrackSlide(track: audio.currentTrack, gap: Self.sideMargin * 2) { track in
             CoverView(track: track, cornerRadius: Metrics.panelRadius, showsProgress: true)
-                .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.18), radius: 18, y: 10)
+                .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: 18, y: 10)
         }
         .frame(width: side, height: side)
         .scaleEffect(audio.isActive ? 1 : Self.pausedScale)
@@ -140,6 +140,11 @@ struct PlayerScreen: View {
         }
     }
 
+    /// The dark theme separates by lighter edges, a heavy shadow would only make the colors around the cover dirty.
+    static func coverShadow(isDark: Bool, part: CGFloat = 1) -> Color {
+        .black.opacity((isDark ? 0.2 : 0.18) * part)
+    }
+
     private func coverSide(in size: CGSize) -> CGFloat {
         max(200, min(size.width - Self.sideMargin * 2, 512, size.height - insets.bottom - Self.controlsHeight))
     }
@@ -148,9 +153,8 @@ struct PlayerScreen: View {
         HStack(spacing: 0) {
             TrackSlide(track: audio.currentTrack, gap: Self.sideMargin) { track in
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(track.map { localization.title(of: $0) } ?? localization[.nothingPlaying])
+                    MarqueeText(track.map { localization.title(of: $0) } ?? localization[.nothingPlaying])
                         .font(.title2.weight(.bold))
-                        .lineLimit(2)
                     artistName(of: track)
                 }
             }
@@ -168,10 +172,9 @@ struct PlayerScreen: View {
     /// Leads to the page of the artist.
     @ViewBuilder
     private func artistName(of track: Track?) -> some View {
-        let label = Text(track.map { localization.artist(of: $0) } ?? " ")
+        let label = MarqueeText(track.map { localization.artist(of: $0) } ?? " ")
             .font(.title3)
             .foregroundStyle(.secondary)
-            .lineLimit(1)
         if let name = track?.artist.flatMap(Credits.primary) {
             Button { router.open(.artist(ArtistLink(name: name))) } label: { label.contentShape(Rectangle()) }
                 .buttonStyle(.pressable)

@@ -49,7 +49,7 @@ struct TabBar: View {
             onSelect: select,
             cell: cell
         )
-        .glassSurface(in: Capsule(), interactive: true)
+        .glassSurface(in: Capsule(), interactive: true, isDense: true)
         .sensoryFeedback(.selection, trigger: router.tab)
         .accessibilityAddTraits(.isTabBar)
     }
@@ -70,15 +70,15 @@ struct TabBar: View {
                     .font(.system(size: 19, weight: .semibold))
                     .frame(height: 22)
                 Text(localization[tab.titleKey])
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.system(size: 10.5, weight: isMarked ? .bold : .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.74)))
         case .add:
             Image(systemName: "plus")
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.74)))
                 .accessibilityLabel(localization[.quickAdd])
         }
     }

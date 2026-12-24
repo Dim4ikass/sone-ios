@@ -31,22 +31,22 @@ struct TrackRow: View {
             HStack(spacing: Metrics.gap) {
                 CoverView(track: track, cornerRadius: 10, size: .row)
                     .frame(width: 50, height: 50)
+                    .overlay(alignment: .bottomTrailing) {
+                        if isDownloaded {
+                            OfflineBadge()
+                                .offset(x: 5, y: 4)
+                                .transition(.scale(scale: 0.4, anchor: .center).combined(with: .opacity))
+                        }
+                    }
+                    .animation(Motion.bouncy, value: isDownloaded)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(localization.title(of: track))
                         .font(.body.weight(.medium))
                         .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    HStack(spacing: 4) {
-                        if isDownloaded {
-                            Image(systemName: "arrow.down.circle.fill")
-                                .font(.caption)
-                                .foregroundStyle(.tint)
-                                .accessibilityLabel(localization[.categoryDownloaded])
-                        }
-                        Text(localization.artist(of: track))
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                    }
+                    Text(localization.artist(of: track))
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
 
@@ -76,5 +76,22 @@ struct TrackRow: View {
         .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .contextMenu { TrackMenu(track: track, linksArtist: linksArtist, extras: extras) }
+    }
+}
+
+/// Sits at the corner of a cover: this song plays without the internet.
+private struct OfflineBadge: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        Image(systemName: "arrow.down")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(theme.onAccent(for: colorScheme))
+            .frame(width: 19, height: 19)
+            .background(theme.accent(for: colorScheme), in: Circle())
+            .overlay { Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5) }
+            .accessibilityLabel(localization[.categoryDownloaded])
     }
 }

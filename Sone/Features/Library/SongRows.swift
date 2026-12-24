@@ -118,7 +118,8 @@ private struct SongRow: View {
     private var leftSwipe: RowAction? {
         if let onRemove {
             return RowAction(
-                title: localization[.removeFromPlaylist], symbolName: "trash", color: .red, perform: onRemove
+                title: localization[.removeFromPlaylist], symbolName: "trash", color: .red, isDestructive: true,
+                perform: onRemove
             )
         }
         return track.map { .like($0, library, localization) }

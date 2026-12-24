@@ -20,6 +20,7 @@ final class AppContainer: ObservableObject {
     let profile = UserProfileStore()
     let layout = LibraryLayoutStore()
     let downloads = OfflineDownloadManager()
+    let toasts = ToastCenter()
     let reset = DataResetService()
     let router = AppRouter()
 
@@ -71,6 +72,9 @@ final class AppContainer: ObservableObject {
 
         library.onCovers = { [audio] covers in audio.show(covers: covers) }
         downloads.onChange = { [library] in await library.reloadDownloads() }
+        downloads.onFinish = { [toasts, localization] count in
+            toasts.show(count == 1 ? localization[.downloadedOne] : String(format: localization[.downloadedMany], count))
+        }
         reset.work = { [weak self] in await self?.resetEverything() }
 
         audio.$currentTrack

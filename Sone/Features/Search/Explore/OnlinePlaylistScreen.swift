@@ -25,6 +25,7 @@ struct OnlinePlaylistScreen: View {
                     }
                     Text(String(format: localization[.trackCount], playlist.trackCount))
                         .font(.footnote)
+                        .monospacedDigit()
                         .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
