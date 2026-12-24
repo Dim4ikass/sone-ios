@@ -1,11 +1,12 @@
 import UIKit
 
-/// One playable item. Later steps add cases to `Source` (database, streams) and teach
-/// `AudioSourceLoader` to open them. The engine and the interface stay the same.
+/// One playable item. `AudioSourceLoader` opens its source.
 struct Track: Identifiable, Equatable {
     enum Source: Equatable {
         case testTone
         case file(URL)
+        /// Audio from the internet, see `AudioStreamCache`. Needs a known `duration`.
+        case stream(StreamLocation)
     }
 
     let id: String
@@ -15,6 +16,12 @@ struct Track: Identifiable, Equatable {
     let duration: TimeInterval
     let coverName: String?
     var playlistID: String? = nil
+
+    var isStream: Bool {
+        if case .stream = source { return true }
+        return false
+    }
+
     var artwork: UIImage? {
         guard let name = coverName else { return nil }
         return CoverCache.image(name)

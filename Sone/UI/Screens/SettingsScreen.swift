@@ -7,6 +7,7 @@ struct SettingsScreen: View {
     @EnvironmentObject private var theme: ThemeManager
 
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var sound: SoundStore
     @State private var pickingBackup = false
 
     var body: some View {
@@ -27,6 +28,27 @@ struct SettingsScreen: View {
                     }
                 }
                 .pickerStyle(.segmented)
+            }
+
+            SectionView(localization[.soundSection]) {
+                NavigationLink {
+                    EqualizerScreen()
+                } label: {
+                    HStack(spacing: Metrics.gap) {
+                        Label(localization[.equalizer], systemImage: "slider.vertical.3")
+                        Spacer(minLength: 0)
+                        Text(localization[sound.equalizer.isEnabled ? sound.equalizer.preset.titleKey : .off])
+                            .foregroundStyle(.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                    }
+                    .lineLimit(1)
+                    .padding(Metrics.margin)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .glassPanel()
             }
 
             SectionView(localization[.wallpaper]) {

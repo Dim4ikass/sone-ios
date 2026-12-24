@@ -10,7 +10,6 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var summary: ImportSummary?
     @Published private(set) var backupError: L10nKey?
     private let db = LibraryDatabase.shared
-    private var playing: (id: String, date: Date, instant: TimeInterval, playlist: String?)?
     var tracks: [Track] { data.tracks }
 
     func reload() async {
@@ -96,18 +95,9 @@ final class LibraryStore: ObservableObject {
         catch { backupError = .backupFailed }
     }
 
-    /// The audio engine publishes transitions even for remote controls and interruptions.
-    func playbackChanged(_ state: PlaybackState, track: Track?) {
-        let now = ProcessInfo.processInfo.systemUptime
-        if let prior = playing {
-            playing = nil
-            Task {
-                do { try await db.record(prior.id, started: prior.date, seconds: now - prior.instant, playlist: prior.playlist) }
-                catch { problem = .libraryFailure }
-            }
-        }
-        if state == .playing, let track = track, case .file = track.source {
-            playing = (track.id, Date(), now, track.playlistID)
+    func record(_ session: ListeningSession) {
+        Task {
+            do { try await db.record(session) } catch { problem = .libraryFailure }
         }
     }
 

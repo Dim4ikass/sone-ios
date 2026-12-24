@@ -5,9 +5,12 @@ struct PlayerScreen: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var sound: SoundStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+
+    @State private var isEqualizerPresented = false
 
     private let sideMargin: CGFloat = 28
 
@@ -33,6 +36,10 @@ struct PlayerScreen: View {
         .tint(theme.accent(for: colorScheme))
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
+        .sheet(isPresented: $isEqualizerPresented) {
+            NavigationStack { EqualizerScreen(isSheet: true) }
+                .tint(theme.accent(for: colorScheme))
+        }
     }
 
     // MARK: - Parts
@@ -43,20 +50,28 @@ struct PlayerScreen: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack {
-                Button {
-                    dismiss()
-                } label: {
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.pressable)
-                .glassSurface(in: Circle(), interactive: true)
-                .accessibilityLabel(localization[.closePlayer])
+                headerButton("chevron.down", title: .closePlayer) { dismiss() }
                 Spacer()
+                headerButton("slider.vertical.3", title: .equalizer) { isEqualizerPresented = true }
+                    .foregroundStyle(sound.equalizer.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             }
         }
+    }
+
+    private func headerButton(
+        _ symbolName: String,
+        title: L10nKey,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            Image(systemName: symbolName)
+                .font(.system(size: 16, weight: .semibold))
+                .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
+        .glassSurface(in: Circle(), interactive: true)
+        .accessibilityLabel(localization[title])
     }
 
     /// Steps back while paused, like a record that has been put down.
@@ -86,12 +101,19 @@ struct PlayerScreen: View {
     }
 
     private var transport: some View {
-        HStack(spacing: 28) {
+        HStack(spacing: 0) {
+            ShuffleButton()
+            Spacer(minLength: 0)
             SkipButton(direction: .back, iconSize: 26, targetSize: 60)
+            Spacer(minLength: 0)
             PlayPauseButton(iconSize: 32, targetSize: 78)
                 .glassSurface(in: Circle(), interactive: true)
+            Spacer(minLength: 0)
             SkipButton(direction: .forward, iconSize: 26, targetSize: 60)
+            Spacer(minLength: 0)
+            RepeatButton()
         }
+        .frame(maxWidth: 420)
         .frame(maxWidth: .infinity)
     }
 

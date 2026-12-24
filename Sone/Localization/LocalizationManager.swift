@@ -37,14 +37,14 @@ final class LocalizationManager: ObservableObject {
     func title(of track: Track) -> String {
         switch track.source {
         case .testTone: return self[.testToneTitle]
-        case .file: return track.title
+        case .file, .stream: return track.title
         }
     }
 
     func artist(of track: Track) -> String {
         switch track.source {
         case .testTone: return self[.testToneArtist]
-        case .file: return track.artist ?? self[.unknownArtist]
+        case .file, .stream: return track.artist ?? self[.unknownArtist]
         }
     }
 
@@ -56,6 +56,25 @@ final class LocalizationManager: ObservableObject {
             .number.precision(.fractionLength(0...1)).locale(locale)
         )
         return "\(value) \(self[.kilohertz])"
+    }
+
+    /// "+3.5", "0" or "-7,5".
+    func signedNumber(_ value: Double) -> String {
+        value.formatted(
+            .number
+                .precision(.fractionLength(0...1))
+                .sign(strategy: .always(includingZero: false))
+                .locale(locale)
+        )
+    }
+
+    func decibels(_ value: Double) -> String {
+        "\(signedNumber(value)) \(self[.decibel])"
+    }
+
+    func seconds(_ value: Double) -> String {
+        let number = value.formatted(.number.precision(.fractionLength(0...1)).locale(locale))
+        return "\(number) \(self[.secondsShort])"
     }
 
     func channels(_ count: Int) -> String {

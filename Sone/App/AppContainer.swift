@@ -9,6 +9,7 @@ final class AppContainer: ObservableObject {
     let theme = ThemeManager()
     let audio = AudioEngineManager()
     let library = LibraryStore()
+    let sound = SoundStore()
     let router = AppRouter()
 
     private var cancellables = Set<AnyCancellable>()
@@ -23,11 +24,15 @@ final class AppContainer: ObservableObject {
             )
         }
 
-        audio.$state
-            .removeDuplicates()
-            .sink { [weak audio, library] state in
-                library.playbackChanged(state, track: audio?.currentTrack)
-            }
+        audio.onListen = { [library] session in library.record(session) }
+
+        sound.onChange = { [audio] equalizer, enhancements in audio.apply(equalizer, enhancements) }
+        Task { [sound] in await sound.load() }
+
+        // A backup brings its own equalizer.
+        library.$summary
+            .compactMap { $0 }
+            .sink { [sound] _ in Task { await sound.load() } }
             .store(in: &cancellables)
 
         audio.$currentTrack

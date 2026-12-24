@@ -10,6 +10,7 @@ struct SoneApp: App {
                 .environmentObject(container.localization)
                 .environmentObject(container.theme)
                 .environmentObject(container.audio)
+                .environmentObject(container.sound)
                 .environmentObject(container.library)
                 .environmentObject(container.router)
         }

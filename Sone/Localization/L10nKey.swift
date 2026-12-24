@@ -67,6 +67,43 @@ enum L10nKey: String, CaseIterable {
     case previousTrack
     case playbackPosition
 
+    // Shuffle and repeat
+    case shuffleOff
+    case shuffleOn
+    case shuffleSmart
+    case repeatOff
+    case repeatAll
+    case repeatOne
+
+    // Sound
+    case soundSection
+    case equalizer
+    case off
+    case done
+    case presets
+    case presetMusic
+    case presetBassBoosted
+    case presetClub
+    case presetVocal
+    case presetElectronic
+    case presetRock
+    case presetLateNight
+    case presetCustom
+    case preamp
+    case preampNote
+    case reset
+    case playback
+    case normalization
+    case normalizationHint
+    case crossfade
+    case crossfadeHint
+    case gapless
+    case gaplessHint
+    case soundSaveFailed
+    case hertz
+    case decibel
+    case secondsShort
+
     // Audio engine
     case audioEngine
     case source

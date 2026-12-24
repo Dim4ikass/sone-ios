@@ -11,6 +11,8 @@ final class NowPlayingController {
         case next
         case previous
         case seek(TimeInterval)
+        case setRepeat(RepeatMode)
+        case setShuffle(Bool)
     }
 
     struct Item {
@@ -20,6 +22,8 @@ final class NowPlayingController {
         let elapsed: TimeInterval
         let isPlaying: Bool
         let canSkipForward: Bool
+        let shuffle: ShuffleMode
+        let repeatMode: RepeatMode
     }
 
     var onCommand: ((Command) -> Void)?
@@ -37,6 +41,18 @@ final class NowPlayingController {
         register(commandCenter.changePlaybackPositionCommand) { event in
             guard let event = event as? MPChangePlaybackPositionCommandEvent else { return nil }
             return .seek(event.positionTime)
+        }
+        register(commandCenter.changeRepeatModeCommand) { event in
+            guard let event = event as? MPChangeRepeatModeCommandEvent else { return nil }
+            switch event.repeatType {
+            case .one: return .setRepeat(.one)
+            case .all: return .setRepeat(.all)
+            default: return .setRepeat(.off)
+            }
+        }
+        register(commandCenter.changeShuffleModeCommand) { event in
+            guard let event = event as? MPChangeShuffleModeCommandEvent else { return nil }
+            return .setShuffle(event.shuffleType != .off)
         }
     }
 
@@ -57,6 +73,12 @@ final class NowPlayingController {
         info[MPMediaItemPropertyArtwork] = artwork?.value
         infoCenter.nowPlayingInfo = info
         commandCenter.nextTrackCommand.isEnabled = item.canSkipForward
+        commandCenter.changeShuffleModeCommand.currentShuffleType = item.shuffle == .off ? .off : .items
+        switch item.repeatMode {
+        case .off: commandCenter.changeRepeatModeCommand.currentRepeatType = .off
+        case .all: commandCenter.changeRepeatModeCommand.currentRepeatType = .all
+        case .one: commandCenter.changeRepeatModeCommand.currentRepeatType = .one
+        }
     }
 
     func clear() {

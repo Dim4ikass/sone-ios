@@ -3,10 +3,12 @@ import SwiftUI
 /// Common frame of all screens: wallpaper, scrolling content and the floating player.
 struct ScreenScaffold<Content: View>: View {
     let title: String
+    let showsMiniPlayer: Bool
     let content: Content
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    init(title: String, showsMiniPlayer: Bool = true, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.showsMiniPlayer = showsMiniPlayer
         self.content = content()
     }
 
@@ -20,7 +22,9 @@ struct ScreenScaffold<Content: View>: View {
             .padding(.vertical, Metrics.gap)
         }
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) { MiniPlayer() }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showsMiniPlayer { MiniPlayer() }
+        }
         .background { WallpaperView() }
         .navigationTitle(title)
     }

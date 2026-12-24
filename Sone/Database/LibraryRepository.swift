@@ -1,18 +1,5 @@
 import Foundation
 
-struct EqualizerSettings {
-    var enabled: Bool
-    var preset: String
-    var preamp: Double
-    var bands: [Double]
-
-    func validate() throws {
-        guard ["music","bass_boosted","club","vocal","electronic","rock","late_night","custom"].contains(preset),
-              (-24...6).contains(preamp), bands.count == 10,
-              bands.allSatisfy({ (-12...12).contains($0) }) else { throw LibraryFailure.invalid }
-    }
-}
-
 struct LibraryItem: Identifiable {
     let id: String
     let title: String
@@ -114,37 +101,107 @@ extension LibraryDatabase {
         try open().rows("SELECT * FROM play_history ORDER BY started_at DESC,id DESC")
     }
 
-    func record(_ id: String, started: Date, seconds: Double, playlist: String? = nil) throws {
-        guard seconds.isFinite, seconds > 0 else { return }
-        try open().rows("INSERT INTO play_history(track_id,started_at,listened_sec,source_playlist_id) VALUES(?,?,?,?)",
-                        [id, String(Int64(started.timeIntervalSince1970)), String(seconds), playlist])
+    /// Every listening session is one row. Its time grows while the track plays on.
+    func record(_ session: ListeningSession) throws {
+        guard session.seconds.isFinite, session.seconds > 0 else { return }
+        let seconds = String(session.seconds)
+        let started = String(Int64(session.startedAt.timeIntervalSince1970))
+        let db = try open()
+        let known = try db.rows("""
+        UPDATE play_history SET listened_sec=max(listened_sec,CAST(? AS REAL)) WHERE track_id=? AND started_at=? RETURNING id
+        """, [seconds, session.track.id, started])
+        guard known.isEmpty else { return }
+        try db.rows("""
+        INSERT INTO play_history(track_id,started_at,listened_sec,source_playlist_id)
+        SELECT id,?,?,(SELECT id FROM playlists WHERE id=?) FROM tracks WHERE id=?
+        """, [started, seconds, session.track.playlistID, session.track.id])
     }
 
-    func equalizer() throws -> EqualizerSettings { try readEQ(open()) }
-
-    func readEQ(_ db: SQLite) throws -> EqualizerSettings {
-        var settings: [String: String] = [:]
-        for row in try db.rows("SELECT key,value FROM settings WHERE key GLOB 'eq_*'") {
-            if let key = row["key"] { settings[key] = row["value"] }
+    /// What smart shuffle needs to know, in the order of `ids`.
+    func playStatistics(_ ids: [String]) throws -> [(plays: Int, lastPlayed: Int64?, artist: String)] {
+        let json = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        let rows = try open().rows("""
+        SELECT t.artist,
+          (SELECT count(*) FROM play_history h WHERE h.track_id=t.id) AS plays,
+          (SELECT max(started_at) FROM play_history h WHERE h.track_id=t.id) AS last_played
+        FROM json_each(?) j LEFT JOIN tracks t ON t.id=j.value ORDER BY j.key
+        """, [json])
+        guard rows.count == ids.count else { throw LibraryFailure.invalid }
+        return rows.map { row in
+            (Int(row["plays"] ?? "") ?? 0, Int64(row["last_played"] ?? ""), row["artist"] ?? "")
         }
-        guard let preset = settings["eq_preset"], let json = settings["eq_bands_json"],
-              let preamp = Double(settings["eq_preamp_db"] ?? ""),
-              let enabled = settings["eq_enabled"], ["0","1"].contains(enabled) else { throw LibraryFailure.invalid }
-        let bands = try JSONDecoder().decode([Double].self, from: Data(json.utf8))
-        let eq = EqualizerSettings(enabled: enabled == "1", preset: preset, preamp: preamp, bands: bands)
-        try eq.validate()
-        return eq
     }
 
-    func saveEqualizer(_ eq: EqualizerSettings) throws {
-        try eq.validate()
-        let json = String(decoding: try JSONEncoder().encode(eq.bands), as: UTF8.self)
+    /// Nil until the track has been measured.
+    func loudness(of id: String) throws -> Double? {
+        try open().rows("SELECT loudness_gain_db FROM tracks WHERE id=?", [id]).first?["loudness_gain_db"].flatMap(Double.init)
+    }
+
+    func saveLoudness(_ gain: Double, of id: String) throws {
+        try open().rows("UPDATE tracks SET loudness_gain_db=? WHERE id=?", [String(gain), id])
+    }
+
+    /// Bytes on disk that downloaded audio may use.
+    func cacheLimit() throws -> Int64 {
+        let row = try open().rows("SELECT value FROM settings WHERE key='cache_limit_bytes'").first
+        guard let limit = Int64(row?["value"] ?? ""), limit >= 0 else { throw LibraryFailure.invalid }
+        return limit
+    }
+
+    // MARK: - Sound
+
+    func soundSettings() throws -> (EqualizerSettings, PlaybackEnhancements) {
+        let db = try open()
+        let values = try settings(db, matching: "*")
+        let range = PlaybackEnhancements.crossfadeRange
+        let enhancements = PlaybackEnhancements(
+            normalization: values["normalization_enabled"] == "1",
+            crossfade: Double(values["crossfade_secs"] ?? "").map { $0.clamped(to: range) } ?? 0,
+            gapless: values["gapless_enabled"] != "0"
+        )
+        return (try readEQ(db), enhancements)
+    }
+
+    func saveSound(_ equalizer: EqualizerSettings, _ enhancements: PlaybackEnhancements) throws {
+        let json = String(decoding: try JSONEncoder().encode(equalizer.custom.bands), as: UTF8.self)
+        let values = [
+            "eq_enabled": equalizer.isEnabled ? "1" : "0",
+            "eq_preset": equalizer.preset.rawValue,
+            "eq_preamp_db": String(equalizer.custom.preamp),
+            "eq_bands_json": json,
+            "normalization_enabled": enhancements.normalization ? "1" : "0",
+            "crossfade_secs": String(enhancements.crossfade),
+            "gapless_enabled": enhancements.gapless ? "1" : "0"
+        ]
         let db = try open()
         try db.transaction {
-            for (key, value) in ["eq_enabled": eq.enabled ? "1" : "0", "eq_preset": eq.preset,
-                                 "eq_preamp_db": String(eq.preamp), "eq_bands_json": json] {
+            for (key, value) in values {
                 try db.rows("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", [key, value])
             }
         }
+    }
+
+    /// Throws for values that the Windows version would not have written. The import relies on that.
+    func readEQ(_ db: SQLite) throws -> EqualizerSettings {
+        let values = try settings(db, matching: "eq_*")
+        guard let preset = EqualizerPreset(rawValue: values["eq_preset"] ?? ""), let json = values["eq_bands_json"],
+              let preamp = Double(values["eq_preamp_db"] ?? ""), EqualizerCurve.preampRange.contains(preamp),
+              let enabled = values["eq_enabled"], ["0", "1"].contains(enabled) else { throw LibraryFailure.invalid }
+        let bands = try JSONDecoder().decode([Double].self, from: Data(json.utf8))
+        guard bands.count == EqualizerCurve.frequencies.count,
+              bands.allSatisfy(EqualizerCurve.bandRange.contains) else { throw LibraryFailure.invalid }
+        return EqualizerSettings(
+            isEnabled: enabled == "1",
+            preset: preset,
+            custom: EqualizerCurve(preamp: preamp, bands: bands)
+        )
+    }
+
+    private func settings(_ db: SQLite, matching pattern: String) throws -> [String: String] {
+        var values: [String: String] = [:]
+        for row in try db.rows("SELECT key,value FROM settings WHERE key GLOB ?", [pattern]) {
+            if let key = row["key"] { values[key] = row["value"] }
+        }
+        return values
     }
 }

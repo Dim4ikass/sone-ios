@@ -68,3 +68,85 @@ struct SkipButton: View {
         }
     }
 }
+
+/// Off, random order, smart order.
+struct ShuffleButton: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var localization: LocalizationManager
+
+    var body: some View {
+        let mode = audio.queue.shuffle
+
+        Button {
+            audio.setShuffle(mode.next)
+        } label: {
+            ModeIcon(symbolName: "shuffle", isOn: mode != .off, isSmart: mode == .smart)
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.selection, trigger: mode)
+        .accessibilityLabel(localization[Self.titleKey(of: mode)])
+    }
+
+    private static func titleKey(of mode: ShuffleMode) -> L10nKey {
+        switch mode {
+        case .off: return .shuffleOff
+        case .normal: return .shuffleOn
+        case .smart: return .shuffleSmart
+        }
+    }
+}
+
+/// Off, whole queue, one track.
+struct RepeatButton: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var localization: LocalizationManager
+
+    var body: some View {
+        let mode = audio.queue.repeatMode
+
+        Button {
+            audio.setRepeat(mode.next)
+        } label: {
+            ModeIcon(symbolName: mode == .one ? "repeat.1" : "repeat", isOn: mode != .off)
+        }
+        .buttonStyle(.pressable)
+        .sensoryFeedback(.selection, trigger: mode)
+        .accessibilityLabel(localization[Self.titleKey(of: mode)])
+    }
+
+    private static func titleKey(of mode: RepeatMode) -> L10nKey {
+        switch mode {
+        case .off: return .repeatOff
+        case .all: return .repeatAll
+        case .one: return .repeatOne
+        }
+    }
+}
+
+/// The dot shows the state without relying on color alone.
+private struct ModeIcon: View {
+    let symbolName: String
+    let isOn: Bool
+    var isSmart = false
+
+    var body: some View {
+        Image(systemName: symbolName)
+            .font(.system(size: 18, weight: .semibold))
+            .overlay(alignment: .topTrailing) {
+                if isSmart {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 10, weight: .bold))
+                        .offset(x: 9, y: -7)
+                }
+            }
+            .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
+            .overlay(alignment: .bottom) {
+                Circle()
+                    .frame(width: 4, height: 4)
+                    .padding(.bottom, 4)
+                    .opacity(isOn ? 1 : 0)
+            }
+            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .contentShape(Circle())
+    }
+}
