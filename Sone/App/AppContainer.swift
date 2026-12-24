@@ -23,6 +23,13 @@ final class AppContainer: ObservableObject {
             )
         }
 
+        audio.$state
+            .removeDuplicates()
+            .sink { [weak audio, library] state in
+                library.playbackChanged(state, track: audio?.currentTrack)
+            }
+            .store(in: &cancellables)
+
         audio.$currentTrack
             .removeDuplicates()
             .sink { [theme] track in theme.updateAccent(from: track?.artwork) }

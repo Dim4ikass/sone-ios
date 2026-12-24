@@ -20,6 +20,25 @@ enum L10nKey: String, CaseIterable {
     case openLibrary
 
     // Library
+    case libraryTracks
+    case favorites
+    case playlists
+    case scanFiles
+    case emptyList
+    case sortOrder
+    case originalOrder
+    case newest
+    case oldest
+    case like
+    case unlike
+    case unavailable
+    case libraryFailure
+    case backupSection
+    case importBackup
+    case backupHint
+    case backupFailed
+    case backupNewer
+    case backupSummary
     case libraryEmptyTitle
     case libraryEmptyText
     case importFiles

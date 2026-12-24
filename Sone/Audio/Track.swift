@@ -13,7 +13,12 @@ struct Track: Identifiable, Equatable {
     let title: String
     let artist: String?
     let duration: TimeInterval
-    let artwork: UIImage?
+    let coverName: String?
+    var playlistID: String? = nil
+    var artwork: UIImage? {
+        guard let name = coverName else { return nil }
+        return CoverCache.image(name)
+    }
 
     /// Title and artist are localized, see `LocalizationManager.title(of:)`.
     static let testTone = Track(
@@ -22,6 +27,6 @@ struct Track: Identifiable, Equatable {
         title: "",
         artist: nil,
         duration: ChordSynthesizer.loopDuration,
-        artwork: nil
+        coverName: nil
     )
 }

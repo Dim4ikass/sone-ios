@@ -1,9 +1,13 @@
 import PhotosUI
+import UniformTypeIdentifiers
 import SwiftUI
 
 struct SettingsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
+
+    @EnvironmentObject private var library: LibraryStore
+    @State private var pickingBackup = false
 
     var body: some View {
         ScreenScaffold(title: localization[.settings]) {
@@ -29,12 +33,36 @@ struct SettingsScreen: View {
                 WallpaperPicker()
             }
 
+            SectionView(localization[.backupSection]) {
+                VStack(alignment: .leading, spacing: Metrics.gap) {
+                    Text(localization[.backupHint]).font(.footnote).foregroundStyle(.secondary)
+                    AccentButton(title: localization[.importBackup], symbolName: "square.and.arrow.down") {
+                        pickingBackup = true
+                    }
+                    .disabled(library.isBusy)
+                    if library.isBusy { ProgressView() }
+                    if let failure = library.backupError {
+                        Text(localization[failure]).font(.footnote)
+                    } else if let result = library.summary {
+                        Text(String(format: localization[.backupSummary], result.playlists, result.favorites,
+                                    result.subscriptions, result.history, result.eqKeys))
+                            .font(.footnote).monospacedDigit()
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(Metrics.margin)
+                .glassPanel()
+            }
+
             Text(verbatim: "Sone · \(localization[.version]) \(Self.version)")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity)
         }
         .navigationBarTitleDisplayMode(.inline)
+        .fileImporter(isPresented: $pickingBackup, allowedContentTypes: [.data]) { result in
+            Task { await library.restore(result) }
+        }
     }
 
     private static let version: String = {

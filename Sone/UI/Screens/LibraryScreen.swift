@@ -6,6 +6,7 @@ struct LibraryScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
+    @State private var section = 0
     @State private var isImporterPresented = false
     @State private var isImportAlertPresented = false
     @State private var isDeleteDialogPresented = false
@@ -27,13 +28,52 @@ struct LibraryScreen: View {
                 }
             }
 
-            if library.tracks.isEmpty {
+            Button {
+                Task {
+                    await library.reload()
+                    isImportAlertPresented = !library.failedImports.isEmpty
+                }
+            } label: {
+                Label(localization[.scanFiles], systemImage: "folder.badge.plus")
+                    .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
+                    .glassSurface(in: Capsule(), interactive: true)
+            }
+            .disabled(library.isBusy)
+
+            if let error = library.problem { Text(localization[error]).foregroundStyle(.secondary) }
+            Picker(localization[.library], selection: $section) {
+                Text(localization[.libraryTracks]).tag(0)
+                Text(localization[.favorites]).tag(1)
+                Text(localization[.playlists]).tag(2)
+            }
+            .pickerStyle(.segmented)
+
+            if section == 2 {
+                if library.data.playlists.isEmpty { Text(localization[.emptyList]).foregroundStyle(.secondary) }
+                LazyVStack {
+                    ForEach(library.data.playlists) { list in
+                        NavigationLink {
+                            PlaylistScreen(id: list.id)
+                        } label: {
+                            HStack {
+                                Image(systemName: "music.note.list")
+                                Text(list.title).lineLimit(1)
+                                Spacer()
+                                Text(String(list.entries.count)).monospacedDigit()
+                                Image(systemName: "chevron.right")
+                            }
+                            .padding(Metrics.margin)
+                            .glassPanel()
+                        }
+                        .buttonStyle(.pressable)
+                    }
+                }
+            } else if section == 1 {
+                LibraryRows(ids: library.data.favorites)
+            } else if library.tracks.isEmpty {
                 if !library.isBusy {
-                    EmptyStateView(
-                        symbolName: "music.note",
-                        title: localization[.libraryEmptyTitle],
-                        text: localization[.libraryEmptyText]
-                    )
+                    EmptyStateView(symbolName: "music.note", title: localization[.libraryEmptyTitle],
+                                   text: localization[.libraryEmptyText])
                 }
             } else {
                 trackList
@@ -55,18 +95,9 @@ struct LibraryScreen: View {
     }
 
     private var trackList: some View {
-        LazyVStack(spacing: 0) {
-            ForEach(library.tracks) { track in
-                TrackRow(track: track, queue: library.tracks)
-                    .contextMenu {
-                        Button(role: .destructive) {
-                            trackToDelete = track
-                            isDeleteDialogPresented = true
-                        } label: {
-                            Label(localization[.delete], systemImage: "trash")
-                        }
-                    }
-            }
+        LibraryRows(ids: library.tracks.map(\.id)) { track in
+            trackToDelete = track
+            isDeleteDialogPresented = true
         }
         .confirmationDialog(
             localization[.deleteQuestion],
@@ -92,6 +123,6 @@ struct LibraryScreen: View {
 
     private func delete(_ track: Track) {
         audio.remove(track)
-        library.delete(track)
+        Task { await library.delete(track) }
     }
 }
