@@ -1,0 +1,17 @@
+import SwiftUI
+
+@main
+struct SoneApp: App {
+    @StateObject private var container = AppContainer()
+
+    var body: some Scene {
+        WindowGroup {
+            RootView()
+                .environmentObject(container.localization)
+                .environmentObject(container.theme)
+                .environmentObject(container.audio)
+                .environmentObject(container.library)
+                .environmentObject(container.router)
+        }
+    }
+}

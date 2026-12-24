@@ -1,0 +1,85 @@
+import MediaPlayer
+import UIKit
+
+/// Lock screen, Control Center and headphone buttons.
+@MainActor
+final class NowPlayingController {
+    enum Command {
+        case play
+        case pause
+        case togglePlayPause
+        case next
+        case previous
+        case seek(TimeInterval)
+    }
+
+    struct Item {
+        let id: String
+        let presentation: TrackPresentation
+        let duration: TimeInterval
+        let elapsed: TimeInterval
+        let isPlaying: Bool
+        let canSkipForward: Bool
+    }
+
+    var onCommand: ((Command) -> Void)?
+
+    private let commandCenter = MPRemoteCommandCenter.shared()
+    private let infoCenter = MPNowPlayingInfoCenter.default()
+    private var artwork: (id: String, value: MPMediaItemArtwork)?
+
+    init() {
+        register(commandCenter.playCommand) { _ in .play }
+        register(commandCenter.pauseCommand) { _ in .pause }
+        register(commandCenter.togglePlayPauseCommand) { _ in .togglePlayPause }
+        register(commandCenter.nextTrackCommand) { _ in .next }
+        register(commandCenter.previousTrackCommand) { _ in .previous }
+        register(commandCenter.changePlaybackPositionCommand) { event in
+            guard let event = event as? MPChangePlaybackPositionCommandEvent else { return nil }
+            return .seek(event.positionTime)
+        }
+    }
+
+    func update(_ item: Item) {
+        if artwork?.id != item.id {
+            artwork = (item.id, Self.makeArtwork(item.presentation.artwork))
+        }
+
+        var info: [String: Any] = [
+            MPNowPlayingInfoPropertyMediaType: MPNowPlayingInfoMediaType.audio.rawValue,
+            MPMediaItemPropertyTitle: item.presentation.title,
+            MPMediaItemPropertyArtist: item.presentation.artist,
+            MPMediaItemPropertyPlaybackDuration: item.duration,
+            MPNowPlayingInfoPropertyElapsedPlaybackTime: item.elapsed,
+            MPNowPlayingInfoPropertyDefaultPlaybackRate: 1.0,
+            MPNowPlayingInfoPropertyPlaybackRate: item.isPlaying ? 1.0 : 0.0
+        ]
+        info[MPMediaItemPropertyArtwork] = artwork?.value
+        infoCenter.nowPlayingInfo = info
+        commandCenter.nextTrackCommand.isEnabled = item.canSkipForward
+    }
+
+    func clear() {
+        artwork = nil
+        infoCenter.nowPlayingInfo = nil
+    }
+
+    private func register(
+        _ remoteCommand: MPRemoteCommand,
+        makeCommand: @escaping (MPRemoteCommandEvent) -> Command?
+    ) {
+        remoteCommand.isEnabled = true
+        remoteCommand.addTarget { [weak self] event in
+            guard let command = makeCommand(event) else { return .commandFailed }
+            Task { @MainActor [weak self] in
+                self?.onCommand?(command)
+            }
+            return .success
+        }
+    }
+
+    /// The system calls the request handler on its own queue, so it must not belong to the main actor.
+    nonisolated private static func makeArtwork(_ image: UIImage) -> MPMediaItemArtwork {
+        MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+    }
+}

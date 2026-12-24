@@ -1,0 +1,153 @@
+name: Build iOS
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Two runs at once could publish their releases in the wrong order.
+concurrency:
+  group: build-ios-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  APP_VERSION: "0.1.0"
+  BUILD_NUMBER: "${{ github.run_number }}"
+  BUNDLE_ID: com.dim4ikass.sone
+  MIN_OS_VERSION: "18.0"
+  REPOSITORY: "${{ github.repository }}"
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show toolchain
+        run: |
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: |
+          xcodegen generate
+          plutil -lint Sone/Info.plist
+
+      # Unsigned on purpose: SideStore signs the app with the user's own Apple ID.
+      - name: Build unsigned app
+        run: |
+          xcodebuild \
+            -project Sone.xcodeproj \
+            -scheme Sone \
+            -configuration Release \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/DerivedData \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            build
+
+      - name: Package IPA
+        run: |
+          APP="build/DerivedData/Build/Products/Release-iphoneos/Sone.app"
+          test -f "$APP/Sone"
+          test -f "$APP/Assets.car"
+          rm -rf Payload Sone.ipa
+          mkdir Payload
+          cp -R "$APP" Payload/
+          zip -q -r -y Sone.ipa Payload
+          unzip -tq Sone.ipa
+
+      - name: Read app metadata
+        id: app
+        run: |
+          PLIST="Payload/Sone.app/Info.plist"
+          read_key() { /usr/libexec/PlistBuddy -c "Print :$1" "$PLIST"; }
+          {
+            echo "version=$(read_key CFBundleShortVersionString)"
+            echo "build=$(read_key CFBundleVersion)"
+            echo "bundle_id=$(read_key CFBundleIdentifier)"
+            echo "min_os=$(read_key MinimumOSVersion)"
+            echo "size=$(stat -f%z Sone.ipa)"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Generate SideStore source
+        run: |
+          python3 scripts/make_source.py \
+            --ipa Sone.ipa \
+            --repository "$REPOSITORY" \
+            --tag "v${APP_VERSION}-b${BUILD_NUMBER}" \
+            --notes "Build ${BUILD_NUMBER} (${GITHUB_SHA::7})"
+          cat apps.json
+
+      # A mismatch would only show up on the iPhone as a failed installation, so the build stops here.
+      - name: Compare app, source and expected values
+        env:
+          ACTUAL_VERSION: ${{ steps.app.outputs.version }}
+          ACTUAL_BUILD: ${{ steps.app.outputs.build }}
+          ACTUAL_BUNDLE_ID: ${{ steps.app.outputs.bundle_id }}
+          ACTUAL_MIN_OS: ${{ steps.app.outputs.min_os }}
+          ACTUAL_SIZE: ${{ steps.app.outputs.size }}
+        run: |
+          check() {
+            if [ "$2" != "$3" ]; then
+              echo "::error::$1 is '$2', expected '$3'"
+              exit 1
+            fi
+            echo "$1: $2"
+          }
+          source_value() { jq -er "$1" apps.json; }
+
+          check "Info.plist version" "$ACTUAL_VERSION" "$APP_VERSION"
+          check "Info.plist build" "$ACTUAL_BUILD" "$BUILD_NUMBER"
+          check "Info.plist bundle ID" "$ACTUAL_BUNDLE_ID" "$BUNDLE_ID"
+          check "Info.plist minimum iOS" "$ACTUAL_MIN_OS" "$MIN_OS_VERSION"
+
+          check "apps.json version" "$(source_value '.apps[0].versions[0].version')" "$ACTUAL_VERSION"
+          check "apps.json buildVersion" "$(source_value '.apps[0].versions[0].buildVersion')" "$ACTUAL_BUILD"
+          check "apps.json bundleIdentifier" "$(source_value '.apps[0].bundleIdentifier')" "$ACTUAL_BUNDLE_ID"
+          check "apps.json minOSVersion" "$(source_value '.apps[0].versions[0].minOSVersion')" "$ACTUAL_MIN_OS"
+          check "apps.json size" "$(source_value '.apps[0].versions[0].size')" "$ACTUAL_SIZE"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Sone-${{ env.APP_VERSION }}-b${{ env.BUILD_NUMBER }}
+          if-no-files-found: error
+          path: |
+            Sone.ipa
+            apps.json
+
+      # Only main may move "latest", which is the address SideStore reads.
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          TAG="v${APP_VERSION}-b${BUILD_NUMBER}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            # The run was restarted and keeps its number.
+            gh release upload "$TAG" Sone.ipa apps.json --clobber
+            gh release edit "$TAG" --latest
+          else
+            gh release create "$TAG" Sone.ipa apps.json \
+              --target "$GITHUB_SHA" \
+              --title "Sone ${APP_VERSION} (${BUILD_NUMBER})" \
+              --notes "Unsigned build for SideStore. Source: https://github.com/${REPOSITORY}/releases/latest/download/apps.json" \
+              --latest
+          fi

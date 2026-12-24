@@ -1,0 +1,85 @@
+/// Every text of the interface. Each language needs an entry for every key.
+enum L10nKey: String, CaseIterable {
+    // Navigation
+    case home
+    case search
+    case library
+    case settings
+    case cancel
+    case ok
+
+    // Tracks
+    case testToneTitle
+    case testToneArtist
+    case unknownArtist
+
+    // Home
+    case soundCheck
+    case soundCheckHint
+    case recentlyAdded
+    case openLibrary
+
+    // Library
+    case libraryEmptyTitle
+    case libraryEmptyText
+    case importFiles
+    case importing
+    case importFailedTitle
+    case importFailedText
+    case delete
+    case deleteQuestion
+
+    // Search
+    case searchPrompt
+    case clearSearch
+    case searchIdleTitle
+    case searchIdleText
+    case searchEmptyTitle
+    case searchEmptyText
+
+    // Player
+    case nowPlaying
+    case nothingPlaying
+    case openPlayer
+    case closePlayer
+    case play
+    case pause
+    case nextTrack
+    case previousTrack
+    case playbackPosition
+
+    // Audio engine
+    case audioEngine
+    case source
+    case output
+    case synthesizer
+    case stateIdle
+    case statePreparing
+    case statePlaying
+    case statePaused
+    case stateInterrupted
+    case errorSession
+    case errorEngine
+    case errorSource
+    case kilohertz
+    case mono
+    case stereo
+    case channelsShort
+
+    // Settings
+    case theme
+    case themeDark
+    case themeLight
+    case themeSystem
+    case language
+    case wallpaper
+    case wallpaperGraphite
+    case wallpaperSilk
+    case wallpaperDunes
+    case wallpaperMoss
+    case wallpaperPhoto
+    case choosePhoto
+    case photoFailedTitle
+    case photoFailedText
+    case version
+}

@@ -1,0 +1,77 @@
+import Combine
+import Foundation
+
+/// In-app localization. Views observe this object, so changing `language` redraws the whole
+/// interface at once, without a restart.
+@MainActor
+final class LocalizationManager: ObservableObject {
+    private static let storageKey = "settings.language"
+
+    @Published var language: AppLanguage {
+        didSet {
+            strings = language.strings
+            defaults.set(language.rawValue, forKey: Self.storageKey)
+        }
+    }
+
+    private var strings: [L10nKey: String]
+    private let defaults: UserDefaults
+
+    init(defaults: UserDefaults = .standard) {
+        let stored = defaults.string(forKey: Self.storageKey).flatMap(AppLanguage.init(rawValue:))
+        let language = stored ?? AppLanguage.deviceDefault
+        self.defaults = defaults
+        self.strings = language.strings
+        self.language = language
+        assertDictionariesAreComplete()
+    }
+
+    var locale: Locale { language.locale }
+
+    subscript(_ key: L10nKey) -> String {
+        strings[key] ?? Strings.en[key] ?? key.rawValue
+    }
+
+    // MARK: - Track texts
+
+    func title(of track: Track) -> String {
+        switch track.source {
+        case .testTone: return self[.testToneTitle]
+        case .file: return track.title
+        }
+    }
+
+    func artist(of track: Track) -> String {
+        switch track.source {
+        case .testTone: return self[.testToneArtist]
+        case .file: return track.artist ?? self[.unknownArtist]
+        }
+    }
+
+    // MARK: - Formatting
+
+    /// "44.1 kHz" / "44,1 кГц".
+    func sampleRate(_ hertz: Double) -> String {
+        let value = (hertz / 1000).formatted(
+            .number.precision(.fractionLength(0...1)).locale(locale)
+        )
+        return "\(value) \(self[.kilohertz])"
+    }
+
+    func channels(_ count: Int) -> String {
+        switch count {
+        case 1: return self[.mono]
+        case 2: return self[.stereo]
+        default: return "\(count) \(self[.channelsShort])"
+        }
+    }
+
+    private func assertDictionariesAreComplete() {
+        #if DEBUG
+        for language in AppLanguage.allCases {
+            let missing = L10nKey.allCases.filter { language.strings[$0] == nil }
+            assert(missing.isEmpty, "Missing \(language.rawValue) strings: \(missing)")
+        }
+        #endif
+    }
+}

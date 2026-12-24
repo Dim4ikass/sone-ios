@@ -1,0 +1,88 @@
+import SwiftUI
+
+/// Progress bar that follows the finger. The engine seeks once, when the finger lifts.
+struct SeekBar: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Resets itself when the system cancels the gesture.
+    @GestureState private var scrubFraction: Double? = nil
+
+    private var isScrubbing: Bool { scrubFraction != nil }
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying)) { _ in
+            let duration = audio.duration
+            let time = scrubFraction.map { $0 * duration } ?? audio.currentTime
+
+            VStack(spacing: 2) {
+                bar(fraction: duration > 0 ? min(1, time / duration) : 0)
+                HStack {
+                    Text(time.playbackText)
+                    Spacer()
+                    Text("−" + max(0, duration - time).playbackText)
+                }
+                .font(.caption.weight(.medium))
+                .monospacedDigit()
+                .foregroundStyle(isScrubbing ? .primary : .secondary)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(localization[.playbackPosition])
+            .accessibilityValue("\(time.playbackText) / \(duration.playbackText)")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: audio.seek(to: audio.currentTime + 10)
+                case .decrement: audio.seek(to: audio.currentTime - 10)
+                @unknown default: break
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: audio.seekCount)
+    }
+
+    private func bar(fraction: Double) -> some View {
+        GeometryReader { geometry in
+            let width = geometry.size.width
+            ZStack(alignment: .leading) {
+                Rectangle().fill(Color.primary.opacity(0.16))
+                Rectangle().fill(.tint).frame(width: width * fraction)
+            }
+            .frame(height: isScrubbing ? 12 : 6)
+            .clipShape(Capsule())
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+            .gesture(
+                DragGesture(minimumDistance: 0)
+                    .updating($scrubFraction) { value, state, _ in
+                        state = Self.fraction(at: value.location.x, width: width)
+                    }
+                    .onEnded { value in
+                        audio.seek(to: Self.fraction(at: value.location.x, width: width) * audio.duration)
+                    }
+            )
+        }
+        .frame(height: 32)
+        .animation(reduceMotion ? nil : Motion.press, value: isScrubbing)
+    }
+
+    private static func fraction(at x: CGFloat, width: CGFloat) -> Double {
+        guard width > 0 else { return 0 }
+        return Double(min(1, max(0, x / width)))
+    }
+}
+
+extension TimeInterval {
+    /// "3:07" or "1:02:45".
+    var playbackText: String {
+        guard isFinite else { return "0:00" }
+        let total = Int(max(0, self))
+        let hours = total / 3600
+        let minutes = total / 60 % 60
+        let seconds = String(format: "%02d", total % 60)
+        if hours > 0 {
+            return "\(hours):" + String(format: "%02d", minutes) + ":" + seconds
+        }
+        return "\(minutes):" + seconds
+    }
+}
