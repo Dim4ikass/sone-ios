@@ -147,6 +147,8 @@ enum L10nKey: String, CaseIterable {
     case searchPartly
     case showAll
     case tryAgain
+    case loading
+    case checkConnection
     case trackCount
     case errorOffline
     case errorNotFound
@@ -182,7 +184,9 @@ enum L10nKey: String, CaseIterable {
     case artistOffline
     case artistUnknown
     case artistUnknownText
+    case artistFailed
     case releaseFailed
+    case releaseEmptyText
     case typeAlbum
     case typeSingle
     case typeEP
@@ -192,5 +196,9 @@ enum L10nKey: String, CaseIterable {
     case lyrics
     case lyricsLoading
     case lyricsMissing
+    case lyricsMissingText
     case lyricsFailed
+    case copyLyrics
+    case lyricsCopied
+    case lyricsInterlude
 }

@@ -96,6 +96,8 @@ final class AudioEngineManager: ObservableObject {
 
     var canSkipForward: Bool { queue.skipTarget != nil }
 
+    var canSkipToPrevious: Bool { queue.index > 0 }
+
     // MARK: - Transport
 
     func playTestTone() {
@@ -181,12 +183,18 @@ final class AudioEngineManager: ObservableObject {
 
     /// Goes to the previous track, or back to the start if the track has been playing for a while.
     func skipBack() {
-        if queue.index == 0 || currentTime > 3 {
+        if !canSkipToPrevious || currentTime > 3 {
             seek(to: 0)
         } else {
-            queue.move(to: queue.index - 1)
-            loadCurrent()
+            skipToPrevious()
         }
+    }
+
+    /// Always changes the track, unlike `skipBack`.
+    func skipToPrevious() {
+        guard canSkipToPrevious else { return }
+        queue.move(to: queue.index - 1)
+        loadCurrent()
     }
 
     /// Call after a file was deleted.

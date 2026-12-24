@@ -53,6 +53,7 @@ struct EngineStatusView: View {
             row(title: localization[.output]) { Text(outputText) }
         }
         .font(.footnote)
+        .monospacedDigit()
     }
 
     private func row<Value: View>(title: String, @ViewBuilder value: () -> Value) -> some View {

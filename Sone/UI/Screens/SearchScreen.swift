@@ -5,6 +5,13 @@ struct SearchScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var search: SearchStore
 
+    @State private var attempt = 0
+
+    private struct Request: Equatable {
+        let query: String
+        let attempt: Int
+    }
+
     /// More library songs than this would push the online ones out of sight.
     private let libraryPreview = 5
 
@@ -29,7 +36,7 @@ struct SearchScreen: View {
                 results
             }
         }
-        .task(id: search.query) { await search.search() }
+        .task(id: Request(query: search.query, attempt: attempt)) { await search.search() }
     }
 
     @ViewBuilder
@@ -65,12 +72,21 @@ struct SearchScreen: View {
     @ViewBuilder
     private func status(isEmpty: Bool) -> some View {
         let failed = search.online.failed.filter { search.scope.site == nil || search.scope.site == $0 }
-        if search.isSearching {
+        if search.isSearching, isEmpty {
+            LoadingRows()
+        } else if search.isSearching {
             HStack(spacing: Metrics.gap) {
                 ProgressView()
                 Text(localization[.searchRunning]).font(.footnote).foregroundStyle(.secondary)
             }
             .frame(maxWidth: .infinity)
+        } else if !failed.isEmpty, isEmpty {
+            EmptyStateView(
+                symbolName: "wifi.slash",
+                title: String(format: localization[.searchPartly], failed.map(\.title).joined(separator: ", ")),
+                text: localization[.checkConnection],
+                retry: { attempt += 1 }
+            )
         } else if !failed.isEmpty {
             Text(String(format: localization[.searchPartly], failed.map(\.title).joined(separator: ", ")))
                 .font(.footnote)

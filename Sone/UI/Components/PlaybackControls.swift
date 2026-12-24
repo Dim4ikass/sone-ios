@@ -22,6 +22,8 @@ struct PlayPauseButton: View {
             Image(systemName: audio.isActive ? "pause.fill" : "play.fill")
                 .font(.system(size: iconSize, weight: .semibold))
                 .contentTransition(.symbolEffect(.replace))
+                // Most of a triangle lies on its left side, so the exact middle looks too far left.
+                .offset(x: audio.isActive ? 0 : iconSize * 0.06)
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
@@ -44,8 +46,11 @@ struct SkipButton: View {
     var iconSize: CGFloat = 20
     var targetSize: CGFloat = Metrics.touchTarget
 
+    @State private var tapCount = 0
+
     var body: some View {
         Button {
+            tapCount += 1
             switch direction {
             case .back: audio.skipBack()
             case .forward: audio.skipForward()
@@ -53,11 +58,13 @@ struct SkipButton: View {
         } label: {
             Image(systemName: direction == .back ? "backward.fill" : "forward.fill")
                 .font(.system(size: iconSize, weight: .semibold))
+                .offset(x: iconSize * (direction == .back ? -0.03 : 0.03))
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)
         .disabled(!isEnabled)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityLabel(localization[direction == .back ? .previousTrack : .nextTrack])
     }
 
@@ -66,6 +73,37 @@ struct SkipButton: View {
         case .back: return audio.currentTrack != nil
         case .forward: return audio.canSkipForward
         }
+    }
+}
+
+/// Heart that adds a track to the favorites and takes it out again.
+struct LikeButton: View {
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var localization: LocalizationManager
+
+    let trackID: Track.ID
+    let isLiked: Bool
+    var iconSize: CGFloat = 18
+
+    @State private var tapCount = 0
+
+    var body: some View {
+        Button {
+            tapCount += 1
+            Task { await library.toggle(trackID) }
+        } label: {
+            Image(systemName: isLiked ? "heart.fill" : "heart")
+                .font(.system(size: iconSize, weight: .medium))
+                .contentTransition(.symbolEffect(.replace))
+                .foregroundStyle(isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
+                .contentShape(Circle())
+        }
+        .buttonStyle(.pressable)
+        // Saving takes a moment. Dimming the heart for that long would look like a flicker.
+        .allowsHitTesting(!library.isBusy)
+        .sensoryFeedback(.impact(weight: .medium), trigger: tapCount)
+        .accessibilityLabel(localization[isLiked ? .unlike : .like])
     }
 }
 

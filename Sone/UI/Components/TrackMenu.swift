@@ -76,9 +76,12 @@ struct DislikeButton: View {
     /// In the player: go on with the next track.
     var skips = false
 
+    @State private var tapCount = 0
+
     var body: some View {
         let isDisliked = recommendations.isDisliked(track)
         Button {
+            tapCount += 1
             Task {
                 if isDisliked {
                     await recommendations.allow(track)
@@ -94,6 +97,7 @@ struct DislikeButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityLabel(localization[isDisliked ? .allowAgain : .dislike])
     }
 }

@@ -149,6 +149,8 @@ extension Strings {
         .searchPartly: "%@: no answer right now",
         .showAll: "Show all",
         .tryAgain: "Try again",
+        .loading: "Loading",
+        .checkConnection: "Check your internet connection and try again.",
         .trackCount: "Tracks: %d",
         .errorOffline: "No internet connection",
         .errorNotFound: "Track is not available right now",
@@ -184,7 +186,9 @@ extension Strings {
         .artistOffline: "The catalog is out of reach right now. Showing tracks from the library.",
         .artistUnknown: "Artist not found",
         .artistUnknownText: "The Deezer catalog has no artist with this name.",
+        .artistFailed: "Could not load the artist",
         .releaseFailed: "Could not load the tracks",
+        .releaseEmptyText: "The catalog has no tracks for this release.",
         .typeAlbum: "Album",
         .typeSingle: "Single",
         .typeEP: "EP",
@@ -194,6 +198,10 @@ extension Strings {
         .lyrics: "Lyrics",
         .lyricsLoading: "Loading lyrics…",
         .lyricsMissing: "No lyrics found",
-        .lyricsFailed: "Could not load the lyrics"
+        .lyricsMissingText: "LRCLIB does not have the text of this track yet.",
+        .lyricsFailed: "Could not load the lyrics",
+        .copyLyrics: "Copy lyrics",
+        .lyricsCopied: "Lyrics copied",
+        .lyricsInterlude: "Instrumental break"
     ]
 }

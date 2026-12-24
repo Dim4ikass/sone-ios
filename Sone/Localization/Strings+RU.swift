@@ -147,6 +147,8 @@ extension Strings {
         .searchPartly: "%@: сейчас нет ответа",
         .showAll: "Показать все",
         .tryAgain: "Повторить",
+        .loading: "Загрузка",
+        .checkConnection: "Проверь подключение к интернету и попробуй ещё раз.",
         .trackCount: "Треков: %d",
         .errorOffline: "Нет подключения к интернету",
         .errorNotFound: "Трек сейчас недоступен",
@@ -182,7 +184,9 @@ extension Strings {
         .artistOffline: "Каталог сейчас недоступен. Показаны треки из медиатеки.",
         .artistUnknown: "Артист не найден",
         .artistUnknownText: "В каталоге Deezer нет артиста с таким именем.",
+        .artistFailed: "Не удалось загрузить артиста",
         .releaseFailed: "Не удалось загрузить треки",
+        .releaseEmptyText: "В каталоге нет треков этого релиза.",
         .typeAlbum: "Альбом",
         .typeSingle: "Сингл",
         .typeEP: "EP",
@@ -192,6 +196,10 @@ extension Strings {
         .lyrics: "Текст песни",
         .lyricsLoading: "Загрузка текста…",
         .lyricsMissing: "Текст не найден",
-        .lyricsFailed: "Не удалось загрузить текст"
+        .lyricsMissingText: "В LRCLIB пока нет текста этого трека.",
+        .lyricsFailed: "Не удалось загрузить текст",
+        .copyLyrics: "Скопировать текст",
+        .lyricsCopied: "Текст скопирован",
+        .lyricsInterlude: "Проигрыш"
     ]
 }

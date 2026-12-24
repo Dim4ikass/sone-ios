@@ -59,12 +59,24 @@ final class AppContainer: ObservableObject {
     /// Colors and lock screen follow the cover, which may still have to be loaded.
     private func show(_ track: Track?) {
         coverTask?.cancel()
-        theme.updateAccent(from: track?.artwork)
-        guard let track, track.artwork == nil, let address = track.coverURL else { return }
+        if let track, let artwork = track.artwork {
+            theme.updateCover(artwork, key: track.coverName ?? track.coverURL ?? track.id)
+            return
+        }
+        guard let address = track?.coverURL else {
+            theme.clearCover()
+            return
+        }
+        // The previous colors stay until the new ones are known, otherwise the player would flash.
         coverTask = Task { [weak self] in
-            guard let image = await RemoteCovers.load(address), !Task.isCancelled else { return }
-            self?.theme.updateAccent(from: image)
-            self?.audio.updateNowPlaying()
+            let image = await RemoteCovers.load(address)
+            guard !Task.isCancelled, let self else { return }
+            guard let image else {
+                theme.clearCover()
+                return
+            }
+            theme.updateCover(image, key: address)
+            audio.updateNowPlaying()
         }
     }
 }

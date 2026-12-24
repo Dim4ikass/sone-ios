@@ -13,6 +13,12 @@ struct ArtistScreen: View {
 
     @State private var page: ArtistPage?
     @State private var hasFailed = false
+    @State private var attempt = 0
+
+    private struct Request: Equatable {
+        let link: ArtistLink
+        let attempt: Int
+    }
 
     private var name: String { page?.artist?.name ?? Credits.primary(link.name) ?? link.name }
     private var deezerID: Int64? { page?.artist?.id ?? link.deezerID }
@@ -23,9 +29,14 @@ struct ArtistScreen: View {
             if let page {
                 content(page)
             } else if hasFailed {
-                Text(localization[.libraryFailure]).foregroundStyle(.secondary)
+                EmptyStateView(
+                    symbolName: "exclamationmark.triangle",
+                    title: localization[.artistFailed],
+                    text: localization[.checkConnection],
+                    retry: { attempt += 1 }
+                )
             } else {
-                ProgressView().frame(maxWidth: .infinity).padding(.vertical, 40)
+                LoadingRows()
             }
         }
         .navigationBarTitleDisplayMode(.inline)
@@ -36,8 +47,9 @@ struct ArtistScreen: View {
                 }
             }
         }
-        .task(id: link) {
+        .task(id: Request(link: link, attempt: attempt)) {
             guard page == nil else { return }
+            hasFailed = false
             do { page = try await CatalogLoader.artist(link) } catch { hasFailed = !Task.isCancelled }
         }
     }

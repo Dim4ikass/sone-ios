@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Plain sRGB color for contrast math, which SwiftUI's `Color` does not offer.
-struct RGB: Equatable {
+struct RGB: Hashable {
     var red: Double
     var green: Double
     var blue: Double
@@ -43,6 +43,26 @@ struct RGB: Equatable {
             green: green + (other.green - green) * amount,
             blue: blue + (other.blue - blue) * amount
         )
+    }
+
+    /// Same hue, moved towards white or black until its luminance lies in `range`.
+    func toned(to range: ClosedRange<Double>) -> RGB {
+        guard !range.contains(luminance) else { return self }
+        let target: RGB = luminance > range.upperBound ? .black : .white
+        // Luminance changes steadily on the way, so the place can be found by halving.
+        var low = 0.0
+        var high = 1.0
+        var result = self
+        for _ in 0..<24 {
+            let middle = (low + high) / 2
+            result = mixed(with: target, amount: middle)
+            if range.contains(result.luminance) { return result }
+            let isTooFar = target == .black
+                ? result.luminance < range.lowerBound
+                : result.luminance > range.upperBound
+            if isTooFar { high = middle } else { low = middle }
+        }
+        return result
     }
 
     /// Same hue, moved towards white or black until it reads well on `background`.

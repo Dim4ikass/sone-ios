@@ -51,31 +51,6 @@ struct SectionView<Content: View>: View {
     }
 }
 
-/// Explains an empty list and offers the next step.
-struct EmptyStateView: View {
-    let symbolName: String
-    let title: String
-    let text: String
-
-    var body: some View {
-        VStack(spacing: 8) {
-            Image(systemName: symbolName)
-                .font(.system(size: 34, weight: .regular))
-                .foregroundStyle(.secondary)
-                .padding(.bottom, 4)
-                .accessibilityHidden(true)
-            Text(title).font(.headline)
-            Text(text)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 24)
-        .padding(.horizontal, Metrics.margin)
-    }
-}
-
 /// Filled button in the accent color.
 struct AccentButton: View {
     @EnvironmentObject private var theme: ThemeManager

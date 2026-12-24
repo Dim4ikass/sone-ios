@@ -13,10 +13,13 @@ struct TrackRow: View {
     var linksArtist = true
     var onDelete: ((Track) -> Void)? = nil
 
+    @State private var tapCount = 0
+
     private var isCurrent: Bool { audio.currentTrack?.id == track.id }
 
     var body: some View {
         Button {
+            tapCount += 1
             if isCurrent {
                 audio.togglePlayPause()
             } else {
@@ -55,6 +58,7 @@ struct TrackRow: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
         .contextMenu { TrackMenu(track: track, linksArtist: linksArtist, onDelete: onDelete) }
     }

@@ -60,8 +60,12 @@ def main():
     white = np.array([250, 251, 253], np.float32) * (1 - shade) + np.array([196, 204, 216], np.float32) * shade
     image = image + (white - image) * letter[..., None]
 
-    result = Image.fromarray(np.clip(image + 0.5, 0, 255).astype(np.uint8), "RGB")
-    result = result.resize((SIZE, SIZE), Image.Resampling.LANCZOS)
+    # Averaged before rounding, with noise below one step of brightness. Without it the dark gradient
+    # would show visible bands.
+    image = image.reshape(SIZE, SCALE, SIZE, SCALE, 3).mean(axis=(1, 3))
+    generator = np.random.default_rng(1)
+    noise = generator.random((SIZE, SIZE, 1)) - generator.random((SIZE, SIZE, 1))
+    result = Image.fromarray(np.clip(np.round(image + noise * 0.7), 0, 255).astype(np.uint8), "RGB")
 
     APP_ICON.parent.mkdir(parents=True, exist_ok=True)
     REPO_ICON.parent.mkdir(parents=True, exist_ok=True)

@@ -46,7 +46,7 @@ struct EqualizerScreen: View {
     private var equalizerSwitch: some View {
         Toggle(
             localization[.equalizer],
-            isOn: Binding(get: { sound.equalizer.isEnabled }, set: { sound.setEqualizerEnabled($0) })
+            isOn: $sound.isEqualizerOn
         )
         .font(.headline)
         .padding(Metrics.margin)
@@ -64,6 +64,8 @@ struct EqualizerScreen: View {
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
+            .animation(Motion.press, value: sound.equalizer.preset)
+            .sensoryFeedback(.selection, trigger: sound.equalizer.preset)
         }
     }
 
@@ -110,11 +112,9 @@ struct EqualizerScreen: View {
             ValueSlider(
                 title: localization[.preamp],
                 valueText: localization.decibels(curve.preamp),
-                value: curve.preamp,
+                value: $sound.preamp,
                 range: EqualizerCurve.preampRange
-            ) { value in
-                sound.setPreamp(value)
-            }
+            )
 
             HStack(spacing: Metrics.gap) {
                 if sound.equalizer.preset == .bassBoosted {
@@ -149,23 +149,21 @@ struct EqualizerScreen: View {
                 HintedToggle(
                     title: localization[.normalization],
                     hint: localization[.normalizationHint],
-                    isOn: Binding(get: { sound.enhancements.normalization }, set: { sound.setNormalization($0) })
+                    isOn: $sound.isNormalizationOn
                 )
                 Divider()
                 ValueSlider(
                     title: localization[.crossfade],
                     valueText: localization.seconds(sound.enhancements.crossfade),
                     hint: localization[.crossfadeHint],
-                    value: sound.enhancements.crossfade,
+                    value: $sound.crossfade,
                     range: PlaybackEnhancements.crossfadeRange
-                ) { value in
-                    sound.setCrossfade(value)
-                }
+                )
                 Divider()
                 HintedToggle(
                     title: localization[.gapless],
                     hint: localization[.gaplessHint],
-                    isOn: Binding(get: { sound.enhancements.gapless }, set: { sound.setGapless($0) })
+                    isOn: $sound.isGaplessOn
                 )
             }
             .padding(Metrics.margin)
@@ -277,9 +275,8 @@ private struct ValueSlider: View {
     let title: String
     let valueText: String
     var hint: String? = nil
-    let value: Double
+    @Binding var value: Double
     let range: ClosedRange<Double>
-    let onChange: (Double) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -291,7 +288,7 @@ private struct ValueSlider: View {
                     .foregroundStyle(.secondary)
             }
             .accessibilityHidden(true)
-            Slider(value: Binding(get: { value }, set: { onChange($0) }), in: range, step: 0.5) {
+            Slider(value: $value, in: range, step: 0.5) {
                 Text(title)
             }
             .accessibilityValue(valueText)

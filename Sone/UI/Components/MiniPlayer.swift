@@ -3,14 +3,12 @@ import SwiftUI
 /// Floating player above the tab bar. Appears with the first track.
 struct MiniPlayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var localization: LocalizationManager
-    @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
             if let track = audio.currentTrack {
-                bar(for: track)
+                MiniPlayerBar(track: track)
                     .transition(entrance)
             }
         }
@@ -22,25 +20,44 @@ struct MiniPlayer: View {
         if reduceMotion { return .opacity }
         return .move(edge: .bottom).combined(with: .opacity)
     }
+}
 
-    private func bar(for track: Track) -> some View {
+/// A tap or a swipe up opens the player, a swipe to the side changes the track.
+private struct MiniPlayerBar: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// How far the finger has pulled the title. Springs back by itself, also when the system cancels
+    /// the gesture.
+    @GestureState private var pull: CGFloat = 0
+    /// Where the next title comes from: 1 is the right side, -1 the left one.
+    @State private var side: CGFloat = 1
+    @State private var swipeCount = 0
+    @State private var sourceID = UUID()
+
+    private let track: Track
+
+    private static let swipeDistance: CGFloat = 80
+
+    init(track: Track) {
+        self.track = track
+    }
+
+    var body: some View {
         HStack(spacing: 4) {
-            Button {
-                router.isPlayerPresented = true
-            } label: {
-                HStack(spacing: Metrics.gap) {
-                    CoverView(track: track, cornerRadius: 12)
-                        .frame(width: 44, height: 44)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(localization.title(of: track))
-                            .font(.subheadline.weight(.semibold))
-                        Text(subtitle(for: track))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    .lineLimit(1)
-                    Spacer(minLength: 0)
+            Button(action: open) {
+                ZStack {
+                    title
+                        .id(track.id)
+                        .transition(change)
                 }
+                .offset(x: pull)
+                .opacity(1 - Double(min(abs(pull) / 240, 0.5)))
+                .animation(pull == 0 ? Motion.standard : nil, value: pull)
+                .animation(Motion.standard, value: track.id)
+                .clipped()
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
@@ -52,8 +69,36 @@ struct MiniPlayer: View {
         .padding(8)
         .overlay(alignment: .bottom) { progressLine }
         .glassPanel()
+        .playerTransitionSource(id: sourceID)
+        .highPriorityGesture(swipe)
+        .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
+        .onChange(of: track.id) { _, _ in side = 1 }
         .padding(.horizontal, Metrics.gap)
         .padding(.bottom, 8)
+    }
+
+    private var title: some View {
+        HStack(spacing: Metrics.gap) {
+            CoverView(track: track, cornerRadius: 12)
+                .frame(width: 44, height: 44)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(localization.title(of: track))
+                    .font(.subheadline.weight(.semibold))
+                Text(subtitle)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var change: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .asymmetric(
+            insertion: .offset(x: 70 * side).combined(with: .opacity),
+            removal: .offset(x: -70 * side).combined(with: .opacity)
+        )
     }
 
     private var progressLine: some View {
@@ -68,10 +113,54 @@ struct MiniPlayer: View {
         .accessibilityHidden(true)
     }
 
-    private func subtitle(for track: Track) -> String {
+    private var subtitle: String {
         if case .failed(let error) = audio.state {
             return localization[error.messageKey]
         }
         return localization.artist(of: track)
+    }
+
+    // MARK: - Gestures
+
+    private var swipe: some Gesture {
+        DragGesture(minimumDistance: 12)
+            .updating($pull) { value, state, _ in
+                guard isSideways(value.translation) else { return }
+                state = resisted(value.translation.width)
+            }
+            .onChanged { value in
+                // The title that leaves needs its direction before the track changes.
+                let newSide: CGFloat = value.translation.width < 0 ? 1 : -1
+                if isSideways(value.translation), side != newSide { side = newSide }
+            }
+            .onEnded { value in
+                guard isSideways(value.translation) else {
+                    if value.translation.height < 0, value.predictedEndTranslation.height < -40 { open() }
+                    return
+                }
+                // A short flick counts as much as a long pull.
+                let distance = value.predictedEndTranslation.width
+                if distance < -Self.swipeDistance, audio.canSkipForward {
+                    swipeCount += 1
+                    audio.skipForward()
+                } else if distance > Self.swipeDistance, audio.canSkipToPrevious {
+                    swipeCount += 1
+                    audio.skipToPrevious()
+                }
+            }
+    }
+
+    private func isSideways(_ translation: CGSize) -> Bool {
+        abs(translation.width) > abs(translation.height)
+    }
+
+    /// At the end of the queue the title follows the finger only a little.
+    private func resisted(_ width: CGFloat) -> CGFloat {
+        let isPossible = width < 0 ? audio.canSkipForward : audio.canSkipToPrevious
+        return isPossible ? width : width * 0.2
+    }
+
+    private func open() {
+        router.openPlayer(from: sourceID)
     }
 }

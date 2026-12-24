@@ -21,10 +21,13 @@ final class ThemeManager: ObservableObject {
     }
 
     @Published private(set) var photo: WallpaperPhoto?
-    @Published private var trackAccent: RGB?
+    /// Colors of the current cover. Nil without one.
+    @Published private var cover: ColorSampler.Result?
 
     private let defaults: UserDefaults
-    private var accentTask: Task<Void, Never>?
+    private var coverTask: Task<Void, Never>?
+    /// Every cover is measured only once per launch.
+    private var samples: [String: ColorSampler.Result] = [:]
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -63,23 +66,34 @@ final class ThemeManager: ObservableObject {
         wallpaper = .photo
     }
 
-    // MARK: - Accent
+    // MARK: - Colors of the cover
 
-    /// Takes the color from the artwork. Tracks without artwork use the color of the wallpaper.
-    func updateAccent(from artwork: UIImage?) {
-        accentTask?.cancel()
-        guard let artwork else {
-            trackAccent = nil
+    /// Background of the player. Nil without a cover, the player then shows the wallpaper.
+    var coverPalette: CoverPalette? { cover?.palette }
+
+    /// Tracks without artwork use the color of the wallpaper.
+    func clearCover() {
+        coverTask?.cancel()
+        cover = nil
+    }
+
+    /// Takes the colors from the artwork, away from the main thread.
+    /// - Parameter key: Names the picture, so that its colors can be found again.
+    func updateCover(_ artwork: UIImage, key: String) {
+        coverTask?.cancel()
+        if let known = samples[key] {
+            cover = known
             return
         }
-        accentTask = Task { [weak self] in
-            let accent = await Task.detached(priority: .utility) {
-                ColorSampler.sample(artwork)?.accent
-            }.value
-            guard !Task.isCancelled else { return }
-            self?.trackAccent = accent
+        coverTask = Task { [weak self] in
+            let sample = await Task.detached(priority: .userInitiated) { ColorSampler.sample(artwork) }.value
+            guard !Task.isCancelled, let self else { return }
+            samples[key] = sample
+            cover = sample
         }
     }
+
+    // MARK: - Accent
 
     /// Always readable on the surfaces of the given theme.
     func accent(for scheme: ColorScheme) -> Color {
@@ -98,7 +112,7 @@ final class ThemeManager: ObservableObject {
     }
 
     private var baseAccent: RGB {
-        if let trackAccent { return trackAccent }
+        if let accent = cover?.accent { return accent }
         if wallpaper == .photo, let accent = photo?.accent { return accent }
         return wallpaper.accent
     }

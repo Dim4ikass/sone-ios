@@ -9,6 +9,7 @@ struct RootView: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+    @Namespace private var playerNamespace
 
     var body: some View {
         TabView(selection: $router.tab) {
@@ -24,6 +25,7 @@ struct RootView: View {
         }
         .sheet(isPresented: $router.isPlayerPresented) {
             PlayerScreen()
+                .playerTransition(from: router.playerSource, in: playerNamespace)
         }
         .sheet(item: $router.artist) { link in
             NavigationStack { ArtistScreen(link: link, isSheet: true) }
@@ -31,6 +33,7 @@ struct RootView: View {
         }
         .tint(theme.accent(for: colorScheme))
         .environment(\.locale, localization.locale)
+        .environment(\.playerNamespace, playerNamespace)
         .onAppear { theme.applyAppearance() }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }

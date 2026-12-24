@@ -1,4 +1,5 @@
 import Combine
+import Foundation
 
 enum AppTab: Hashable {
     case home
@@ -17,6 +18,13 @@ struct ArtistLink: Identifiable, Hashable {
 final class AppRouter: ObservableObject {
     @Published var tab: AppTab = .home
     @Published var isPlayerPresented = false
+    /// The mini player that the full-screen player grows out of. Every screen has its own.
+    @Published private(set) var playerSource: UUID?
     /// Opens over the tabs.
     @Published var artist: ArtistLink?
+
+    func openPlayer(from source: UUID) {
+        playerSource = source
+        isPlayerPresented = true
+    }
 }

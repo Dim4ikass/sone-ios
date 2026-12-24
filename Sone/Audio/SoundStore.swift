@@ -22,6 +22,33 @@ final class SoundStore: ObservableObject {
         onChange?(equalizer, enhancements)
     }
 
+    // MARK: - Bindings for controls
+
+    var isEqualizerOn: Bool {
+        get { equalizer.isEnabled }
+        set { setEqualizerEnabled(newValue) }
+    }
+
+    var preamp: Double {
+        get { equalizer.curve.preamp }
+        set { setPreamp(newValue) }
+    }
+
+    var isNormalizationOn: Bool {
+        get { enhancements.normalization }
+        set { setNormalization(newValue) }
+    }
+
+    var crossfade: Double {
+        get { enhancements.crossfade }
+        set { setCrossfade(newValue) }
+    }
+
+    var isGaplessOn: Bool {
+        get { enhancements.gapless }
+        set { setGapless(newValue) }
+    }
+
     // MARK: - Equalizer
 
     func setEqualizerEnabled(_ isEnabled: Bool) {

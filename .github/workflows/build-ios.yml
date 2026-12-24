@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  APP_VERSION: "0.1.0"
+  APP_VERSION: "1.0.0"
   BUILD_NUMBER: "${{ github.run_number }}"
   BUNDLE_ID: com.dim4ikass.sone
   MIN_OS_VERSION: "18.0"

@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// Full-screen player, presented as a sheet so that it can be dragged down at any moment.
+/// Full-screen player. It is a sheet, so it can be pulled down at any moment and springs back when
+/// the finger changes its mind.
 struct PlayerScreen: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var sound: SoundStore
@@ -34,7 +36,7 @@ struct PlayerScreen: View {
             }
             .scrollBounceBehavior(.basedOnSize)
         }
-        .background { WallpaperView() }
+        .background { PlayerBackdrop() }
         .tint(theme.accent(for: colorScheme))
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
@@ -43,7 +45,7 @@ struct PlayerScreen: View {
                 .tint(theme.accent(for: colorScheme))
         }
         .sheet(isPresented: $isLyricsPresented) {
-            NavigationStack { LyricsScreen() }
+            LyricsScreen()
                 .tint(theme.accent(for: colorScheme))
         }
         .sheet(item: $artist) { link in
@@ -60,39 +62,38 @@ struct PlayerScreen: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
             HStack {
-                headerButton("chevron.down", title: .closePlayer) { dismiss() }
+                RoundGlassButton(symbolName: "chevron.down", title: localization[.closePlayer], shift: 1) { dismiss() }
                 Spacer()
-                headerButton("quote.bubble", title: .lyrics) { isLyricsPresented = true }
-                    .disabled(audio.currentTrack == nil || audio.currentTrack == .testTone)
-                headerButton("slider.vertical.3", title: .equalizer) { isEqualizerPresented = true }
-                    .foregroundStyle(sound.equalizer.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                // The tail of the bubble pulls it down.
+                RoundGlassButton(symbolName: "quote.bubble", title: localization[.lyrics], shift: 1) {
+                    isLyricsPresented = true
+                }
+                .disabled(audio.currentTrack == nil || audio.currentTrack == .testTone)
+                RoundGlassButton(symbolName: "slider.vertical.3", title: localization[.equalizer]) {
+                    isEqualizerPresented = true
+                }
+                .foregroundStyle(sound.equalizer.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             }
         }
     }
 
-    private func headerButton(
-        _ symbolName: String,
-        title: L10nKey,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            Image(systemName: symbolName)
-                .font(.system(size: 16, weight: .semibold))
-                .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                .contentShape(Circle())
-        }
-        .buttonStyle(.pressable)
-        .glassSurface(in: Circle(), interactive: true)
-        .accessibilityLabel(localization[title])
-    }
-
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat) -> some View {
-        CoverView(track: audio.currentTrack, cornerRadius: Metrics.panelRadius)
-            .frame(width: side, height: side)
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.18), radius: 18, y: 10)
-            .scaleEffect(audio.isActive || reduceMotion ? 1 : 0.9)
-            .animation(Motion.standard, value: audio.isActive)
+        ZStack {
+            CoverView(track: audio.currentTrack, cornerRadius: Metrics.panelRadius, showsProgress: true)
+                .id(audio.currentTrack?.id)
+                .transition(coverChange)
+        }
+        .frame(width: side, height: side)
+        .animation(Motion.standard, value: audio.currentTrack?.id)
+        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.18), radius: 18, y: 10)
+        .scaleEffect(audio.isActive || reduceMotion ? 1 : 0.9)
+        .animation(Motion.standard, value: audio.isActive)
+    }
+
+    private var coverChange: AnyTransition {
+        if reduceMotion { return .opacity }
+        return .scale(scale: 0.94).combined(with: .opacity)
     }
 
     private func coverSide(in size: CGSize) -> CGFloat {
@@ -100,16 +101,19 @@ struct PlayerScreen: View {
     }
 
     private var titles: some View {
-        HStack(alignment: .top, spacing: Metrics.gap) {
+        HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 4) {
                 Text(audio.currentTrack.map { localization.title(of: $0) } ?? localization[.nothingPlaying])
                     .font(.title2.weight(.bold))
                     .lineLimit(2)
                 artistName
             }
+            .contentTransition(.opacity)
+            .animation(Motion.standard, value: audio.currentTrack?.id)
             .frame(maxWidth: .infinity, alignment: .leading)
             if let track = audio.currentTrack, track != .testTone {
                 DislikeButton(track: track, skips: true)
+                LikeButton(trackID: track.id, isLiked: library.data.favorites.contains(track.id), iconSize: 21)
             }
         }
     }
@@ -148,22 +152,8 @@ struct PlayerScreen: View {
     }
 
     private var statusPanel: some View {
-        VStack(spacing: 14) {
-            EngineStatusView()
-            if audio.currentTrack != .testTone {
-                Button {
-                    audio.playTestTone()
-                } label: {
-                    Label(localization[.testToneTitle], systemImage: "waveform")
-                        .font(.footnote.weight(.semibold))
-                        .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
-                        .insetSurface(in: Capsule())
-                        .contentShape(Capsule())
-                }
-                .buttonStyle(.pressable)
-            }
-        }
-        .padding(Metrics.margin)
-        .glassPanel()
+        EngineStatusView()
+            .padding(Metrics.margin)
+            .glassPanel()
     }
 }

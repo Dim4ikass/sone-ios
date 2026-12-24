@@ -59,15 +59,7 @@ struct LibraryRows: View {
                         }
                         .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
                     }
-                    Button {
-                        Task { await library.toggle(item.id) }
-                    } label: {
-                        Image(systemName: liked.contains(item.id) ? "heart.fill" : "heart")
-                            .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                    }
-                    .buttonStyle(.pressable)
-                    .disabled(library.isBusy)
-                    .accessibilityLabel(localization[liked.contains(item.id) ? .unlike : .like])
+                    LikeButton(trackID: item.id, isLiked: liked.contains(item.id))
                 }
             }
         }
