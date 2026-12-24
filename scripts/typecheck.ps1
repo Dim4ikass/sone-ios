@@ -231,7 +231,7 @@ function Test-Rules {
                 $problems += "${path}:$number iOS 26 outside of #if compiler(>=6.2)"
             }
         }
-        if ($number -gt 300 -and $file.Name -notmatch '^(Strings\+\w+|L10nKey)\.swift$') { $long += "$path has $number lines" }
+        if ($number -gt 280 -and $file.Name -notmatch '^(Strings\+\w+|L10nKey)\.swift$') { $long += "$path has $number lines" }
     }
     Get-ChildItem "$root\Sone" -Recurse -File | Group-Object Name | Where-Object {
         $_.Count -gt 1 -and $_.Name -like '*.swift'
@@ -241,6 +241,7 @@ function Test-Rules {
     $long | ForEach-Object { Write-Host "note  $_, split it above 280" -ForegroundColor Yellow }
 }
 
+# Fails above 20 KB, the LIMIT in gen_index.py: every agent reads the index at the start of a session.
 function Update-Index {
     # The reason of a failure is on stderr, which Windows PowerShell would turn into an exception.
     $process = Start-Process python -ArgumentList "`"$PSScriptRoot\gen_index.py`"" -NoNewWindow -PassThru `

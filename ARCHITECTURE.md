@@ -97,7 +97,8 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
 
 ## Features — экраны и их сервисы
 - `Home/` — `HomeScreen`
-- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `LinkImportCard` — импорт по вставленной ссылке; `ExploreService` — чарты и жанры Deezer
+- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `LinkImportCard` — импорт по вставленной ссылке
+  - `ExploreService` — состояние чартов и жанров; `ExploreModels` — его модели; `Deezer+Explore` — запросы к Deezer
   - `Explore/` — `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
 - `Library/` — `LibraryScreen`; `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
   - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `PlaylistsScreen`
@@ -114,6 +115,17 @@ RU/DE/EN, `project.yml` и миграции, затем обновляет `docs
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `WallpaperPicker`, `PhotoCropScreen`, `SoundSection`, `BackupSection`
+
+## Точки расширения для тем/дизайнов
+Открывать сразу эти файлы, экраны берут вид из них:
+- `Core/Theme/ThemeManager` — цвета: акцент из обложки или обоев, цвет текста на нём, светлая и тёмная тема
+- `Core/Theme/Metrics` — скругления (`panelRadius`, `cardRadius`, `coverRadius`), отступы и анимации `Motion`
+- `Core/Theme/GlassSurface` — стекло: `glassSurface`, `glassPanel`, `glassSheet` и плоская подложка `insetSurface`
+- `SharedUI/CoverShelf` — карточки: `CoverCard`, `CompactCard`, сетка `CardGrid`
+- `SharedUI/ScreenScaffold` — рамка экрана, заголовки разделов `SectionView`, кнопка `AccentButton`
+
+Шрифты не вынесены: экраны сами берут системные стили (`.font(.headline)` и т. п.). Мелкие скругления обложек
+в строках (8–12) тоже заданы на месте, искать `cornerRadius:`. Фоны — `Core/Theme/Wallpaper` и `AppearanceStore`.
 
 ## Сборка
 - `project.yml` — XcodeGen; `.github/workflows/build-ios.yml` — IPA без подписи и релиз; `scripts/make_source.py` — `apps.json`

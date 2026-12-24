@@ -79,14 +79,6 @@ extension LibraryDatabase {
         }
     }
 
-    func savedTracks() throws -> [SQLRow] {
-        try open().rows("SELECT * FROM tracks WHERE source!='local' AND preview=0 ORDER BY added_at DESC")
-    }
-
-    func savedCollections() throws -> [SQLRow] {
-        try open().rows("SELECT kind,id FROM saved ORDER BY rowid DESC")
-    }
-
     func history() throws -> [SQLRow] {
         try open().rows("SELECT * FROM play_history ORDER BY started_at DESC,id DESC")
     }

@@ -1,6 +1,7 @@
 """Writes docs/AI_INDEX.md: every Swift file by layer, its length and what other files can use of it.
 
-App and Core: types, functions and properties. SharedUI and Features: types and the values that they are created with.
+Types with their functions. Objects also show the first values of their state. The fields of a model, the input of a view and
+constants stand at the top of their file.
 
     python scripts/gen_index.py
 
@@ -21,6 +22,10 @@ TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
 # Every agent reads the index at the start of a session.
 LIMIT = 20 * 1024
 MAX_VALUES = 3
+# They say nothing about a type that its name does not say already.
+TRIVIAL = {"id", "body", "description", "errorDescription", "shared", "title", "titleKey", "symbolName"}
+# Demanded by a protocol, nobody calls them by name.
+REQUIRED = {"body(content)", "hash(into)", "== (left,right)", "fileWrapper(configuration)"}
 
 TYPES = {"struct", "class", "enum", "actor", "protocol", "extension"}
 CLOSING = {"(": ")", "[": "]", "{": "}"}
@@ -158,27 +163,22 @@ def split(text):
 
 
 def labels(signature):
-    """func play(_ track: Track, in queue: [Track]) async -> Bool   becomes   play(_:in:)"""
+    """func play(_ track: Track, in queue: [Track]) async -> Bool   becomes   play(_,in)"""
     opening = signature.find("(")
     if opening < 0:
         return signature
     inside = signature[opening + 1:close(signature, opening) - 1]
     inside = inside.replace("@ViewBuilder ", "")
-    names = "".join(part.split(":")[0].split()[-2 if len(part.split(":")[0].split()) > 1 else -1] + ":"
-                    for part in split(inside))
+    names = ",".join(part.split(":")[0].split()[-2 if len(part.split(":")[0].split()) > 1 else -1]
+                     for part in split(inside))
     return re.sub(r"<.*>$", "", signature[:opening]) + f"({names})"
 
 
 def heading(found, text, stop):
-    """Name and parents of a type. Protocols that say nothing to the caller are left out."""
+    """Name of a type, with "actor" or a plus for an extension. Parents and conditions say little to the caller."""
     line = tidy(text[found.start("keyword"):stop])
-    line = re.sub(r"^(?:struct|class|enum) ", "", re.sub(r"^extension ", "+", line))
-    line = re.sub(r"<.*?>(?=:|$| where)", "", line)
-    name, _, parents = line.partition(":")
-    silent = {"View", "Equatable", "Hashable", "Sendable", "Identifiable", "Codable", "ViewModifier",
-              "ObservableObject", "CaseIterable", "String", "NSObject", "@unchecked Sendable"}
-    kept = [p for p in split(parents.split(" where ")[0]) if p not in silent]
-    return name.strip() + (": " + ", ".join(kept) if kept else "")
+    line = re.sub(r"^(?:struct|class|enum|protocol) ", "", re.sub(r"^extension ", "+", line))
+    return re.split(r"[<:]| where ", line)[0].strip()
 
 
 def members(code, text, i, end, is_view, parent=None, depth=0):
@@ -224,7 +224,7 @@ def members(code, text, i, end, is_view, parent=None, depth=0):
                 # The inner types matter only together with what they can do.
                 is_plain = depth and not any("(" in member for member in inner)
                 if not is_plain and (inner or not name.startswith("+")):
-                    result.append(name + (" {" + ", ".join(inner) + "}" if inner else ""))
+                    result.append(name + (" {" + " ".join(inner) + "}" if inner else ""))
             continue
         if keyword == "typealias":
             i = signature_end(code, stop + 1, "")
@@ -233,29 +233,25 @@ def members(code, text, i, end, is_view, parent=None, depth=0):
         if keyword == "func":
             if not is_view or parent in (None, "extension"):
                 name = labels(line)
-                if name not in result and name not in ("body(content:)", "hash(into:)"):
+                if name not in result and name not in REQUIRED:
                     result.append(name)
         elif keyword == "init":
             name = labels("init" + line)
-            # A struct whose values are listed is created with them.
-            if name not in ("init()", "init(from:)", "init(defaults:)") and not values:
+            # A struct whose values are listed is created with them. Views are created with their input.
+            if name not in ("init()", "init(from)", "init(defaults)") and not values and not is_view:
                 result.append(name)
         elif keyword in ("var", "let"):
-            is_stored = keyword == "let" or not code.startswith("{", stop) or "@ViewBuilder" in words
-            # A view is only created with its stored values. Its state is not one of them.
-            is_wrapped = any(word.startswith("@") and word not in ("@Binding", "@ViewBuilder", "@Bindable")
-                             for word in words)
-            if is_view and parent == "struct" and (not is_stored or is_wrapped or "static" in words):
-                continue
+            is_stored = keyword == "let" or not code.startswith("{", stop)
             # Of an object only the state that it publishes and what it works out, not its inner parts.
-            is_inner = is_stored and parent in ("class", "actor") and not {"@Published", "static"} & set(words)
+            is_inner = is_stored and parent in ("class", "actor") and "@Published" not in words
             if is_inner and not re.match(r"on[A-Z]", line):
                 continue
             name = line.split(":")[0].split("=")[0].strip()
-            if name not in ("body", "id", "description", "errorDescription"):
+            if name not in TRIVIAL:
                 values.append(name)
-    # The first values tell enough about what a type holds.
-    return values[:MAX_VALUES] + ["…"] * (len(values) > MAX_VALUES) + result
+    # The first values tell enough about what an object holds. Those of other types are easy to find in the file.
+    shown = values[:MAX_VALUES] if parent in ("class", "actor", "extension") else []
+    return shown + result
 
 
 def index(path):
@@ -279,10 +275,10 @@ def main():
     result = [
         "# Индекс кода",
         "",
-        "Создаёт `scripts/gen_index.py`, руками не править. Строка: файл, число строк, что в нём доступно снаружи.",
-        "`+Тип` — расширение (`+DB` — `LibraryDatabase`), в скобках члены. App и Core: функции (метки параметров) и свойства, без внутренних.",
-        "SharedUI и Features: типы и входные параметры. `…` — есть ещё,\n`{` сразу после имени файла или `·` — тип с именем файла. Полные сигнатуры — в файле, назначение — в `ARCHITECTURE.md`.",
-        f"Тексты не расписаны: `Core/Localization/L10nKey.swift` ({count} ключей) и `Strings+RU/DE/EN.swift`.",
+        "Создаёт `scripts/gen_index.py`, не править. Строка: файл, число строк, типы {функции(метки параметров)} без private.",
+        "`{` после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`.",
+        f"У объектов — и первые {MAX_VALUES} свойства состояния. Остальные поля — в файле, назначение — в `ARCHITECTURE.md`.",
+        f"Тексты: `Core/Localization/L10nKey.swift` ({count} ключей) и `Strings+RU/DE/EN.swift`.",
     ]
     folder = None
     for layer in LAYERS:
@@ -295,10 +291,15 @@ def main():
                 count, lines = index(path)
             except ValueError as error:
                 sys.exit(f"{path.relative_to(ROOT).as_posix()}: {error}")
-            # The type that gives the file its name is written as a dot.
+            # The type that gives the file its name is written as a dot, before members without one.
             lines = [re.sub(rf"^{re.escape(path.stem)}\b(?=$|[ :])", "·", line) for line in lines]
-            shown = "" if lines == ["·"] else ": " + "; ".join(lines).replace("· {", "{")
-            result.append(f"- {path.stem} {count}{shown}")
+            lines = [re.sub(rf"^actor {re.escape(path.stem)}\b", "actor", line) for line in lines]
+            # A file "Type+Part" extends the type in its name.
+            own = re.escape("+" + path.stem.split("+")[0])
+            lines = [re.sub(rf"^{own} (?={{)", "· ", line) if "+" in path.stem else line for line in lines]
+            # Without members it says no more than the name of the file.
+            parts = "; ".join(line for line in lines if line != "·").replace("· {", "{").replace("}; ", "} ")
+            result.append(f"{path.stem} {count} {parts}".rstrip())
 
     text = ("\n".join(result) + "\n").replace("+LibraryDatabase", "+DB")
     data = text.encode("utf-8")
@@ -306,7 +307,7 @@ def main():
     OUTPUT.write_bytes(data)
     if len(data) > LIMIT:
         sys.exit(f"docs/AI_INDEX.md has {len(data)} bytes, the limit is {LIMIT}")
-    print(f"docs/AI_INDEX.md, {len(files)} files, {len(data)} bytes")
+    print(f"docs/AI_INDEX.md, {len(files)} files, {len(data)} of {LIMIT} bytes")
 
 
 if __name__ == "__main__":
