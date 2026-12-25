@@ -165,7 +165,9 @@
 Длительность: `м:сс` / `ч:мм:сс`, иначе мс; число < 10000 в колонке `Duration` — секунды. `;` между артистами → `, `. Трек: `source=spotify`, `generic_cover=1`.
 Пустые строки пропускаются, любая неверная — `invalid_csv` на весь файл. Название плейлиста — имя файла.
 
-**iOS**: ZIP из Exportify — каждый CSV как отдельный плейлист (`_` → пробел), `liked_songs.csv` — в избранное. Список строк или M3U — ключ
+**iOS**: ZIP из Exportify — каждый CSV как отдельный плейлист (`_` → пробел), файл любимых треков — в избранное, отдельным CSV тоже.
+Его имя (без папок, `.csv`, регистра и `(1)`; `_` и `-` = пробел): `liked songs`, `saved tracks`, `favorites`, `my music`, `lieblingssongs`,
+`favoriten`, `любимые треки`, `любимые`. Список строк или M3U — ключ
 `text:<название в нижнем регистре>`, VK — `https://vk.com/music/playlist/<владелец>_<id>`; песни из них ищутся по названию в Deezer, YouTube и SoundCloud.
 
 **Подбор звука для spotify/deezer** (`cache/resolve.rs`, `ytdlp/candidates.rs`): сохранённый `resolved_url` → поиск YouTube → SoundCloud, до 3 кандидатов на шаг.

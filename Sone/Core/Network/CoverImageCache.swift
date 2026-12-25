@@ -20,13 +20,22 @@ enum CoverImageCache {
         return cache
     }()
 
-    /// From memory, or from the disk.
+    /// From memory, or from the disk. The small size is also made from the large one: a row or a quarter of a collage
+    /// never decodes more pixels than it shows.
     static func image(_ address: String, _ size: Size) -> UIImage? {
         let key = key(address, size)
         if let hit = images.object(forKey: key) { return hit }
-        guard let image = UIImage(contentsOfFile: file(address, size).path) else { return nil }
+        guard let image = UIImage(contentsOfFile: file(address, size).path) ?? (size == .row ? shrunk(address) : nil) else {
+            return nil
+        }
         keep(image, key)
         return image
+    }
+
+    /// Small copy of a picture on the disk, at most as large as `Size.row`.
+    static func thumbnail(of file: URL) -> UIImage? {
+        guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
+        return image(data, side: Size.row.rawValue, isLetterboxed: false)
     }
 
     /// Nil when the data is not a picture.
@@ -62,6 +71,15 @@ enum CoverImageCache {
     }
 
     // MARK: - Pictures
+
+    private static func shrunk(_ address: String) -> UIImage? {
+        guard let image = thumbnail(of: file(address, .full)) else { return nil }
+        let target = file(address, .row)
+        Task.detached(priority: .utility) {
+            try? image.jpegData(compressionQuality: 0.85)?.write(to: target, options: .atomic)
+        }
+        return image
+    }
 
     private static func keep(_ image: UIImage, _ key: NSString) {
         let pixels = image.size.width * image.scale * image.size.height * image.scale

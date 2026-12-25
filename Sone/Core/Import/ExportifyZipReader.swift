@@ -9,8 +9,8 @@ enum ExportifyZipReader {
         let name: String
         let csv: Data
 
-        /// "Liked Songs.csv" and "liked_songs.csv" belong to the favorites.
-        var isLiked: Bool { title.lowercased() == "liked songs" }
+        /// The liked songs belong to the favorites.
+        var isLiked: Bool { LikedSongs.isName(name) }
 
         /// Exportify writes "_" for every space.
         var title: String {

@@ -10,11 +10,16 @@ enum CoverCache {
         return cache
     }()
 
-    static func image(_ name: String) -> UIImage? {
+    static func image(_ name: String, _ size: CoverImageCache.Size = .full) -> UIImage? {
         guard !name.contains("/"), name.hasSuffix(".jpg") else { return nil }
-        if let hit = images.object(forKey: name as NSString) { return hit }
-        guard let image = UIImage(contentsOfFile: directory.appendingPathComponent(name).path) else { return nil }
-        images.setObject(image, forKey: name as NSString, cost: 480 * 480 * 4)
+        let key = "\(size.rawValue) \(name)" as NSString
+        if let hit = images.object(forKey: key) { return hit }
+        let file = directory.appendingPathComponent(name)
+        guard let image = size == .row ? CoverImageCache.thumbnail(of: file) : UIImage(contentsOfFile: file.path) else {
+            return nil
+        }
+        let side = min(480, size.rawValue)
+        images.setObject(image, forKey: key, cost: side * side * 4)
         return image
     }
 

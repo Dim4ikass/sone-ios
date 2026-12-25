@@ -115,7 +115,7 @@ struct QuickAddImport: View {
         outcome = nil
         let report = PlaylistImporter.isZip(file)
             ? await library.importProfile(zip: file)
-            : await library.importPlaylist(csv: file).map(ImportReport.playlist)
+            : await library.importList(csv: file)
         outcome = library.outcome(of: report, localization)
     }
 

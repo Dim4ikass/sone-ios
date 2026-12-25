@@ -54,8 +54,8 @@ struct CoverView: View {
         if let loaded, loaded.address == track?.coverURL { return loaded.image }
         if let artwork = track?.artwork(size) { return artwork }
         if let address = track?.coverURL {
-            // The other size is better than nothing until this one arrives.
-            if let other = RemoteCovers.stored(address, size == .row ? .full : .row) { return other }
+            // The small one is better than nothing until this one arrives.
+            if size == .full, let small = RemoteCovers.stored(address, .row) { return small }
             if address != failedAddress { return nil }
         }
         return PlaceholderArtwork.image(for: track)

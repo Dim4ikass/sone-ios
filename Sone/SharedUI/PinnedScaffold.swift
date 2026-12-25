@@ -1,9 +1,12 @@
 import SwiftUI
 
-/// Common frame of a screen whose title bar is a surface of the current design. The content begins below the bar and
-/// scrolls away behind it, instead of dissolving in the wallpaper like in `ScreenScaffold`.
+/// Common frame of a screen with a title of its own that floats above the content, without a surface below it. At rest
+/// the content lies completely below the title. Only what is scrolled up dissolves in the wallpaper behind it.
 struct PinnedScaffold<Content: View>: View {
     @EnvironmentObject private var localization: LocalizationManager
+
+    /// Fixed, because the room for the content and the end of the fade both follow from it.
+    private let barHeight: CGFloat = 52
 
     private let title: String
     private let onBack: () -> Void
@@ -21,12 +24,23 @@ struct PinnedScaffold<Content: View>: View {
         }
         .dismissesKeyboard()
         .withoutTopEdgeEffect()
-        .safeAreaInset(edge: .top, spacing: 0) { bar }
+        .safeAreaPadding(.top, barHeight)
         .clearsBars()
         .tabEntrance()
+        .overlay { fade }
+        .overlay(alignment: .top) { bar }
         .background { AppBackground() }
         .navigationTitle(title)
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    /// Ends at the lower edge of the bar, and the content begins below it: nothing is covered before it is scrolled.
+    private var fade: some View {
+        GeometryReader { geometry in
+            WallpaperFade(side: .top, solid: geometry.safeAreaInsets.top + barHeight * 0.6, soft: barHeight * 0.4)
+                .frame(width: geometry.size.width, height: geometry.size.height)
+        }
+        .allowsHitTesting(false)
     }
 
     private var bar: some View {
@@ -37,7 +51,10 @@ struct PinnedScaffold<Content: View>: View {
             .accessibilityAddTraits(.isHeader)
             // As much room on both sides as the button takes on one.
             .padding(.horizontal, Metrics.touchTarget + Metrics.margin)
-            .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
+            .frame(maxWidth: .infinity)
+            .frame(height: barHeight)
+            // A tap beside the button must not reach a card that has dissolved behind the title.
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture { UIApplication.shared.endEditing() } }
             .overlay(alignment: .leading) {
                 Button(action: onBack) {
                     Image(systemName: "chevron.left")
@@ -50,8 +67,6 @@ struct PinnedScaffold<Content: View>: View {
                 .accessibilityLabel(localization[.back])
                 .padding(.leading, 4)
             }
-            .padding(.bottom, 4)
-            .background { BarBackdrop(edge: .top).ignoresSafeArea(edges: .top) }
     }
 }
 
