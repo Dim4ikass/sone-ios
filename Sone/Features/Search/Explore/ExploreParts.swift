@@ -39,7 +39,7 @@ struct ExploreProblem: View {
 
 /// Songs that play as one list, with a button to start it.
 struct PlayableList: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
 
     let tracks: [Track]
@@ -47,7 +47,7 @@ struct PlayableList: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.margin) {
             AccentButton(title: localization[.play], symbolName: "play.fill") {
-                if let first = tracks.first { audio.play(first, in: tracks) }
+                if let first = tracks.first { audio?.play(first, in: tracks) }
             }
             TrackList(tracks: tracks, queue: tracks)
         }

@@ -6,9 +6,12 @@ struct StationLogo: View {
     var cornerRadius: CGFloat = Metrics.coverRadius
     var size = CoverImageCache.Size.full
 
-    @State private var loaded: (id: String, image: UIImage)?
+    @State private var held = HeldImage()
+    @State private var arrivals = 0
 
     var body: some View {
+        // The holder tells nobody about its changes, this number does.
+        let _ = arrivals
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         Color.clear
             .aspectRatio(1, contentMode: .fit)
@@ -21,15 +24,19 @@ struct StationLogo: View {
             .overlay { shape.strokeBorder(Color.primary.opacity(0.1), lineWidth: 0.5) }
             .accessibilityHidden(true)
             .task(id: station.id) {
-                guard StationLogos.stored(station, size) == nil,
+                guard let logo = station.logo, !size.sharp.contains(where: { ImageMemory.image(logo, $0) != nil }),
                       let image = await StationLogos.load(station, size), !Task.isCancelled else { return }
-                withAnimation(Motion.cover) { loaded = (station.id, image) }
+                held.hold(image, for: station.id)
+                withAnimation(Motion.cover) { arrivals += 1 }
             }
+            .onDisappear { held.release() }
     }
 
     private var picture: UIImage {
-        if let loaded, loaded.id == station.id { return loaded.image }
-        return StationLogos.stored(station, size) ?? PlaceholderArtwork.image(for: station)
+        if held.image(for: station.id) == nil, let cached = StationLogos.cached(station, size) {
+            held.hold(cached, for: station.id)
+        }
+        return held.image(for: station.id) ?? PlaceholderArtwork.image(for: station)
     }
 }
 

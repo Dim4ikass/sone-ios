@@ -44,26 +44,13 @@ struct ImportStatus: View {
     var onNames: (() -> Void)? = nil
 
     var body: some View {
-        if library.isImporting, let progress = library.importProgress {
-            VStack(alignment: .leading, spacing: 8) {
-                ProgressView(value: progress.share)
-                HStack(spacing: Metrics.gap) {
-                    Text(localization.text(of: progress))
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                    Spacer(minLength: 0)
-                    CancelImportButton()
-                }
-            }
-            .animation(Motion.smooth, value: progress)
-            .transition(.opacity)
-        } else if library.isBusy || library.isImporting {
+        if library.isImporting {
+            ImportBar(meter: library.meter).transition(.opacity)
+        } else if library.isBusy {
             HStack(spacing: Metrics.gap) {
                 ProgressView()
-                Text(localization[library.isImporting ? .loading : .importing]).font(.footnote).foregroundStyle(.secondary)
+                Text(localization[.importing]).font(.footnote).foregroundStyle(.secondary)
                 Spacer(minLength: 0)
-                if library.isImporting { CancelImportButton() }
             }
             .transition(.opacity)
         } else if let outcome {
@@ -80,5 +67,53 @@ struct ImportStatus: View {
             }
             .transition(.opacity)
         }
+    }
+}
+
+/// How far the running import is. Changes with every song, so nothing else is in it.
+private struct ImportBar: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @ObservedObject private var meter: ImportMeter
+
+    init(meter: ImportMeter) {
+        self.meter = meter
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let progress = meter.progress { ProgressView(value: progress.share) }
+            HStack(spacing: Metrics.gap) {
+                if let progress = meter.progress {
+                    text(localization.text(of: progress))
+                } else {
+                    ProgressView()
+                    text(localization[.loading])
+                }
+                Spacer(minLength: 0)
+                CancelImportButton()
+            }
+        }
+        .animation(Motion.smooth, value: meter.progress)
+    }
+
+    private func text(_ text: String) -> some View {
+        Text(text).font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+    }
+}
+
+/// The same as one line of text, for `LinkImportCard`.
+struct ImportText: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @ObservedObject private var meter: ImportMeter
+    private let placeholder: String
+
+    /// - Parameter placeholder: Stands there until the first song.
+    init(meter: ImportMeter, placeholder: String) {
+        self.meter = meter
+        self.placeholder = placeholder
+    }
+
+    var body: some View {
+        Text(meter.progress.map { localization.text(of: $0) } ?? placeholder)
     }
 }

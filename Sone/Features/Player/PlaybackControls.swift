@@ -72,7 +72,7 @@ struct SkipButton: View {
 
 /// Heart that adds a track to the favorites and takes it out again. It beats once when the track was added, also by a swipe.
 struct LikeButton: View {
-    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.libraryActions) private var library
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -90,6 +90,8 @@ struct LikeButton: View {
 
     var body: some View {
         Button {
+            // Another change is being saved.
+            guard let library, !library.isBusy else { return }
             tapCount += 1
             Task { await library.toggle(trackID) }
         } label: {
@@ -114,8 +116,6 @@ struct LikeButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)
-        // Saving takes a moment. Dimming the heart for that long would look like a flicker.
-        .allowsHitTesting(!library.isBusy)
         .sensoryFeedback(.impact(weight: .medium), trigger: tapCount)
         .onChange(of: Mark(trackID: trackID, isLiked: isLiked)) { old, new in
             // In the player the next track may bring its own heart, which was not given just now.

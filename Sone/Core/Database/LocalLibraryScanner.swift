@@ -4,27 +4,18 @@ import UIKit
 
 enum CoverCache {
     static let directory = URL.cachesDirectory.appendingPathComponent("SoneCovers", isDirectory: true)
-    private static let images: NSCache<NSString, UIImage> = {
-        let cache = NSCache<NSString, UIImage>()
-        cache.totalCostLimit = 24 * 1024 * 1024
-        return cache
-    }()
-
+    /// The files are no larger than 480 pixels, so there are only two sizes. Not for the main thread, see `cached`.
     static func image(_ name: String, _ size: CoverImageCache.Size = .full) -> UIImage? {
         guard !name.contains("/"), name.hasSuffix(".jpg") else { return nil }
-        if let hit = cached(name, size) { return hit }
+        let size = size == .row ? size : .full
+        if let hit = ImageMemory.image(name, size) { return hit }
         let file = directory.appendingPathComponent(name)
-        guard let image = size == .row ? CoverImageCache.thumbnail(of: file) : UIImage(contentsOfFile: file.path) else {
-            return nil
-        }
-        let side = min(480, size.rawValue)
-        images.setObject(image, forKey: key(name, size), cost: side * side * 4)
+        guard let image = size == .row
+            ? CoverImageCache.thumbnail(of: file)
+            : UIImage(contentsOfFile: file.path).map(CoverImageCache.decoded) else { return nil }
+        ImageMemory.keep(image, name, size)
         return image
     }
-
-    static func cached(_ name: String, _ size: CoverImageCache.Size) -> UIImage? { images.object(forKey: key(name, size)) }
-
-    private static func key(_ name: String, _ size: CoverImageCache.Size) -> NSString { "\(size.rawValue) \(name)" as NSString }
 
     static func save(_ data: Data) -> String? {
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,
@@ -41,7 +32,7 @@ enum CoverCache {
     }
 
     static func clear() {
-        images.removeAllObjects()
+        ImageMemory.clear()
         try? FileManager.default.removeItem(at: directory)
     }
 }

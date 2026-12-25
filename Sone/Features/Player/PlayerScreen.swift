@@ -14,9 +14,6 @@ struct PlayerScreen: View {
 
     /// Space at the edges of the display that the system needs.
     let insets: EdgeInsets
-    /// While the player moves, `PlayerLayer` draws the cover.
-    let isCoverHidden: Bool
-    let onCoverPlace: (CGRect) -> Void
 
     @State private var isEqualizerPresented = false
     @State private var isLyricsPresented = false
@@ -31,11 +28,10 @@ struct PlayerScreen: View {
         let attempt: Int
     }
 
-    /// Name of the coordinate space of the whole player.
-    static let space = "player"
     /// Size of the cover while nothing plays.
     static let pausedScale: CGFloat = 0.9
     private static let sideMargin: CGFloat = 24
+    private static let titleChange: TimeInterval = 0.16
     /// Height of everything on the first page except the cover, and the part of the next card that looks out
     /// from below.
     private static var controlsHeight: CGFloat { ActiveDesign.tokens.hasScales ? 398 : 388 }
@@ -51,10 +47,10 @@ struct PlayerScreen: View {
                         SeekBar()
                         transport
                         services
-                        if !lyrics.lines.isEmpty {
-                            LyricsCard(lines: lyrics.lines, shareTitle: shareText) { isLyricsPresented = true }
-                                .id(lyrics.textID)
-                                .transition(.opacity)
+                        if audio.currentTrack != nil {
+                            LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
+                                isLyricsPresented = true
+                            }
                         }
                         statusPanel
                         if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
@@ -64,7 +60,6 @@ struct PlayerScreen: View {
                     .padding(.bottom, 24 + insets.bottom)
                     .frame(maxWidth: 560)
                     .frame(maxWidth: .infinity)
-                    .animation(Motion.smooth, value: lyrics.content)
                 }
                 .scrollIndicators(.hidden)
             }
@@ -81,11 +76,14 @@ struct PlayerScreen: View {
             isSpeedPresented = false
         }
         .task(id: LyricsRequest(track: audio.currentTrack?.id, attempt: lyrics.attempt)) {
-            await lyrics.load(for: audio.currentTrack)
+            lyrics.clear()
+            await audio.waitForSkips()
+            if !Task.isCancelled { await lyrics.load(for: audio.currentTrack) }
         }
         .task(id: audio.currentTrack?.id) {
             page = nil
-            guard let track = audio.currentTrack else { return }
+            await audio.waitForSkips()
+            guard !Task.isCancelled, let track = audio.currentTrack else { return }
             let found = try? await LibraryDatabase.shared.page(of: track.id)
             if !Task.isCancelled { page = found ?? nil }
         }
@@ -111,25 +109,19 @@ struct PlayerScreen: View {
 
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat) -> some View {
-        // The gap lets a cover leave the screen completely before it is taken away.
-        TrackSlide(track: audio.currentTrack, gap: Self.sideMargin * 2) { track in
+        TrackTurn(track: audio.currentTrack, style: .page) { track in
             CoverView(track: track, cornerRadius: Metrics.panelRadius, showsProgress: true)
-                .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: 18, y: 10)
         }
         .frame(width: side, height: side)
+        // One shadow for both covers of a change.
+        .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: 18, y: 10)
         .scaleEffect(audio.isActive ? 1 : Self.pausedScale)
         .animation(Motion.smooth, value: audio.isActive)
-        .opacity(isCoverHidden ? 0 : 1)
-        .onGeometryChange(for: CGRect.self) { geometry in
-            geometry.frame(in: .named(Self.space))
-        } action: { frame in
-            onCoverPlace(frame)
-        }
     }
 
     /// The dark theme separates by lighter edges, a heavy shadow would only make the colors around the cover dirty.
-    static func coverShadow(isDark: Bool, part: CGFloat = 1) -> Color {
-        .black.opacity((isDark ? 0.2 : 0.18) * part)
+    static func coverShadow(isDark: Bool) -> Color {
+        .black.opacity(isDark ? 0.2 : 0.18)
     }
 
     private func coverSide(in size: CGSize) -> CGFloat {
@@ -138,17 +130,16 @@ struct PlayerScreen: View {
 
     private var titles: some View {
         HStack(spacing: 0) {
-            TrackSlide(track: audio.currentTrack, gap: Self.sideMargin) { track in
+            // The titles change where they stand. The buttons beside them begin where the text is cut off.
+            TrackTurn(track: audio.currentTrack, style: .text(duration: Self.titleChange)) { track in
                 VStack(alignment: .leading, spacing: 4) {
                     MarqueeText(track.map { localization.title(of: $0) } ?? localization[.nothingPlaying])
                         .font(.title2.weight(.bold))
                     artistName(of: track)
                 }
             }
-            // To the left it may go up to the edge of the screen, to the right the buttons begin.
-            .padding(.leading, Self.sideMargin)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
-            .padding(.leading, -Self.sideMargin)
             if let track = audio.currentTrack {
                 DislikeButton(track: track, skips: true)
                 LikeButton(trackID: track.id, isLiked: library.data.favorites.contains(track.id), iconSize: 21)

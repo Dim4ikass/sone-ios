@@ -12,8 +12,6 @@ struct RadioPlayerScreen: View {
 
     let station: RadioStation
     let insets: EdgeInsets
-    let isCoverHidden: Bool
-    let onCoverPlace: (CGRect) -> Void
 
     private static let sideMargin: CGFloat = 24
     /// Everything on the page except the logo.
@@ -57,12 +55,6 @@ struct RadioPlayerScreen: View {
             .frame(width: side, height: side)
             .scaleEffect(radio.isActive ? 1 : PlayerScreen.pausedScale)
             .animation(Motion.smooth, value: radio.isActive)
-            .opacity(isCoverHidden ? 0 : 1)
-            .onGeometryChange(for: CGRect.self) { geometry in
-                geometry.frame(in: .named(PlayerScreen.space))
-            } action: { frame in
-                onCoverPlace(frame)
-            }
     }
 
     private func logoSide(in size: CGSize) -> CGFloat {

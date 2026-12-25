@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The songs of one album, EP or single.
 struct ReleaseScreen: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
 
@@ -16,7 +16,7 @@ struct ReleaseScreen: View {
     var body: some View {
         ScreenScaffold(title: release.title) {
             HStack(spacing: Metrics.margin) {
-                CoverView(track: .picture(release.cover, seed: release.title), showsProgress: true).frame(width: 110, height: 110)
+                CoverView(track: .picture(release.cover, seed: release.title), size: .covering(110), showsProgress: true).frame(width: 110, height: 110)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(release.title).font(.title3.weight(.bold)).lineLimit(3)
                     Text(artist).foregroundStyle(.secondary).lineLimit(1)
@@ -27,7 +27,7 @@ struct ReleaseScreen: View {
 
             if let tracks {
                 if let first = tracks.first {
-                    AccentButton(title: localization[.play], symbolName: "play.fill") { audio.play(first, in: tracks) }
+                    AccentButton(title: localization[.play], symbolName: "play.fill") { audio?.play(first, in: tracks) }
                     TrackList(tracks: tracks, queue: tracks, linksArtist: false)
                 } else {
                     EmptyStateView(

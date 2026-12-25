@@ -9,18 +9,15 @@ enum PlaylistCoverStore {
     /// Enough for the largest cover on a 3x screen.
     static let side: CGFloat = 800
 
-    private static let images: NSCache<NSString, UIImage> = {
-        let cache = NSCache<NSString, UIImage>()
-        cache.totalCostLimit = 24 * 1024 * 1024
-        return cache
-    }()
+    /// False for a cover from a computer, and when the file did not come along with a backup.
+    static func has(_ path: String) -> Bool { file(path).map { FileManager.default.fileExists(atPath: $0.path) } ?? false }
 
-    /// Nil for a cover from a computer, and when the file did not come along with a backup.
-    static func image(_ path: String) -> UIImage? {
+    /// Not for the main thread: reads and decodes the file. See `CoverImageCache.cached` for the picture in memory.
+    static func image(_ path: String, _ size: CoverImageCache.Size) -> UIImage? {
         guard let file = file(path) else { return nil }
-        if let hit = images.object(forKey: path as NSString) { return hit }
-        guard let image = UIImage(contentsOfFile: file.path) else { return nil }
-        images.setObject(image, forKey: path as NSString, cost: Int(side * side) * 4)
+        if let hit = ImageMemory.image(path, size) { return hit }
+        guard let image = CoverImageCache.thumbnail(of: file, size) else { return nil }
+        ImageMemory.keep(image, path, size)
         return image
     }
 
@@ -35,12 +32,12 @@ enum PlaylistCoverStore {
 
     static func delete(_ path: String) {
         guard let file = file(path) else { return }
-        images.removeObject(forKey: path as NSString)
+        ImageMemory.remove(path)
         try? FileManager.default.removeItem(at: file)
     }
 
     static func clear() {
-        images.removeAllObjects()
+        ImageMemory.clear()
         try? FileManager.default.removeItem(at: folder)
     }
 

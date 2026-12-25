@@ -75,7 +75,7 @@ final class ThemeManager: ObservableObject {
                 self?.show(known)
                 return
             }
-            let sample = await Task.detached(priority: .userInitiated) { ColorSampler.sample(artwork) }.value
+            let sample = await Task.detached(priority: .utility) { ColorSampler.sample(artwork) }.value
             guard !Task.isCancelled, let self else { return }
             samples[key] = sample
             show(sample)

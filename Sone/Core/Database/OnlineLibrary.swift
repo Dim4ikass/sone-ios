@@ -90,6 +90,8 @@ extension LibraryDatabase {
     /// Library songs that contain every word of the query, best first.
     func search(_ query: [String]) throws -> [LibraryHit] {
         guard !query.isEmpty else { return [] }
+        // The next letter was faster.
+        try Task.checkCancellation()
         let whole = query.joined(separator: " ")
         let rows = try open().rows("""
         SELECT \(Self.trackColumns),t.album FROM tracks t WHERE t.preview=0 ORDER BY t.title COLLATE NOCASE,t.id

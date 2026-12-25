@@ -3,7 +3,7 @@
 #   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml, migrations, wallpapers,
 #                                                    imports, iOS 26 guards, and writes docs/AI_INDEX.md
 #   powershell -File scripts/typecheck.ps1 -Quick   the same with -typecheck only (faster, finds less)
-#   powershell -File scripts/typecheck.ps1 -Tests   only builds and runs scripts/tests*.swift
+#   powershell -File scripts/typecheck.ps1 -Tests   only builds and runs scripts/tests*.swift and scripts/test_database.py
 #
 # The Apple frameworks are small hand-written stubs in %LOCALAPPDATA%\sone-ios-dev\stubs. An API that is new to
 # the project has to be added there first, with the signature from Apple's documentation.
@@ -114,6 +114,22 @@ function Update-Stubs {
             exit 1
         }
     }
+}
+
+# A database from the real migrations, and the plan of every query in the code. The stub of SQLite does nothing.
+function Start-DatabaseTest {
+    $process = Start-Process python -ArgumentList "`"$PSScriptRoot\test_database.py`"" -NoNewWindow -PassThru `
+        -RedirectStandardError "$work\database.err" -RedirectStandardOutput "$work\database.out"
+    $null = $process.Handle
+    $process
+}
+
+function Read-DatabaseTest($process) {
+    $process.WaitForExit()
+    $lines = @(Get-Content "$work\database.out" -Encoding UTF8)
+    $failed = @($lines | Where-Object { $_ -match '^FAIL' })
+    if ($process.ExitCode -ne 0 -and -not $failed) { $failed = @(Get-Content "$work\database.err" -Encoding UTF8) }
+    Write-Result "Database, $(@($lines | Where-Object { $_ -match '^ok' }).Count) passed" $failed
 }
 
 # The whole app without its entry point, linked with the stubs into a program for Windows. The stubs do nothing, so only
@@ -399,7 +415,9 @@ try {
     Initialize-Toolchain
     Update-Stubs
     if ($Tests) {
+        $database = Start-DatabaseTest
         Test-Logic
+        Read-DatabaseTest $database
     } else {
         Test-Project
         Test-Migrations

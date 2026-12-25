@@ -5,7 +5,16 @@ import Foundation
 /// these cannot be private. The screens only read them.
 @MainActor
 final class LibraryStore: ObservableObject {
-    @Published var data = LibrarySnapshot()
+    @Published var data = LibrarySnapshot() {
+        didSet {
+            revision += 1
+            arts = [:]
+        }
+    }
+    /// Grows with every change of `data`. Whoever keeps something that is made from it compares this number.
+    private(set) var revision = 0
+    /// See `art(of:)`.
+    var arts: [String: CoverArt] = [:]
     @Published var isBusy = false
     @Published private(set) var failedImports: [String] = []
     @Published var problem: L10nKey?
@@ -16,10 +25,15 @@ final class LibraryStore: ObservableObject {
     /// The running import from elsewhere. A new number, or none, makes an old one stop before it saves.
     @Published var importID: UUID?
     /// Nil while the list itself is still loading.
-    @Published var importProgress: ImportProgress?
+    var importProgress: ImportProgress? {
+        get { meter.progress }
+        set { meter.progress = newValue }
+    }
+    /// Counts the songs of an import, for the view that shows them.
+    let meter = ImportMeter()
     var importTask: Task<ImportReport, Error>?
-    /// Changes when a play was written down, for lists that are made from the history.
-    @Published private(set) var historyRevision = 0
+    /// For lists that are made from the plays that were written down.
+    let history = PlayHistory()
     @Published var smartPlaylists: [SmartPlaylist: [String]] = [:]
     @Published var duplicateQuestion: DuplicateQuestion?
     /// Screens that can show the question. The last one lies on top.
@@ -39,6 +53,17 @@ final class LibraryStore: ObservableObject {
     var tracks: [Track] { data.tracks }
     var isImporting: Bool { importID != nil }
 
+    /// The library as it was at the end of the last launch, for the first screen. The files are compared later.
+    func loadStored() async {
+        guard !isBusy, let stored = try? await db.snapshot() else { return }
+        show(stored)
+    }
+
+    /// Mostly nothing has changed since the last time, and nothing has to be drawn again.
+    private func show(_ snapshot: LibrarySnapshot) {
+        if snapshot != data { data = snapshot }
+    }
+
     func reload() async {
         guard !isBusy else { return }
         isBusy = true
@@ -46,9 +71,9 @@ final class LibraryStore: ObservableObject {
         problem = nil
         failedImports = []
         do {
-            data = try await db.snapshot()
+            if data.items.isEmpty { show(try await db.snapshot()) }
             let (snapshot, skipped) = try await LocalLibraryScanner.scan()
-            data = snapshot
+            show(snapshot)
             failedImports = skipped
             fillCovers()
         } catch { problem = .libraryFailure }
@@ -123,7 +148,7 @@ final class LibraryStore: ObservableObject {
             let url = try result.get()
             summary = try await BackupImporter.load(url)
             data = try await db.snapshot()
-            historyRevision += 1
+            history.didChange()
             fillCovers()
         } catch LibraryFailure.newer { backupError = .backupNewer }
         catch {
@@ -204,7 +229,7 @@ final class LibraryStore: ObservableObject {
         playlistError = nil
         smartPlaylists = [:]
         duplicateQuestion = nil
-        historyRevision += 1
+        history.didChange()
         isBusy = false
         let failure = problem
         await reload()
@@ -242,7 +267,7 @@ final class LibraryStore: ObservableObject {
         Task {
             do {
                 try await db.record(session)
-                historyRevision += 1
+                history.didChange()
                 if data.items[session.track.id] == nil { data = try await db.snapshot() }
             } catch { problem = .libraryFailure }
         }

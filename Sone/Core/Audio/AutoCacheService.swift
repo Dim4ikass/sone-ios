@@ -45,11 +45,19 @@ final class AutoCacheService: ObservableObject {
     /// Songs that cannot be loaded, until the next launch.
     private var failed: Set<String> = []
     private var refreshing: Task<Void, Never>?
+    /// Nothing is loaded while the app still starts.
+    private var isAwake = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         isOn = defaults.bool(forKey: Key.isOn.rawValue)
         source = defaults.string(forKey: Key.source.rawValue).flatMap(Source.init(rawValue:)) ?? .both
+    }
+
+    /// Call once when the launch is over.
+    func wake() {
+        isAwake = true
+        refresh()
     }
 
     /// Call when the network has changed.
@@ -59,7 +67,7 @@ final class AutoCacheService: ObservableObject {
 
     /// Call when songs were liked or played. This often happens many times in a row.
     func refreshSoon() {
-        guard isOn, work == nil, refreshing == nil else { return }
+        guard isAwake, isOn, work == nil, refreshing == nil else { return }
         refreshing = Task { [weak self] in
             try? await Task.sleep(for: .seconds(5))
             self?.refreshing = nil
@@ -69,7 +77,7 @@ final class AutoCacheService: ObservableObject {
 
     /// A running download goes on. It looks at the library again after every song.
     func refresh() {
-        guard isOn, work == nil else { return }
+        guard isAwake, isOn, work == nil else { return }
         run += 1
         let run = self.run
         work = RequestLimiter.bulk {

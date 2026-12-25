@@ -22,9 +22,10 @@ enum CoverAddress {
         case (.spotify, .row): wanted = [resized(address, spotify: "00001e02")]
         case (.soundcloud, .row): wanted = [resized(address, soundcloud: "t300x300")]
         case (.youtube, .row): wanted = [resized(address, youtube: "mqdefault")]
+        case (.deezer, .card): wanted = [resized(address, deezer: "500x500")]
         // Only videos in HD have the first one.
         case (.youtube, .full): wanted = [resized(address, youtube: "maxresdefault"), best(address)]
-        case (_, .full): wanted = [best(address)]
+        case (_, .card), (_, .full): wanted = [best(address)]
         }
         return wanted + (wanted.contains(address) ? [] : [address])
     }

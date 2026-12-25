@@ -1,6 +1,6 @@
 import Foundation
 
-struct LibraryItem: Identifiable {
+struct LibraryItem: Identifiable, Equatable {
     let id: String
     let title: String
     let artist: String
@@ -8,13 +8,13 @@ struct LibraryItem: Identifiable {
     let playable: Track?
 }
 
-struct PlaylistEntry {
+struct PlaylistEntry: Equatable {
     let trackID: String
     let position: Int64
     let addedAt: Int64
 }
 
-struct LibraryPlaylist: Identifiable {
+struct LibraryPlaylist: Identifiable, Equatable {
     let id: String
     let title: String
     /// Written by the user. Empty without one.
@@ -26,7 +26,7 @@ struct LibraryPlaylist: Identifiable {
     var entries: [PlaylistEntry]
 }
 
-struct LibrarySnapshot {
+struct LibrarySnapshot: Equatable {
     var items: [String: LibraryItem] = [:]
     var tracks: [Track] = []
     var favorites: [String] = []

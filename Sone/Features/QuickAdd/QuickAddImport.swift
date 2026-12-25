@@ -3,7 +3,7 @@ import UniformTypeIdentifiers
 
 /// The page of the "+" menu that brings music from elsewhere: files, a link, Exportify, or a list of names.
 struct QuickAddImport: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -131,6 +131,6 @@ struct QuickAddImport: View {
         }
         if let problem = library.problem { lines.append(localization[problem]) }
         if !lines.isEmpty { outcome = ImportOutcome(text: lines.joined(separator: "\n")) }
-        if let first = imported.first, !audio.isActive { audio.play(first, in: library.tracks) }
+        if let first = imported.first, audio?.isActive != true { audio?.play(first, in: library.tracks) }
     }
 }

@@ -50,21 +50,26 @@ final class SQLite {
             }
             guard code == SQLITE_OK else { throw LibraryFailure.sqlite(code) }
         }
+        // The same for every row, and a library has thousands of them.
+        let names = try (0..<sqlite3_column_count(statement)).map { column -> String in
+            guard let name = sqlite3_column_name(statement, column) else { throw LibraryFailure.invalid }
+            return String(cString: name)
+        }
         var records: [SQLRow] = []
         while true {
             let code = sqlite3_step(statement)
             if code == SQLITE_DONE { return records }
             guard code == SQLITE_ROW else { throw LibraryFailure.sqlite(code) }
             var row: SQLRow = [:]
-            for i in 0..<sqlite3_column_count(statement) {
+            for (index, name) in names.enumerated() {
+                let i = Int32(index)
                 guard sqlite3_column_type(statement, i) != SQLITE_NULL else { continue }
-                guard let name = sqlite3_column_name(statement, i),
-                      let text = sqlite3_column_text(statement, i) else { throw LibraryFailure.invalid }
+                guard let text = sqlite3_column_text(statement, i) else { throw LibraryFailure.invalid }
                 let bytes = UnsafeBufferPointer(start: text, count: Int(sqlite3_column_bytes(statement, i)))
                 guard let value = String(bytes: bytes, encoding: .utf8), !value.utf8.contains(0) else {
                     throw LibraryFailure.invalid
                 }
-                row[String(cString: name)] = value
+                row[name] = value
             }
             records.append(row)
         }

@@ -7,7 +7,11 @@ struct SoneApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
+            RootView(container: container)
+                .environment(\.engine, container.audio)
+                .environment(\.libraryActions, container.library)
+                .environmentObject(container.focus)
+                .environmentObject(container.library.history)
                 .environmentObject(container.localization)
                 .environmentObject(container.theme)
                 .environmentObject(container.appearance)

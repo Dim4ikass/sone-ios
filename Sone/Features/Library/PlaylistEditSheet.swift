@@ -104,7 +104,7 @@ struct PlaylistEditSheet: View {
                     .contentShape(ControlShape())
             }
             .insetSurface(in: ControlShape())
-            if art.picture != nil {
+            if art.isOfUser {
                 Button { cover = .automatic } label: {
                     Label(localization[.automaticCover], systemImage: "arrow.uturn.backward")
                         .font(.subheadline.weight(.semibold))
@@ -119,7 +119,7 @@ struct PlaylistEditSheet: View {
         }
         .lineLimit(1)
         .minimumScaleFactor(0.8)
-        .animation(Motion.snappy, value: art.picture == nil)
+        .animation(Motion.snappy, value: art.isOfUser)
     }
 
     private func field<Field: View>(_ title: L10nKey, @ViewBuilder content: () -> Field) -> some View {

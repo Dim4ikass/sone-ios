@@ -13,19 +13,57 @@ struct SongRows: View {
     var onRemove: ((String) -> Void)? = nil
     var onDelete: ((Track) -> Void)? = nil
 
+    private struct Key: Equatable {
+        let revision: Int
+        let playlistID: String?
+        let ids: [String]
+    }
+
+    /// Everything the rows look up, made once for a list and not for every change around it.
+    private struct Content {
+        let items: [LibraryItem]
+        let queue: [Track]
+        let playable: [String: Track]
+        let liked: Set<String>
+        let downloaded: Set<String>
+
+        @MainActor
+        init(_ ids: [String], playlistID: String?, library: LibraryStore) {
+            items = ids.compactMap { library.data.items[$0] }
+            queue = library.queue(ids, playlistID: playlistID)
+            playable = Dictionary(queue.map { ($0.id, $0) }) { first, _ in first }
+            liked = Set(library.data.favorites)
+            downloaded = Set(library.data.downloads)
+        }
+    }
+
+    @State private var memo = Memo<Key, Content>()
+
+    init(
+        ids: [String], playlistID: String? = nil, allowsSwipes: Bool = false, selection: Set<String>? = nil,
+        onSelect: ((String) -> Void)? = nil, onRemove: ((String) -> Void)? = nil, onDelete: ((Track) -> Void)? = nil
+    ) {
+        self.ids = ids
+        self.playlistID = playlistID
+        self.allowsSwipes = allowsSwipes
+        self.selection = selection
+        self.onSelect = onSelect
+        self.onRemove = onRemove
+        self.onDelete = onDelete
+    }
+
     var body: some View {
-        let queue = library.queue(ids, playlistID: playlistID)
-        let playable = Dictionary(queue.map { ($0.id, $0) }) { first, _ in first }
-        let liked = Set(library.data.favorites)
-        let downloaded = Set(library.data.downloads)
+        let content = memo(Key(revision: library.revision, playlistID: playlistID, ids: ids)) {
+            Content(ids, playlistID: playlistID, library: library)
+        }
         LazyVStack(spacing: 0) {
-            ForEach(ids.compactMap { library.data.items[$0] }) { item in
+            ForEach(content.items) { item in
                 SongRow(
                     item: item,
-                    track: playable[item.id],
-                    queue: queue,
-                    isLiked: liked.contains(item.id),
-                    isDownloaded: downloaded.contains(item.id),
+                    track: content.playable[item.id],
+                    queue: content.queue,
+                    isLiked: content.liked.contains(item.id),
+                    isDownloaded: content.downloaded.contains(item.id),
                     isSelected: selection.map { $0.contains(item.id) },
                     allowsSwipes: allowsSwipes,
                     onSelect: onSelect.map { select in { select(item.id) } },
@@ -116,9 +154,19 @@ private struct SongRow: View {
     }
 }
 
+/// What the order of a list depends on. Comparing it costs next to nothing, sorting a long list by name takes longer than
+/// a frame.
+struct ArrangeKey: Equatable {
+    let revision: Int
+    let order: ListOrder
+    let text: String
+    /// Empty where the list is a part of the library itself.
+    var ids: [String] = []
+}
+
 /// A list of songs with its search, its order and a button that plays it.
 struct SongList: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -132,6 +180,7 @@ struct SongList: View {
 
     @State private var text = ""
     @State private var order: ListOrder
+    @State private var memo = Memo<ArrangeKey, [String]>()
 
     /// - Parameters:
     ///   - ids: From new to old, unless `orders` begins with the original order.
@@ -155,11 +204,13 @@ struct SongList: View {
         if ids.isEmpty {
             EmptyStateView(symbolName: symbolName, title: localization[.emptyList], text: localization[emptyText])
         } else {
-            let shown = library.arrange(ids, by: order, matching: text)
+            let shown = memo(ArrangeKey(revision: library.revision, order: order, text: text, ids: ids)) {
+                library.arrange(ids, by: order, matching: text)
+            }
             VStack(alignment: .leading, spacing: Metrics.margin) {
                 ListTools(text: $text, order: $order, orders: orders, onPlay: {
                     let queue = library.queue(shown)
-                    if let first = queue.first { audio.play(first, in: queue) }
+                    if let first = queue.first { audio?.play(first, in: queue) }
                 }, onShuffle: allowsShuffle ? { shuffle(shown) } : nil)
                 if shown.isEmpty {
                     NothingFound()
@@ -174,8 +225,8 @@ struct SongList: View {
     private func shuffle(_ ids: [String]) {
         let queue = library.queue(ids)
         guard let first = queue.randomElement() else { return }
-        audio.play(first, in: queue)
-        if audio.queue.shuffle == .off { audio.setShuffle(.normal) }
+        audio?.play(first, in: queue)
+        if audio?.queue.shuffle == .off { audio?.setShuffle(.normal) }
     }
 }
 

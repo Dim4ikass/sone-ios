@@ -7,8 +7,9 @@ import Foundation
 /// as failed and starts again with the next tap. The user can keep all of them away from the mobile network.
 @MainActor
 final class OfflineDownloadManager: ObservableObject {
-    /// The share that has arrived of every song that waits or loads.
-    @Published private(set) var progress: [Track.ID: Double] = [:]
+    /// Songs that wait or load. How much of them has arrived is in `meter`, for the few views that show it.
+    @Published private(set) var active: Set<Track.ID> = []
+    let meter = DownloadMeter()
     @Published private(set) var failed: [Track.ID: Track] = [:]
 
     /// Songs were added to the device or deleted from it.
@@ -37,9 +38,10 @@ final class OfflineDownloadManager: ObservableObject {
 
     /// Files of the user are on the device already and are left out.
     func download(_ tracks: [Track]) {
-        for track in tracks where track.site != nil && progress[track.id] == nil {
-            failed[track.id] = nil
-            progress[track.id] = 0
+        for track in tracks where track.site != nil && !active.contains(track.id) {
+            if failed[track.id] != nil { failed[track.id] = nil }
+            active.insert(track.id)
+            meter.set(0, of: track.id)
             waiting.append(track)
         }
         if !waiting.isEmpty, !mayLoad() { onWait?() }
@@ -55,7 +57,7 @@ final class OfflineDownloadManager: ObservableObject {
             return run.track
         }
         running = [:]
-        for track in stopped { progress[track.id] = 0 }
+        for track in stopped { meter.set(0, of: track.id) }
         waiting.insert(contentsOf: stopped, at: 0)
         onWait?()
     }
@@ -64,8 +66,8 @@ final class OfflineDownloadManager: ObservableObject {
         waiting.removeAll { ids.contains($0.id) }
         for id in ids {
             running.removeValue(forKey: id)?.task.cancel()
-            progress[id] = nil
-            failed[id] = nil
+            end(id)
+            if failed[id] != nil { failed[id] = nil }
         }
         // Whoever stops a download does not wait for a message.
         if waiting.isEmpty, running.isEmpty { arrived = 0 }
@@ -91,7 +93,7 @@ final class OfflineDownloadManager: ObservableObject {
 
     /// Stops everything and deletes all files.
     func reset() async {
-        cancel(Set(progress.keys))
+        cancel(active)
         failed = [:]
         await OfflineStorage.shared.clear()
     }
@@ -121,7 +123,12 @@ final class OfflineDownloadManager: ObservableObject {
 
     private func show(_ share: Double, of id: Track.ID, token: UUID) {
         guard running[id]?.token == token else { return }
-        progress[id] = max(progress[id] ?? 0, share)
+        meter.advance(to: share, of: id)
+    }
+
+    private func end(_ id: Track.ID) {
+        if active.contains(id) { active.remove(id) }
+        meter.set(nil, of: id)
     }
 
     private func finish(_ track: Track, token: UUID, _ result: Result<Void?, Error>) async {
@@ -130,7 +137,7 @@ final class OfflineDownloadManager: ObservableObject {
         // Cancelled, and perhaps started again in the meantime.
         guard running[track.id]?.token == token else { return }
         running[track.id] = nil
-        progress[track.id] = nil
+        end(track.id)
         if case .failure(let error) = result {
             failed[track.id] = track
             DiagnosticLog.shared.add(.warning, .cache, "download, \(track.storedKey ?? ""): \(DiagnosticLog.describe(error))")
@@ -147,7 +154,7 @@ final class OfflineDownloadManager: ObservableObject {
     /// Without a connection, the others would fail as well, only later.
     private func failWaiting() {
         for track in waiting {
-            progress[track.id] = nil
+            end(track.id)
             failed[track.id] = track
         }
         waiting = []

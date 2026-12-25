@@ -2,11 +2,16 @@ import UIKit
 
 /// What stands for a list of songs: a picture of the user, four covers side by side, or one cover.
 struct CoverArt {
+    /// Names it for `PlaylistCoverStore`.
+    var own: String? = nil
+    /// The same before it was saved.
     var picture: UIImage? = nil
     /// Four songs with different covers, or a single one.
     var tracks: [Track] = []
     /// More songs with other covers, for the ones that do not load.
     var spares: [Track] = []
+
+    var isOfUser: Bool { own != nil || picture != nil }
 
     static let collageCount = 4
     static let spareCount = 8

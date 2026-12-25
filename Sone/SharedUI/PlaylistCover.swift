@@ -1,8 +1,16 @@
 import SwiftUI
 
 extension LibraryStore {
+    /// Kept until the library changes: a long list of songs with one cover has to be read to its end.
     func art(of list: LibraryPlaylist) -> CoverArt {
-        if let picture = list.customCover.flatMap(PlaylistCoverStore.image) { return CoverArt(picture: picture) }
+        if let known = arts[list.id] { return known }
+        let art = newArt(of: list)
+        arts[list.id] = art
+        return art
+    }
+
+    private func newArt(of list: LibraryPlaylist) -> CoverArt {
+        if let own = list.customCover, PlaylistCoverStore.has(own) { return CoverArt(own: own) }
         return art(ofSongs: list.entries.lazy.map(\.trackID))
     }
 
@@ -37,7 +45,7 @@ struct ArtCover: View {
 
     var body: some View {
         let covers = art.shown(without: failed)
-        if art.picture == nil, covers.count < CoverArt.collageCount {
+        if !art.isOfUser, covers.count < CoverArt.collageCount {
             CoverView(track: covers.first, cornerRadius: cornerRadius, size: size) { failed.insert($0) }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -46,6 +54,8 @@ struct ArtCover: View {
                 .overlay {
                     if let picture = art.picture {
                         Image(uiImage: picture).resizable().scaledToFill()
+                    } else if let own = art.own {
+                        OwnCover(path: own, size: size)
                     } else {
                         collage(covers)
                     }
@@ -60,13 +70,55 @@ struct ArtCover: View {
 
     /// - Parameter covers: Four of them, see `CoverArt.shown`.
     private func collage(_ covers: [Track]) -> some View {
-        VStack(spacing: 0) {
+        // A quarter is only half as wide.
+        let part = size == .full ? CoverImageCache.Size.card : .row
+        return VStack(spacing: 0) {
             ForEach([0, 2], id: \.self) { row in
                 HStack(spacing: 0) {
-                    CoverView(track: covers[row], cornerRadius: 0, size: size) { failed.insert($0) }
-                    CoverView(track: covers[row + 1], cornerRadius: 0, size: size) { failed.insert($0) }
+                    CoverView(track: covers[row], cornerRadius: 0, size: part) { failed.insert($0) }
+                    CoverView(track: covers[row + 1], cornerRadius: 0, size: part) { failed.insert($0) }
                 }
             }
         }
+    }
+}
+
+/// A picture that the user has chosen for a list.
+private struct OwnCover: View {
+    let path: String
+    let size: CoverImageCache.Size
+
+    @State private var held = HeldImage()
+    @State private var arrivals = 0
+
+    var body: some View {
+        // The holder tells nobody about its changes, this number does.
+        let _ = arrivals
+        let picture = picture
+        ZStack {
+            if let picture {
+                Image(uiImage: picture).resizable().scaledToFill().transition(.opacity)
+            } else {
+                CoverSkeleton().transition(.opacity)
+            }
+        }
+        .animation(Motion.cover, value: picture == nil)
+        .task(id: path) {
+            guard ImageMemory.image(path, size) == nil else { return }
+            let (path, size) = (path, size)
+            let image = await Task.detached(priority: .userInitiated) { PlaylistCoverStore.image(path, size) }.value
+            guard !Task.isCancelled, let image else { return }
+            held.hold(image, for: path)
+            arrivals += 1
+        }
+        .onDisappear { held.release() }
+    }
+
+    private var picture: UIImage? {
+        if let cached = CoverImageCache.cached(path, size) {
+            held.hold(cached, for: path)
+            return cached
+        }
+        return held.image(for: path)
     }
 }

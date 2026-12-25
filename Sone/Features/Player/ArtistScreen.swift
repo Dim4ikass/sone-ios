@@ -46,7 +46,7 @@ struct ArtistScreen: View {
     private var header: some View {
         let isFollowed = recommendations.isFollowed(name, id: deezerID)
         return HStack(spacing: Metrics.margin) {
-            CoverView(track: .picture(page?.artist?.cover, seed: name), cornerRadius: 48)
+            CoverView(track: .picture(page?.artist?.cover, seed: name), cornerRadius: 48, size: .covering(96))
                 .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 10) {
                 Text(name).font(.title2.weight(.bold)).lineLimit(2)

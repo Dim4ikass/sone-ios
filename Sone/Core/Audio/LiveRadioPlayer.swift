@@ -208,10 +208,8 @@ final class LiveRadioPlayer: ObservableObject {
 
     private func loadArtwork(of station: RadioStation) {
         artworkTask?.cancel()
-        if let stored = StationLogos.stored(station, .full) {
-            artwork = stored
-            return
-        }
+        // Something to show at once, until the sharp one was read.
+        artwork = StationLogos.cached(station, .full)
         artworkTask = Task { [weak self] in
             let image = await StationLogos.load(station, .full)
             guard !Task.isCancelled, let image else { return }

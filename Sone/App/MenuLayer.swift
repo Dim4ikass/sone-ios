@@ -7,8 +7,6 @@ struct MenuLayer: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    let dock: PlayerDock
-
     /// How far the finger has pulled the first screen to the right.
     @State private var pull: CGFloat = 0
     @State private var live = LiveValue()
@@ -70,7 +68,7 @@ struct MenuLayer: View {
     }
 
     private var miniPlayer: some View {
-        MiniPlayer { dock.menuFrame = $0 }
+        MiniPlayer()
             .padding(.horizontal, TabBar.margin)
             .padding(.bottom, Self.barMargin)
             .frame(maxWidth: TabBar.maxWidth)

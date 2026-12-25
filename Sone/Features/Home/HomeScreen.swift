@@ -1,18 +1,13 @@
 import SwiftUI
 
 struct HomeScreen: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var explore: ExploreService
-    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.libraryActions) private var library
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var stats: ListeningStatsService
     @Environment(\.isActiveTab) private var isActiveTab
-
-    private struct History: Equatable {
-        let isActive: Bool
-        let revision: Int
-    }
 
     private static let shelfLimit = 12
     /// Six seconds of the arrow, see `refresh`.
@@ -31,7 +26,7 @@ struct HomeScreen: View {
             recents
         }
         .refreshable { await refresh() }
-        .task(id: History(isActive: isActiveTab, revision: library.historyRevision)) {
+        .historyTask(id: isActiveTab) {
             guard isActiveTab else { return }
             await explore.loadMostPlayed()
             await stats.loadRecent()
@@ -42,7 +37,7 @@ struct HomeScreen: View {
     /// seconds, after that the button beside the mixes shows that something is still on its way.
     private func refresh() async {
         refreshCount += 1
-        library.retryCovers()
+        library?.retryCovers()
         await explore.loadMostPlayed()
         await stats.loadRecent()
         Task { [recommendations] in await recommendations.refresh(force: true) }
@@ -112,7 +107,7 @@ struct HomeScreen: View {
                 hint(.recentsEmpty)
             } else {
                 CoverShelf(items: Array(stats.recent.prefix(Self.shelfLimit))) { track in
-                    Button { audio.play(track, in: stats.recent) } label: {
+                    Button { audio?.play(track, in: stats.recent) } label: {
                         CoverCard(
                             track: track,
                             title: localization.title(of: track),

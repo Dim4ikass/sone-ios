@@ -14,6 +14,8 @@ extension AppContainer {
         guard memoryTask == nil else { return }
         memoryTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(400))
+            // The songs in the middle of a series of skips are not worth a file.
+            await self?.audio.waitForSkips()
             self?.memoryTask = nil
             self?.rememberPlayback()
         }

@@ -7,12 +7,15 @@ struct ArtistsScreen: View {
     @State private var artists: [LibraryArtist]?
     @State private var text = ""
     @State private var order = ListOrder.title
+    @State private var memo = Memo<ArrangeKey, [LibraryArtist]>()
 
     var body: some View {
         ScreenScaffold(title: localization[.categoryArtists]) {
             if let artists {
-                let ages = library.ages
-                let shown = order.arrange(artists, matching: text, age: { ages.newest(of: $0.trackIDs) }) { ($0.name, "") }
+                let shown = memo(ArrangeKey(revision: library.revision, order: order, text: text, ids: artists.map(\.id))) {
+                    let ages = library.ages
+                    return order.arrange(artists, matching: text, age: { ages.newest(of: $0.trackIDs) }) { ($0.name, "") }
+                }
                 if artists.isEmpty {
                     EmptyCategory(symbolName: "music.mic")
                 } else {
@@ -51,13 +54,16 @@ struct AlbumsScreen: View {
     @State private var albums: [LibraryAlbum]?
     @State private var text = ""
     @State private var order = ListOrder.title
+    @State private var memo = Memo<ArrangeKey, [LibraryAlbum]>()
 
     var body: some View {
         ScreenScaffold(title: localization[.categoryAlbums]) {
             if let albums {
-                let ages = library.ages
-                let shown = order.arrange(albums, matching: text, age: { ages.newest(of: $0.trackIDs) }) {
-                    ($0.title, $0.artist)
+                let shown = memo(ArrangeKey(revision: library.revision, order: order, text: text, ids: albums.map(\.id))) {
+                    let ages = library.ages
+                    return order.arrange(albums, matching: text, age: { ages.newest(of: $0.trackIDs) }) {
+                        ($0.title, $0.artist)
+                    }
                 }
                 if albums.isEmpty {
                     EmptyCategory(symbolName: "square.stack")

@@ -39,26 +39,30 @@ struct Track: Identifiable, Equatable {
     /// path.
     var storageName: String? { storedKey?.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }
 
-    /// What is on the device already. `RemoteCovers.load` gets the rest.
-    var artwork: UIImage? { artwork(.full) }
-
-    func artwork(_ size: CoverImageCache.Size) -> UIImage? {
+    /// What is on the device already, decoded. Not for the main thread.
+    private func storedArtwork(_ size: CoverImageCache.Size) -> UIImage? {
         coverName.flatMap { CoverCache.image($0, size) } ?? coverURL.flatMap { RemoteCovers.stored($0, size) }
     }
 
     /// From memory alone, in any size: a picture that is there at once beats a sharper one that has to be read.
     func cachedArtwork(_ size: CoverImageCache.Size) -> UIImage? {
-        for size in size == .full ? [.full, .row] : [CoverImageCache.Size.row, .full] {
-            if let hit = coverName.flatMap({ CoverCache.cached($0, size) }) { return hit }
-            if let hit = coverURL.flatMap({ CoverImageCache.cached($0, size) }) { return hit }
+        coverName.flatMap { CoverImageCache.cached($0, size) } ?? coverURL.flatMap { CoverImageCache.cached($0, size) }
+    }
+
+    /// Whether `cachedArtwork` is as sharp as it should be.
+    func hasCachedArtwork(_ size: CoverImageCache.Size) -> Bool {
+        [coverName, coverURL].compactMap { $0 }.contains { name in
+            size.sharp.contains { ImageMemory.image(name, $0) != nil }
         }
-        return nil
     }
 
     /// Not on the main actor: reads the disk and asks the network if it has to.
-    func loadArtwork(_ size: CoverImageCache.Size) async -> UIImage? {
-        if let artwork = artwork(size) { return artwork }
+    /// - Parameter pause: Before the network is asked. A row that only rushes by is cancelled within it.
+    func loadArtwork(_ size: CoverImageCache.Size, pause: Duration = .zero) async -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        if let artwork = storedArtwork(size) { return artwork }
         guard let coverURL else { return nil }
+        if pause > .zero { try? await Task.sleep(for: pause) }
         return await RemoteCovers.load(coverURL, size)
     }
 }
