@@ -9,6 +9,8 @@ enum ExportifyCSV {
 
     static let sizeLimit = 16 * 1024 * 1024
 
+    private static let byteOrderMark: [UInt8] = [0xEF, 0xBB, 0xBF]
+
     private static let titles = ["track name"]
     private static let artists = ["artist name(s)", "artist names", "artists"]
     private static let albums = ["album name"]
@@ -20,10 +22,13 @@ enum ExportifyCSV {
 
     static func tracks(_ data: Data) throws -> [OnlineTrack] {
         guard data.count <= sizeLimit else { throw Failure.tooLarge }
-        guard var text = String(data: data, encoding: .utf8) else { throw Failure.unreadable }
-        if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
+        // Exportify begins its files with a byte order mark. It would become a part of the first column, "Track URI".
+        // Taken off as bytes, because not every version of Foundation leaves it in the text.
+        var bytes = data[...]
+        while bytes.starts(with: byteOrderMark) { bytes = bytes.dropFirst(byteOrderMark.count) }
+        guard let text = String(data: Data(bytes), encoding: .utf8) else { throw Failure.unreadable }
         var rows = try rows(text)
-        guard !rows.isEmpty else { throw Failure.unreadable }
+        guard !rows.isEmpty else { throw Failure.noSongs }
         let header = rows.removeFirst().map { $0.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
         func column(_ names: [String]) -> Int? {
             names.lazy.compactMap { header.firstIndex(of: $0) }.first

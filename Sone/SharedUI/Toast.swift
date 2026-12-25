@@ -13,15 +13,15 @@ final class ToastCenter: ObservableObject {
 
     private var hiding: Task<Void, Never>?
 
-    /// Long enough to read one line, short enough not to be in the way.
-    private static let duration: Duration = .seconds(3)
+    /// Long enough to read it, short enough not to be in the way.
+    private static func duration(of text: String) -> Duration { text.count > 60 ? .seconds(6) : .seconds(3) }
 
     func show(_ text: String, symbolName: String = "checkmark.circle.fill") {
         toast = Toast(text: text, symbolName: symbolName)
         UIAccessibility.post(notification: .announcement, argument: text)
         hiding?.cancel()
         hiding = Task { [weak self] in
-            try? await Task.sleep(for: Self.duration)
+            try? await Task.sleep(for: Self.duration(of: text))
             if !Task.isCancelled { self?.toast = nil }
         }
     }
@@ -72,7 +72,7 @@ private struct ToastCapsule: View {
             Text(toast.text)
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .lineLimit(2)
+                .lineLimit(4)
                 .minimumScaleFactor(0.85)
         }
         .padding(.leading, 14)

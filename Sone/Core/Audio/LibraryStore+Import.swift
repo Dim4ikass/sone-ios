@@ -1,142 +1,205 @@
 import Foundation
 
-/// Where the songs of a pasted list go.
-enum ImportTarget: Equatable {
-    /// The name of a new playlist. Another list with this name adds to it.
-    case playlist(String)
-    case favorites
-}
-
-enum ImportReport: Equatable {
-    case playlist(PlaylistImportResult)
-    case favorites(added: Int, total: Int)
-    /// A whole account: its playlists with all their songs, and the songs that are new in the favorites.
-    case profile(name: String, playlists: Int, songs: Int, favorites: Int)
-
-    /// The only playlist it went to.
-    var playlistID: String? {
-        if case .playlist(let result) = self { return result.playlistID }
-        return nil
-    }
-}
-
-/// Playlists and songs from elsewhere. The library stays usable while the network answers, only the last step, the
-/// saving, lets other changes wait.
+/// Playlists and songs from elsewhere. The library stays usable while the network answers. Songs are saved in portions, so
+/// whatever ends an import early leaves everything that was found until then.
 extension LibraryStore {
     /// - Parameter link: A playlist, an album or a song on YouTube, SoundCloud, Spotify, Deezer or VK.
     func importPlaylist(link: String) async -> PlaylistImportResult? {
         var isLong = false
         // The songs of VK are looked for one by one.
         if case .vk = PlaylistLink(link) { isLong = true }
-        return await importPlaylist(isAnnounced: isLong) { progress in
-            try await PlaylistImporter.load(link, progress: progress)
+        let report = await importing(isAnnounced: isLong) { id in
+            switch try await PlaylistImporter.load(link) {
+            case .playlist(let playlist): return .playlist(try await self.save(playlist, of: id))
+            case .names(let lines, let key, let title): return try await self.find(lines, key: key, title: title, of: id)
+            }
         }
+        guard case .playlist(let result) = report else { return nil }
+        return result
     }
 
-    /// - Parameter csv: A file from Exportify. The one with the liked songs goes to the favorites, not to a playlist, and a
-    ///   message says so.
+    /// - Parameter csv: A file from Exportify. The one with the liked songs goes to the favorites, not to a playlist.
     func importList(csv: URL) async -> ImportReport? {
-        let isLiked = LikedSongs.isName(csv.lastPathComponent)
-        let report = await importing(isAnnounced: isLiked) { _ in
-            try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(csv: csv) }.value
-        } save: { db, playlist in
-            guard isLiked else { return .playlist(try await db.save(playlist)) }
-            return .favorites(added: try await db.addFavorites(playlist.tracks), total: playlist.tracks.count)
+        await importing { id in
+            let playlist = try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(csv: csv) }.value
+            guard LikedSongs.isName(csv.lastPathComponent) else { return .playlist(try await self.save(playlist, of: id)) }
+            let total = playlist.tracks.count
+            let added = try await self.write(id) { try await self.like(playlist.tracks, in: $0, of: id) }
+            let isComplete = self.importProgress?.done == total
+            return .favorites(added: added, total: total, stop: isComplete ? nil : .cancelled)
         }
-        if case .playlist(let result) = report { importedPlaylist = result }
-        return report
     }
 
     /// - Parameter zip: All playlists of an account from Exportify. The liked songs go to the favorites.
     func importProfile(zip: URL) async -> ImportReport? {
-        await importing { _ in
-            try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(zip: zip) }.value
-        } save: { db, profile in
-            for (number, playlist) in profile.playlists.enumerated() {
-                _ = try await db.save(playlist)
-                self.importProgress = Double(number + 1) / Double(profile.playlists.count + 1)
+        await importing { id in
+            let profile = try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(zip: zip) }.value
+            let total = profile.playlists.reduce(profile.liked.count) { $0 + $1.tracks.count }
+            self.show(ImportProgress(total: total), of: id)
+            return try await self.write(id) { db in
+                var result = ProfileImportResult(name: profile.name, skipped: profile.skipped)
+                for playlist in profile.playlists {
+                    let before = self.importProgress?.done ?? 0
+                    guard try await self.save(playlist, in: db, of: id) != nil else { break }
+                    result.playlists += 1
+                    result.songs += (self.importProgress?.done ?? before) - before
+                }
+                if !profile.liked.isEmpty { result.favorites = try await self.like(profile.liked, in: db, of: id) }
+                if !self.isRunning(id), self.importProgress?.done != total { result.stop = .cancelled }
+                return .profile(result)
             }
-            let favorites = profile.liked.isEmpty ? 0 : try await db.addFavorites(profile.liked)
-            return .profile(
-                name: profile.name, playlists: profile.playlists.count,
-                songs: profile.playlists.reduce(0) { $0 + $1.tracks.count }, favorites: favorites
-            )
         }
     }
 
     /// - Parameter text: One song per line, or the content of an M3U file.
     func importSongs(_ text: String, to target: ImportTarget) async -> ImportReport? {
-        await importing { progress in
+        await importing { id in
             let lines = await Task.detached(priority: .userInitiated) { VKAndTextImporter.songs(in: text) }.value
             guard !lines.isEmpty else { throw PlaylistImportFailure.noNames }
-            var name = ""
-            if case .playlist(let title) = target { name = title }
-            return try await PlaylistImporter.playlist(lines, key: "text:" + name.lowercased(), title: name, progress: progress)
-        } save: { db, playlist in
-            switch target {
-            case .playlist:
-                return .playlist(try await db.save(playlist))
-            case .favorites:
-                return .favorites(added: try await db.addFavorites(playlist.tracks), total: playlist.listed ?? playlist.tracks.count)
-            }
+            guard case .playlist(let name) = target else { return try await self.findFavorites(lines, of: id) }
+            return try await self.find(lines, key: "text:" + name.lowercased(), title: name, of: id)
         }
+    }
+
+    /// Ends the running import. What it has saved stays.
+    func cancelImport() { importTask?.cancel() }
+
+    // MARK: - Songs that are only known by name
+
+    private func find(_ lines: [SongLine], key: String, title: String, of id: UUID) async throws -> ImportReport {
+        var result: PlaylistImportResult?
+        let stop = try await search(lines, of: id) { db, tracks in
+            let part = try await db.save(ImportedPlaylist(key: key, title: title, tracks: tracks))
+            result = part.adding(to: result)
+        }
+        guard var result else { throw PlaylistImportFailure.empty }
+        result.total = lines.count
+        result.stop = stop
+        return .playlist(result)
+    }
+
+    private func findFavorites(_ lines: [SongLine], of id: UUID) async throws -> ImportReport {
+        var time = try await db.timeOfLikes(count: lines.count)
+        var added = 0
+        let stop = try await search(lines, of: id) { db, tracks in
+            added += try await db.addFavorites(tracks, at: time)
+            time -= Int64(tracks.count)
+        }
+        return .favorites(added: added, total: lines.count, stop: stop)
+    }
+
+    private func search(
+        _ lines: [SongLine], of id: UUID, save: @escaping @MainActor (LibraryDatabase, [OnlineTrack]) async throws -> Void
+    ) async throws -> ImportStop? {
+        try await BulkImport.run(Array(lines.prefix(VKAndTextImporter.limit)), find: SongMatcher.find) { progress in
+            self.show(progress, of: id)
+        } save: { tracks in
+            try await self.write(id) { try await save($0, tracks) }
+        }
+    }
+
+    // MARK: - Songs that need no search
+
+    private func save(_ playlist: ImportedPlaylist, of id: UUID) async throws -> PlaylistImportResult {
+        show(ImportProgress(total: playlist.tracks.count), of: id)
+        guard let result = try await write(id, { try await self.save(playlist, in: $0, of: id) }) else { throw CancellationError() }
+        return result
+    }
+
+    /// Nil when the import was cancelled before the first song.
+    private func save(_ playlist: ImportedPlaylist, in db: LibraryDatabase, of id: UUID) async throws -> PlaylistImportResult? {
+        var result: PlaylistImportResult?
+        var isComplete = true
+        for start in stride(from: 0, to: playlist.tracks.count, by: BulkImport.portion) {
+            guard isRunning(id) else {
+                isComplete = false
+                break
+            }
+            var part = playlist
+            part.tracks = Array(playlist.tracks.dropFirst(start).prefix(BulkImport.portion))
+            result = try await db.save(part).adding(to: result)
+            advance(by: part.tracks.count, of: id)
+        }
+        result?.total = playlist.tracks.count
+        if !isComplete { result?.stop = .cancelled }
+        return result
+    }
+
+    private func like(_ songs: [OnlineTrack], in db: LibraryDatabase, of id: UUID) async throws -> Int {
+        if importProgress == nil { show(ImportProgress(total: songs.count), of: id) }
+        let time = try await db.timeOfLikes(count: songs.count)
+        var added = 0
+        for start in stride(from: 0, to: songs.count, by: BulkImport.portion) where isRunning(id) {
+            let part = Array(songs.dropFirst(start).prefix(BulkImport.portion))
+            added += try await db.addFavorites(part, at: time - Int64(start))
+            advance(by: part.count, of: id)
+        }
+        return added
     }
 
     // MARK: - Steps
 
-    typealias ImportProgress = @Sendable (Double) async -> Void
-
-    private func importPlaylist(
-        isAnnounced: Bool = false, _ load: (@escaping ImportProgress) async throws -> ImportedPlaylist
-    ) async -> PlaylistImportResult? {
-        let report = await importing(isAnnounced: isAnnounced, load) { db, playlist in .playlist(try await db.save(playlist)) }
-        guard case .playlist(let result) = report else { return nil }
-        importedPlaylist = result
-        return result
-    }
-
-    /// One import at a time. Returns nil when nothing was saved, `playlistError` then says why.
-    /// - Parameter isAnnounced: It takes so long that the user may be somewhere else when it ends.
-    private func importing<Content>(
-        isAnnounced: Bool = true,
-        _ load: (@escaping ImportProgress) async throws -> Content,
-        save: (LibraryDatabase, Content) async throws -> ImportReport
+    /// One import at a time, the display stays on for it. Returns nil when nothing was saved, `playlistError` then says why.
+    /// - Parameter isAnnounced: The user may be somewhere else when it ends.
+    private func importing(
+        isAnnounced: Bool = true, _ work: @escaping @MainActor (UUID) async throws -> ImportReport
     ) async -> ImportReport? {
-        guard !isBusy, !isImporting else { return nil }
+        guard !isImporting else { return nil }
         let id = UUID()
         importID = id
         importProgress = nil
         importedPlaylist = nil
         playlistError = nil
-        defer {
-            if importID == id {
-                importID = nil
-                importProgress = nil
-            }
-        }
-        do {
-            let content = try await load { [weak self] value in await self?.show(value, of: id) }
-            // After a reset the songs belong to a library that is gone.
-            guard importID == id else { return nil }
-            var report: ImportReport?
-            guard await change({ report = try await save($0, content) }) else {
-                problem = nil
-                playlistError = .libraryFailure
-                return nil
-            }
+        ScreenAwake.shared.set(true, for: id.uuidString)
+        // A task of its own, so that `cancelImport` can reach it from any screen.
+        let task = Task { try await work(id) }
+        importTask = task
+        let result = await task.result
+        ScreenAwake.shared.set(false, for: id.uuidString)
+        // After a reset the songs belong to a library that is gone.
+        guard importID == id else { return nil }
+        importID = nil
+        importProgress = nil
+        importTask = nil
+        switch result {
+        case .success(let report):
+            if case .playlist(let playlist) = report { importedPlaylist = playlist }
             fillCovers()
-            if isAnnounced, let report { onImport?(report) }
+            if isAnnounced { onImport?(report) }
             return report
-        } catch {
-            if importID == id { playlistError = Self.message(for: error) }
+        case .failure(let error):
+            let message = task.isCancelled ? .importCancelled : Self.message(for: error)
+            playlistError = message
+            if isAnnounced, !task.isCancelled { onImportFailure?(message) }
             return nil
         }
     }
 
-    /// Answers come in any order, the bar only moves forward.
-    private func show(_ value: Double, of id: UUID) {
+    /// One change of the library, unless the import has lost it to a reset.
+    private func write<T>(_ id: UUID, _ work: @escaping @MainActor (LibraryDatabase) async throws -> T) async throws -> T {
+        var result: T?
+        let isSaved = await change { db in
+            guard self.importID == id else { return }
+            result = try await work(db)
+        }
+        guard isSaved else {
+            problem = nil
+            throw LibraryFailure.invalid
+        }
+        guard let result else { throw CancellationError() }
+        return result
+    }
+
+    private func isRunning(_ id: UUID) -> Bool { importID == id && !Task.isCancelled }
+
+    private func show(_ progress: ImportProgress, of id: UUID) {
+        if importID == id { importProgress = progress }
+    }
+
+    private func advance(by count: Int, of id: UUID) {
         guard importID == id else { return }
-        importProgress = max(importProgress ?? 0, value)
+        importProgress?.done += count
+        importProgress?.found += count
     }
 
     private static func message(for error: Error) -> L10nKey {
@@ -144,6 +207,7 @@ extension LibraryStore {
         case PlaylistImportFailure.link: return .playlistLinkUnsupported
         case PlaylistImportFailure.file: return .playlistFileInvalid
         case PlaylistImportFailure.empty: return .playlistEmpty
+        case PlaylistImportFailure.noSongs: return .fileWithoutTracks
         case PlaylistImportFailure.blocked: return .playlistBlocked
         case PlaylistImportFailure.noNames: return .songListEmpty
         case OnlineFailure.rateLimited: return .playlistRateLimited
@@ -151,5 +215,14 @@ extension LibraryStore {
         case is LibraryFailure: return .libraryFailure
         default: return .playlistImportFailed
         }
+    }
+}
+
+private extension PlaylistImportResult {
+    /// The next portion of the same playlist.
+    func adding(to earlier: PlaylistImportResult?) -> PlaylistImportResult {
+        var sum = self
+        sum.added += earlier?.added ?? 0
+        return sum
     }
 }

@@ -89,17 +89,10 @@ struct RootView: View {
             openedBackup = url
             isBackupQuestionPresented = true
         } else if PlaylistImporter.isCSV(url) {
-            Task {
-                let report = await library.importList(csv: url)
-                // The favorites show themselves, see `LibraryStore.onImport`.
-                if case .favorites = report { return }
-                show(report.map { localization.summary(of: $0) } ?? library.playlistError.map { localization[$0] })
-            }
+            // Both show their result themselves, see `LibraryStore.onImport`.
+            Task { _ = await library.importList(csv: url) }
         } else if PlaylistImporter.isZip(url) {
-            Task {
-                // A success shows itself, see `LibraryStore.onImport`.
-                if await library.importProfile(zip: url) == nil { show(library.playlistError.map { localization[$0] }) }
-            }
+            Task { _ = await library.importProfile(zip: url) }
         }
     }
 

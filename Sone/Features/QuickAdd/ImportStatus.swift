@@ -16,6 +16,24 @@ extension LibraryStore {
     }
 }
 
+/// Ends the running import. Songs that it has saved stay in the library.
+struct CancelImportButton: View {
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var localization: LocalizationManager
+
+    var body: some View {
+        Button { library.cancelImport() } label: {
+            Text(localization[.cancel])
+                .font(.subheadline.weight(.semibold))
+                .padding(.horizontal, Metrics.margin)
+                .frame(minHeight: Metrics.touchTarget)
+                .insetSurface(in: ControlShape())
+                .contentShape(ControlShape())
+        }
+        .buttonStyle(.pressable(haptic: true))
+    }
+}
+
 /// The running import, or what it has brought.
 struct ImportStatus: View {
     @EnvironmentObject private var library: LibraryStore
@@ -28,11 +46,15 @@ struct ImportStatus: View {
     var body: some View {
         if library.isImporting, let progress = library.importProgress {
             VStack(alignment: .leading, spacing: 8) {
-                ProgressView(value: progress)
-                Text(String(format: localization[.importProgress], Int(progress * 100)))
-                    .font(.footnote)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                ProgressView(value: progress.share)
+                HStack(spacing: Metrics.gap) {
+                    Text(localization.text(of: progress))
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    Spacer(minLength: 0)
+                    CancelImportButton()
+                }
             }
             .animation(Motion.smooth, value: progress)
             .transition(.opacity)
@@ -40,6 +62,8 @@ struct ImportStatus: View {
             HStack(spacing: Metrics.gap) {
                 ProgressView()
                 Text(localization[library.isImporting ? .loading : .importing]).font(.footnote).foregroundStyle(.secondary)
+                Spacer(minLength: 0)
+                if library.isImporting { CancelImportButton() }
             }
             .transition(.opacity)
         } else if let outcome {

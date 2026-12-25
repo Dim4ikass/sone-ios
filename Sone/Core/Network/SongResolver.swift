@@ -58,7 +58,7 @@ enum SongResolver {
             }
             let found: [OnlineTrack]
             do {
-                found = try await OnlineSearch.tracks("\(artist) \(track.title)", on: site)
+                found = try await OnlineSearch.tracks(SongText.query(artist, track.title), on: site)
             } catch let error as OnlineFailure {
                 failure = error
                 continue

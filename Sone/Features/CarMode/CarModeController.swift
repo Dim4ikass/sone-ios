@@ -1,5 +1,5 @@
 import Combine
-import UIKit
+import Foundation
 
 /// Decides when the driving mode is open, and keeps the display awake for exactly that time.
 ///
@@ -124,7 +124,6 @@ final class CarModeController: ObservableObject {
     }
 
     private func updateIdleTimer() {
-        let isDisabled = isPresented && isActive && keepsAwake
-        if UIApplication.shared.isIdleTimerDisabled != isDisabled { UIApplication.shared.isIdleTimerDisabled = isDisabled }
+        ScreenAwake.shared.set(isPresented && isActive && keepsAwake, for: "car")
     }
 }

@@ -14,7 +14,7 @@
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
 RU/DE/EN, `project.yml`, обои и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
 - С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift`:
-  коллажи жанровых миксов и распознавание «Любимых треков». Экран, звук и база в тестах не участвуют.
+  коллажи жанровых миксов, файлы Exportify, импорт длинных списков. Экран, звук и база в тестах не участвуют.
 - Swift 6.4.4 распакован в `%TEMP%`, путь записан в начале скрипта. Другое место задаёт `SONE_SWIFT_HOME`.
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
 
@@ -58,10 +58,11 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `DeviceEqualizers` — своя кривая для каждого аудиовыхода (`UserDefaults`); общая остаётся в базе и действует, пока своей нет
 - `SleepTimer` — таймер сна: любое число минут считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
 - `LibraryStore` — библиотека для интерфейса (импорт, избранное, сброс); `AudioImporter` — копирование файлов
-  - `+Playlists` — изменение плейлистов, их название, описание и обложка; `+Import` — импорт по ссылке, из CSV, ZIP и списком; `+Covers` — фоновый поиск недостающих обложек
+  - `+Playlists` — изменение плейлистов, их название, описание и обложка; `+Import` — импорт по ссылке, из CSV, ZIP и списком: сохраняет пачками, `cancelImport` оставляет сохранённое; `ImportReport` — итог; `+Covers` — фоновый поиск недостающих обложек
   - `+Folders` — папки и расчёт умных плейлистов; `+Duplicates` — `offer`: добавление с вопросом о дубликатах.
     Из интерфейса треки в существующий плейлист добавлять только через `offer`, а не через `add`
 - `ListOrder` — сортировка и поиск внутри списков
+- `ScreenAwake` — не даёт экрану погаснуть, пока это нужно режиму вождения или импорту; `isIdleTimerDisabled` меняется только здесь
 
 ### Core/Database — SQLite
 - `SQLite` — обёртка, актор `LibraryDatabase` и миграции; `001.sql`…`007.sql` — миграции по порядку
@@ -88,8 +89,10 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 ### Core/Import — списки песен извне
 - `ExportifyZipReader` — ZIP без библиотек: центральный каталог, методы 0 и 8 (`Compression`), CRC-32 и предел размера
 - `LikedSongs` — имена файла с любимыми треками Spotify на разных языках; такой файл, из ZIP или отдельный CSV, идёт в «Избранное»
-- `VKAndTextImporter` — строки «Исполнитель — Название», M3U и HTML страницы VK; `SongMatcher` — песни по названиям: Deezer, YouTube, SoundCloud.
+- `VKAndTextImporter` — строки «Исполнитель — Название», M3U и HTML страницы VK; `SongMatcher` — песня по названию: Deezer, YouTube, SoundCloud.
   VK без входа треков не отдаёт: ошибка `.blocked`, интерфейс предлагает вставить список. Вход и капчу не обходить
+- `BulkImport` — поиск длинных списков: пачки по 20 песен, не больше 4 запросов сразу, пауза между пачками, повтор после отказа сервера.
+  Каждая пачка сохраняется до начала следующей; `ImportProgress` — ход, `ImportStop` — почему импорт закончился раньше
 
 ### Core/Localization — RU/DE/EN
 - `L10nKey` — все ключи; `Strings+RU/DE/EN` — тексты; `LocalizationManager` — `localization[.key]`; `AppLanguage`
@@ -119,13 +122,13 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `Wallpaper` — обои по дизайнам (`presets(for:)`), `WallpaperScene` — рисованные без картинок, их рисует `SharedUI/WallpaperScenes`
 - `WallpaperPainter` — сглаживание и перекраска обоев в тона обложки, как на ПК; `WallpaperPixels` — расчёты над пикселями;
   `WallpaperCrop` — кадр своего фото и `WallpaperSmoothing`
-- `GlassSurface` — модификаторы поверхностей, Liquid Glass iOS 26 и замена для iOS 18 (единственное место с API iOS 26), `isDense` —
+- `GlassSurface` — модификаторы поверхностей, Liquid Glass iOS 26 и замена для iOS 18 (остальной API iOS 26 — только в `SharedUI/TopEdgeBlur`), `isDense` —
   плотная поверхность для панелей; `DesignSurface` — заливка, рамка и фон шторок в каждом дизайне; `Metrics` — размеры, `Motion`
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
 
 ## SharedUI — общие компоненты
-- `PinnedScaffold` — рамка экрана с прозрачной плавающей шапкой (настройки): контент начинается под ней и растворяется, только когда его
-  прокрутили под шапку; `BarBackdrop` — подложка панели во всю ширину
+- `PinnedScaffold` — рамка экрана с плавающей шапкой без подложки (настройки): контент начинается под ней и прокручивается до края экрана;
+  `TopEdgeBlur` — размытие под такой шапкой (`floatingTopBar`): на iOS 26 системное, на iOS 18 слои материала с маской; `BarBackdrop` — подложка панели во всю ширину
 - `WindowSafeArea` — отступы окна и строки состояния из `UIWindowScene`. В `fullScreenCover` на отступ SwiftUI не полагаться: он бывает 0
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
 - `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
@@ -163,7 +166,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
     `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера
   - `LyricsScreen`, `QueueSheet` (системный `List`: перенос и свайпы), `SpeedSheet`, `EqualizerScreen`, `DeviceEqualizerPanel`, `ArtistScreen`
-- `CarMode/` — режим вождения: `CarModeController` — когда он открыт, машина, автозапуск и `isIdleTimerDisabled` (единственное место, где он меняется);
+- `CarMode/` — режим вождения: `CarModeController` — когда он открыт, машина, автозапуск и включённый экран (через `ScreenAwake`);
   `CarModeScreen` (и слой `CarModeLayer` над плеером), `CarLists` — крупные списки, `CarControls` — кнопки и строки, `CarModeSettings` — блок настроек.
   iOS не будит приложение по Bluetooth: режим открывается сразу, только если Sone на экране, иначе при следующем открытии
 - `Profile/` — `ProfileDrawerView`, `ProfileEditSheet`, `UserProfileStore` — имя и аватар; `ProfileAvatar` — аватар и кнопка меню
@@ -172,7 +175,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
     Новый список новинок — новое значение `WhatsNew.edition`: номер версии в CI не меняется, меняется только номер сборки
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»; `QuickAddImport` — ссылка, CSV и ZIP; `SongListImport` — список текстом
-  или файлом TXT/M3U; `ImportStatus` — ход и итог импорта
+  или файлом TXT/M3U; `ImportStatus` — ход, отмена и итог импорта
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
   `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс),
   `StorageSection` — «Хранилище»

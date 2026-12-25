@@ -5,9 +5,12 @@ struct PlaylistImportResult: Equatable {
     let playlistID: String
     /// The name in the library. The user may have renamed the playlist since the first import.
     let title: String
-    let added: Int
-    let total: Int
+    var added: Int
+    /// Length of the whole list, also when not every song was found.
+    var total: Int
     let isPartial: Bool
+    /// Why the rest of the list is missing.
+    var stop: ImportStop? = nil
 }
 
 extension LibraryDatabase {
@@ -122,24 +125,33 @@ extension LibraryDatabase {
                 added += 1
             }
             return PlaylistImportResult(
-                playlistID: id, title: title, added: added, total: playlist.listed ?? playlist.tracks.count,
+                playlistID: id, title: title, added: added, total: playlist.tracks.count,
                 isPartial: playlist.isPartial
             )
         }
     }
 
-    /// Likes songs from elsewhere. The first of them is on top afterwards, those that were liked before stay in place.
+    /// A time for the first of `count` songs that are going to be liked in portions. There is room for the others below
+    /// it, and all of them are above the likes of today.
+    func timeOfLikes(count: Int) throws -> Int64 {
+        guard let time = try open().rows("""
+        SELECT max(CAST(unixepoch('subsec')*1000 AS INTEGER),coalesce(max(added_at)+1,0)) AS free FROM favorites
+        """).first?["free"].flatMap({ Int64($0) }) else { throw LibraryFailure.invalid }
+        return time + Int64(count)
+    }
+
+    /// Likes songs from elsewhere. Those that were liked before stay in place.
+    /// - Parameter time: Of the first song, from `timeOfLikes`. Every next one is a little older, because the list is
+    ///   sorted by it, newest first.
     /// - Returns: How many are new.
-    func addFavorites(_ songs: [OnlineTrack]) throws -> Int {
+    func addFavorites(_ songs: [OnlineTrack], at time: Int64) throws -> Int {
         let db = try open()
         return try db.transaction {
-            // Every like needs a time of its own, the list is sorted by it.
-            try insert(songs, isPreview: false, into: db).reversed().reduce(0) { count, id in
+            try insert(songs, isPreview: false, into: db).enumerated().reduce(0) { count, song in
                 let new = try db.rows("""
-                INSERT INTO favorites(track_id,added_at)
-                SELECT ?,max(CAST(unixepoch('subsec')*1000 AS INTEGER),coalesce(max(added_at)+1,0)) FROM favorites WHERE true
+                INSERT INTO favorites(track_id,added_at) VALUES(?,CAST(? AS INTEGER))
                 ON CONFLICT(track_id) DO NOTHING RETURNING track_id
-                """, [id])
+                """, [song.element, String(time - Int64(song.offset))])
                 return count + new.count
             }
         }

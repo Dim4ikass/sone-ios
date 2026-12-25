@@ -12,7 +12,7 @@ struct SongLine: Equatable {
 enum VKAndTextImporter {
     static let sizeLimit = 4 * 1024 * 1024
     /// Every line costs at least one question to a server.
-    static let limit = 1000
+    static let limit = 2000
 
     // MARK: - Text
 
@@ -91,7 +91,9 @@ enum VKAndTextImporter {
         // A dash with spaces is never a part of a name, so it is looked for first.
         for dash in [" — ", " – ", " - ", " ‒ ", " ― ", "\t", "—", "–"] {
             guard let place = line.range(of: dash) else { continue }
-            let artist = line[..<place.lowerBound].trimmingCharacters(in: quotes)
+            // Lists that were made from an Exportify file separate the artists with ";".
+            let artist = line[..<place.lowerBound].split(separator: ";").map { $0.trimmingCharacters(in: quotes) }
+                .filter { !$0.isEmpty }.joined(separator: ", ")
             let title = line[place.upperBound...].trimmingCharacters(in: quotes)
             guard !artist.isEmpty, !title.isEmpty else { return nil }
             return SongLine(artist: artist, title: title, duration: duration)

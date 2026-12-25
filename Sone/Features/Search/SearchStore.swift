@@ -61,8 +61,9 @@ final class SearchStore: ObservableObject {
         isSearching = true
         do {
             try await Task.sleep(for: .milliseconds(300))
-            let songs = try await PlaylistImporter.load(query).tracks
-            let tracks = try await LibraryDatabase.shared.store(songs)
+            // Only VK answers with names, and it has no links to a single song.
+            guard case .playlist(let found) = try await PlaylistImporter.load(query) else { throw PlaylistImportFailure.link }
+            let tracks = try await LibraryDatabase.shared.store(found.tracks)
             try Task.checkCancellation()
             online.all = tracks
             finished = query
