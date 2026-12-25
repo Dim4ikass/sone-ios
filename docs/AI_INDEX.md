@@ -13,7 +13,7 @@ AppRouter 109 AppTab; AppRoute; QuickAddPage; {tab isPlayerPresented isDrawerOpe
 DataResetService 15 {isRunning run()}
 DrawerLayer 99 DrawerPull {progress isMoving begin() move(by) release(_,router)} {init(pull)}
 MenuLayer 92
-RootView 116
+RootView 118
 RouteView 29
 SoneApp 35
 TabPager 133 {shift neighbor width begin(_,side) catchPages() drag(to) end(_,select) place(of,current)} +AppTab {neighbor(side)} TabPagePlace {init(pager,tab,current)} StillBackground
@@ -36,7 +36,7 @@ GrowingFile 109 {failure init(url,size) range(of) read(at,count,into) missingPie
 LibraryStore+Covers 73 {fillCovers()}
 LibraryStore+Duplicates 49 DuplicateQuestion; {offer(_,toPlaylist,onDone) answer(_,addsAnyway) removeDuplicates(fromPlaylist)}
 LibraryStore+Folders 45 {folder(_) playlists(in) createFolder(_,with) renameFolder(_,to) deleteFolder(_) movePlaylist(_,toFolder) loadSmartPlaylists()}
-LibraryStore+Import 148 ImportTarget; ImportReport; {importPlaylist(link) importPlaylist(csv) importProfile(zip) importSongs(_,to)}
+LibraryStore+Import 155 ImportTarget; ImportReport; {importPlaylist(link) importList(csv) importProfile(zip) importSongs(_,to)}
 LibraryStore+Playlists 86 {playlist(_) createPlaylist(_,with) renamePlaylist(_,to) deletePlaylist(_) editPlaylist(_,title,note,cover) add(_,toPlaylist) remove(_,fromPlaylist) reorder(_,inPlaylist) name(_)}
 LibraryStore 242 {data isBusy failedImports reload() importFiles(_) delete(_) toggle(_) restore(_) makeBackup() reloadDownloads() change(_) reset() queue(_,playlistID) cover(of) cover(ofSongs) record(_)}
 ListOrder 79 {arrange(_,matching,age,names)} +LibraryStore {arrange(_,by,matching,age)}
@@ -63,7 +63,7 @@ BackupExporter 86 {clear() create() name(for)} BackupDocument
 BackupImporter 182 +UTType {soneBackup} ImportSummary; {isBackup(_) load(_)}
 LibraryCatalog 68 LibraryAlbum; LibraryArtist; +DB {albums() artists() page(of) releaseDate(of)}
 LibraryRepository 221 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {loudnessKey snapshot() toggleFavorite(_) history() record(_) playStatistics(_) loudness(of) saveLoudness(_,of) cacheLimit() soundSettings() saveSound(_,_) readEQ(_)}
-LocalLibraryScanner 175 CoverCache {image(_) save(_) clear()} ScannedAudio; {url(_) scan()} +DB {fileIndex() synchronize(_)}
+LocalLibraryScanner 180 CoverCache {image(_,_) save(_) clear()} ScannedAudio; {url(_) scan()} +DB {fileIndex() synchronize(_)}
 OnlineLibrary 166 +DB {trackColumns track(_) tracks(_) store(_) insert(_,isPreview,into) removeUnusedPreviews() search(_) resolvedPage(of) soundCloudPage(title,artist,duration) saveResolved(_,duration,of) album(of) lyrics(of) save(_,of)}
 PlaylistCoverStore 51 {image(_) save(_) delete(_) clear()}
 PlaylistDetails 43 +DB {notePrefix noteLimit playlistNotes() saveNote(_,ofPlaylist) saveCover(_,ofPlaylist)}
@@ -75,6 +75,7 @@ SmartPlaylists 44 SmartPlaylist; +DB {songs(of,now)}
 
 ## Core/Import
 ExportifyZipReader 162 {lists(_)}
+LikedSongs 23 {isName(_)}
 SongMatcher 93 {find(_,progress) best(_,for)}
 VKAndTextImporter 210 SongLine; {text(_) songs(in) song(in) vk(_,hash) page(_)}
 
@@ -86,7 +87,7 @@ LocalizationManager 125 {language locale title(of) artist(of) summary(of) sample
 ArtistProfiles 44 ArtistProfile; actor {profile(of,language)}
 CoverAddress 72 {best(_) candidates(_,for) isLetterboxed(_)}
 CoverFinder 81 CoverlessSong; {cover(for)} +DB {songsWithoutCover(except,limit) saveCovers(_)}
-CoverImageCache 94 {image(_,_) save(_,for,_,isLetterboxed) clear() trim()}
+CoverImageCache 112 {image(_,_) thumbnail(of) save(_,for,_,isLetterboxed) clear() trim()}
 Deezer 197 DeezerArtist; DeezerRelease; DeezerSong; DeezerCatalog; {get(_,_,language) rows(_,_,limit) artist(_,id) artistID(_) related(_,limit) artist(_) catalog(_,id,today) releases(_,pages) newestFirst(_) songs(of,limit) playlist(_,_,key) top(_,limit) radio(_,limit) song(_,album)} +DeezerSong {track}
 ExportifyCSV 139 {tracks(_)}
 FragmentedAudio 278 {defaults(_) fragment(_,at,defaults,needed) index(_,end)}
@@ -146,6 +147,7 @@ WallpaperPixels 221 PixelPlane {soften(spread)} BrightnessLevels; ToneTable {mid
 ## SharedUI
 AppBackground 83 PlayerBackdrop
 AvatarView 37
+CoverArt 45
 CoverShelf 107 CoverCard; CardGrid; CompactCard; +Track {picture(_,seed)}
 CoverView 63
 Crossfade 38
@@ -155,8 +157,8 @@ EdgeFade 107 WallpaperFade; BarFade; +View {fadesAtTop(of) fadesAtSides(margin)}
 LensBar 205 LensPicker
 LiveValue 38 +View {reports(_,to)}
 MarqueeText 93
-PinnedScaffold 81 BarBackdrop
-PlaylistCover 85 CoverArt; +LibraryStore {art(of) art(ofSongs)} ArtCover
+PinnedScaffold 96 BarBackdrop
+PlaylistCover 68 +LibraryStore {art(of) art(ofSongs)} ArtCover
 PressableButtonStyle 25 +ButtonStyle {pressable pressable(haptic)}
 RoundGlassButton 62 RoundShareButton
 RowSwipe 125 RowAction; +View {rowSwipe(right,farRight,left)}
@@ -173,6 +175,7 @@ TrackRow 97
 WallpaperPreview 58
 WallpaperScenes 173 WallpaperSceneView
 WallpaperView 44 CroppedPhoto
+WindowSafeArea 30
 
 ## Features/CarMode
 CarControls 116 CarStyle; CarButton; CarTab; CarRow
@@ -277,7 +280,7 @@ OnlinePlaylistScreen 104
 AppearanceSection 25
 BackupSection 90
 DesignPicker 54
-PhotoCropScreen 234 PhotoToCrop; CropWindow; CropPosition
+PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition
 PlaybackSettings 30
 SettingsAccordion 59
 SettingsScreen 71

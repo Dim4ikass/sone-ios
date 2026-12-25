@@ -90,8 +90,10 @@ struct RootView: View {
             isBackupQuestionPresented = true
         } else if PlaylistImporter.isCSV(url) {
             Task {
-                let result = await library.importPlaylist(csv: url)
-                show(result.map { localization.summary(of: $0) } ?? library.playlistError.map { localization[$0] })
+                let report = await library.importList(csv: url)
+                // The favorites show themselves, see `LibraryStore.onImport`.
+                if case .favorites = report { return }
+                show(report.map { localization.summary(of: $0) } ?? library.playlistError.map { localization[$0] })
             }
         } else if PlaylistImporter.isZip(url) {
             Task {

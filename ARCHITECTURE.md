@@ -13,6 +13,8 @@
 ## Проверка на Windows
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
 RU/DE/EN, `project.yml`, обои и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
+- С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift`:
+  коллажи жанровых миксов и распознавание «Любимых треков». Экран, звук и база в тестах не участвуют.
 - Swift 6.4.4 распакован в `%TEMP%`, путь записан в начале скрипта. Другое место задаёт `SONE_SWIFT_HOME`.
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
 
@@ -85,6 +87,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ### Core/Import — списки песен извне
 - `ExportifyZipReader` — ZIP без библиотек: центральный каталог, методы 0 и 8 (`Compression`), CRC-32 и предел размера
+- `LikedSongs` — имена файла с любимыми треками Spotify на разных языках; такой файл, из ZIP или отдельный CSV, идёт в «Избранное»
 - `VKAndTextImporter` — строки «Исполнитель — Название», M3U и HTML страницы VK; `SongMatcher` — песни по названиям: Deezer, YouTube, SoundCloud.
   VK без входа треков не отдаёт: ошибка `.blocked`, интерфейс предлагает вставить список. Вход и капчу не обходить
 
@@ -121,7 +124,9 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
 
 ## SharedUI — общие компоненты
-- `PinnedScaffold` — рамка экрана с шапкой-поверхностью в стиле дизайна (настройки); `BarBackdrop` — подложка панели во всю ширину
+- `PinnedScaffold` — рамка экрана с прозрачной плавающей шапкой (настройки): контент начинается под ней и растворяется, только когда его
+  прокрутили под шапку; `BarBackdrop` — подложка панели во всю ширину
+- `WindowSafeArea` — отступы окна и строки состояния из `UIWindowScene`. В `fullScreenCover` на отступ SwiftUI не полагаться: он бывает 0
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
 - `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
@@ -131,7 +136,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
 - `RowSwipe` — свайпы по строке (только внутренние экраны); `SearchField` — поле поиска и `ListTools` (поиск с сортировкой)
-- `PlaylistCover` — `CoverArt` и `ArtCover`: своя обложка, коллаж 2×2 или одна обложка; брать через `library.art(of:)`
+- `CoverArt` — что показать: своя обложка, коллаж 2×2 или одна обложка; `PlaylistCover` — `library.art(of:)` и вид `ArtCover`
+  В `lazy.filter` не менять внешние переменные: условие выполняется на каждом проходе заново, срез такого фильтра роняет приложение
 - `TrackRow`, `TrackMenu`, `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
 - `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 

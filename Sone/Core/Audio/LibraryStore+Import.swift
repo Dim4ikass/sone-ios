@@ -33,11 +33,18 @@ extension LibraryStore {
         }
     }
 
-    /// - Parameter csv: A file from Exportify.
-    func importPlaylist(csv: URL) async -> PlaylistImportResult? {
-        await importPlaylist { _ in
+    /// - Parameter csv: A file from Exportify. The one with the liked songs goes to the favorites, not to a playlist, and a
+    ///   message says so.
+    func importList(csv: URL) async -> ImportReport? {
+        let isLiked = LikedSongs.isName(csv.lastPathComponent)
+        let report = await importing(isAnnounced: isLiked) { _ in
             try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(csv: csv) }.value
+        } save: { db, playlist in
+            guard isLiked else { return .playlist(try await db.save(playlist)) }
+            return .favorites(added: try await db.addFavorites(playlist.tracks), total: playlist.tracks.count)
         }
+        if case .playlist(let result) = report { importedPlaylist = result }
+        return report
     }
 
     /// - Parameter zip: All playlists of an account from Exportify. The liked songs go to the favorites.

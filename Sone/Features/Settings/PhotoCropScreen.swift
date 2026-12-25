@@ -33,19 +33,22 @@ struct PhotoCropScreen: View {
     @State private var position = CropPosition()
 
     var body: some View {
-        // Empty, so that the bars get their place from the safe area. Only the photo behind them ignores it.
-        Color.clear
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .allowsHitTesting(false)
-            .safeAreaInset(edge: .top, spacing: 0) { buttons }
-            .safeAreaInset(edge: .bottom, spacing: 0) { hint }
-            .background {
-                ZStack {
-                    Color.black
-                    picture.accessibilityLabel(localization[window == .square ? .playlistCover : .wallpaperPhoto])
+        GeometryReader { geometry in
+            let insets = WindowSafeArea.atLeast(geometry.safeAreaInsets)
+            // Everything is measured from the edges of the display. Here the bars get their distance as plain numbers
+            // that are never smaller than those of the window: a cover can be given a safe area of zero.
+            ZStack {
+                Color.black
+                picture.accessibilityLabel(localization[window == .square ? .playlistCover : .wallpaperPhoto])
+                VStack(spacing: 0) {
+                    buttons.padding(.top, insets.top + 8)
+                    Spacer(minLength: 0)
+                    hint.padding(.bottom, insets.bottom + 12)
                 }
-                .ignoresSafeArea()
             }
+            .ignoresSafeArea()
+        }
+        .background { Color.black.ignoresSafeArea() }
     }
 
     private var buttons: some View {
@@ -55,7 +58,6 @@ struct PhotoCropScreen: View {
             button(.done, symbolName: "checkmark") { onDone(position.crop ?? photo.crop) }
         }
         .padding(.horizontal, Metrics.margin)
-        .padding(.vertical, 8)
     }
 
     private var hint: some View {
@@ -65,7 +67,7 @@ struct PhotoCropScreen: View {
             .padding(.horizontal, 18)
             .padding(.vertical, 10)
             .glassSurface(in: ControlShape())
-            .padding(Metrics.margin)
+            .padding(.horizontal, Metrics.margin)
             .allowsHitTesting(false)
     }
 

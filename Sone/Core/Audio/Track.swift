@@ -40,6 +40,6 @@ struct Track: Identifiable, Equatable {
     var artwork: UIImage? { artwork(.full) }
 
     func artwork(_ size: CoverImageCache.Size) -> UIImage? {
-        coverName.flatMap(CoverCache.image) ?? coverURL.flatMap { RemoteCovers.stored($0, size) }
+        coverName.flatMap { CoverCache.image($0, size) } ?? coverURL.flatMap { RemoteCovers.stored($0, size) }
     }
 }

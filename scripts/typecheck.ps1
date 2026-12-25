@@ -3,10 +3,11 @@
 #   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml, migrations, wallpapers,
 #                                                    imports, iOS 26 guards, and writes docs/AI_INDEX.md
 #   powershell -File scripts/typecheck.ps1 -Quick   the same with -typecheck only (faster, finds less)
+#   powershell -File scripts/typecheck.ps1 -Tests   only builds and runs scripts/tests.swift
 #
 # The Apple frameworks are small hand-written stubs in %LOCALAPPDATA%\sone-ios-dev\stubs. An API that is new to
 # the project has to be added there first, with the signature from Apple's documentation.
-param([switch]$Quick)
+param([switch]$Quick, [switch]$Tests)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -80,6 +81,10 @@ function Read-Problems($process, [string]$log) {
 
 # --- Stubs -------------------------------------------------------------------------------------------------------
 
+# In the order in which they import each other. gaps.swift is compiled together with the app.
+$modules = 'Combine', 'UIKit', 'ImageIO', 'AudioToolbox', 'UniformTypeIdentifiers', 'AVFoundation', 'SwiftUI',
+    'AVKit', 'MediaPlayer', 'Network', 'PhotosUI', 'SQLite3', 'Compression'
+
 function Update-Stubs {
     if (-not (Test-Path "$stubs\SwiftUI.swift")) {
         $source = Find-Newest (Join-Path $sessions '*\scratchpad\stubs\SwiftUI.swift')
@@ -88,9 +93,6 @@ function Update-Stubs {
         Copy-Item (Join-Path $source.DirectoryName '*.swift') $stubs
         Write-Host "Stubs copied from $($source.DirectoryName)"
     }
-    # In the order in which they import each other. gaps.swift is compiled together with the app.
-    $modules = 'Combine', 'UIKit', 'ImageIO', 'AudioToolbox', 'UniformTypeIdentifiers', 'AVFoundation', 'SwiftUI',
-        'AVKit', 'MediaPlayer', 'Network', 'PhotosUI', 'SQLite3', 'Compression'
     $sources = $modules | ForEach-Object { Get-Item "$stubs\$_.swift" }
     $newest = ($sources | Measure-Object LastWriteTime -Maximum).Maximum
     $isCurrent = -not ($modules | Where-Object {
@@ -112,6 +114,50 @@ function Update-Stubs {
             exit 1
         }
     }
+}
+
+# The whole app without its entry point, linked with the stubs into a program for Windows. The stubs do nothing, so only
+# logic without pictures, sound, database and interface can be tested.
+function Test-Logic {
+    # Kept beside the stubs until one of them changes.
+    $objects = "$stubs\objects"
+    $null = New-Item -ItemType Directory -Force $objects
+    $newest = ($modules | ForEach-Object { Get-Item "$stubs\$_.swift" } | Measure-Object LastWriteTime -Maximum).Maximum
+    $old = $modules | Where-Object {
+        $built = Get-Item "$objects\$_.obj" -ErrorAction SilentlyContinue
+        -not $built -or $built.LastWriteTime -lt $newest
+    }
+    if ($old) { Remove-Item "$objects\*.obj" }
+    foreach ($module in @($modules | Where-Object { $old })) {
+        $process = Start-Swift @('-parse-as-library', '-wmo', '-c', '-static', '-suppress-warnings', '-swift-version', '5',
+            '-module-name', $module, '-I', $objects, "$stubs\$module.swift", '-emit-module',
+            '-emit-module-path', "$objects\$module.swiftmodule", '-o', "$objects\$module.obj") $root "$work\object.log"
+        $problems = @(Read-Problems $process "$work\object.log")
+        if ($problems) {
+            Remove-Item "$objects\*.obj"
+            Write-Result "stub $module" $problems
+            return
+        }
+    }
+    $files = @(Get-ChildItem "$root\Sone" -Recurse -Filter *.swift | Where-Object Name -ne 'SoneApp.swift' |
+        ForEach-Object { $_.FullName.Substring($root.Length + 1) }) + 'scripts\tests.swift' + "$stubs\gaps.swift"
+    $arguments = @('-parse-as-library', '-wmo', '-Onone', '-suppress-warnings', '-swift-version', '5',
+        '-module-name', 'SoneTests', '-Xfrontend', '-import-module', '-Xfrontend', 'FoundationNetworking', '-I', $objects) +
+        $files + @($modules | ForEach-Object { "$objects\$_.obj" }) + @('-o', "$work\tests.exe")
+    $problems = @(Read-Problems (Start-Swift $arguments $root "$work\tests.log") "$work\tests.log")
+    if ($problems) { Write-Result 'Tests do not build' $problems; return }
+
+    $process = Start-Process "$work\tests.exe" -WorkingDirectory $work -NoNewWindow -PassThru `
+        -RedirectStandardError "$work\run.err" -RedirectStandardOutput "$work\run.out"
+    $null = $process.Handle
+    $process.WaitForExit()
+    $lines = @(Get-Content "$work\run.out" -Encoding UTF8)
+    $failed = @($lines | Where-Object { $_ -match '^FAIL' })
+    # A crash leaves nothing but its message.
+    if ($process.ExitCode -ne 0 -and -not $failed) {
+        $failed = @("exit code $($process.ExitCode)") + @(Get-Content "$work\run.err" -Encoding UTF8 | Select-Object -First 5)
+    }
+    Write-Result "Tests, $(@($lines | Where-Object { $_ -match '^ok' }).Count) passed" $failed
 }
 
 # --- Checks ------------------------------------------------------------------------------------------------------
@@ -351,13 +397,17 @@ $null = New-Item -ItemType Directory -Force $work
 try {
     Initialize-Toolchain
     Update-Stubs
-    Test-Project
-    Test-Migrations
-    Test-Texts
-    Test-Wallpapers
-    Test-Rules
-    Update-Index
-    Test-Sources
+    if ($Tests) {
+        Test-Logic
+    } else {
+        Test-Project
+        Test-Migrations
+        Test-Texts
+        Test-Wallpapers
+        Test-Rules
+        Update-Index
+        Test-Sources
+    }
 } finally {
     Remove-Item $work -Recurse -Force -ErrorAction SilentlyContinue
 }
@@ -365,4 +415,5 @@ if ($script:failures) {
     Write-Host "$($script:failures) problems" -ForegroundColor Red
     exit 1
 }
+if ($Tests) { exit 0 }
 Write-Host '0 errors, 0 warnings' -ForegroundColor Green
