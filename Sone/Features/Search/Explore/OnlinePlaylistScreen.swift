@@ -16,7 +16,7 @@ struct OnlinePlaylistScreen: View {
     var body: some View {
         ScreenScaffold(title: playlist.title) {
             HStack(spacing: Metrics.margin) {
-                CoverView(track: .picture(playlist.cover, seed: playlist.title), showsProgress: true)
+                CoverView(track: .picture(playlist.cover, seed: playlist.title), size: .card, showsProgress: true)
                     .frame(width: 110, height: 110)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(playlist.title).font(.title3.weight(.bold)).lineLimit(3)

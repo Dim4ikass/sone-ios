@@ -23,7 +23,7 @@ extension AppContainer {
 
     func connectAutoCache() {
         NetworkStatus.shared.onChange { [autoCache] in autoCache.networkDidChange() }
-        library.$historyRevision.sink { [autoCache] _ in autoCache.refreshSoon() }.store(in: &cancellables)
+        library.history.$revision.sink { [autoCache] _ in autoCache.refreshSoon() }.store(in: &cancellables)
         library.$data.sink { [autoCache] _ in autoCache.refreshSoon() }.store(in: &cancellables)
     }
 }

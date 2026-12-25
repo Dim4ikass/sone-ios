@@ -17,6 +17,7 @@ private struct SectionCard: ViewModifier {
     @Environment(\.isInCard) private var isInCard
 
     let isShown: Bool
+    let isList: Bool
     let verticalPadding: CGFloat
 
     func body(content: Content) -> some View {
@@ -26,7 +27,7 @@ private struct SectionCard: ViewModifier {
             .padding(.horizontal, isCard ? Metrics.cardPadding : 0)
             .padding(.vertical, isCard ? verticalPadding : 0)
             .environment(\.isInCard, isInCard || isCard)
-            .background { if isCard { CardSurface() } }
+            .background { if isCard { CardSurface(isList: isList) } }
     }
 }
 
@@ -35,13 +36,15 @@ private struct CardSurface: View {
     @Environment(\.appDesign) private var design
     @Environment(\.colorScheme) private var colorScheme
 
+    let isList: Bool
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
         ZStack {
             if reduceTransparency {
                 shape.fill(design.tokens.palette(isDark: colorScheme == .dark).surface.color)
             } else {
-                SurfaceFill(shape: shape)
+                SurfaceFill(shape: shape, isLong: isList)
             }
             SurfaceEdge(shape: shape)
         }
@@ -52,9 +55,11 @@ extension View {
     /// Lays a section or a list on a matt card in the designs that order a screen by cards. Nothing in the others, and
     /// nothing inside of another card.
     func sectionCard(isShown: Bool = true, verticalPadding: CGFloat = Metrics.cardPadding) -> some View {
-        modifier(SectionCard(isShown: isShown, verticalPadding: verticalPadding))
+        modifier(SectionCard(isShown: isShown, isList: false, verticalPadding: verticalPadding))
     }
 
     /// The same for the rows of a list, which bring some room of their own.
-    func listCard(isShown: Bool = true) -> some View { sectionCard(isShown: isShown, verticalPadding: 8) }
+    func listCard(isShown: Bool = true) -> some View {
+        modifier(SectionCard(isShown: isShown, isList: true, verticalPadding: 8))
+    }
 }

@@ -24,7 +24,7 @@ struct TrackMenuExtras {
 
 /// Context menu of a track.
 struct TrackMenu: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var downloads: OfflineDownloadManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
@@ -93,7 +93,7 @@ struct TrackMenu: View {
 
     @ViewBuilder
     private var download: some View {
-        if downloads.progress[track.id] != nil {
+        if downloads.active.contains(track.id) {
             Button { downloads.cancel([track.id]) } label: {
                 Label(localization[.cancelDownload], systemImage: "stop.circle")
             }
@@ -109,13 +109,14 @@ struct TrackMenu: View {
     }
 
     private func hide(blockArtist: Bool) {
+        guard let audio else { return }
         Task { await recommendations.hide(track, blockArtist: blockArtist, from: audio, skips: false) }
     }
 }
 
 /// "−" button: do not suggest this track again. Pressed again, it takes that back.
 struct DislikeButton: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
 
@@ -132,7 +133,7 @@ struct DislikeButton: View {
             Task {
                 if isDisliked {
                     await recommendations.allow(track)
-                } else {
+                } else if let audio {
                     await recommendations.hide(track, blockArtist: false, from: audio, skips: skips)
                 }
             }

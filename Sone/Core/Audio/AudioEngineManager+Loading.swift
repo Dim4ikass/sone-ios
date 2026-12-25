@@ -11,6 +11,8 @@ extension AudioEngineManager {
 
     func load(_ track: Track, at position: TimeInterval = 0, starts: Bool = true) {
         if starts { onWillPlay?() }
+        skipTask?.cancel()
+        skipTask = nil
         loadTask?.cancel()
         waitsForSimilar = false
         endListening()

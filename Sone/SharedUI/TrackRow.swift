@@ -1,7 +1,8 @@
 import SwiftUI
 
 struct TrackRow: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
+    @EnvironmentObject private var focus: PlaybackFocus
     @EnvironmentObject private var localization: LocalizationManager
 
     let track: Track
@@ -17,15 +18,15 @@ struct TrackRow: View {
     /// Room for "88:88". All rows end at the same line, whatever their length is.
     @ScaledMetric(relativeTo: .footnote) private var timeWidth: CGFloat = 44
 
-    private var isCurrent: Bool { audio.currentTrack?.id == track.id }
+    private var isCurrent: Bool { focus.trackID == track.id }
 
     var body: some View {
         Button {
             tapCount += 1
             if isCurrent {
-                audio.togglePlayPause()
+                audio?.togglePlayPause()
             } else {
-                audio.play(track, in: queue)
+                audio?.play(track, in: queue)
             }
         } label: {
             HStack(spacing: Metrics.gap) {
@@ -55,7 +56,7 @@ struct TrackRow: View {
                 Group {
                     if isCurrent {
                         Image(systemName: "waveform")
-                            .symbolEffect(.variableColor.iterative, isActive: audio.isPlaying)
+                            .symbolEffect(.variableColor.iterative, isActive: focus.isPlaying)
                             .foregroundStyle(.tint)
                             .accessibilityHidden(true)
                     } else {

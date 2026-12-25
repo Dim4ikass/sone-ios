@@ -35,6 +35,7 @@ extension PlaybackState {
 }
 
 /// What the audio engine is doing: state, source format and hardware output. Below them the date of the release.
+/// Every row is always there and one line high, so that nothing moves while a track is being prepared.
 struct EngineStatusView: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
@@ -49,22 +50,20 @@ struct EngineStatusView: View {
                     Circle()
                         .fill(audio.state.indicatorColor)
                         .frame(width: 8, height: 8)
-                    Text(localization[audio.state.titleKey])
+                    Text(localization[audio.state.titleKey]).lineLimit(isFailed ? nil : 1)
                 }
             }
-            row(title: localization[.source]) { Text(sourceText) }
-            row(title: localization[.output]) { Text(outputText) }
-            if let released {
-                row(title: localization[.released]) { Text(localization.releaseDate(released)) }
-                    .transition(.opacity)
-            }
+            row(title: localization[.source]) { Text(sourceText).lineLimit(1) }
+            row(title: localization[.output]) { Text(outputText).lineLimit(1) }
+            row(title: localization[.released]) { Text(released.map { localization.releaseDate($0) } ?? "–").lineLimit(1) }
         }
         .font(.footnote)
         .monospacedDigit()
-        .animation(Motion.smooth, value: released)
+        .minimumScaleFactor(0.8)
         .task(id: audio.currentTrack?.id) {
             released = nil
-            guard let track = audio.currentTrack else { return }
+            await audio.waitForSkips()
+            guard !Task.isCancelled, let track = audio.currentTrack else { return }
             let date = await ReleaseDates.shared.date(of: track)
             if !Task.isCancelled { released = date }
         }
@@ -79,6 +78,12 @@ struct EngineStatusView: View {
                 .multilineTextAlignment(.trailing)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Only the reason of a failure may need more room.
+    private var isFailed: Bool {
+        if case .failed = audio.state { return true }
+        return false
     }
 
     private var sourceText: String {

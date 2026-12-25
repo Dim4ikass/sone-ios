@@ -29,6 +29,12 @@ final class RecommendationStore: ObservableObject {
         subscriptions.contains { $0.key == Credits.key(name) || (id != nil && $0.deezerID == id) }
     }
 
+    /// Shows what is stored and asks nobody. For the first screen.
+    func loadStored() async {
+        guard !isRefreshing, let profile = try? await db.mixProfile(cached: []) else { return }
+        try? await reload(profile)
+    }
+
     /// Shows what is stored, then asks Deezer for what is due.
     /// - Parameter force: Make new mixes even if the old ones are still fresh.
     func refresh(force: Bool = false) async {

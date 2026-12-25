@@ -36,7 +36,7 @@ struct CoverCard: View {
 
     var body: some View {
         VStack(alignment: isRound ? .center : .leading, spacing: 2) {
-            ArtCover(art: art, cornerRadius: isRound ? 400 : Metrics.coverRadius)
+            ArtCover(art: art, cornerRadius: isRound ? 400 : Metrics.coverRadius, size: .card)
                 .padding(.bottom, 6)
             HStack(spacing: 5) {
                 if isNew { Circle().fill(.tint).frame(width: 7, height: 7) }

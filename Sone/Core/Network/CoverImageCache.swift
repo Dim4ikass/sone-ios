@@ -1,57 +1,68 @@
 import ImageIO
 import UIKit
 
-/// Covers from the internet, in memory and in `Caches/Covers`. Rows of lists get a small picture of their own:
-/// it is read in a moment, so nothing flickers while the list scrolls.
+/// Covers from the internet, in `ImageMemory` and in `Caches/Covers`. Every kind of place gets a picture of its own size: it is
+/// read in a moment, so nothing flickers while a list scrolls.
 enum CoverImageCache {
     /// Longest side in pixels.
     enum Size: Int, CaseIterable {
         case row = 192
+        case card = 600
         case full = 800
+
+        /// The smallest one that fills a square of so many points. Every iPhone with ProMotion has three pixels for a point.
+        static func covering(_ points: CGFloat) -> Size {
+            allCases.first { CGFloat($0.rawValue) >= points * 3 } ?? .full
+        }
+
+        /// Sizes that are at least as sharp, the smallest first.
+        var sharp: [Size] { Self.allCases.filter { $0.rawValue >= rawValue } }
+
+        /// What may stand in for this size: sharp ones first, then the best of the others.
+        var substitutes: [Size] { sharp + Self.allCases.reversed().filter { $0.rawValue < rawValue } }
     }
 
     static let directory = URL.cachesDirectory.appendingPathComponent("Covers", isDirectory: true)
     /// Before there were two sizes.
     private static let oldDirectory = URL.cachesDirectory.appendingPathComponent("RemoteCovers", isDirectory: true)
     private static let diskLimit = 300 * 1024 * 1024
-    private static let images: NSCache<NSString, UIImage> = {
-        let cache = NSCache<NSString, UIImage>()
-        cache.totalCostLimit = 64 * 1024 * 1024
-        return cache
-    }()
 
-    /// From memory, or from the disk. The small size is also made from the large one: a row or a quarter of a collage
-    /// never decodes more pixels than it shows.
+    /// From memory, or decoded from the disk. A small size is also made from a larger one: a row or a quarter of a collage
+    /// never decodes more pixels than it shows. Not for the main thread, see `cached`.
     static func image(_ address: String, _ size: Size) -> UIImage? {
-        let key = key(address, size)
-        if let hit = images.object(forKey: key) { return hit }
-        guard let image = UIImage(contentsOfFile: file(address, size).path) ?? (size == .row ? shrunk(address) : nil) else {
+        if let hit = ImageMemory.image(address, size) { return hit }
+        guard let image = UIImage(contentsOfFile: file(address, size).path).map(decoded) ?? shrunk(address, size) else {
             return nil
         }
-        keep(image, key)
+        ImageMemory.keep(image, address, size)
         return image
     }
 
-    /// From memory alone, so a view may ask for it in every pass.
-    static func cached(_ address: String, _ size: Size) -> UIImage? { images.object(forKey: key(address, size)) }
+    /// From memory alone, so a view may ask for it in every pass. Another size is better than nothing.
+    static func cached(_ address: String, _ size: Size) -> UIImage? {
+        size.substitutes.lazy.compactMap { ImageMemory.image(address, $0) }.first
+    }
 
-    /// Small copy of a picture on the disk, at most as large as `Size.row`.
-    static func thumbnail(of file: URL) -> UIImage? {
+    /// Without this, the main thread would unpack the picture while it draws the first frame with it.
+    static func decoded(_ image: UIImage) -> UIImage { image.preparingForDisplay() ?? image }
+
+    /// Small copy of a picture on the disk.
+    static func thumbnail(of file: URL, _ size: Size = .row) -> UIImage? {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }
-        return image(data, side: Size.row.rawValue, isLetterboxed: false)
+        return image(data, side: size.rawValue, isLetterboxed: false)
     }
 
     /// Nil when the data is not a picture.
     static func save(_ data: Data, for address: String, _ size: Size, isLetterboxed: Bool) -> UIImage? {
         guard let image = image(data, side: size.rawValue, isLetterboxed: isLetterboxed) else { return nil }
-        keep(image, key(address, size))
+        ImageMemory.keep(image, address, size)
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         try? image.jpegData(compressionQuality: 0.85)?.write(to: file(address, size), options: .atomic)
         return image
     }
 
     static func clear() {
-        images.removeAllObjects()
+        ImageMemory.clear()
         try? FileManager.default.removeItem(at: directory)
     }
 
@@ -75,24 +86,22 @@ enum CoverImageCache {
 
     // MARK: - Pictures
 
-    private static func shrunk(_ address: String) -> UIImage? {
-        guard let image = thumbnail(of: file(address, .full)) else { return nil }
-        let target = file(address, .row)
+    private static func shrunk(_ address: String, _ size: Size) -> UIImage? {
+        let larger = size.sharp.dropFirst().lazy.map { file(address, $0) }.first { FileManager.default.fileExists(atPath: $0.path) }
+        guard let larger, let image = thumbnail(of: larger, size) else { return nil }
+        let target = file(address, size)
         Task.detached(priority: .utility) {
             try? image.jpegData(compressionQuality: 0.85)?.write(to: target, options: .atomic)
         }
         return image
     }
 
-    private static func keep(_ image: UIImage, _ key: NSString) {
-        let pixels = image.size.width * image.scale * image.size.height * image.scale
-        images.setObject(image, forKey: key, cost: Int(pixels) * 4)
-    }
-
     private static func image(_ data: Data, side: Int, isLetterboxed: Bool) -> UIImage? {
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
+            // Here, and not while the first frame with it is drawn.
+            kCGImageSourceShouldCacheImmediately: true,
             kCGImageSourceThumbnailMaxPixelSize: side
         ]
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
@@ -104,8 +113,6 @@ enum CoverImageCache {
     }
 
     // MARK: - Names
-
-    private static func key(_ address: String, _ size: Size) -> NSString { "\(size.rawValue) \(address)" as NSString }
 
     /// FNV-1a. `hashValue` changes with every launch.
     private static func file(_ address: String, _ size: Size) -> URL {

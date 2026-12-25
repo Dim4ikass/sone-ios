@@ -2,8 +2,7 @@ import SwiftUI
 
 /// What was heard in the last week, in the last month and in all the time.
 struct StatsScreen: View {
-    @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var service: ListeningStatsService
 
@@ -43,7 +42,7 @@ struct StatsScreen: View {
             }
         }
         .animation(Motion.smooth, value: service.stats)
-        .task(id: library.historyRevision) { await service.load() }
+        .historyTask(id: 0) { await service.load() }
     }
 
     private var period: Binding<StatsPeriod> {
@@ -123,7 +122,7 @@ struct StatsScreen: View {
             VStack(spacing: 0) {
                 ForEach(stats.topTracks) { item in
                     Button {
-                        if let track = item.playable { audio.play(track, in: queue) }
+                        if let track = item.playable { audio?.play(track, in: queue) }
                     } label: {
                         TopRow(
                             cover: item.playable ?? .picture(nil, seed: item.title),

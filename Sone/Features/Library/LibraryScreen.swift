@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What is pinned, the categories in the order of the user, and below them computed playlists and the newest songs.
 struct LibraryScreen: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
@@ -101,7 +101,7 @@ struct LibraryScreen: View {
                 let tracks = Array(library.tracks.prefix(Self.recentLimit))
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
                     ForEach(tracks) { track in
-                        Button { audio.play(track, in: tracks) } label: {
+                        Button { audio?.play(track, in: tracks) } label: {
                             CoverCard(
                                 track: track,
                                 title: localization.title(of: track),

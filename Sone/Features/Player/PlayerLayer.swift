@@ -1,61 +1,36 @@
 import SwiftUI
 
-/// The full-screen player above everything else. A pull down moves it together with the finger, all the way into the
-/// mini player, and at any moment back again.
+/// The full-screen player above everything else. It is one sheet that moves with the finger and can be caught at any
+/// moment. Nothing in it is measured or laid out again on the way.
 struct PlayerLayer: View {
-    @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var dock: PlayerDock
+    @ObservedObject private var sheet: PlayerSheet
 
-    /// 0 is the mini player, 1 the whole screen.
-    @State private var progress: CGFloat = 0
     /// Where the running animation ends.
-    @State private var target: CGFloat = 0
+    @State private var isOpen = false
     @State private var isMounted = false
-    /// While it moves, one cover flies between both players and theirs are hidden.
-    @State private var isMoving = false
     @State private var generation = 0
-    /// Progress at the moment in which the finger took the player.
-    @State private var grabbed: CGFloat?
-    @State private var live = LiveValue()
-    @State private var cover = CGRect.zero
+    @State private var isGrabbed = false
 
-    init(dock: PlayerDock) {
-        self.dock = dock
+    init(sheet: PlayerSheet) {
+        self.sheet = sheet
     }
 
     var body: some View {
         GeometryReader { geometry in
             let insets = geometry.safeAreaInsets
-            let size = CGSize(
-                width: geometry.size.width + insets.leading + insets.trailing,
-                height: geometry.size.height + insets.top + insets.bottom
-            )
-            let mini = miniFrame(in: size)
-            PlayerCard(
-                progress: progress,
-                size: size,
-                mini: mini,
-                cover: cover,
-                coverScale: (radio.station == nil ? audio.isActive : radio.isActive) ? 1 : PlayerScreen.pausedScale,
-                isMounted: isMounted,
-                isFlying: isFlying,
-                track: audio.currentTrack,
-                station: radio.station,
-                onFrame: { [live] in live.value = $0 }
-            ) {
+            let height = max(1, geometry.size.height + insets.top + insets.bottom)
+            ZStack {
+                // It moves by itself, which would cost power behind a closed player.
                 if isMounted {
-                    if let station = radio.station {
-                        RadioPlayerScreen(station: station, insets: insets, isCoverHidden: isFlying) { cover = $0 }
-                            .transition(.identity)
-                    } else {
-                        PlayerScreen(insets: insets, isCoverHidden: isFlying) { cover = $0 }
-                            .transition(.identity)
-                    }
+                    PlayerSurface(station: radio.station, insets: insets).transition(.identity)
                 }
             }
+            .frame(width: geometry.size.width + insets.leading + insets.trailing, height: height)
+            .modifier(SheetPlace(closure: sheet.closure, height: height, fades: reduceMotion))
+            .reports(sheet.closure, to: sheet.live)
             .ignoresSafeArea()
             .gesture(DirectionalPan(
                 axis: .vertical,
@@ -63,8 +38,8 @@ struct PlayerLayer: View {
                 canBegin: { value, view in
                     isMounted && value.velocity.y > 0 && view?.isScrolledToTop != false
                 },
-                onChange: { drag($0, height: mini.minY) },
-                onEnd: { release($0, height: mini.minY) }
+                onChange: { drag($0, height: height) },
+                onEnd: { release($0, height: height) }
             ))
         }
         .allowsHitTesting(isMounted)
@@ -72,69 +47,60 @@ struct PlayerLayer: View {
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { router.isPlayerPresented = false }
         .onChange(of: router.isPlayerPresented) { _, isPresented in
-            let newTarget: CGFloat = isPresented ? 1 : 0
-            if newTarget != target { settle(at: newTarget, Motion.morph) }
+            if isPresented != isOpen { settle(isOpen: isPresented, Motion.sheet) }
         }
-    }
-
-    /// With Reduce Motion the player only fades, and both covers stay where they are.
-    private var isFlying: Bool { isMoving && !reduceMotion }
-
-    /// Before the first layout it is a guess, and nobody will see it.
-    private func miniFrame(in size: CGSize) -> CGRect {
-        let frame = router.menuRoot == nil ? dock.tabFrame : dock.menuFrame
-        guard frame.width > 0 else {
-            return CGRect(x: Metrics.gap, y: size.height - 160, width: size.width - 2 * Metrics.gap, height: 60)
-        }
-        return frame
     }
 
     // MARK: - Movement
 
     private func drag(_ value: PanValue, height: CGFloat) {
-        let start = grabbed ?? live.value
-        if grabbed == nil {
-            grabbed = start
+        if !isGrabbed {
+            isGrabbed = true
+            // The end of a running animation must not take the player away.
             generation += 1
-            setMoving(true)
+            sheet.live.grab()
         }
         // The upper edge of the player stays at the finger.
-        progress = min(1, max(0, start - value.translation.y / max(1, height)))
+        sheet.closure = min(1, max(0, sheet.live.grabbed + value.translation.y / height))
     }
 
     private func release(_ value: PanValue?, height: CGFloat) {
-        guard grabbed != nil else { return }
-        grabbed = nil
+        guard isGrabbed else { return }
+        isGrabbed = false
         let velocity = value?.velocity.y ?? 0
-        let pulled = (1 - progress) * height
-        let isClosed = value != nil && Motion.projected(pulled, velocity: velocity) > height * 0.35
-        settle(
-            at: isClosed ? 0 : 1,
-            Motion.morphRelease(velocity: velocity, distance: isClosed ? height - pulled : -pulled)
-        )
+        let offset = sheet.closure * height
+        let isClosed = value != nil && SheetMotion.closes(offset: offset, velocity: velocity)
+        settle(isOpen: !isClosed, Motion.sheetRelease(velocity: velocity, distance: isClosed ? height - offset : -offset))
     }
 
-    private func settle(at newTarget: CGFloat, _ animation: Animation) {
+    private func settle(isOpen: Bool, _ animation: Animation) {
         generation += 1
         let current = generation
-        target = newTarget
+        self.isOpen = isOpen
         isMounted = true
-        setMoving(true)
-        if newTarget == 1 { UIApplication.shared.endEditing() }
+        if isOpen { UIApplication.shared.endEditing() }
         withAnimation(animation) {
-            progress = newTarget
+            sheet.closure = isOpen ? 0 : 1
         } completion: {
-            guard generation == current else { return }
-            setMoving(false)
-            if newTarget == 0 { isMounted = false }
+            if generation == current, !isOpen { isMounted = false }
         }
-        if router.isPlayerPresented != (newTarget == 1) { router.isPlayerPresented = newTarget == 1 }
+        if router.isPlayerPresented != isOpen { router.isPlayerPresented = isOpen }
     }
+}
 
-    /// The covers of both players make room and come back in the same step in which the flying one does the opposite.
-    private func setMoving(_ isMoving: Bool) {
-        self.isMoving = isMoving
-        let isFlying = isMoving && !reduceMotion
-        if dock.flight.isRunning != isFlying { dock.flight.isRunning = isFlying }
+/// Everything on the sheet. Does not change while the sheet moves.
+private struct PlayerSurface: View {
+    let station: RadioStation?
+    let insets: EdgeInsets
+
+    var body: some View {
+        ZStack {
+            PlayerBackdrop()
+            if let station {
+                RadioPlayerScreen(station: station, insets: insets)
+            } else {
+                PlayerScreen(insets: insets)
+            }
+        }
     }
 }

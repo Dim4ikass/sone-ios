@@ -68,7 +68,7 @@ struct AlbumScreen: View {
     var body: some View {
         ScreenScaffold(title: album.title) {
             HStack(spacing: Metrics.margin) {
-                CoverView(track: library.cover(ofSongs: album.trackIDs)).frame(width: 110, height: 110)
+                CoverView(track: library.cover(ofSongs: album.trackIDs), size: .covering(110)).frame(width: 110, height: 110)
                 VStack(alignment: .leading, spacing: 6) {
                     Text(album.title).font(.title3.weight(.bold)).lineLimit(3)
                     if !album.artist.isEmpty {
@@ -93,7 +93,7 @@ struct AlbumScreen: View {
 
 /// Asks before a file of the user is deleted.
 private struct FileDeletion: ViewModifier {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -111,7 +111,7 @@ private struct FileDeletion: ViewModifier {
                 presenting: track
             ) { track in
                 Button(localization[.delete], role: .destructive) {
-                    audio.remove(track)
+                    audio?.remove(track)
                     Task { await library.delete(track) }
                 }
                 Button(localization[.cancel], role: .cancel) {}

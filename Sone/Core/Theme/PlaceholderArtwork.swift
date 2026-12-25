@@ -18,9 +18,12 @@ enum PlaceholderArtwork {
         (RGB(0x7D7257), RGB(0x25211A))
     ]
 
-    /// The track's own artwork, or a drawn one.
+    static func clear() { cache = [:] }
+
+    /// The track's own artwork if it is in memory, or a drawn one. Views and the lock screen ask on the main thread, and
+    /// `AppContainer.show` tells the lock screen when the cover has arrived.
     static func image(for track: Track?) -> UIImage {
-        track?.artwork ?? image(seed: track?.id ?? "", symbolName: "music.note")
+        track?.cachedArtwork(.full) ?? image(seed: track?.id ?? "", symbolName: "music.note")
     }
 
     /// For a station without a logo.

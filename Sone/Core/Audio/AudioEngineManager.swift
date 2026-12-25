@@ -103,6 +103,9 @@ final class AudioEngineManager: ObservableObject {
 
     var autoplayTask: Task<Void, Never>?
     var loadTask: Task<Void, Never>?
+    /// See `SkipCoalescer`.
+    var skips = SkipCoalescer()
+    var skipTask: Task<Void, Never>?
     var nextTask: Task<Void, Never>?
     var measureTask: Task<Void, Never>?
     var shuffleTask: Task<Void, Never>?
@@ -195,6 +198,8 @@ final class AudioEngineManager: ObservableObject {
     }
 
     func stop() {
+        skipTask?.cancel()
+        skipTask = nil
         loadTask?.cancel()
         shuffleTask?.cancel()
         endListening()
@@ -225,9 +230,7 @@ final class AudioEngineManager: ObservableObject {
 
     func skipForward() {
         guard let place = queue.skipTarget else { return }
-        limits.didPlay()
-        queue.move(to: place)
-        loadCurrent()
+        skip(to: place)
     }
 
     /// Goes to the previous track, or back to the start if the track has been playing for a while.
@@ -242,9 +245,7 @@ final class AudioEngineManager: ObservableObject {
     /// Always changes the track, unlike `skipBack`.
     func skipToPrevious() {
         guard canSkipToPrevious else { return }
-        limits.didPlay()
-        queue.move(to: queue.index - 1, isBack: true)
-        loadCurrent()
+        skip(to: queue.index - 1, isBack: true)
     }
 
     /// Call after a file was deleted.

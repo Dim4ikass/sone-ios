@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Played songs, each one once, the last one first.
 struct RecentsScreen: View {
-    @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var stats: ListeningStatsService
 
@@ -14,6 +13,6 @@ struct RecentsScreen: View {
                 TrackList(tracks: stats.recent, queue: stats.recent)
             }
         }
-        .task(id: library.historyRevision) { await stats.loadRecent() }
+        .historyTask(id: 0) { await stats.loadRecent() }
     }
 }

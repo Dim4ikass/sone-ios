@@ -22,8 +22,8 @@ extension RowAction {
 /// The swipes that all lists of songs share. To the right the song plays next, further on it goes to the end of the queue.
 /// To the left it leaves the playlist, or changes its place among the favorites.
 struct TrackSwipes: ViewModifier {
-    @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.engine) private var audio
+    @Environment(\.libraryActions) private var library
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var toasts: ToastCenter
 
@@ -41,25 +41,26 @@ struct TrackSwipes: ViewModifier {
 
     private func playNext(_ track: Track) -> RowAction {
         .playNext(localization) {
-            queue(track, .playsNext, symbolName: "text.line.first.and.arrowtriangle.forward") { audio.playNext(track) }
+            queue(track, .playsNext, symbolName: "text.line.first.and.arrowtriangle.forward") { audio?.playNext(track) }
         }
     }
 
     private func enqueue(_ track: Track) -> RowAction {
         RowAction(title: localization[.addToQueue], symbolName: "text.line.last.and.arrowtriangle.forward", color: .orange) {
-            queue(track, .playsLast, symbolName: "text.line.last.and.arrowtriangle.forward") { audio.enqueue(track) }
+            queue(track, .playsLast, symbolName: "text.line.last.and.arrowtriangle.forward") { audio?.enqueue(track) }
         }
     }
 
     /// Into silence the song starts at once, and the one that plays stays where it is. Both can be seen without a message.
     private func queue(_ track: Track, _ message: L10nKey, symbolName: String, _ change: () -> Void) {
-        let current = audio.currentTrack?.id
+        let current = audio?.currentTrack?.id
         change()
         if let current, current != track.id { toasts.show(localization[message], symbolName: symbolName) }
     }
 
     private func like(_ track: Track) -> RowAction {
         .like(isLiked: isLiked, localization) {
+            guard let library else { return }
             Task {
                 await library.toggle(track.id)
                 let isNowLiked = library.data.favorites.contains(track.id)

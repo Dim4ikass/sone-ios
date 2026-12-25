@@ -24,7 +24,13 @@ struct LinkImportCard: View {
                         .frame(width: 32)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(localization[result == nil ? .linkImport : .openPlaylist]).font(.headline)
-                        Text(subtitle)
+                        Group {
+                            if isRunning {
+                                ImportText(meter: library.meter, placeholder: subtitle)
+                            } else {
+                                Text(subtitle)
+                            }
+                        }
                             .font(.footnote)
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
@@ -81,9 +87,6 @@ struct LinkImportCard: View {
 
     private var subtitle: String {
         if let result { return localization.summary(of: result) }
-        if isRunning, let progress = library.importProgress {
-            return localization.text(of: progress)
-        }
         guard let link = PlaylistLink(link) else { return self.link.trimmingCharacters(in: .whitespacesAndNewlines) }
         return "\(link.site?.title ?? "VK") · \(link.canonical.replacingOccurrences(of: "https://", with: ""))"
     }

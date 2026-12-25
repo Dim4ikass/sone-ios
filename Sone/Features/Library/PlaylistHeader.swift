@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Cover, name and number of songs, and the buttons that play, fill and download the playlist.
 struct PlaylistHeader: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -16,7 +16,7 @@ struct PlaylistHeader: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             HStack(spacing: Metrics.margin) {
-                ArtCover(art: library.art(of: list)).frame(width: 96, height: 96)
+                ArtCover(art: library.art(of: list), size: .covering(96)).frame(width: 96, height: 96)
                 // Beside the name if it is short, otherwise below it.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: Metrics.gap) {
@@ -69,7 +69,7 @@ struct PlaylistHeader: View {
         HStack(spacing: 8) {
             RoundGlassButton(symbolName: "play.fill", title: localization[.play]) {
                 let queue = library.queue(songs, playlistID: list.id)
-                if let first = queue.first { audio.play(first, in: queue) }
+                if let first = queue.first { audio?.play(first, in: queue) }
             }
             .disabled(songs.isEmpty)
             RoundGlassButton(symbolName: "plus", title: localization[.addTracks], action: onAdd)
@@ -94,9 +94,7 @@ struct DownloadButton: View {
         let tracks = library.queue(songs).filter { $0.site != nil }
         let stored = Set(library.data.downloads)
         let missing = tracks.filter { !stored.contains($0.id) }
-        let active = missing.filter { downloads.progress[$0.id] != nil }
-        let arrived = active.reduce(Double(tracks.count - missing.count)) { $0 + (downloads.progress[$1.id] ?? 0) }
-        let share = arrived / Double(max(1, tracks.count - missing.count + active.count))
+        let active = missing.filter { downloads.active.contains($0.id) }
 
         let isComplete = missing.isEmpty && !tracks.isEmpty
         RoundGlassButton(
@@ -115,22 +113,12 @@ struct DownloadButton: View {
         .foregroundStyle(isComplete || !active.isEmpty ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
         .overlay {
             if !active.isEmpty {
-                ZStack {
-                    Circle().stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: 3))
-                    Circle()
-                        .trim(from: 0, to: max(0.02, share))
-                        .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
-                        .rotationEffect(.degrees(-90))
-                }
-                .padding(4)
-                    .animation(Motion.smooth, value: share)
-                    .allowsHitTesting(false)
+                DownloadRing(meter: downloads.meter, active: active.map(\.id), stored: tracks.count - missing.count)
                     .transition(.opacity)
             }
         }
         .animation(Motion.snappy, value: active.isEmpty)
         .disabled(tracks.isEmpty)
-        .accessibilityValue(active.isEmpty ? "" : share.formatted(.percent.precision(.fractionLength(0))))
         .alert(localization[.deleteDownloadsQuestion], isPresented: $isDeleteQuestionPresented) {
             Button(localization[.cancel], role: .cancel) {}
             Button(localization[.delete], role: .destructive) { Task { await downloads.delete(tracks) } }
@@ -145,6 +133,36 @@ struct DownloadButton: View {
     }
 }
 
+/// The share of a list that has arrived. The only part of the button that follows every step of the downloads.
+private struct DownloadRing: View {
+    @ObservedObject private var meter: DownloadMeter
+    private let active: [Track.ID]
+    private let stored: Int
+
+    init(meter: DownloadMeter, active: [Track.ID], stored: Int) {
+        self.meter = meter
+        self.active = active
+        self.stored = stored
+    }
+
+    var body: some View {
+        let arrived = active.reduce(Double(stored)) { $0 + (meter.shares[$1] ?? 0) }
+        let share = arrived / Double(max(1, stored + active.count))
+        ZStack {
+            Circle().stroke(Color.primary.opacity(0.14), style: StrokeStyle(lineWidth: 3))
+            Circle()
+                .trim(from: 0, to: max(0.02, share))
+                .stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+        }
+        .padding(4)
+        .animation(Motion.smooth, value: share)
+        .allowsHitTesting(false)
+        .accessibilityElement()
+        .accessibilityValue(share.formatted(.percent.precision(.fractionLength(0))))
+    }
+}
+
 /// How many songs are on their way, and how many did not make it.
 struct DownloadNote: View {
     @EnvironmentObject private var downloads: OfflineDownloadManager
@@ -155,7 +173,7 @@ struct DownloadNote: View {
 
     var body: some View {
         let shown = songs.map(Set.init)
-        let active = downloads.progress.keys.filter { shown?.contains($0) ?? true }
+        let active = downloads.active.filter { shown?.contains($0) ?? true }
         let failed = downloads.failed.values.filter { shown?.contains($0.id) ?? true }
         VStack(alignment: .leading, spacing: 4) {
             if !active.isEmpty {

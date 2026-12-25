@@ -5,38 +5,43 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
-    @EnvironmentObject private var appearance: AppearanceStore
-    @EnvironmentObject private var updates: UpdatesService
-    @EnvironmentObject private var profile: UserProfileStore
-    @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var downloads: OfflineDownloadManager
-    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
     /// Kept, but not observed here: they change with every step of the finger.
     @State private var pager = TabPager()
     @State private var drawer = DrawerPull()
-    @State private var dock = PlayerDock()
+    @State private var sheet = PlayerSheet()
     @State private var openedBackup: URL?
     @State private var isBackupQuestionPresented = false
     @State private var openedMessage = ""
     @State private var isMessagePresented = false
 
+    /// Only gives orders. If this view observed the stores, all layers would be compared again with each of their changes.
+    private let container: AppContainer
+
+    init(container: AppContainer) {
+        self.container = container
+    }
+
+    private var library: LibraryStore { container.library }
+
     var body: some View {
         ZStack {
-            TabPages(pager: pager, drawer: drawer, dock: dock)
-                .accessibilityHidden(router.isDrawerOpen || router.menuRoot != nil || router.isPlayerPresented)
-            DrawerLayer(pull: drawer)
-                .accessibilityHidden(router.menuRoot != nil)
-            MenuLayer(dock: dock)
-                .accessibilityHidden(router.isPlayerPresented)
-            PlayerLayer(dock: dock)
+            ZStack {
+                TabPages(pager: pager, drawer: drawer)
+                    .accessibilityHidden(router.isDrawerOpen || router.menuRoot != nil || router.isPlayerPresented)
+                DrawerLayer(pull: drawer)
+                    .accessibilityHidden(router.menuRoot != nil)
+                MenuLayer()
+                    .accessibilityHidden(router.isPlayerPresented)
+            }
+            .modifier(BehindPlayer(sheet: sheet))
+            PlayerLayer(sheet: sheet)
             CarModeLayer()
             ToastLayer()
         }
         .environmentObject(pager)
-        .environmentObject(dock.flight)
         .duplicateQuestions()
         .sheet(item: $router.quickAdd) { page in
             QuickAddSheet(page: page)
@@ -50,23 +55,10 @@ struct RootView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             theme.applyAppearance()
-            Task {
-                await recommendations.refresh()
-                await updates.checkVersion()
-            }
+            Task { await container.didBecomeActive() }
         }
-        .onChange(of: colorScheme, initial: true) { _, scheme in appearance.show(scheme) }
-        .task { await appearance.loadPhoto() }
-        .task { await profile.loadAvatar() }
-        .task {
-            await library.reload()
-            await downloads.synchronize()
-            await recommendations.refresh()
-            await updates.checkVersion()
-        }
-        .task(priority: .background) {
-            await Task.detached(priority: .background) { CoverImageCache.trim() }.value
-        }
+        .onChange(of: colorScheme, initial: true) { _, scheme in container.appearance.show(scheme) }
+        .onAppear { container.launch() }
         .onOpenURL(perform: open)
         .confirmationDialog(
             localization[.openBackupQuestion],

@@ -78,14 +78,16 @@ struct StorageSection: View {
         .accessibilityLabel("\(localization[.clear]): \(localization[title])")
     }
 
-    private func text(_ bytes: Int64) -> String {
+    private static let formatter: ByteCountFormatter = {
         let formatter = ByteCountFormatter()
         formatter.countStyle = .file
         formatter.allowedUnits = [.useMB, .useGB]
         // "0 MB" instead of "Zero KB".
         formatter.allowsNonnumericFormatting = false
-        return formatter.string(fromByteCount: bytes)
-    }
+        return formatter
+    }()
+
+    private func text(_ bytes: Int64) -> String { Self.formatter.string(fromByteCount: bytes) }
 
     private func measure() async {
         let measured = await StorageUsage.measure()

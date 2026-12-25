@@ -51,7 +51,7 @@ struct SmartPlaylistScreen: View {
 
     private func header(_ ids: [String]) -> some View {
         HStack(spacing: Metrics.margin) {
-            ArtCover(art: library.art(ofSongs: ids)).frame(width: 96, height: 96)
+            ArtCover(art: library.art(ofSongs: ids), size: .covering(96)).frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 6) {
                 Text(localization[list.titleKey]).font(.title3.weight(.bold)).lineLimit(2)
                 Text(localization[list.hintKey])
@@ -75,7 +75,6 @@ private struct SmartPlaylistLoading: ViewModifier {
 
     private struct Request: Equatable {
         let isActive: Bool
-        let revision: Int
         let counts: [Int]
     }
 
@@ -83,13 +82,13 @@ private struct SmartPlaylistLoading: ViewModifier {
         let data = library.data
         let entries = data.playlists.reduce(0) { $0 + $1.entries.count }
         return Request(
-            isActive: isActiveTab, revision: library.historyRevision,
+            isActive: isActiveTab,
             counts: [data.items.count, data.favorites.count, data.downloads.count, entries]
         )
     }
 
     func body(content: Content) -> some View {
-        content.task(id: request) {
+        content.historyTask(id: request) {
             if isActiveTab { await library.loadSmartPlaylists() }
         }
     }

@@ -3,6 +3,7 @@ import SwiftUI
 /// Who plays: photo and fans from Deezer, the beginning of the article in Wikipedia, and the button to follow. A tap on
 /// the card unfolds the text, photo and name lead to the page of the artist.
 struct AboutArtistCard: View {
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
@@ -62,6 +63,8 @@ struct AboutArtistCard: View {
         .task(id: Request(name: name, language: localization.language)) {
             profile = nil
             isExpanded = false
+            await audio?.waitForSkips()
+            guard !Task.isCancelled else { return }
             let found = await ArtistProfiles.shared.profile(of: name, language: localization.language.rawValue)
             if !Task.isCancelled { profile = found }
         }
@@ -72,7 +75,7 @@ struct AboutArtistCard: View {
     private var header: some View {
         HStack(spacing: Metrics.margin) {
             Button(action: openArtist) {
-                CoverView(track: .picture(profile?.artist?.photo, seed: name), cornerRadius: Self.photoSize / 2)
+                CoverView(track: .picture(profile?.artist?.photo, seed: name), cornerRadius: Self.photoSize / 2, size: .covering(Self.photoSize))
                     .frame(width: Self.photoSize, height: Self.photoSize)
             }
             .buttonStyle(.pressable)

@@ -49,6 +49,9 @@ private struct BackdropMesh: View {
                 points: Self.points(at: context.date.timeIntervalSinceReferenceDate),
                 colors: colors
             )
+            // A picture of its own, so that the texts and the glass above it are not drawn again with every step of the
+            // light. There is no material in it: a material would lose what it has to blur.
+            .drawingGroup()
         }
     }
 

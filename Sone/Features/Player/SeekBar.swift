@@ -5,6 +5,7 @@ struct SeekBar: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     /// Resets itself when the system cancels the gesture.
     @GestureState private var scrubFraction: Double? = nil
@@ -12,7 +13,7 @@ struct SeekBar: View {
     private var isScrubbing: Bool { scrubFraction != nil }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying)) { _ in
+        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || scenePhase != .active)) { _ in
             let duration = audio.duration
             let time = scrubFraction.map { $0 * duration } ?? audio.currentTime
 

@@ -7,9 +7,14 @@ enum StationLogos {
     private static let side: CGFloat = 512
     private static let sizeLimit = 3 * 1024 * 1024
 
-    /// Without the network.
+    /// Without the network. Not for the main thread, see `cached`.
     static func stored(_ station: RadioStation, _ size: CoverImageCache.Size) -> UIImage? {
         station.logo.flatMap { CoverImageCache.image($0, size) }
+    }
+
+    /// From memory alone.
+    static func cached(_ station: RadioStation, _ size: CoverImageCache.Size) -> UIImage? {
+        station.logo.flatMap { CoverImageCache.cached($0, size) }
     }
 
     /// Nil for a station without a picture, or with one that iOS cannot read.

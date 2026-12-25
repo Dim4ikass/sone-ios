@@ -10,6 +10,8 @@ struct SurfaceFill<S: InsettableShape>: View {
     var isDense = false
     /// Without the glass of iOS 26, a material has to blur what lies below.
     var isFrosted = true
+    /// The card of a list is as high as all of its rows, which may be a hundred displays.
+    var isLong = false
 
     /// Height of the light at the upper edge of a card. Fixed, so that a long list looks like a short panel.
     private static var glowHeight: CGFloat { 140 }
@@ -36,8 +38,12 @@ struct SurfaceFill<S: InsettableShape>: View {
         case .swiss:
             shape.fill(tone)
         case .scrapbook:
-            shape.fill(tone)
-                .shadow(color: .black.opacity(isDark ? 0.28 : 0.12), radius: 5, y: 2)
+            if isLong {
+                shape.fill(tone).background { DrawnShadow(shape: shape, strength: isDark ? 0.28 : 0.12) }
+            } else {
+                shape.fill(tone)
+                    .shadow(color: .black.opacity(isDark ? 0.28 : 0.12), radius: 5, y: 2)
+            }
         }
     }
 
@@ -48,6 +54,29 @@ struct SurfaceFill<S: InsettableShape>: View {
             colors: [glow.opacity(strength), glow.opacity(strength * 0.36), glow.opacity(0)],
             center: UnitPoint(x: 0, y: 0), startRadiusFraction: 0, endRadiusFraction: 1
         )
+    }
+}
+
+/// Looks like the shadow of a print, but is made of four lines. A real one would have to be blurred over the whole height
+/// of a list, with every frame of the scrolling.
+private struct DrawnShadow<S: InsettableShape>: View {
+    let shape: S
+    let strength: Double
+
+    private static var line: CGFloat { 1.25 }
+    /// Parts of the full strength, from the edge outwards.
+    private static var falloff: [Double] { [0.4, 0.22, 0.1, 0.03] }
+
+    var body: some View {
+        ZStack {
+            ForEach(Self.falloff.indices, id: \.self) { index in
+                shape
+                    .inset(by: -Self.line * CGFloat(index + 1))
+                    .strokeBorder(Color.black.opacity(strength * Self.falloff[index]), lineWidth: Self.line)
+            }
+        }
+        .offset(y: 2)
+        .allowsHitTesting(false)
     }
 }
 

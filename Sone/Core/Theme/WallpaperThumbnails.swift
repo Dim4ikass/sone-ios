@@ -20,7 +20,8 @@ enum WallpaperThumbnails {
     private static let side: CGFloat = 400
     private static let entries: NSCache<NSString, Entry> = {
         let cache = NSCache<NSString, Entry>()
-        cache.countLimit = 40
+        // All wallpapers of one theme.
+        cache.totalCostLimit = 24 * 1024 * 1024
         return cache
     }()
 
@@ -45,7 +46,7 @@ enum WallpaperThumbnails {
             let image = UIImage(cgImage: picture)
             return Thumbnail(image: image, shift: needsTone ? WallpaperPhoto.Tone(of: image, isDark: isDark).shift : nil)
         }.value
-        if let thumbnail { entries.setObject(Entry(thumbnail), forKey: key(wallpaper, isDark)) }
+        if let thumbnail { keep(thumbnail, key(wallpaper, isDark)) }
         return thumbnail
     }
 
@@ -57,8 +58,15 @@ enum WallpaperThumbnails {
         let small = await Task.detached(priority: .utility) { image.downscaled(toLongSide: side) }.value
         guard let small else { return nil }
         let thumbnail = Thumbnail(image: small, shift: nil)
-        entries.setObject(Entry(thumbnail), forKey: key(photo))
+        keep(thumbnail, key(photo))
         return thumbnail
+    }
+
+    static func clear() { entries.removeAllObjects() }
+
+    private static func keep(_ thumbnail: Thumbnail, _ key: NSString) {
+        let size = thumbnail.image.size
+        entries.setObject(Entry(thumbnail), forKey: key, cost: ImageMemory.cost(width: Int(size.width), height: Int(size.height)))
     }
 
     private static func key(_ wallpaper: Wallpaper, _ isDark: Bool) -> NSString { "\(wallpaper.rawValue) \(isDark)" as NSString }

@@ -11,7 +11,6 @@ struct ExploreOverview: View {
     private struct Request: Equatable {
         let isActive: Bool
         let language: AppLanguage
-        let revision: Int
     }
 
     var body: some View {
@@ -49,7 +48,7 @@ struct ExploreOverview: View {
                 }
             }
         }
-        .task(id: Request(isActive: isActiveTab, language: localization.language, revision: library.historyRevision)) {
+        .historyTask(id: Request(isActive: isActiveTab, language: localization.language)) {
             guard isActiveTab else { return }
             // On its own, so that a quick change of the tab does not break off a request that is half done.
             Task { await explore.load(locale: localization.locale) }

@@ -22,6 +22,11 @@ struct PlaylistScreen: View {
     @State private var selection: Set<String>?
     @State private var sheet: Sheet?
     @State private var dialogs = PlaylistDialogs()
+    @State private var memo = Memo<ArrangeKey, [String]>()
+
+    init(id: String) {
+        self.id = id
+    }
 
     var body: some View {
         let list = library.playlist(id)
@@ -131,8 +136,10 @@ struct PlaylistScreen: View {
     // MARK: - Songs
 
     private func arranged(_ list: LibraryPlaylist) -> [String] {
-        let added = Dictionary(list.entries.map { ($0.trackID, $0.addedAt) }) { first, _ in first }
-        return library.arrange(list.entries.map(\.trackID), by: order, matching: text) { -(added[$0] ?? 0) }
+        memo(ArrangeKey(revision: library.revision, order: order, text: text)) {
+            let added = Dictionary(list.entries.map { ($0.trackID, $0.addedAt) }) { first, _ in first }
+            return library.arrange(list.entries.map(\.trackID), by: order, matching: text) { -(added[$0] ?? 0) }
+        }
     }
 
     private var chosenInOrder: [String] {

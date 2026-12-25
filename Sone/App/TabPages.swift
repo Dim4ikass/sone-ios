@@ -7,7 +7,6 @@ struct TabPages: View {
 
     let pager: TabPager
     let drawer: DrawerPull
-    let dock: PlayerDock
 
     private enum Drag {
         case pages, menu
@@ -48,8 +47,11 @@ struct TabPages: View {
         .onChange(of: router.tab, initial: true) { _, tab in visited.insert(tab) }
         .task {
             // A page that is built in the middle of the first swipe would make it stumble.
-            try? await Task.sleep(for: .seconds(1))
-            visited.formUnion(AppTab.allCases)
+            for tab in AppTab.allCases where !visited.contains(tab) {
+                // One after the other, so that no frame has to build two of them.
+                guard (try? await Task.sleep(for: .milliseconds(500))) != nil else { return }
+                visited.insert(tab)
+            }
         }
     }
 
@@ -72,7 +74,7 @@ struct TabPages: View {
 
     private var bars: some View {
         VStack(spacing: 8) {
-            MiniPlayer(isCovered: router.menuRoot != nil) { dock.tabFrame = $0 }
+            MiniPlayer(isCovered: router.menuRoot != nil)
             TabBar(pager: pager)
         }
         .padding(.horizontal, TabBar.margin)

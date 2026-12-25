@@ -12,14 +12,19 @@ struct CoverView: View {
     /// Gets the address of a cover that did not load.
     var onFailure: ((String) -> Void)? = nil
 
-    @State private var loaded: (address: String, image: UIImage)?
-    @State private var failedAddress: String?
+    @State private var held = HeldImage()
+    @State private var arrivals = 0
+    @State private var failedKey: String?
 
+    /// Somebody who races through a long list or the queue does not ask the network for every cover on the way.
+    private static let pause = Duration.milliseconds(80)
     /// Waits before every attempt, in seconds. Without a connection the first one fails at once.
     private static let waits = [0, 4, 20]
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+        // The holder tells nobody about its changes, this number does.
+        let _ = arrivals
         let picture = picture
         Color.clear
             .aspectRatio(1, contentMode: .fit)
@@ -43,35 +48,35 @@ struct CoverView: View {
                 if cornerRadius > 0 { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
             }
             .accessibilityHidden(true)
-            .task(id: track?.coverURL) { await load() }
+            .task(id: track?.coverKey) { await load() }
+            .onDisappear { held.release() }
     }
 
-    /// Nil while the cover is on its way.
+    /// Nil while the cover is on its way. Asks only the memory: reading and decoding is left to `load`.
     private var picture: UIImage? {
-        if let loaded, loaded.address == track?.coverURL { return loaded.image }
-        // Mostly the picture is in memory. Then it is there with the first frame, and nothing blinks.
-        if size == .row, let cached = track?.cachedArtwork(.row) { return cached }
-        if let artwork = track?.artwork(size) { return artwork }
-        if let address = track?.coverURL {
-            // The small one is better than nothing until this one arrives.
-            if size == .full, let small = RemoteCovers.stored(address, .row) { return small }
-            if address != failedAddress { return nil }
+        guard let track, let key = track.coverKey else { return PlaceholderArtwork.image(for: track) }
+        if let cached = track.cachedArtwork(size) {
+            // A sharp one is not given up for a small one.
+            if track.hasCachedArtwork(size) || held.image(for: key) == nil { held.hold(cached, for: key) }
         }
-        return PlaceholderArtwork.image(for: track)
+        return held.image(for: key) ?? (key == failedKey ? PlaceholderArtwork.image(for: track) : nil)
     }
 
     private func load() async {
-        guard let track, track.artwork(size) == nil, let address = track.coverURL else { return }
+        guard let track, let key = track.coverKey, !track.hasCachedArtwork(size) else { return }
         for wait in Self.waits {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled else { return }
-            let image = await RemoteCovers.load(address, size)
+            let image = await track.loadArtwork(size, pause: Self.pause)
             guard !Task.isCancelled else { return }
             if let image {
-                loaded = (address, image)
+                held.hold(image, for: key)
+                arrivals += 1
                 return
             }
-            failedAddress = address
+            failedKey = key
+            // Without an address there is nothing to try again.
+            guard let address = track.coverURL else { return }
             onFailure?(address)
             guard RemoteCovers.isAllowed(address) else { return }
         }
@@ -81,12 +86,13 @@ struct CoverView: View {
 /// Takes the place of a cover that is on its way: a soft light wanders over it.
 struct CoverSkeleton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         Rectangle()
             .fill(Color.primary.opacity(0.08))
             .overlay {
-                if !reduceMotion {
+                if !reduceMotion, scenePhase != .background {
                     GeometryReader { geometry in
                         let width = geometry.size.width
                         LinearGradient(

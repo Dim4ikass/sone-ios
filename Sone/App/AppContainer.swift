@@ -1,5 +1,6 @@
 import Combine
 import Foundation
+import UIKit
 
 /// Creates the services and connects them. The services do not know each other, only this
 /// type and the screens bring them together.
@@ -31,6 +32,12 @@ final class AppContainer: ObservableObject {
     let reset = DataResetService()
     let router = AppRouter()
 
+    /// What rows and buttons see of the player.
+    let focus: PlaybackFocus
+
+    /// See `launch`.
+    var isLaunched = false
+    var isAwake = false
     /// See `showRadio`.
     var isRadioShown = false
     /// See `connectRepairs`.
@@ -47,6 +54,7 @@ final class AppContainer: ObservableObject {
     private var coverTask: Task<Void, Never>?
 
     init() {
+        focus = PlaybackFocus(audio)
         let localization = self.localization
         audio.presentation = { track in
             TrackPresentation(
@@ -88,6 +96,15 @@ final class AppContainer: ObservableObject {
         // And a cover lends its colors to the wallpaper.
         theme.$cover
             .sink { [appearance] cover in appearance.show(cover?.tones) }
+            .store(in: &cancellables)
+
+        NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)
+            .receive(on: DispatchQueue.main)
+            .sink { _ in
+                ImageMemory.clear()
+                PlaceholderArtwork.clear()
+                WallpaperThumbnails.clear()
+            }
             .store(in: &cancellables)
 
         connectUpdates()
@@ -194,8 +211,10 @@ final class AppContainer: ObservableObject {
         }
         // The previous colors stay until the new ones are known, otherwise the player would flash.
         theme.awaitCover()
-        let neighbors = audio.queue.neighbors
-        coverTask = Task { [weak self] in
+        coverTask = Task { [weak self, audio] in
+            await audio.waitForSkips()
+            guard !Task.isCancelled else { return }
+            let neighbors = audio.queue.neighbors
             let image = await track.loadArtwork(.full)
             guard !Task.isCancelled, let self, !isRadioShown else { return }
             if let image {
