@@ -19,6 +19,7 @@ struct PlaylistRow: View {
         .buttonStyle(.pressable)
         .contextMenu {
             PinButton(pin: Pin(list))
+            StartPinButton(.playlist(list.id))
             Button { dialogs.rename(list) } label: { Label(localization[.rename], systemImage: "pencil") }
             moving
             Button { downloads.download(missing) } label: {

@@ -79,8 +79,10 @@ private struct EdgeStrength: ViewModifier {
 
     func body(content: Content) -> some View {
         content.onScrollGeometryChange(for: Double.self) { geometry in
-            // Behind this distance nothing changes any more, so a long scroll does not redraw the screen.
-            Double(min(1, max(0, (geometry.contentOffset.y + geometry.contentInsets.top) / 28)))
+            // Behind this distance nothing changes any more, so a long scroll does not redraw the screen. Before it
+            // the blur grows in steps that are too small to be seen, not with every frame.
+            let part = min(1, max(0, (geometry.contentOffset.y + geometry.contentInsets.top) / 28))
+            return Double((part * 14).rounded() / 14)
         } action: { _, value in
             strength = value
         }

@@ -118,6 +118,7 @@ struct SectionView<Accessory: View, Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .sectionCard()
     }
 }
 

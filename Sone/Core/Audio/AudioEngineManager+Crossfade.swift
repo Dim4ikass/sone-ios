@@ -19,6 +19,7 @@ extension AudioEngineManager {
         guard state == .playing, let voice else { return nil }
         let isMoving = moveLevels(of: voice)
         saveListeningRegularly()
+        reportProgress()
         var delay = isMoving ? Self.frame : Self.idleDelay
 
         switch voice.item.source.content {

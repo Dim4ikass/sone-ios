@@ -22,6 +22,8 @@ final class ThemeManager: ObservableObject {
 
     private let defaults: UserDefaults
     private var coverTask: Task<Void, Never>?
+    /// Somebody who flips through a list does not need the colors of every cover on the way.
+    private static let calm = Duration.milliseconds(150)
     /// Every cover is measured only once per launch.
     private var samples: [String: ColorSampler.Result] = [:]
 
@@ -50,18 +52,29 @@ final class ThemeManager: ObservableObject {
     /// Tracks without artwork use the color of the wallpaper.
     func clearCover() {
         coverTask?.cancel()
-        show(nil)
+        guard cover != nil else { return }
+        coverTask = Task { [weak self] in
+            try? await Task.sleep(for: Self.calm)
+            guard !Task.isCancelled else { return }
+            self?.show(nil)
+        }
     }
+
+    /// The track has changed, but its cover is still on the way. Colors that were due for the last one are not needed.
+    func awaitCover() { coverTask?.cancel() }
 
     /// Takes the colors from the artwork, away from the main thread.
     /// - Parameter key: Names the picture, so that its colors can be found again.
     func updateCover(_ artwork: UIImage, key: String) {
         coverTask?.cancel()
-        if let known = samples[key] {
-            show(known)
-            return
-        }
         coverTask = Task { [weak self] in
+            // The first cover has nothing to wait for.
+            if self?.cover != nil { try? await Task.sleep(for: Self.calm) }
+            guard !Task.isCancelled else { return }
+            if let known = self?.samples[key] {
+                self?.show(known)
+                return
+            }
             let sample = await Task.detached(priority: .userInitiated) { ColorSampler.sample(artwork) }.value
             guard !Task.isCancelled, let self else { return }
             samples[key] = sample

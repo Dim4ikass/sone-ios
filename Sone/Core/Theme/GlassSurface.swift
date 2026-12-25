@@ -16,8 +16,18 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
     @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.isInCard) private var isInCard
+
+    /// On a card of the section a second one would only be a frame in a frame.
+    private var isTint: Bool { isInCard && !isDense && design.tokens.hasSectionCards }
 
     func body(content: Content) -> some View {
+        // Sections in this surface need no card of their own.
+        surface(content.environment(\.isInCard, isInCard || !isDense))
+    }
+
+    @ViewBuilder
+    private func surface(_ content: some View) -> some View {
         if reduceTransparency {
             content
                 .background(solid, in: shape)
@@ -26,8 +36,8 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
             #if compiler(>=6.2)
             if #available(iOS 26, *) {
                 content
-                    .background { SurfaceFill(shape: shape, isDense: isDense, isFrosted: false) }
-                    .overlay { SurfaceEdge(shape: shape, isDense: isDense) }
+                    .background { fill(isFrosted: false) }
+                    .overlay { edge }
                     // Switched off instead of left out: the content keeps its state when the design changes.
                     .glassEffect(design == .liquidGlass ? .regular.interactive(isInteractive) : .identity, in: shape)
             } else {
@@ -39,10 +49,29 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
         }
     }
 
-    private func frosted(_ content: Content) -> some View {
+    private func frosted(_ content: some View) -> some View {
         content
-            .background { SurfaceFill(shape: shape, isDense: isDense) }
-            .overlay { SurfaceEdge(shape: shape, isDense: isDense) }
+            .background { fill(isFrosted: true) }
+            .overlay { edge }
+    }
+
+    @ViewBuilder
+    private func fill(isFrosted: Bool) -> some View {
+        if isTint {
+            shape.fill(design.tokens.palette(isDark: colorScheme == .dark).inset)
+        } else {
+            SurfaceFill(shape: shape, isDense: isDense, isFrosted: isFrosted)
+        }
+    }
+
+    @ViewBuilder
+    private var edge: some View {
+        if isTint {
+            shape.strokeBorder(design.tokens.palette(isDark: colorScheme == .dark).insetEdge, lineWidth: design.tokens.lineWidth)
+                .allowsHitTesting(false)
+        } else {
+            SurfaceEdge(shape: shape, isDense: isDense)
+        }
     }
 
     private var solid: Color {
@@ -93,6 +122,8 @@ private struct GlassSheet: ViewModifier {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
+        // A sheet that was opened from a card takes over its environment, but it lies on none.
+        let content = content.environment(\.isInCard, false)
         if reduceTransparency {
             content
         } else {

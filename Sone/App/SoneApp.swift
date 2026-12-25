@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct SoneApp: App {
     @StateObject private var container = AppContainer()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
@@ -27,9 +28,13 @@ struct SoneApp: App {
                 .environmentObject(container.profile)
                 .environmentObject(container.layout)
                 .environmentObject(container.pins)
+                .environmentObject(container.startPins)
                 .environmentObject(container.downloads)
                 .environmentObject(container.toasts)
                 .environmentObject(container.reset)
+                .onChange(of: scenePhase) { _, phase in
+                    if phase != .active { container.rememberPlayback() }
+                }
         }
     }
 }

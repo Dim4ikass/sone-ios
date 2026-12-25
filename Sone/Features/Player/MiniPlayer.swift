@@ -74,6 +74,8 @@ private struct MiniPlayerBar: View {
     private static let swipeDistance: CGFloat = 80
     /// Three buttons have to leave enough room for the title.
     private static let buttonWidth: CGFloat = 40
+    /// Between two tracks on the strip.
+    private static let pageGap: CGFloat = 16
 
     init(track: Track, padding: CGFloat, coverSide: CGFloat, isCovered: Bool) {
         self.track = track
@@ -85,13 +87,16 @@ private struct MiniPlayerBar: View {
     var body: some View {
         HStack(spacing: 0) {
             Button(action: open) {
-                TrackSlide(track: track) { title($0 ?? track) }
-                    .offset(x: pull)
-                    .animation(pull == 0 ? Motion.smooth : nil, value: pull)
+                // Cover and title have this room to themselves: whatever moves in it ends at the buttons.
+                TrackSlide(track: track, gap: Self.pageGap) { title($0 ?? track) }
+                    // Only the way of the finger, or the springing back would carry the new track along.
+                    .animation(pull == 0 ? Motion.smooth : nil) { $0.offset(x: pull) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .clipped()
                     .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
+            .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityHint(localization[.openPlayer])
 
             HStack(spacing: 0) {
@@ -99,7 +104,9 @@ private struct MiniPlayerBar: View {
                 PlayPauseButton()
                 SkipButton(direction: .forward, iconSize: 16, targetWidth: Self.buttonWidth)
             }
-            .padding(.leading, 6)
+            .fixedSize(horizontal: true, vertical: false)
+            .padding(.leading, 8)
+            .zIndex(1)
         }
         .padding(padding)
         .overlay(alignment: .bottom) { progressLine }
@@ -110,7 +117,7 @@ private struct MiniPlayerBar: View {
 
     private func title(_ track: Track) -> some View {
         HStack(spacing: Metrics.gap) {
-            CoverView(track: track, cornerRadius: MiniPlayer.coverRadius)
+            CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
                 .frame(width: coverSide, height: coverSide)
             VStack(alignment: .leading, spacing: 1) {
                 MarqueeText(localization.title(of: track), isRunning: isSeen)
@@ -122,6 +129,8 @@ private struct MiniPlayerBar: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // Nothing of a track reaches into the one beside it.
+        .clipped()
     }
 
     private var isSeen: Bool { !isCovered && !router.isPlayerPresented }

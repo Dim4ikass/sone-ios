@@ -8,6 +8,18 @@ struct FavoritesScreen: View {
         ScreenScaffold(title: localization[.favorites]) {
             SongList(ids: library.data.favorites, symbolName: "heart", allowsSwipes: true)
         }
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu {
+                    StartPinButton(.favorites)
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .frame(width: 32, height: Metrics.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel(localization[.more])
+            }
+        }
     }
 }
 

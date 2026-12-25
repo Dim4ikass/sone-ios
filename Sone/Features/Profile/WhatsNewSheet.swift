@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The news of a release. A new list needs a new `edition`, otherwise nobody who saw the last one gets to see it.
 enum WhatsNew: CaseIterable, Identifiable {
-    case carMode, spotify, lists, loudness, storage, mixes
+    case aura, start, resume, stats, miniPlayer
 
     /// The builds of one version differ only in their number, and most of them bring no news worth a sheet.
-    private static let edition = "carmode"
+    private static let edition = "aura"
 
     /// What `UpdatesService` remembers.
     static var version: String { "\(AppVersion.installed?.version ?? "0")-\(edition)" }
@@ -14,34 +14,31 @@ enum WhatsNew: CaseIterable, Identifiable {
 
     var titleKey: L10nKey {
         switch self {
-        case .carMode: return .newCarMode
-        case .spotify: return .newSpotify
-        case .lists: return .newLists
-        case .loudness: return .newLoudness
-        case .storage: return .newStorage
-        case .mixes: return .newMixes
+        case .aura: return .newAura
+        case .start: return .newStart
+        case .resume: return .newResume
+        case .stats: return .newStats
+        case .miniPlayer: return .newMiniPlayer
         }
     }
 
     var textKey: L10nKey {
         switch self {
-        case .carMode: return .newCarModeText
-        case .spotify: return .newSpotifyText
-        case .lists: return .newListsText
-        case .loudness: return .newLoudnessText
-        case .storage: return .newStorageText
-        case .mixes: return .newMixesText
+        case .aura: return .newAuraText
+        case .start: return .newStartText
+        case .resume: return .newResumeText
+        case .stats: return .newStatsText
+        case .miniPlayer: return .newMiniPlayerText
         }
     }
 
     var symbolName: String {
         switch self {
-        case .carMode: return "car.fill"
-        case .spotify: return "square.and.arrow.down.on.square"
-        case .lists: return "text.badge.plus"
-        case .loudness: return "waveform"
-        case .storage: return "internaldrive"
-        case .mixes: return "square.stack"
+        case .aura: return "rectangle.3.group"
+        case .start: return "pin.fill"
+        case .resume: return "play.circle"
+        case .stats: return "chart.xyaxis.line"
+        case .miniPlayer: return "rectangle.stack"
         }
     }
 }
@@ -92,8 +89,20 @@ struct WhatsNewSheet: View {
             ForEach(WhatsNew.allCases) { item in
                 if ActiveDesign.tokens.hasRules { Rectangle().fill(Color.primary.opacity(0.3)).frame(height: 1) }
                 row(item)
+                if item == .aura { preview }
             }
         }
+    }
+
+    /// The new look, no matter which design is on.
+    private var preview: some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return DesignPreview(design: .aura)
+            .frame(width: 150, height: 150)
+            .drawingGroup()
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(Color.primary.opacity(0.15), lineWidth: 1) }
+            .frame(maxWidth: .infinity)
     }
 
     private func row(_ item: WhatsNew) -> some View {

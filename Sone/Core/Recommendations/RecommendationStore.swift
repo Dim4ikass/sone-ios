@@ -65,7 +65,7 @@ final class RecommendationStore: ObservableObject {
         do {
             if !isCleaned {
                 isCleaned = true
-                try await db.removeUnusedPreviews()
+                try await db.removeUnusedPreviews(except: PlaybackMemory.queue()?.list.map(\.id) ?? [])
             }
             let cached = (try? await AudioStreamCache.shared.storedKeys()) ?? []
             let profile = try await db.mixProfile(cached: cached + OfflineStorage.storedKeys())

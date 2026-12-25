@@ -214,6 +214,8 @@ private struct CategoryList: View {
             }
             .buttonStyle(.pressable)
             .accessibilityAddTraits(isEditing && entry.isVisible ? .isSelected : [])
+            // An empty menu does not open.
+            .contextMenu { if entry.category == .favorites, !isEditing { StartPinButton(.favorites) } }
 
             if isEditing {
                 Image(systemName: "line.3.horizontal")

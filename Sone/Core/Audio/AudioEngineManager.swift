@@ -40,6 +40,8 @@ final class AudioEngineManager: ObservableObject {
     var presentation: ((Track) -> TrackPresentation)?
     /// Receives the same session again with more seconds while the track plays on.
     var onListen: ((ListeningSession) -> Void)?
+    /// Called every few seconds while music plays, so that the position can be remembered.
+    var onProgress: (() -> Void)?
     /// The music has ended because of `stopsAfterTrack`.
     var onStopAfterTrack: (() -> Void)?
 
@@ -87,6 +89,7 @@ final class AudioEngineManager: ObservableObject {
     var listening: ListeningSession?
     var audibleSince: TimeInterval?
     var lastTick: TimeInterval = 0
+    var lastProgress: TimeInterval = 0
 
     /// The track that the search for similar ones has started from.
     var autoplaySeed: Track.ID?
@@ -138,6 +141,17 @@ final class AudioEngineManager: ObservableObject {
         }
         load(track)
         requestSmartOrder()
+    }
+
+    /// Shows the queue of the last launch, paused. Its audio is opened when somebody presses play.
+    func restore(_ queue: PlaybackQueue, at position: TimeInterval) {
+        guard currentTrack == nil, state == .idle, let track = queue.current else { return }
+        self.queue = queue
+        basePosition = track.duration > 0 ? min(max(0, position), track.duration) : max(0, position)
+        sourceInfo = SourceInfo(expecting: track)
+        currentTrack = track
+        state = .paused
+        updateNowPlaying()
     }
 
     func togglePlayPause() {
@@ -192,7 +206,8 @@ final class AudioEngineManager: ObservableObject {
     }
 
     func seek(to time: TimeInterval) {
-        guard loaded != nil else { return }
+        // A track of the last launch has a position before its audio is opened.
+        guard loaded != nil || (state == .paused && currentTrack != nil) else { return }
         basePosition = min(max(0, time), duration)
         seekCount += 1
         if isActive {

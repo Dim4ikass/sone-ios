@@ -37,6 +37,7 @@ struct MixScreen: View {
                         }
                     }
                 }
+                .listCard()
             } else {
                 EmptyStateView(
                     symbolName: "square.stack",

@@ -65,14 +65,17 @@ extension LibraryDatabase {
     }
 
     /// Found songs that nobody came back to.
-    func removeUnusedPreviews() throws {
+    /// - Parameter queued: IDs of songs that the restored queue still holds.
+    func removeUnusedPreviews(except queued: [String]) throws {
+        let json = String(decoding: try JSONEncoder().encode(queued), as: UTF8.self)
         try open().rows("""
         DELETE FROM tracks WHERE preview=1 AND cached_path IS NULL
         AND NOT EXISTS(SELECT 1 FROM mix_tracks WHERE track_id=tracks.id)
         AND NOT EXISTS(SELECT 1 FROM favorites WHERE track_id=tracks.id)
         AND NOT EXISTS(SELECT 1 FROM playlist_tracks WHERE track_id=tracks.id)
         AND NOT EXISTS(SELECT 1 FROM play_history WHERE track_id=tracks.id)
-        """)
+        AND id NOT IN (SELECT CAST(value AS INTEGER) FROM json_each(?))
+        """, [json])
     }
 
     // MARK: - Search

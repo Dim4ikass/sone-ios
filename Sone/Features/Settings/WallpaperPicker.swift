@@ -25,9 +25,7 @@ struct WallpaperPicker: View {
                 }
                 if let photo = appearance.photo {
                     tile(for: .photo) {
-                        CroppedPhoto(image: photo.image, crop: appearance.crop)
-                            .contrast(WallpaperPhoto.Tone.contrast)
-                            .brightness(photo.tone(isDark: colorScheme == .dark).shift)
+                        WallpaperPhotoPreview(photo: photo, crop: appearance.crop, isDark: colorScheme == .dark)
                     }
                 }
             }
@@ -49,6 +47,7 @@ struct WallpaperPicker: View {
         }
         .fullScreenCover(item: $cropping) { photo in
             PhotoCropScreen(photo: photo, onCancel: { cropping = nil }, onDone: { use(photo, crop: $0) })
+                .environment(\.isInCard, false)
         }
         .alert(localization[.photoFailedTitle], isPresented: $isErrorPresented) {
             Button(localization[.ok], role: .cancel) {}
@@ -86,6 +85,7 @@ struct WallpaperPicker: View {
             VStack(spacing: 6) {
                 preview()
                     .frame(height: 132)
+                    .drawingGroup()
                     .clipShape(shape)
                     .overlay {
                         shape.strokeBorder(
@@ -95,6 +95,7 @@ struct WallpaperPicker: View {
                     }
                 Text(localization[wallpaper.titleKey])
                     .font(.caption.weight(isSelected ? .semibold : .regular))
+                    .fontDesign(.default)
                     .lineLimit(1)
             }
             .contentShape(Rectangle())

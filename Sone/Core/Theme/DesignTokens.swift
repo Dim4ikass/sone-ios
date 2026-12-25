@@ -33,6 +33,8 @@ struct DesignTokens {
     let hasRules: Bool
     /// A second, inner line around panels, like the edge of a print.
     let hasPrintFrame: Bool
+    /// Every section and every list lies on a card of its own, see `sectionCard`.
+    let hasSectionCards: Bool
 
     let fontDesign: Font.Design?
     let titleWeight: Font.Weight
@@ -51,7 +53,7 @@ struct DesignTokens {
     static let liquidGlass = DesignTokens(
         panelRadius: 24, cardRadius: 16, coverRadius: 14, rowRadius: 10, controlRadius: nil,
         barHeight: 6, hasSquareBars: false, lineWidth: 0.5,
-        hasScales: false, hasRules: false, hasPrintFrame: false,
+        hasScales: false, hasRules: false, hasPrintFrame: false, hasSectionCards: false,
         fontDesign: nil, titleWeight: .bold, titleTracking: 0,
         clockFont: .caption.weight(.medium), valueFont: .body.weight(.semibold),
         dark: Palette(
@@ -64,26 +66,27 @@ struct DesignTokens {
         )
     )
 
+    /// Like the panels of the desktop app: matt cards with a clear line, and the light of the cover behind them.
     static let aura = DesignTokens(
-        panelRadius: 26, cardRadius: 18, coverRadius: 16, rowRadius: 11, controlRadius: nil,
-        barHeight: 6, hasSquareBars: false, lineWidth: 0.5,
-        hasScales: true, hasRules: false, hasPrintFrame: false,
+        panelRadius: 20, cardRadius: 14, coverRadius: 12, rowRadius: 9, controlRadius: 12,
+        barHeight: 6, hasSquareBars: false, lineWidth: 1,
+        hasScales: true, hasRules: false, hasPrintFrame: false, hasSectionCards: true,
         fontDesign: nil, titleWeight: .semibold, titleTracking: -0.6,
         clockFont: .title3.weight(.semibold), valueFont: .title3.weight(.semibold),
         dark: Palette(
-            surface: RGB(0x15161B), opacity: 0.46, denseOpacity: 0.66, edge: .white.opacity(0.16),
-            inset: .white.opacity(0.08), insetEdge: .white.opacity(0.08)
+            surface: RGB(0x15161B), opacity: 0.76, denseOpacity: 0.82, edge: .white.opacity(0.15),
+            inset: .white.opacity(0.07), insetEdge: .white.opacity(0.1)
         ),
         light: Palette(
-            surface: RGB(0xF3F4F7), opacity: 0.5, denseOpacity: 0.7, edge: .black.opacity(0.1),
-            inset: .black.opacity(0.05), insetEdge: .black.opacity(0.06)
+            surface: RGB(0xF7F8FA), opacity: 0.8, denseOpacity: 0.84, edge: .black.opacity(0.13),
+            inset: .black.opacity(0.045), insetEdge: .black.opacity(0.09)
         )
     )
 
     static let swiss = DesignTokens(
         panelRadius: 6, cardRadius: 4, coverRadius: 3, rowRadius: 2, controlRadius: 5,
         barHeight: 4, hasSquareBars: true, lineWidth: 1,
-        hasScales: false, hasRules: true, hasPrintFrame: false,
+        hasScales: false, hasRules: true, hasPrintFrame: false, hasSectionCards: false,
         fontDesign: nil, titleWeight: .heavy, titleTracking: -0.9,
         clockFont: .caption.weight(.bold), valueFont: .body.weight(.bold),
         dark: Palette(
@@ -99,7 +102,7 @@ struct DesignTokens {
     static let scrapbook = DesignTokens(
         panelRadius: 14, cardRadius: 10, coverRadius: 6, rowRadius: 5, controlRadius: 12,
         barHeight: 6, hasSquareBars: false, lineWidth: 1,
-        hasScales: false, hasRules: false, hasPrintFrame: true,
+        hasScales: false, hasRules: false, hasPrintFrame: true, hasSectionCards: false,
         fontDesign: .serif, titleWeight: .semibold, titleTracking: 0,
         clockFont: .caption.weight(.medium), valueFont: .body.weight(.semibold),
         dark: Palette(

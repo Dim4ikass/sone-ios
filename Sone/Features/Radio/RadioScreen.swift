@@ -31,6 +31,7 @@ struct RadioScreen: View {
             LazyVStack(spacing: 0) {
                 ForEach(stations) { StationRow(station: $0) }
             }
+            .listCard()
         } else if store.section == .favorites, store.favorites.isEmpty {
             EmptyStateView(
                 symbolName: "star", title: localization[.radioFavoritesEmpty], text: localization[.radioFavoritesEmptyText]
@@ -87,6 +88,7 @@ private struct StationRow: View {
             }
             .buttonStyle(.pressable(haptic: true))
             .accessibilityAddTraits(isCurrent ? .isSelected : [])
+            .contextMenu { StartPinButton(.station(station)) }
             StationStar(station: station)
         }
         .animation(Motion.snappy, value: isCurrent)

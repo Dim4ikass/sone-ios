@@ -8,6 +8,9 @@ struct TrackSlide<Content: View>: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    /// Tracks that may still be on their way out. More of them would only cost memory.
+    private static var pageLimit: Int { 4 }
+
     private struct Page: Identifiable {
         let id: Int
         /// Place on the strip, in widths.
@@ -61,7 +64,7 @@ struct TrackSlide<Content: View>: View {
             return
         }
         let next = Page(id: last.id + 1, place: last.place + (audio.queue.isSteppingBack ? -1 : 1), track: track)
-        pages = pages.filter { $0.place != next.place } + [next]
+        pages = pages.filter { $0.place != next.place }.suffix(Self.pageLimit - 1) + [next]
         withAnimation(Motion.smooth) {
             place = CGFloat(next.place)
         } completion: {

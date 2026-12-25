@@ -16,6 +16,12 @@ extension LibraryStore {
         }
     }
 
+    /// Asks once more for the songs that had no answer since the launch.
+    func retryCovers() {
+        coverAttempts = []
+        fillCovers()
+    }
+
     private func findCovers() async {
         var pausesLeft = Self.pauses
         while !Task.isCancelled {

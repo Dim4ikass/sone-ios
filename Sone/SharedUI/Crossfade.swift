@@ -2,6 +2,8 @@ import SwiftUI
 
 /// Fades the new content in over the old one, which stays whole until it is covered. If both faded at the same time,
 /// the ground would shine through in the middle and the change would look like a flash.
+///
+/// There are never more than two layers. What comes during a fade waits for its end, and only the newest is shown then.
 struct Crossfade<Value: Equatable, Content: View>: View {
     private struct Layer: Identifiable {
         let id: Int
@@ -9,14 +11,23 @@ struct Crossfade<Value: Equatable, Content: View>: View {
     }
 
     private let value: Value
+    private let animation: (Value) -> Animation
     private let content: (Value) -> Content
 
     @State private var layers: [Layer]
+    /// What has to be on top in the end.
+    @State private var target: Value
 
-    init(_ value: Value, @ViewBuilder content: @escaping (Value) -> Content) {
+    /// - Parameter animation: For the way to the given value.
+    init(
+        _ value: Value, animation: @escaping (Value) -> Animation = { _ in Motion.backdrop },
+        @ViewBuilder content: @escaping (Value) -> Content
+    ) {
         self.value = value
+        self.animation = animation
         self.content = content
         _layers = State(initialValue: [Layer(id: 0, value: value)])
+        _target = State(initialValue: value)
     }
 
     var body: some View {
@@ -27,12 +38,18 @@ struct Crossfade<Value: Equatable, Content: View>: View {
             }
         }
         .onChange(of: value) { _, newValue in
-            let next = Layer(id: (layers.last?.id ?? 0) + 1, value: newValue)
-            withAnimation(Motion.backdrop) {
-                layers.append(next)
-            } completion: {
-                layers.removeAll { $0.id < next.id }
-            }
+            target = newValue
+            if layers.count == 1 { fade() }
+        }
+    }
+
+    private func fade() {
+        let next = Layer(id: (layers.last?.id ?? 0) + 1, value: target)
+        withAnimation(animation(target)) {
+            layers.append(next)
+        } completion: {
+            layers.removeAll { $0.id < next.id }
+            if target != next.value { fade() }
         }
     }
 }

@@ -21,11 +21,13 @@ VIEW_LAYERS = {"SharedUI", "Features"}
 TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
 # Every agent reads the index at the start of a session.
 LIMIT = 20 * 1024
-MAX_VALUES = 3
+MAX_VALUES = 2
 # They say nothing about a type that its name does not say already.
 TRIVIAL = {"id", "body", "description", "errorDescription", "shared", "title", "titleKey", "symbolName"}
 # Demanded by a protocol, nobody calls them by name.
-REQUIRED = {"body(content)", "hash(into)", "== (left,right)", "fileWrapper(configuration)"}
+REQUIRED = {"body(content)", "hash(into)", "== (left,right)", "fileWrapper(configuration)", "path(in)",
+            "makeCoordinator()", "makeUIView(context)", "updateUIView(_,context)", "makeUIViewController(context)",
+            "updateUIViewController(_,context)"}
 
 TYPES = {"struct", "class", "enum", "actor", "protocol", "extension"}
 CLOSING = {"(": ")", "[": "]", "{": "}"}

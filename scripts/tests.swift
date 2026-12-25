@@ -287,6 +287,98 @@ private func testScreenAwake() {
     check(!isAwake, "the display may switch off after both")
 }
 
+// MARK: - Start screen
+
+@MainActor
+private func testStart() {
+    let station = RadioStation(id: "s", name: "S", stream: URL(string: "https://example.org/s")!, logo: nil, country: "", codec: "MP3", bitrate: 128, tags: [])
+    let pins = [StartPin(.station(station)), StartPin(.playlist("gone")), StartPin(.favorites), StartPin(.playlist("c"))]
+    let tiles = StartPinStore.tiles(pins: pins, played: ["b", "c", "gone"], all: ["a", "b", "c", "d", "e", "f"])
+    check(tiles.map(\.id) == ["station\ns", "favorites", "playlist\nc", "playlist\nb", "playlist\na", "playlist\nd"],
+          "pins first in their order, then the most played, no playlist twice and none that is gone")
+    check(tiles.map(\.isPinned) == [true, true, true, false, false, false], "only pins wear the badge")
+    let saved = try? JSONDecoder().decode([StartPin].self, from: JSONEncoder().encode(pins))
+    check(saved == pins, "pins survive the settings")
+
+    let art = CoverArt(collageOf: (0..<8).map { song($0, cover: cover($0)) })
+    let failed = Set(art.shown(without: []).prefix(1).compactMap(\.coverURL))
+    let shown = art.shown(without: failed)
+    check(shown.count == 4 && shown.allSatisfy { !failed.contains($0.coverURL ?? "") }, "a spare cover replaces a broken one")
+}
+
+// MARK: - Playback after a restart
+
+private func testPlaybackMemory() throws {
+    var queue = PlaybackQueue()
+    let songs = (0..<6).map { number in
+        var track = song(number, cover: nil)
+        track.playlistID = "p"
+        return track
+    }
+    queue.start(songs, at: 2)
+    queue.setShuffle(.normal)
+    queue.repeatMode = .all
+    queue.select("4")
+    let memory = try JSONDecoder().decode(PlaybackMemory.Queue.self, from: JSONEncoder().encode(queue.memory))
+    let library = Dictionary(uniqueKeysWithValues: (0..<6).map { ("\($0)", song($0, cover: nil)) })
+    let restored = PlaybackQueue(memory, tracks: library)
+    check(restored?.memory == queue.memory, "the queue comes back with its order, place, shuffle and repeat")
+    check(restored?.current?.id == "4" && restored?.current?.playlistID == "p", "the same track is on, from the same playlist")
+
+    var smaller = library
+    smaller["4"] = nil
+    let next = queue.positions[(queue.index + 1)...].first ?? queue.positions[0]
+    let left = PlaybackQueue(memory, tracks: smaller)
+    check(left?.list.count == 5 && left?.current?.id == "\(next)", "a deleted track makes room for the next one")
+    check(left?.positions.sorted() == [0, 1, 2, 3, 4], "the order has no gaps after that")
+    check(PlaybackQueue(memory, tracks: [:]) == nil, "nothing is left of an empty library")
+
+    var damaged = memory
+    damaged.order = [0, 0, 9]
+    damaged.index = 77
+    check(PlaybackQueue(damaged, tracks: library)?.positions == Array(0..<6), "a damaged order does not lose a track")
+
+    let defaults = UserDefaults(suiteName: "sone.tests")!
+    let place = PlaybackMemory.Place(trackID: "4", position: 83.25, station: nil)
+    PlaybackMemory.save(place, in: defaults)
+    check(PlaybackMemory.place(in: defaults) == place, "the second is kept exactly")
+    PlaybackMemory.save(nil, in: defaults)
+    check(PlaybackMemory.place(in: defaults) == nil, "nothing is on, nothing is kept")
+}
+
+// MARK: - Statistics
+
+private func testStats() {
+    func day(_ date: String, _ minutes: Double) -> ListeningStats.Day { .init(date: date, seconds: minutes * 60, plays: 2) }
+    let days = (1...31).map { day(String(format: "2026-01-%02d", $0), 1) } + (1...9).map { day(String(format: "2026-02-%02d", $0), 0.5) }
+    let weeks = ListeningStats.buckets(days, by: .week)
+    check(weeks.count == 6 && weeks.last?.last == "2026-02-09" && weeks.last?.first == "2026-02-03", "weeks end today")
+    check(weeks.first?.first == "2026-01-01" && weeks.reduce(0) { $0 + $1.plays } == 80, "weeks lose no day")
+    let months = ListeningStats.buckets(days, by: .month)
+    check(months.map(\.minutes) == [31, 5] && months.map(\.first) == ["2026-01-01", "2026-02-01"], "months follow the calendar")
+    check(ListeningStats.buckets(days, by: .day).count == 40 && ListeningStats.buckets([], by: .month).isEmpty, "days and no days")
+
+    check(ListeningStats.streak([10, 9, 8, 5, 4, 3, 2], today: 10) == .init(current: 3, longest: 4), "streak with today")
+    check(ListeningStats.streak([9, 8], today: 10) == .init(current: 2, longest: 2), "today may still be silent")
+    check(ListeningStats.streak([8, 7], today: 10) == .init(current: 0, longest: 2), "a silent day ends the streak")
+    check(ListeningStats.streak([], today: 10) == .init(), "no history, no streak")
+
+    let values = [0, 0, 1, 0.9, 0.1, 0, 0.4]
+    let slopes = ActivityCurve.slopes(values)
+    var isInside = true
+    for index in 1..<values.count {
+        let (from, to) = (values[index - 1], values[index])
+        let points = [from, from + slopes[index - 1] / 3, to - slopes[index] / 3, to]
+        for step in 0...20 {
+            let (t, u) = (Double(step) / 20, 1 - Double(step) / 20)
+            let value = u * u * u * points[0] + 3 * u * u * t * points[1] + 3 * u * t * t * points[2] + t * t * t * points[3]
+            if value < min(from, to) - 1e-9 || value > max(from, to) + 1e-9 { isInside = false }
+        }
+    }
+    check(isInside, "the curve stays between its values")
+    check([0, 7, 45, 61, 500, 700, 5000, 100_000].allSatisfy { ChartScale.top(for: $0) >= max(1, $0) }, "every value fits below the upper line")
+}
+
 @main
 enum Tests {
     static func main() async throws {
@@ -296,6 +388,9 @@ enum Tests {
         testQueries()
         try await testBulkImport()
         await testScreenAwake()
+        await testStart()
+        try testPlaybackMemory()
+        testStats()
         print(failures == 0 ? "all tests passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

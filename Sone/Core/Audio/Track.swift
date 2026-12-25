@@ -42,4 +42,20 @@ struct Track: Identifiable, Equatable {
     func artwork(_ size: CoverImageCache.Size) -> UIImage? {
         coverName.flatMap { CoverCache.image($0, size) } ?? coverURL.flatMap { RemoteCovers.stored($0, size) }
     }
+
+    /// From memory alone, in any size: a picture that is there at once beats a sharper one that has to be read.
+    func cachedArtwork(_ size: CoverImageCache.Size) -> UIImage? {
+        for size in size == .full ? [.full, .row] : [CoverImageCache.Size.row, .full] {
+            if let hit = coverName.flatMap({ CoverCache.cached($0, size) }) { return hit }
+            if let hit = coverURL.flatMap({ CoverImageCache.cached($0, size) }) { return hit }
+        }
+        return nil
+    }
+
+    /// Not on the main actor: reads the disk and asks the network if it has to.
+    func loadArtwork(_ size: CoverImageCache.Size) async -> UIImage? {
+        if let artwork = artwork(size) { return artwork }
+        guard let coverURL else { return nil }
+        return await RemoteCovers.load(coverURL, size)
+    }
 }

@@ -112,5 +112,6 @@ struct TrackList: View {
                 )
             }
         }
+        .listCard(isShown: !tracks.isEmpty)
     }
 }

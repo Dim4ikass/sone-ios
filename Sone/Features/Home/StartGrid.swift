@@ -1,0 +1,128 @@
+import SwiftUI
+
+/// Pins something to the start screen or takes it away, for context menus.
+struct StartPinButton: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var pins: StartPinStore
+    @EnvironmentObject private var toasts: ToastCenter
+
+    let pin: StartPin
+
+    init(_ target: StartPin.Target) { pin = StartPin(target) }
+
+    var body: some View {
+        let isPinned = pins.contains(pin)
+        Button(action: toggle) {
+            Label(localization[isPinned ? .unpinFromStart : .pinToStart], systemImage: isPinned ? "pin.slash" : "pin")
+        }
+    }
+
+    private func toggle() {
+        switch withAnimation(Motion.smooth, { pins.toggle(pin) }) {
+        case .pinned: toasts.show(localization[.pinned], symbolName: "pin.fill")
+        case .unpinned: toasts.show(localization[.unpinned], symbolName: "pin.slash.fill")
+        case .full:
+            toasts.show(
+                String(format: localization[.pinLimit], StartPinStore.limit), symbolName: "exclamationmark.circle.fill"
+            )
+        }
+    }
+}
+
+/// Small pin in the corner of a card.
+struct PinBadge: View {
+    var body: some View {
+        Image(systemName: "pin.fill")
+            .font(.system(size: 9, weight: .bold))
+            .rotationEffect(.degrees(45))
+            .foregroundStyle(.tint)
+            .padding(7)
+            .accessibilityHidden(true)
+    }
+}
+
+/// The quick way to what is pinned and to the playlists that are played most often.
+struct StartGrid: View {
+    @EnvironmentObject private var explore: ExploreService
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var pins: StartPinStore
+    @EnvironmentObject private var radio: LiveRadioPlayer
+    @EnvironmentObject private var router: AppRouter
+
+    var body: some View {
+        let tiles = StartPinStore.tiles(
+            pins: pins.pins, played: explore.mostPlayed.map(\.id), all: library.data.playlists.map(\.id)
+        )
+        Group {
+            if tiles.isEmpty {
+                VStack(alignment: .leading, spacing: Metrics.gap) {
+                    Text(localization[.homePlaylistsHint])
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    AccentButton(title: localization[.quickAdd], symbolName: "plus") { router.quickAdd = .menu }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
+                    ForEach(tiles) { tile in
+                        card(tile)
+                            .buttonStyle(.pressable)
+                            .contextMenu { StartPinButton(tile.pin.target) }
+                            .accessibilityHint(tile.isPinned ? localization[.pinned] : "")
+                    }
+                }
+                .animation(Motion.smooth, value: tiles)
+            }
+        }
+        .sectionCard()
+    }
+
+    @ViewBuilder
+    private func card(_ tile: StartPinStore.Tile) -> some View {
+        switch tile.pin.target {
+        case .favorites:
+            NavigationLink(value: AppRoute.category(.favorites)) {
+                face(tile, title: localization[.favorites]) { FavoritesArt() }
+            }
+        case .playlist(let id):
+            if let list = library.playlist(id) {
+                NavigationLink(value: AppRoute.playlist(id)) {
+                    face(tile, title: list.title) { ArtCover(art: library.art(of: list), cornerRadius: 0, size: .row) }
+                }
+            }
+        case .station(let station):
+            Button {
+                if radio.station?.id == station.id { radio.togglePlayPause() } else { radio.play(station) }
+            } label: {
+                face(tile, title: station.name, isCurrent: radio.station?.id == station.id) {
+                    StationLogo(station: station, cornerRadius: 0, size: .row)
+                }
+            }
+        }
+    }
+
+    private func face<Picture: View>(
+        _ tile: StartPinStore.Tile, title: String, isCurrent: Bool = false, @ViewBuilder picture: () -> Picture
+    ) -> some View {
+        CompactCard(title: title, isCurrent: isCurrent, picture: picture)
+            .overlay(alignment: .topTrailing) { if tile.isPinned { PinBadge().transition(.opacity) } }
+    }
+}
+
+/// A heart on the accent color, in place of a cover.
+private struct FavoritesArt: View {
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let accent = theme.accent(for: colorScheme)
+        LinearGradient(colors: [accent, accent.opacity(0.62)], startPoint: .top, endPoint: .bottom)
+            .overlay {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 22, weight: .semibold))
+                    .foregroundStyle(theme.onAccent(for: colorScheme))
+            }
+    }
+}
