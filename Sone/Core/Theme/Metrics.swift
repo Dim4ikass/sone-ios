@@ -32,10 +32,16 @@ enum Motion {
     static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.86)
     /// Large surfaces such as panels and covers, without overshoot.
     static let smooth = Animation.spring(response: 0.42, dampingFraction: 1)
+    /// The mini player on its way to the whole screen and back.
+    static let morph = Animation.spring(response: 0.38, dampingFraction: 0.86)
+    /// A button of the player that gives way below the finger.
+    static let press = Animation.spring(response: 0.26, dampingFraction: 0.6)
     /// Things that were set in motion by hand: a dropped row, a like.
     static let bouncy = Animation.spring(response: 0.42, dampingFraction: 0.74)
     /// Pictures that arrive late.
     static let reveal = Animation.easeOut(duration: 0.25)
+    /// A cover from the disk or the internet. One that is in memory is there at once.
+    static let cover = Animation.easeOut(duration: 0.2)
     /// Slower than everything else, because the whole screen changes its color.
     static let backdrop = Animation.easeInOut(duration: 0.55)
     /// The change of the design. Short, because the whole app changes, and the same for all of its parts.
@@ -45,9 +51,16 @@ enum Motion {
     static let follow = Animation.interactiveSpring(response: 0.18, dampingFraction: 0.86)
 
     /// Goes on at the speed of the finger. `distance` is the way that is left, in the direction of `velocity`.
-    static func release(velocity: CGFloat, distance: CGFloat) -> Animation {
+    static func release(
+        velocity: CGFloat, distance: CGFloat, duration: TimeInterval = 0.42, bounce: Double = 0
+    ) -> Animation {
         let relative = abs(distance) > 1 ? max(-8, min(12, velocity / distance)) : 0
-        return .interpolatingSpring(duration: 0.42, bounce: 0, initialVelocity: relative)
+        return .interpolatingSpring(duration: duration, bounce: bounce, initialVelocity: relative)
+    }
+
+    /// `morph` for a finger that lets go: the same spring, a damping of 0.86 is a bounce of 0.14.
+    static func morphRelease(velocity: CGFloat, distance: CGFloat) -> Animation {
+        release(velocity: velocity, distance: distance, duration: 0.38, bounce: 0.14)
     }
 
     /// Where a movement would come to rest. A short flick counts as much as a long pull.

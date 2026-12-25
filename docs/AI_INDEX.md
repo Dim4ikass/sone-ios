@@ -3,7 +3,7 @@
 Создаёт `scripts/gen_index.py`, не править. Строка: файл (`+Часть` — продолжение типа выше), типы {функции}; `private` не показан.
 `{` сразу после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`, `.имя` — свойство (у объектов первые 2). Число — строк в файле, если их от 150.
 Параметры и остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (500 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (513 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 213 {show}
@@ -151,7 +151,7 @@ DesignSurface SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
 DesignTokens {palette}
 GlassSurface 168 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel insetSurface}
 LCH {turn}
-Metrics {innerRadius playShift} Motion {release projected}
+Metrics {innerRadius playShift} Motion {release morphRelease projected}
 PlaceholderArtwork {image}
 RGB {contrast mixed readable}
 ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover awaitCover updateCover accent onAccent}
@@ -178,9 +178,10 @@ LiveValue +View {reports}
 MarqueeText
 PinnedScaffold BarBackdrop
 PlaylistCover +LibraryStore {art} ArtCover
-PressableButtonStyle +ButtonStyle {.pressable pressable}
+PressableButtonStyle +ButtonStyle {.pressable .control pressable}
 RoundGlassButton RoundShareButton
 RowSwipe RowAction; +View {rowSwipe}
+RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
 ScreenScaffold 204 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
@@ -231,8 +232,9 @@ PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
 SmartPlaylistScreen +SmartPlaylist {.hintKey} +View {loadsSmartPlaylists}
-SongRows 234 +RowAction {playNext enqueue like} SongList; NothingFound
+SongRows 193 SongList; NothingFound
 SongScreens FavoritesScreen; SongsScreen; DownloadedScreen; AlbumScreen
+TrackSwipes +RowAction {playNext like}
 
 ## Features/Player
 AboutArtistCard 234
@@ -242,12 +244,14 @@ EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
 EqualizerScreen 260
 LyricsCard LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 275
-MiniPlayer 195
-PlaybackControls 193 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
+MiniPlayer 196
+PlaybackControls 209 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
+PlayerCard 152
+PlayerDock {.tabFrame .menuFrame} CoverFlight {.isRunning} FliesToPlayer
 PlayerHeader
-PlayerLayer 267 PlayerDock {.tabFrame .menuFrame}
+PlayerLayer
 PlayerScreen 224
-QueueSheet 173
+QueueSheet 175
 RoutePicker OutputPill
 SeekBar +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote
@@ -272,7 +276,7 @@ StatsScreen 216 +LocalizationManager {listeningTime}
 UpdatesScreen +LocalizationManager {title}
 UpdatesService AppEvent; {.releases .events} AppVersion
 UserProfileStore {.name .avatar}
-WhatsNewSheet 192 WhatsNew; WhatsNewPresentation; WhatsNewButton
+WhatsNewSheet 201 WhatsNew; WhatsNewPresentation; WhatsNewButton
 
 ## Features/QuickAdd
 ImportStatus ImportOutcome; +LibraryStore {outcome} CancelImportButton
@@ -286,13 +290,16 @@ RadioMiniBar
 RadioPlayerScreen
 RadioScreen
 RadioStore RadioSection; {.section .query}
-StationViews 157 StationLogo; LiveBadge; RadioPlayButton; StationStar; RadioTile; +LiveRadioPlayer.State {.messageKey}
+StationViews 153 StationLogo; LiveBadge; RadioPlayButton; StationStar; RadioTile; +LiveRadioPlayer.State {.messageKey}
 
 ## Features/Search
 Deezer+Explore {chartCountries genres trendingSongs trendingArtists trendingPlaylists songs}
 ExploreModels ChartCountry; DeezerGenre; DeezerPlaylist; ExploreTopic; GenreTrends; PlayedPlaylist
 ExploreService 151 {.countries .country} +DB {mostPlayedPlaylists}
 LinkImportCard
+SearchFilter FoundArtist; SearchIndex; SearchFilterChips
+SearchHistory SearchHistoryList
+SearchResults
 SearchScreen TrackList
 SearchStore {.query .library}
 

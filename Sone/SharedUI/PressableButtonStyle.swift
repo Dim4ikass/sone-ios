@@ -7,12 +7,14 @@ struct PressableButtonStyle: ButtonStyle {
 
     /// A light tap in the hand. Not for rows of a list, where every start of scrolling would be felt.
     var isHaptic = false
+    var scale: CGFloat = 0.96
+    var spring = Motion.snappy
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
-            .animation(Motion.snappy, value: configuration.isPressed)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
+            .animation(spring, value: configuration.isPressed)
             .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, isPressed in
                 isHaptic && isPressed
             }
@@ -22,4 +24,6 @@ struct PressableButtonStyle: ButtonStyle {
 extension ButtonStyle where Self == PressableButtonStyle {
     static var pressable: PressableButtonStyle { PressableButtonStyle() }
     static func pressable(haptic: Bool) -> PressableButtonStyle { PressableButtonStyle(isHaptic: haptic) }
+    /// The buttons that steer the music: they give way further and spring back, and the tap is felt.
+    static var control: PressableButtonStyle { PressableButtonStyle(isHaptic: true, scale: 0.92, spring: Motion.press) }
 }

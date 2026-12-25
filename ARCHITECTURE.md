@@ -13,8 +13,8 @@
 ## Проверка на Windows
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
 RU/DE/EN, `project.yml`, обои и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
-- С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift` и `tests_core.swift`:
-  коллажи жанровых миксов, файлы Exportify, импорт длинных списков, плитки главной, очередь после перезапуска, расчёт статистики; лимиты и повторы запросов, починка ссылок, план автокэша, лог, тайминги переходов. Экран, звук и база в тестах не участвуют.
+- С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift`, `tests_core.swift` и `tests_interface.swift`:
+  коллажи жанровых миксов, файлы Exportify, импорт длинных списков, плитки главной, очередь после перезапуска, расчёт статистики; лимиты и повторы запросов, починка ссылок, план автокэша, лог, тайминги переходов; история и фильтры поиска, поиск внутри списков, пороги свайпов. Экран, звук и база в тестах не участвуют.
 - Swift 6.4.4 распакован в `%TEMP%`, путь записан в начале скрипта. Другое место задаёт `SONE_SWIFT_HOME`.
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
 
@@ -155,16 +155,20 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
 - `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
-- `RowSwipe` — свайпы по строке (только внутренние экраны); `SearchField` — поле поиска и `ListTools` (поиск с сортировкой)
+- `RowSwipe` — свайпы по строке; `RowSwipeRule` — их пороги и защиты: первые 28 pt от края экрана не трогает (свайп «Назад»), начинается
+  только при `|dx| > 1,4·|dy|`, строка сдвигается после 12 pt. На первом экране вкладки строка со свайпом забирает жест у перелистывания вкладок
+- `SearchField` — поле поиска и `ListTools` (поиск внутри плейлиста, «Избранного» и других списков, с сортировкой)
 - `CoverArt` — что показать: своя обложка, коллаж 2×2 или одна обложка; `PlaylistCover` — `library.art(of:)` и вид `ArtCover`
   В `lazy.filter` не менять внешние переменные: условие выполняется на каждом проходе заново, срез такого фильтра роняет приложение
 - `TrackRow`, `TrackMenu`, `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
-- `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
+- `PressableButtonStyle` — нажатие кнопок: `.pressable`, а для кнопок плеера `.control` (сжатие до 0,92, пружина и haptic сразу при касании); `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 
 ## Features — экраны и их сервисы
 - `Home/` — `HomeScreen` (потянуть вниз — обновить); `StartGrid` — плитки быстрого доступа и `StartPinButton` для меню; `StartPinStore` — что закреплено:
   плейлисты, станции, «Избранное» (`UserDefaults`, в бэкап не входит), свободные места занимают самые прослушиваемые; `MixCard` — карточка микса, у жанровых коллаж 2×2 с цветом и значком
-- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `LinkImportCard` — импорт по вставленной ссылке
+- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `SearchResults` — выдача; `LinkImportCard` — импорт по вставленной ссылке
+  - `SearchFilter` — чипы и `SearchIndex`: артисты, альбомы и плейлисты из библиотеки и артисты найденных треков, без запросов к сети
+  - `SearchHistory` — до 20 последних запросов (`UserDefaults`, в бэкап не входит). Запрос попадает в неё по кнопке «Найти» или по нажатию на результат
   - `ExploreService` — состояние чартов и жанров; `ExploreModels` — его модели; `Deezer+Explore` — запросы к Deezer
   - `Explore/` — `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
 - `Radio/` — `RadioScreen` (вход из поиска и категория медиатеки), `RadioStore` — списки, поиск и избранное (`UserDefaults`)
@@ -174,12 +178,15 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `SmartPlaylistScreen`
   - `PlaylistsScreen` — папки и плейлисты вне папок; `PlaylistFolderScreen` — папка, её строка и меню; `PlaylistRow` — строка плейлиста;
     `FolderDialogs` — вопросы о папках
-  - `SongRows` — строки песен: выбор, свайпы, меню; `SongList` — они же с поиском и сортировкой
+  - `SongRows` — строки песен: выбор, меню; `SongList` — они же с поиском и сортировкой; `TrackSwipes` — свайпы по треку для всех списков, с сообщением
   - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistDialogs` — переименование и удаление
   - `PlaylistEditSheet` — название, описание и обложка; `DuplicateAlert` — вопрос о дубликатах, `duplicateQuestions()` нужен каждой шторке, где добавляют треки
   - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
-  - `PlayerLayer` — слой плеера, жест закрытия и переход обложки в мини-плеер; `PlayerScreen`, `MiniPlayer`, `PlayerHeader`
+  - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.morph`; `PlayerCard` — кадр перехода по `progress` (0 — мини-плеер, 1 — весь экран).
+    Обложка у обоих плееров одна: место на карточке — единственный источник `matchedGeometryEffect`, летящая обложка следует за ним и под пальцем.
+    Два источника не ставить: между ними нельзя остановиться на полпути. На время полёта `CoverFlight` из `PlayerDock` прячет обложку мини-плеера
+  - `PlayerScreen`, `MiniPlayer`, `PlayerHeader`
   - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackSlide` (сдвиг при смене трека), `SleepTimerMenu`,
     `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера

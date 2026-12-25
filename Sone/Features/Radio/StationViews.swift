@@ -23,7 +23,7 @@ struct StationLogo: View {
             .task(id: station.id) {
                 guard StationLogos.stored(station, size) == nil,
                       let image = await StationLogos.load(station, size), !Task.isCancelled else { return }
-                withAnimation(Motion.reveal) { loaded = (station.id, image) }
+                withAnimation(Motion.cover) { loaded = (station.id, image) }
             }
     }
 
@@ -61,8 +61,6 @@ struct RadioPlayButton: View {
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var localization: LocalizationManager
 
-    @State private var tapCount = 0
-
     private let iconSize: CGFloat
     private let targetSize: CGFloat
 
@@ -73,7 +71,6 @@ struct RadioPlayButton: View {
 
     var body: some View {
         Button {
-            tapCount += 1
             radio.togglePlayPause()
         } label: {
             Image(systemName: radio.isActive ? "pause.fill" : "play.fill")
@@ -83,8 +80,7 @@ struct RadioPlayButton: View {
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
-        .buttonStyle(.pressable)
-        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
+        .buttonStyle(.control)
         .accessibilityLabel(localization[radio.isActive ? .pause : .play])
     }
 }

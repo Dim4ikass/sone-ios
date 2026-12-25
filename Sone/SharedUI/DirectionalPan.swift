@@ -4,6 +4,8 @@ import SwiftUI
 struct PanValue: Equatable {
     /// Where it went down, in the space of the view.
     let start: CGPoint
+    /// The same on the screen, to tell a movement that begins at its edge.
+    let screenStart: CGPoint
     let translation: CGPoint
     let velocity: CGPoint
 
@@ -65,8 +67,10 @@ struct DirectionalPan: UIGestureRecognizerRepresentable {
             let location = converter.localLocation
             // Measured on the screen, because the view may move along with the finger.
             let translation = recognizer.translation(in: nil)
+            let place = recognizer.location(in: nil)
             return PanValue(
                 start: CGPoint(x: location.x - translation.x, y: location.y - translation.y),
+                screenStart: CGPoint(x: place.x - translation.x, y: place.y - translation.y),
                 translation: translation,
                 velocity: recognizer.velocity(in: nil)
             )

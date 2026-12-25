@@ -10,8 +10,8 @@ struct RowAction {
     let perform: () -> Void
 }
 
-/// Pulls a row to the side and acts when the finger is lifted. `.swipeActions` exists only for `List`.
-/// Only for screens above the first one of a tab: there the same movement changes the tab.
+/// Pulls a row to the side and acts when the finger is lifted. `.swipeActions` exists only for `List`. On the first screen of
+/// a tab the row takes the movement from the pages, which can still be turned everywhere else.
 private struct RowSwipe: ViewModifier {
     let right: RowAction?
     let farRight: RowAction?
@@ -19,35 +19,24 @@ private struct RowSwipe: ViewModifier {
 
     @State private var pull: CGFloat = 0
     @State private var live = LiveValue()
+    @State private var isCaught = false
     @State private var doneCount = 0
 
-    private static let nearDistance: CGFloat = 70
-    private static let farDistance: CGFloat = 170
-    /// A flick has to move the row at least this far.
-    private static let flickDistance: CGFloat = 24
-    /// From here on the row follows only reluctantly.
-    private static let limit: CGFloat = 200
-
-    /// What happens when the finger is lifted now.
-    private var armed: (stage: Int, action: RowAction)? {
-        if pull >= Self.farDistance, let farRight { return (2, farRight) }
-        if pull >= Self.nearDistance, let right { return (1, right) }
-        if pull <= -Self.nearDistance, let left { return (-1, left) }
-        return nil
+    private var actions: [RowSwipeRule.Stage: RowAction] {
+        var actions: [RowSwipeRule.Stage: RowAction] = [:]
+        actions[.right] = right
+        actions[.farRight] = farRight
+        actions[.left] = left
+        return actions
     }
 
-    /// What happens when the finger is lifted at this speed. A short flick reaches the near action, a movement back
-    /// calls everything off.
-    private func chosen(velocity: CGFloat) -> RowAction? {
-        let end = Motion.projected(pull, velocity: velocity)
-        guard end * pull > 0 else { return nil }
-        if let armed { return armed.action }
-        guard abs(pull) >= Self.flickDistance, abs(end) >= Self.nearDistance else { return nil }
-        guard let action = pull > 0 ? right : left, !action.isDestructive else { return nil }
-        return action
+    private var rule: RowSwipeRule {
+        let actions = actions
+        return RowSwipeRule(stages: Set(actions.keys), destructive: Set(actions.filter(\.value.isDestructive).keys))
     }
 
     func body(content: Content) -> some View {
+        let armed = rule.armed(at: pull)
         content
             .offset(x: pull)
             .reports(pull, to: live)
@@ -57,23 +46,28 @@ private struct RowSwipe: ViewModifier {
                 axis: .horizontal,
                 isExclusive: true,
                 canBegin: { value, view in
-                    let isPossible = value.velocity.x > 0 ? right != nil : left != nil
-                    // A row on its way back can be taken again in both directions.
-                    guard isPossible || abs(live.value) > 1, view?.usesSidewaysTouches != true else { return false }
+                    let isMoving = abs(live.value) > 1
+                    // Not every system tells the way before the gesture has begun. The speed has the same direction.
+                    let way = value.translation == .zero ? value.velocity : value.translation
+                    guard rule.begins(at: value.screenStart.x, moving: way, isCaught: isMoving),
+                          view?.usesSidewaysTouches != true else { return false }
                     live.grab()
+                    isCaught = isMoving
                     return true
                 },
-                onChange: { value in pull = resisted(live.grabbed + value.translation.x) },
+                onChange: { value in
+                    pull = rule.pull(for: live.grabbed + value.translation.x, isCaught: isCaught)
+                },
                 onEnd: { value in
                     let velocity = value?.velocity.x ?? 0
-                    let action = value == nil ? nil : chosen(velocity: velocity)
+                    let stage = value == nil ? nil : rule.chosen(at: pull, velocity: velocity)
                     withAnimation(Motion.release(velocity: velocity, distance: -pull)) { pull = 0 }
-                    guard let action else { return }
+                    guard let action = stage.flatMap({ actions[$0] }) else { return }
                     doneCount += 1
                     action.perform()
                 }
             ))
-            .sensoryFeedback(.selection, trigger: armed?.stage) { _, new in new != nil }
+            .sensoryFeedback(.selection, trigger: armed) { _, new in new != nil }
             .sensoryFeedback(.impact(weight: .medium), trigger: doneCount)
             .accessibilityActions {
                 if let right { Button(right.title, action: right.perform) }
@@ -84,7 +78,8 @@ private struct RowSwipe: ViewModifier {
 
     @ViewBuilder
     private var label: some View {
-        if let action = armed?.action ?? (pull > 0 ? right : left) {
+        let armed = rule.armed(at: pull)
+        if let action = armed.flatMap({ actions[$0] }) ?? (pull > 0 ? right : left) {
             let isArmed = armed != nil
             VStack(spacing: 2) {
                 Image(systemName: action.symbolName).font(.system(size: 17, weight: .semibold))
@@ -102,15 +97,9 @@ private struct RowSwipe: ViewModifier {
             .frame(maxHeight: .infinity)
             .background(action.color.opacity(isArmed ? 1 : 0.55), in: RoundedRectangle(cornerRadius: min(14, Metrics.cardRadius), style: .continuous))
             .clipped()
-            .animation(Motion.snappy, value: armed?.stage)
+            .animation(Motion.snappy, value: armed)
             .accessibilityHidden(true)
         }
-    }
-
-    private func resisted(_ distance: CGFloat) -> CGFloat {
-        guard distance > 0 ? right != nil : left != nil else { return 0 }
-        let excess = max(0, abs(distance) - Self.limit)
-        return (min(abs(distance), Self.limit) + excess * 0.2) * (distance < 0 ? -1 : 1)
     }
 }
 

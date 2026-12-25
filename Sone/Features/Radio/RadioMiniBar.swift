@@ -17,6 +17,7 @@ struct RadioMiniBar: View {
                 HStack(spacing: Metrics.gap) {
                     StationLogo(station: station, cornerRadius: MiniPlayer.coverRadius)
                         .frame(width: coverSide, height: coverSide)
+                        .modifier(FliesToPlayer())
                     VStack(alignment: .leading, spacing: 3) {
                         MarqueeText(station.name, isRunning: !isCovered && !router.isPlayerPresented)
                             .font(.subheadline.weight(.semibold))

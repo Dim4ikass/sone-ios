@@ -4,8 +4,6 @@ struct PlayPauseButton: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
 
-    @State private var tapCount = 0
-
     private let iconSize: CGFloat
     private let targetSize: CGFloat
 
@@ -16,7 +14,6 @@ struct PlayPauseButton: View {
 
     var body: some View {
         Button {
-            tapCount += 1
             audio.togglePlayPause()
         } label: {
             Image(systemName: audio.isActive ? "pause.fill" : "play.fill")
@@ -27,8 +24,7 @@ struct PlayPauseButton: View {
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
-        .buttonStyle(.pressable)
-        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
+        .buttonStyle(.control)
         .accessibilityLabel(localization[audio.isActive ? .pause : .play])
     }
 }
@@ -48,11 +44,8 @@ struct SkipButton: View {
     /// Narrower than high where space is short.
     var targetWidth: CGFloat? = nil
 
-    @State private var tapCount = 0
-
     var body: some View {
         Button {
-            tapCount += 1
             switch direction {
             case .back: audio.skipBack()
             case .forward: audio.skipForward()
@@ -64,9 +57,8 @@ struct SkipButton: View {
                 .frame(width: targetWidth ?? targetSize, height: targetSize)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(.control)
         .disabled(!isEnabled)
-        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityLabel(localization[direction == .back ? .previousTrack : .nextTrack])
     }
 
@@ -78,16 +70,23 @@ struct SkipButton: View {
     }
 }
 
-/// Heart that adds a track to the favorites and takes it out again.
+/// Heart that adds a track to the favorites and takes it out again. It beats once when the track was added, also by a swipe.
 struct LikeButton: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let trackID: Track.ID
     let isLiked: Bool
     var iconSize: CGFloat = 18
 
     @State private var tapCount = 0
+    @State private var beatCount = 0
+
+    private struct Mark: Equatable {
+        let trackID: Track.ID
+        let isLiked: Bool
+    }
 
     var body: some View {
         Button {
@@ -98,6 +97,19 @@ struct LikeButton: View {
                 .font(.system(size: iconSize, weight: .medium))
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                .phaseAnimator([false, true], trigger: beatCount) { heart, isBeating in
+                    heart
+                        .scaleEffect(isBeating && !reduceMotion ? 1.3 : 1)
+                        .background {
+                            Circle()
+                                .fill(.tint)
+                                .padding(-iconSize * 0.4)
+                                .scaleEffect(isBeating ? 1 : 0.5)
+                                .opacity(isBeating ? 0.25 : 0)
+                        }
+                } animation: { isBeating in
+                    isBeating ? .spring(response: 0.16, dampingFraction: 0.8) : .spring(response: 0.36, dampingFraction: 0.5)
+                }
                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                 .contentShape(Circle())
         }
@@ -105,6 +117,10 @@ struct LikeButton: View {
         // Saving takes a moment. Dimming the heart for that long would look like a flicker.
         .allowsHitTesting(!library.isBusy)
         .sensoryFeedback(.impact(weight: .medium), trigger: tapCount)
+        .onChange(of: Mark(trackID: trackID, isLiked: isLiked)) { old, new in
+            // In the player the next track may bring its own heart, which was not given just now.
+            if new.isLiked, !old.isLiked, new.trackID == old.trackID { beatCount += 1 }
+        }
         .accessibilityLabel(localization[isLiked ? .unlike : .like])
     }
 }

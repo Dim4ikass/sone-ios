@@ -1,30 +1,5 @@
 import SwiftUI
 
-/// The swipes that all lists of songs share.
-@MainActor
-extension RowAction {
-    static func playNext(_ track: Track, _ audio: AudioEngineManager, _ localization: LocalizationManager) -> RowAction {
-        RowAction(title: localization[.playNext], symbolName: "text.line.first.and.arrowtriangle.forward", color: .blue) {
-            audio.playNext(track)
-        }
-    }
-
-    static func enqueue(_ track: Track, _ audio: AudioEngineManager, _ localization: LocalizationManager) -> RowAction {
-        RowAction(title: localization[.addToQueue], symbolName: "text.line.last.and.arrowtriangle.forward", color: .orange) {
-            audio.enqueue(track)
-        }
-    }
-
-    static func like(_ track: Track, _ library: LibraryStore, _ localization: LocalizationManager) -> RowAction {
-        let isLiked = library.data.favorites.contains(track.id)
-        return RowAction(
-            title: localization[isLiked ? .unlike : .like], symbolName: isLiked ? "heart.slash" : "heart", color: .pink
-        ) {
-            Task { await library.toggle(track.id) }
-        }
-    }
-}
-
 /// Songs of the library with a heart. Those that exist only on the computer of a backup are shown without a function.
 struct SongRows: View {
     @EnvironmentObject private var library: LibraryStore
@@ -64,8 +39,6 @@ struct SongRows: View {
 }
 
 private struct SongRow: View {
-    @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
     let item: LibraryItem
@@ -103,27 +76,13 @@ private struct SongRow: View {
                 content
                 LikeButton(trackID: item.id, isLiked: isLiked)
             }
-            .rowSwipe(
-                right: track.map { .playNext($0, audio, localization) },
-                farRight: track.map { .enqueue($0, audio, localization) },
-                left: leftSwipe
-            )
+            .modifier(TrackSwipes(track: track, isLiked: isLiked, hasHeart: true, onRemove: onRemove))
         } else {
             HStack(spacing: Metrics.gap) {
                 content
                 LikeButton(trackID: item.id, isLiked: isLiked)
             }
         }
-    }
-
-    private var leftSwipe: RowAction? {
-        if let onRemove {
-            return RowAction(
-                title: localization[.removeFromPlaylist], symbolName: "trash", color: .red, isDestructive: true,
-                perform: onRemove
-            )
-        }
-        return track.map { .like($0, library, localization) }
     }
 
     @ViewBuilder

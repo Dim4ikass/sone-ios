@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The news of a release. A new list needs a new `edition`, otherwise nobody who saw the last one gets to see it.
 enum WhatsNew: CaseIterable, Identifiable {
-    case aura, start, resume, stats, miniPlayer
+    case aura, start, swipes, search, transitions, repair, autoCache, stats
 
     /// The builds of one version differ only in their number, and most of them bring no news worth a sheet.
-    private static let edition = "aura"
+    private static let edition = "swipes"
 
     /// What `UpdatesService` remembers.
     static var version: String { "\(AppVersion.installed?.version ?? "0")-\(edition)" }
@@ -16,9 +16,12 @@ enum WhatsNew: CaseIterable, Identifiable {
         switch self {
         case .aura: return .newAura
         case .start: return .newStart
-        case .resume: return .newResume
+        case .swipes: return .newSwipes
+        case .search: return .newSearch
+        case .transitions: return .newTransitions
+        case .repair: return .newRepair
+        case .autoCache: return .newAutoCache
         case .stats: return .newStats
-        case .miniPlayer: return .newMiniPlayer
         }
     }
 
@@ -26,9 +29,12 @@ enum WhatsNew: CaseIterable, Identifiable {
         switch self {
         case .aura: return .newAuraText
         case .start: return .newStartText
-        case .resume: return .newResumeText
+        case .swipes: return .newSwipesText
+        case .search: return .newSearchText
+        case .transitions: return .newTransitionsText
+        case .repair: return .newRepairText
+        case .autoCache: return .newAutoCacheText
         case .stats: return .newStatsText
-        case .miniPlayer: return .newMiniPlayerText
         }
     }
 
@@ -36,9 +42,12 @@ enum WhatsNew: CaseIterable, Identifiable {
         switch self {
         case .aura: return "rectangle.3.group"
         case .start: return "pin.fill"
-        case .resume: return "play.circle"
+        case .swipes: return "hand.draw"
+        case .search: return "magnifyingglass"
+        case .transitions: return "waveform"
+        case .repair: return "wrench.and.screwdriver"
+        case .autoCache: return "wifi"
         case .stats: return "chart.xyaxis.line"
-        case .miniPlayer: return "rectangle.stack"
         }
     }
 }

@@ -392,6 +392,7 @@ enum Tests {
         try testPlaybackMemory()
         testStats()
         try await testCore()
+        testInterface()
         print(failures == 0 ? "all tests passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

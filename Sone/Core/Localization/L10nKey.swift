@@ -36,7 +36,9 @@ enum L10nKey: String, CaseIterable {
     case newest
     case oldest
     case like
+    case liked
     case unlike
+    case unliked
     case unavailable
     case libraryFailure
     case backupSection
@@ -59,6 +61,9 @@ enum L10nKey: String, CaseIterable {
     case clearSearch
     case searchEmptyTitle
     case searchEmptyText
+    case searchHistory
+    case filterAll
+    case filterTracks
 
     // Player
     case outputDevice
@@ -373,7 +378,9 @@ enum L10nKey: String, CaseIterable {
     case addTracks
     case added
     case playNext
+    case playsNext
     case addToQueue
+    case playsLast
     case removeFromPlaylist
     case addToOtherPlaylist
     case sortTitle
@@ -543,10 +550,16 @@ enum L10nKey: String, CaseIterable {
     case newAuraText
     case newStart
     case newStartText
-    case newResume
-    case newResumeText
+    case newSwipes
+    case newSwipesText
+    case newSearch
+    case newSearchText
+    case newTransitions
+    case newTransitionsText
+    case newRepair
+    case newRepairText
+    case newAutoCache
+    case newAutoCacheText
     case newStats
     case newStatsText
-    case newMiniPlayer
-    case newMiniPlayerText
 }

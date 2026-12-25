@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// Square cover. A cover from the internet fades in, a track without artwork shows the drawn one.
+/// Square cover. A picture in memory is there with the first frame, one that arrives later fades in over `CoverSkeleton`. A track
+/// without artwork shows the drawn one.
 struct CoverView: View {
     let track: Track?
     var cornerRadius: CGFloat = Metrics.coverRadius
@@ -36,7 +37,7 @@ struct CoverView: View {
                     .transition(.opacity)
                 }
             }
-            .animation(Motion.reveal, value: picture == nil)
+            .animation(Motion.cover, value: picture == nil)
             .clipShape(shape)
             .overlay {
                 if cornerRadius > 0 { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
