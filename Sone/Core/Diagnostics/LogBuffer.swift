@@ -7,7 +7,7 @@ struct LogEntry: Codable, Equatable {
     }
 
     enum Module: String, Codable {
-        case player, radio, network, repair, imports, backup, cache
+        case player, radio, network, repair, imports, backup, cache, sync
     }
 
     /// When it happened for the last time.

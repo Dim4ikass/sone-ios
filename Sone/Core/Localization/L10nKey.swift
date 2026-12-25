@@ -562,4 +562,29 @@ enum L10nKey: String, CaseIterable {
     case newAutoCacheText
     case newStats
     case newStatsText
+
+    // Cloud sync
+    case syncSection
+    case syncHint
+    case syncInput
+    case syncAddress
+    case syncConnect
+    case syncConnected
+    case syncInputInvalid
+    case syncTokenRefused
+    case syncServerFailed
+    case syncWaiting
+    case syncDone
+    case syncRunning
+    case syncOffline
+    case syncFailed
+    case syncLast
+    case syncNow
+    case syncDisconnect
+    case syncDisconnectQuestion
+    case syncDisconnectText
+    case syncLinkQuestion
+    case syncLinkText
+    case resumeOffer
+    case resumeHide
 }

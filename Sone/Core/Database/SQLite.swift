@@ -130,25 +130,33 @@ final class SQLite {
 actor LibraryDatabase {
     static let shared = LibraryDatabase()
     private var connection: SQLite?
-    private init() {}
+    private let folder: URL
+
+    /// - Parameter folder: Another one only for tests.
+    init(folder: URL = LibraryDatabase.folder) { self.folder = folder }
 
     private static let folder = URL.applicationSupportDirectory.appendingPathComponent("Sone", isDirectory: true)
     private static let name = "sone.db"
 
     func open() throws -> SQLite {
         if let connection = connection { return connection }
-        try FileManager.default.createDirectory(at: Self.folder, withIntermediateDirectories: true)
-        let db = try SQLite(Self.folder.appendingPathComponent(Self.name).path)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let db = try SQLite(folder.appendingPathComponent(Self.name).path)
         try db.migrate()
         connection = db
         return db
+    }
+
+    /// Everything of the sync goes through here, so that it never runs beside another change.
+    func sync<T: Sendable>(_ device: String, _ work: @Sendable (SyncJournal) throws -> T) throws -> T {
+        try work(SyncJournal(open(), device: device))
     }
 
     /// Deletes the library and starts again with an empty one.
     func reset() throws {
         connection = nil
         for suffix in ["", "-wal", "-shm"] {
-            let file = Self.folder.appendingPathComponent(Self.name + suffix)
+            let file = folder.appendingPathComponent(Self.name + suffix)
             if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         }
         _ = try open()

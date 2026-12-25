@@ -5,6 +5,8 @@ extension AppContainer {
     ///
     /// First everything that writes is stopped, then the files go, and at last every store reads its new, empty state.
     func resetEverything() async {
+        // An empty library must not empty the profile.
+        await sync.disconnect()
         // The last session of listening must not end up in the new library.
         let onListen = audio.onListen
         audio.onListen = nil

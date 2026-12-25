@@ -61,6 +61,8 @@ extension AppContainer {
                 queue = single
             }
         }
+        // Nobody has played anything yet. Written again, the place would look newer than that of another device.
+        rememberedPlace = place
         // Whoever was faster than this has started something else.
         guard audio.currentTrack == nil, radio.station == nil else { return }
         if let queue { audio.restore(queue, at: queue.current?.id == place.trackID ? place.position : 0) }

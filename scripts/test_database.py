@@ -58,6 +58,9 @@ def main():
         for number, path in enumerate(sorted(DATABASE.glob("*.sql")), 1):
             db.executescript(path.read_text(encoding="utf-8"))
             check(db.execute("PRAGMA user_version").fetchone()[0] == number, f"database: migration {path.name}")
+        # The journal of the sync makes its tables by itself, beside the schema that all versions share.
+        journal = (ROOT / "Sone" / "Core" / "Sync" / "SyncJournal.swift").read_text(encoding="utf-8")
+        db.executescript(re.search(r'static let schema = """\n(.*?)\n\s*"""', journal, re.S)[1])
         check(db.execute("PRAGMA integrity_check").fetchall() == [("ok",)], "database: integrity")
 
         plans, broken, slow = [], [], []

@@ -86,7 +86,7 @@ final class DiagnosticLog: @unchecked Sendable {
     /// The kind of an error. Its own description can hold an address or the name of a file.
     static func describe(_ error: Error) -> String {
         switch error {
-        case is OnlineFailure, is PlaybackError, is LibraryFailure, is PlaylistImportFailure: return "\(error)"
+        case is OnlineFailure, is PlaybackError, is LibraryFailure, is PlaylistImportFailure, is SyncFailure: return "\(error)"
         case let error as URLError: return "URLError \(error.code.rawValue)"
         default:
             let error = error as NSError

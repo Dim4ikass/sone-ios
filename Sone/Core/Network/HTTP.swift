@@ -49,6 +49,13 @@ enum HTTP {
         return data
     }
 
+    /// The answer with its status, whatever it is.
+    static func exchange(_ request: URLRequest) async throws -> (Data, Int) {
+        let (data, response) = try await session.data(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw OnlineFailure.unexpected }
+        return (data, status)
+    }
+
     /// Where a short link ends.
     static func destination(of request: URLRequest) async throws -> URL? {
         guard let provider = RequestLimiter.Provider(request.url) else { return try await session.data(for: request).1.url }

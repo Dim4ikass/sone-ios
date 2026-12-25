@@ -14,6 +14,8 @@ struct RootView: View {
     @State private var sheet = PlayerSheet()
     @State private var openedBackup: URL?
     @State private var isBackupQuestionPresented = false
+    @State private var openedServer: SyncServer?
+    @State private var isSyncQuestionPresented = false
     @State private var openedMessage = ""
     @State private var isMessagePresented = false
 
@@ -47,7 +49,7 @@ struct RootView: View {
             QuickAddSheet(page: page)
                 .tint(theme.accent(for: colorScheme))
         }
-        .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented))
+        .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented, isLinkOpen: $isSyncQuestionPresented))
         .tint(theme.accent(for: colorScheme))
         .modifier(DesignRoot())
         .environment(\.locale, localization.locale)
@@ -71,14 +73,19 @@ struct RootView: View {
         } message: { _ in
             Text(localization[.backupHint])
         }
+        .modifier(SyncLinkQuestion(isPresented: $isSyncQuestionPresented, server: openedServer, connect: connect))
         .alert(openedMessage, isPresented: $isMessagePresented) {
             Button(localization[.ok], role: .cancel) {}
         }
     }
 
-    /// A backup, or a CSV or ZIP from Exportify, that was tapped in the Files app.
+    /// A link for the sync, or a file that was tapped in the Files app: a backup, or a CSV or ZIP from Exportify.
     private func open(_ url: URL) {
-        if BackupImporter.isBackup(url) {
+        if url.scheme?.lowercased() == SyncServer.scheme {
+            openedServer = SyncServer(link: url.absoluteString)
+            isSyncQuestionPresented = openedServer != nil
+            if openedServer == nil { show(localization[.syncInputInvalid]) }
+        } else if BackupImporter.isBackup(url) {
             openedBackup = url
             isBackupQuestionPresented = true
         } else if PlaylistImporter.isCSV(url) {
@@ -94,6 +101,10 @@ struct RootView: View {
             await library.restore(.success(url))
             show(library.backupError.map { localization[$0] } ?? library.summary.map { localization.summary(of: $0) })
         }
+    }
+
+    private func connect(to server: SyncServer) {
+        Task { show(localization[await container.sync.connect(to: server) ?? .syncConnected]) }
     }
 
     private func show(_ message: String?) {

@@ -33,7 +33,7 @@ struct StartPin: Identifiable, Codable, Equatable {
 }
 
 /// The tiles of the start screen: what is pinned first, in the order of pinning, then what is played most often. The
-/// pins belong to this device. They are not in the library, so a backup neither contains nor changes them.
+/// pins are not in the library, so a backup neither contains nor changes them.
 @MainActor
 final class StartPinStore: ObservableObject {
     struct Tile: Identifiable, Equatable {
@@ -89,6 +89,9 @@ final class StartPinStore: ObservableObject {
         let left = pins.filter { $0.playlistID.map(playlists.contains) ?? true }
         if left.count != pins.count { pins = left }
     }
+
+    /// The pins of the profile, see `SyncService`.
+    func show(_ pins: [StartPin]) { self.pins = pins }
 
     func reset() { pins = [] }
 }

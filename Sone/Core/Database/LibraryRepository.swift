@@ -153,13 +153,13 @@ extension LibraryDatabase {
     func soundSettings() throws -> (EqualizerSettings, PlaybackEnhancements) {
         let db = try open()
         try adoptLoudnessTarget(db)
-        let values = try settings(db, matching: "*")
+        let values = try Self.settings(db, matching: "*")
         let enhancements = PlaybackEnhancements(
             normalization: values["normalization_enabled"] == "1",
             crossfade: PlaybackEnhancements.crossfade(Double(values["crossfade_secs"] ?? "") ?? 0),
             gapless: values["gapless_enabled"] != "0"
         )
-        return (try readEQ(db), enhancements)
+        return (try Self.readEQ(db), enhancements)
     }
 
     /// Gains for another target level would make the tracks unequal. A library that has never seen this level also gets
@@ -167,7 +167,7 @@ extension LibraryDatabase {
     private func adoptLoudnessTarget(_ db: SQLite) throws {
         let target = LoudnessMeter.targetLevel
         // The column turns "-14.0" into "-14", so the numbers are compared and not the texts.
-        guard try settings(db, matching: Self.loudnessKey)[Self.loudnessKey].flatMap(Double.init) != target else { return }
+        guard try Self.settings(db, matching: Self.loudnessKey)[Self.loudnessKey].flatMap(Double.init) != target else { return }
         try db.transaction {
             try db.rows("UPDATE tracks SET loudness_gain_db=NULL WHERE loudness_gain_db IS NOT NULL")
             try db.rows("INSERT OR REPLACE INTO settings(key,value) VALUES('normalization_enabled','1'),(?,?)", [
@@ -189,14 +189,17 @@ extension LibraryDatabase {
         ]
         let db = try open()
         try db.transaction {
-            for (key, value) in values {
+            // Windows knows half seconds. A value that was only rounded for this app is not a change.
+            let old = try Self.settings(db, matching: "crossfade_secs")["crossfade_secs"].flatMap(Double.init)
+            let isRounded = old.map(PlaybackEnhancements.crossfade) == enhancements.crossfade
+            for (key, value) in values where key != "crossfade_secs" || !isRounded {
                 try db.rows("INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)", [key, value])
             }
         }
     }
 
     /// Throws for values that the Windows version would not have written. The import relies on that.
-    func readEQ(_ db: SQLite) throws -> EqualizerSettings {
+    static func readEQ(_ db: SQLite) throws -> EqualizerSettings {
         let values = try settings(db, matching: "eq_*")
         guard let preset = EqualizerPreset(rawValue: values["eq_preset"] ?? ""), let json = values["eq_bands_json"],
               let preamp = Double(values["eq_preamp_db"] ?? ""), EqualizerCurve.preampRange.contains(preamp),
@@ -211,7 +214,7 @@ extension LibraryDatabase {
         )
     }
 
-    private func settings(_ db: SQLite, matching pattern: String) throws -> [String: String] {
+    private static func settings(_ db: SQLite, matching pattern: String) throws -> [String: String] {
         var values: [String: String] = [:]
         for row in try db.rows("SELECT key,value FROM settings WHERE key GLOB ?", [pattern]) {
             if let key = row["key"] { values[key] = row["value"] }

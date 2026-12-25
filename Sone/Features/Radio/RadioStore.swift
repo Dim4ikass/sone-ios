@@ -23,7 +23,7 @@ enum RadioSection: String, CaseIterable {
     }
 }
 
-/// What the radio screen shows, and the favorite stations. They stay on this device.
+/// What the radio screen shows, and the favorite stations. They are not in the library, so a backup neither contains nor changes them.
 @MainActor
 final class RadioStore: ObservableObject {
     private static let favoritesKey = "radio.favorites"
@@ -104,6 +104,16 @@ final class RadioStore: ObservableObject {
         } else {
             favorites.insert(station, at: 0)
         }
+        save()
+    }
+
+    /// The favorites of the profile, see `SyncService`.
+    func show(_ favorites: [RadioStation]) {
+        self.favorites = favorites
+        save()
+    }
+
+    private func save() {
         defaults.set(try? JSONEncoder().encode(favorites), forKey: Self.favoritesKey)
     }
 

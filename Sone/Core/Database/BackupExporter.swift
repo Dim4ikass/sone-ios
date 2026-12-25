@@ -12,13 +12,13 @@ enum BackupExporter {
     static func clear() { try? FileManager.default.removeItem(at: folder) }
 
     /// The file lies in a temporary folder until `BackupDocument` hands it to the system.
-    static func create() async throws -> URL {
+    static func create(from library: LibraryDatabase = .shared) async throws -> URL {
         let manager = FileManager.default
         clear()
         try manager.createDirectory(at: folder, withIntermediateDirectories: true)
         let file = folder.appendingPathComponent(name(for: Date()))
         do {
-            try await LibraryDatabase.shared.copy(to: file)
+            try await library.copy(to: file)
             try prepare(file)
             return file
         } catch {
@@ -38,8 +38,9 @@ enum BackupExporter {
         try copy.transaction {
             // Imported Windows paths get back their old form. An empty `modified` makes the scanner of either
             // version read the tags and the cover again, because covers do not travel with a backup. Neither do the
-            // loudness gains, Windows brings its tracks to another level.
+            // loudness gains, Windows brings its tracks to another level. The journal of the sync belongs to this device.
             try copy.script("""
+            \(SyncJournal.removal)
             UPDATE tracks SET cover_path=NULL,cached_path=NULL,cached_size_bytes=0,last_accessed_at=NULL;
             UPDATE tracks SET modified='' WHERE source='local';
             UPDATE tracks SET loudness_gain_db=NULL;
