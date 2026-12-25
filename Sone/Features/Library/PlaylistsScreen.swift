@@ -39,6 +39,7 @@ struct PlaylistsScreen: View {
                     PlaylistRow(list: list, dialogs: $dialogs, folderDialogs: $folderDialogs, showsFolder: isSearching)
                 }
             }
+            .listCard(isShown: !folders.isEmpty || !lists.isEmpty)
             .animation(Motion.smooth, value: library.data.folders)
         }
         .playlistDialogs($dialogs)

@@ -14,13 +14,14 @@
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
 RU/DE/EN, `project.yml`, обои и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
 - С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift`:
-  коллажи жанровых миксов, файлы Exportify, импорт длинных списков. Экран, звук и база в тестах не участвуют.
+  коллажи жанровых миксов, файлы Exportify, импорт длинных списков, плитки главной, очередь после перезапуска, расчёт статистики. Экран, звук и база в тестах не участвуют.
 - Swift 6.4.4 распакован в `%TEMP%`, путь записан в начале скрипта. Другое место задаёт `SONE_SWIFT_HOME`.
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
 
 ## App — запуск, навигация и слои главного окна
 - `SoneApp` — вход; `AppContainer` — сервисы и связи между ними
 - `AppContainer+Radio` — радио и треки: кто кого останавливает, экран блокировки и цвета станции; связи режима вождения
+- `AppContainer+Resume` — плеер после перезапуска: сохраняет очередь и место при паузе, смене трека, уходе в фон и каждые 10 с, восстанавливает на паузе
 - `AppContainer+Reset` — полный сброс: порядок остановки и очистки; `DataResetService` — его состояние для настроек
 - `AppRouter` — вкладки, `AppRoute`, экраны из меню, переходы; `RouteView` — экран для `AppRoute`
 - `RootView` — порядок слоёв, снизу вверх:
@@ -49,7 +50,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   в имени файла стоит качество (`-saver`, `-standard`, `-max`); без сети играет любое сохранённое
 - `OfflineStorage` — скачанные навсегда треки (`Application Support/OfflineTracks`) и их отметка в базе;
   всегда в лучшем качестве; `OfflineDownloadManager` — очередь загрузок, прогресс, ошибки и ожидание Wi-Fi (`mayLoad`)
-- `PlaybackModels` — состояния, ошибки, `SourceInfo`; `PlaybackQueue` — порядок; `SmartShuffle` — умное перемешивание
+- `PlaybackModels` — состояния, ошибки, `SourceInfo`; `PlaybackQueue` — порядок; `PlaybackMemory` — снимок для перезапуска: очередь в `Application Support/Playback`,
+  секунда и станция в `UserDefaults`, в базу и бэкап не входит; `SmartShuffle` — умное перемешивание
 - `AudioSessionController` — `AVAudioSession` и `BluetoothDevice`; `NowPlayingController` — системный плеер и кнопки наушников, `Broadcast` — станция вместо трека
 - `SoundSettings`, `SoundStore` — эквалайзер, нормализация, кроссфейд; `LoudnessMeter` — поправка громкости до −14 dBFS RMS
   (от −12 до +6 дБ, пик не выше −0,5 dBFS), хранится в `tracks.loudness_gain_db`. Поток измеряется, когда докачан; `+Crossfade` ведёт
@@ -124,6 +126,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   `WallpaperCrop` — кадр своего фото и `WallpaperSmoothing`
 - `GlassSurface` — модификаторы поверхностей, Liquid Glass iOS 26 и замена для iOS 18 (остальной API iOS 26 — только в `SharedUI/TopEdgeBlur`), `isDense` —
   плотная поверхность для панелей; `DesignSurface` — заливка, рамка и фон шторок в каждом дизайне; `Metrics` — размеры, `Motion`
+- `WallpaperThumbnails` — уменьшенные обои для миниатюр, один раз декодированные и хранящиеся в памяти
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
 
 ## SharedUI — общие компоненты
@@ -131,6 +134,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   `TopEdgeBlur` — размытие под такой шапкой (`floatingTopBar`): на iOS 26 системное, на iOS 18 слои материала с маской; `BarBackdrop` — подложка панели во всю ширину
 - `WindowSafeArea` — отступы окна и строки состояния из `UIWindowScene`. В `fullScreenCover` на отступ SwiftUI не полагаться: он бывает 0
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
+- `SectionCard` — `sectionCard()` и `listCard()`: карточка вокруг раздела или списка там, где дизайн её хочет (`hasSectionCards`, сейчас Aura)
 - `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
 - `EdgeFade` — растворение контента в обоях: `fadesAtTop` под статус-баром и шапкой, `BarFade` под нижними панелями,
@@ -145,7 +149,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 
 ## Features — экраны и их сервисы
-- `Home/` — `HomeScreen`; `MixCard` — карточка микса, у жанровых коллаж 2×2 с цветом и значком
+- `Home/` — `HomeScreen` (потянуть вниз — обновить); `StartGrid` — плитки быстрого доступа и `StartPinButton` для меню; `StartPinStore` — что закреплено:
+  плейлисты, станции, «Избранное» (`UserDefaults`, в бэкап не входит), свободные места занимают самые прослушиваемые; `MixCard` — карточка микса, у жанровых коллаж 2×2 с цветом и значком
 - `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `LinkImportCard` — импорт по вставленной ссылке
   - `ExploreService` — состояние чартов и жанров; `ExploreModels` — его модели; `Deezer+Explore` — запросы к Deezer
   - `Explore/` — `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
@@ -170,7 +175,9 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   `CarModeScreen` (и слой `CarModeLayer` над плеером), `CarLists` — крупные списки, `CarControls` — кнопки и строки, `CarModeSettings` — блок настроек.
   iOS не будит приложение по Bluetooth: режим открывается сразу, только если Sone на экране, иначе при следующем открытии
 - `Profile/` — `ProfileDrawerView`, `ProfileEditSheet`, `UserProfileStore` — имя и аватар; `ProfileAvatar` — аватар и кнопка меню
-  - `StatsScreen`, `ListeningStatsService` — статистика; `UpdatesScreen`, `UpdatesService` — лента и версия
+  - `StatsScreen` — статистика; `ListeningStats` — модель и расчёт точек графика и серии; `ListeningStatsService` — запросы;
+    `ActivityChart` — кривая, `HoursChart` — часы дня, `ChartParts` — шкала, сетка и касание
+  - `UpdatesScreen`, `UpdatesService` — лента и версия
   - `WhatsNewSheet` — «Что нового»: сам открывается один раз (`lastSeenWhatsNewVersion`), кнопка — в обновлениях и настройках.
     Новый список новинок — новое значение `WhatsNew.edition`: номер версии в CI не меняется, меняется только номер сборки
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
@@ -184,6 +191,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 Открывать сразу эти файлы, экраны берут вид из них:
 - `Core/Theme/DesignTokens` — числа и цвета дизайна: скругления, рамки, шкалы, шрифт, светлая и тёмная палитра
 - `Core/Theme/DesignSurface` — из чего сделаны карточки, панели и шторки; линза переключателей — `SharedUI/LensBar`
+- `SharedUI/SectionCard` — карточки вокруг разделов: `hasSectionCards` в `DesignTokens`; внутри такой карточки (`isInCard`) поверхности становятся вставками
+- `Core/Theme/AppearanceStore.choose(_:)` — единственный способ сменить дизайн: сначала готовит обои, потом меняет всё сразу (`Motion.design`)
 - `Core/Theme/ThemeManager` — цвета: акцент из обложки или обоев, цвет текста на нём, светлая и тёмная тема
 - `Core/Theme/Metrics` — скругления текущего дизайна (`panelRadius`, `cardRadius`, `coverRadius`, `rowRadius`, концентрические через
   `innerRadius`), отступы и анимации `Motion`

@@ -70,6 +70,7 @@ struct LoadingRows: View {
                 .padding(.vertical, 6)
             }
         }
+        .listCard()
         .phaseAnimator(reduceMotion ? [1.0] : [1.0, 0.5]) { content, opacity in
             content.opacity(opacity)
         } animation: { _ in

@@ -45,6 +45,13 @@ extension AudioEngineManager {
         beginListening()
     }
 
+    func reportProgress() {
+        let now = ProcessInfo.processInfo.systemUptime
+        guard now - lastProgress > 10 else { return }
+        lastProgress = now
+        onProgress?()
+    }
+
     func endListening() {
         saveListening()
         listening = nil

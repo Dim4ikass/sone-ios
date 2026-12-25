@@ -293,7 +293,11 @@ enum L10nKey: String, CaseIterable {
     case statsTotal
     case statsPlays
     case statsAverage
-    case statsPerDay
+    case statsAll
+    case statsActivity
+    case statsHours
+    case statsStreak
+    case statsStreakBest
     case statsMore
     case statsLess
     case statsSame
@@ -457,6 +461,8 @@ enum L10nKey: String, CaseIterable {
     // Pins, folders, covers, duplicates, smart playlists
     case pin
     case unpin
+    case pinToStart
+    case unpinFromStart
     case pinned
     case unpinned
     case pinLimit
@@ -516,16 +522,14 @@ enum L10nKey: String, CaseIterable {
     case wallpaperScrapbookCity
     case whatsNew
     case whatsNewDone
-    case newCarMode
-    case newCarModeText
-    case newSpotify
-    case newSpotifyText
-    case newLists
-    case newListsText
-    case newLoudness
-    case newLoudnessText
-    case newStorage
-    case newStorageText
-    case newMixes
-    case newMixesText
+    case newAura
+    case newAuraText
+    case newStart
+    case newStartText
+    case newResume
+    case newResumeText
+    case newStats
+    case newStatsText
+    case newMiniPlayer
+    case newMiniPlayerText
 }

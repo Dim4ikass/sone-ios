@@ -32,6 +32,9 @@ enum CoverImageCache {
         return image
     }
 
+    /// From memory alone, so a view may ask for it in every pass.
+    static func cached(_ address: String, _ size: Size) -> UIImage? { images.object(forKey: key(address, size)) }
+
     /// Small copy of a picture on the disk, at most as large as `Size.row`.
     static func thumbnail(of file: URL) -> UIImage? {
         guard let data = try? Data(contentsOf: file, options: .mappedIfSafe) else { return nil }

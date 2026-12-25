@@ -11,6 +11,9 @@ struct SurfaceFill<S: InsettableShape>: View {
     /// Without the glass of iOS 26, a material has to blur what lies below.
     var isFrosted = true
 
+    /// Height of the light at the upper edge of a card. Fixed, so that a long list looks like a short panel.
+    private static var glowHeight: CGFloat { 140 }
+
     var body: some View {
         let isDark = colorScheme == .dark
         let palette = design.tokens.palette(isDark: isDark)
@@ -23,12 +26,13 @@ struct SurfaceFill<S: InsettableShape>: View {
                 shape.fill(isDense ? tone : Color.white.opacity(palette.opacity))
             }
         case .aura:
-            ZStack {
-                shape.fill(isDense ? Material.regular : Material.ultraThin)
+            ZStack(alignment: .top) {
+                // Only the few bars above scrolling content blur it. A card is matt enough without, and cheap to scroll.
+                if isDense { shape.fill(Material.regular) }
                 shape.fill(tone)
-                halo(strength: isDark ? 0.42 : 0.34, center: UnitPoint(x: 0.06, y: 0), radius: 0.95)
-                halo(strength: isDark ? 0.2 : 0.18, center: UnitPoint(x: 1, y: 1.05), radius: 0.7)
+                glowing(isDark: isDark).frame(maxHeight: Self.glowHeight)
             }
+            .clipShape(shape)
         case .swiss:
             shape.fill(tone)
         case .scrapbook:
@@ -37,12 +41,13 @@ struct SurfaceFill<S: InsettableShape>: View {
         }
     }
 
-    /// Light behind the card. An ellipse, so that it takes the proportions of the card.
-    private func halo(strength: Double, center: UnitPoint, radius: CGFloat) -> some View {
-        shape.fill(EllipticalGradient(
-            colors: [glow.opacity(strength), glow.opacity(strength * 0.38), glow.opacity(0)],
-            center: center, startRadiusFraction: 0, endRadiusFraction: radius
-        ))
+    /// The accent color shines softly through the upper left corner. An ellipse takes the proportions of the card.
+    private func glowing(isDark: Bool) -> some View {
+        let strength = (isDark ? 0.24 : 0.18) * (isDense ? 0.7 : 1)
+        return EllipticalGradient(
+            colors: [glow.opacity(strength), glow.opacity(strength * 0.36), glow.opacity(0)],
+            center: UnitPoint(x: 0, y: 0), startRadiusFraction: 0, endRadiusFraction: 1
+        )
     }
 }
 
@@ -59,9 +64,9 @@ struct SurfaceEdge<S: InsettableShape>: View {
         let tokens = design.tokens
         Group {
             switch design {
-            case .liquidGlass, .aura:
+            case .liquidGlass:
                 shape.strokeBorder(light(isDark: isDark), lineWidth: isDense ? 1 : tokens.lineWidth)
-            case .swiss, .scrapbook:
+            case .aura, .swiss, .scrapbook:
                 shape.strokeBorder(tokens.palette(isDark: isDark).edge, lineWidth: tokens.lineWidth)
             }
         }

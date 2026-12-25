@@ -88,6 +88,7 @@ struct PlaylistScreen: View {
             Menu {
                 Button { sheet = .edit } label: { Label(localization[.editPlaylist], systemImage: "pencil") }
                 PinButton(pin: Pin(list))
+                StartPinButton(.playlist(list.id))
                 Button { sheet = .reorder } label: {
                     Label(localization[.reorderTracks], systemImage: "arrow.up.arrow.down")
                 }

@@ -14,27 +14,31 @@ extension LibraryStore {
         for id in ids {
             guard let item = data.items[id], let track = item.playable else { continue }
             if plain == nil { plain = track }
-            guard let cover = track.coverName ?? track.coverURL else { continue }
+            guard let cover = track.coverKey else { continue }
             // Every file keeps its own copy of the cover, so files of one album are told apart by their tags.
             let isFileOfAlbum = track.coverName != nil && !item.album.isEmpty
             guard seen.insert(isFileOfAlbum ? "album\n" + Credits.key(item.album) : cover).inserted else { continue }
             tracks.append(track)
-            if tracks.count == CoverArt.collageCount { return CoverArt(tracks: tracks) }
+            if tracks.count == CoverArt.collageCount + CoverArt.spareCount { break }
         }
-        return CoverArt(tracks.first ?? plain)
+        return CoverArt(covers: tracks, plain: plain)
     }
 }
 
-/// Square cover of a list. A single song looks exactly like in `CoverView`.
+/// Square cover of a list. A single song looks exactly like in `CoverView`. A cover that does not load gives its place to
+/// the one of another song, so no quarter stays empty while the list has something to show.
 struct ArtCover: View {
     let art: CoverArt
     var cornerRadius: CGFloat = Metrics.coverRadius
     var size = CoverImageCache.Size.full
 
+    /// Addresses of covers that did not load.
+    @State private var failed: Set<String> = []
+
     var body: some View {
-        let covers = art.collage
-        if art.picture == nil, covers == nil {
-            CoverView(track: art.tracks.first, cornerRadius: cornerRadius, size: size)
+        let covers = art.shown(without: failed)
+        if art.picture == nil, covers.count < CoverArt.collageCount {
+            CoverView(track: covers.first, cornerRadius: cornerRadius, size: size) { failed.insert($0) }
         } else {
             let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             Color.clear
@@ -42,7 +46,7 @@ struct ArtCover: View {
                 .overlay {
                     if let picture = art.picture {
                         Image(uiImage: picture).resizable().scaledToFill()
-                    } else if let covers {
+                    } else {
                         collage(covers)
                     }
                 }
@@ -54,13 +58,13 @@ struct ArtCover: View {
         }
     }
 
-    /// - Parameter covers: Four of them, see `CoverArt.collage`.
+    /// - Parameter covers: Four of them, see `CoverArt.shown`.
     private func collage(_ covers: [Track]) -> some View {
         VStack(spacing: 0) {
             ForEach([0, 2], id: \.self) { row in
                 HStack(spacing: 0) {
-                    CoverView(track: covers[row], cornerRadius: 0, size: size)
-                    CoverView(track: covers[row + 1], cornerRadius: 0, size: size)
+                    CoverView(track: covers[row], cornerRadius: 0, size: size) { failed.insert($0) }
+                    CoverView(track: covers[row + 1], cornerRadius: 0, size: size) { failed.insert($0) }
                 }
             }
         }

@@ -33,6 +33,7 @@ struct ArtistsScreen: View {
                         .contextMenu { PinButton(pin: Pin(artist)) }
                     }
                 }
+                .listCard(isShown: !shown.isEmpty)
             } else {
                 LoadingRows()
             }
@@ -78,6 +79,7 @@ struct AlbumsScreen: View {
                         .contextMenu { PinButton(pin: Pin(album)) }
                     }
                 }
+                .sectionCard(isShown: !shown.isEmpty)
             } else {
                 LoadingRows()
             }

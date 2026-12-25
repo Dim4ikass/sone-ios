@@ -2,8 +2,15 @@ import SwiftUI
 
 /// Horizontal row of covers with two lines of text.
 struct CoverShelf<Item: Identifiable, Card: View>: View {
+    @Environment(\.isInCard) private var isInCard
+
     let items: [Item]
-    @ViewBuilder let card: (Item) -> Card
+    private let card: (Item) -> Card
+
+    init(items: [Item], @ViewBuilder card: @escaping (Item) -> Card) {
+        self.items = items
+        self.card = card
+    }
 
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
@@ -12,7 +19,8 @@ struct CoverShelf<Item: Identifiable, Card: View>: View {
             }
         }
         .scrollClipDisabled()
-        .fadesAtSides()
+        // On a card the covers fade out at its edge instead of the edge of the display.
+        .fadesAtSides(margin: isInCard ? Metrics.cardPadding : Metrics.margin)
     }
 }
 
@@ -61,13 +69,22 @@ enum CardGrid {
 }
 
 /// Low, wide card with the cover at its edge, for a grid of two columns.
-struct CompactCard: View {
-    let art: CoverArt
-    let title: String
+struct CompactCard<Picture: View>: View {
+    private let title: String
     /// Glass is for a handful of cards. In a long grid it would cost too much while scrolling.
-    var isGlass = true
+    private let isGlass: Bool
+    /// It is playing now.
+    private let isCurrent: Bool
+    private let picture: Picture
 
-    private static let height: CGFloat = 58
+    init(title: String, isGlass: Bool = true, isCurrent: Bool = false, @ViewBuilder picture: () -> Picture) {
+        self.title = title
+        self.isGlass = isGlass
+        self.isCurrent = isCurrent
+        self.picture = picture()
+    }
+
+    private static var height: CGFloat { 58 }
     private static var shape: RoundedRectangle {
         RoundedRectangle(cornerRadius: min(12, Metrics.cardRadius), style: .continuous)
     }
@@ -82,10 +99,10 @@ struct CompactCard: View {
 
     private var card: some View {
         HStack(spacing: 10) {
-            ArtCover(art: art, cornerRadius: 0)
-                .frame(width: Self.height, height: Self.height)
+            picture.frame(width: Self.height, height: Self.height)
             Text(title)
                 .font(.footnote.weight(.semibold))
+                .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 .lineLimit(2)
                 .multilineTextAlignment(.leading)
                 .minimumScaleFactor(0.85)
@@ -95,6 +112,12 @@ struct CompactCard: View {
         .padding(.trailing, 6)
         .clipShape(Self.shape)
         .contentShape(Self.shape)
+    }
+}
+
+extension CompactCard where Picture == ArtCover {
+    init(art: CoverArt, title: String, isGlass: Bool = true) {
+        self.init(title: title, isGlass: isGlass) { ArtCover(art: art, cornerRadius: 0, size: .row) }
     }
 }
 

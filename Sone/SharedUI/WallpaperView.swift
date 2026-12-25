@@ -5,7 +5,7 @@ struct WallpaperView: View {
     @EnvironmentObject private var appearance: AppearanceStore
 
     var body: some View {
-        Crossfade(appearance.look) { look in
+        Crossfade(appearance.look, animation: { $0.isOfDesign ? Motion.design : Motion.backdrop }) { look in
             WallpaperContentView(content: look.content, crop: appearance.crop)
         }
     }

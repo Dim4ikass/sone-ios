@@ -4,6 +4,8 @@ enum Metrics {
     static let margin: CGFloat = 16
     static let gap: CGFloat = 12
     static let sectionSpacing: CGFloat = 28
+    /// Inside of a card that holds a whole section, see `sectionCard`.
+    static let cardPadding: CGFloat = 14
 
     // Corners belong to the design. Never keep one of them in a `static let`, it would not follow a change.
     static var panelRadius: CGFloat { ActiveDesign.tokens.panelRadius }
@@ -35,7 +37,9 @@ enum Motion {
     /// Pictures that arrive late.
     static let reveal = Animation.easeOut(duration: 0.25)
     /// Slower than everything else, because the whole screen changes its color.
-    static let backdrop = Animation.easeInOut(duration: 0.7)
+    static let backdrop = Animation.easeInOut(duration: 0.55)
+    /// The change of the design. Short, because the whole app changes, and the same for all of its parts.
+    static let design = Animation.easeInOut(duration: 0.22)
     static let lyrics = Animation.spring(response: 0.6, dampingFraction: 1)
     /// Chases the finger closely enough to feel attached to it.
     static let follow = Animation.interactiveSpring(response: 0.18, dampingFraction: 0.86)

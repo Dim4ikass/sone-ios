@@ -59,6 +59,7 @@ struct SongRows: View {
                 )
             }
         }
+        .listCard(isShown: !ids.isEmpty)
     }
 }
 

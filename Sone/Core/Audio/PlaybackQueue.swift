@@ -1,6 +1,6 @@
 import Foundation
 
-enum ShuffleMode: Equatable {
+enum ShuffleMode: String, Codable {
     case off
     case normal
     /// Tracks that were played least and longest ago come first, see `SmartShuffle`.
@@ -16,7 +16,7 @@ enum ShuffleMode: Equatable {
     }
 }
 
-enum RepeatMode: Equatable {
+enum RepeatMode: String, Codable {
     case off
     case all
     case one
@@ -46,6 +46,23 @@ struct PlaybackQueue {
     /// True when the current track lies before the one that played last. For the direction of the animation.
     private(set) var isSteppingBack = false
 
+    init() {}
+
+    /// A queue of an earlier launch, see `PlaybackMemory`.
+    /// - Parameters:
+    ///   - positions: Playing order, holds every position of `list` once.
+    ///   - current: Position in `list`.
+    init(list: [Track], positions: [Int], current: Int, shuffle: ShuffleMode, repeatMode: RepeatMode) {
+        self.list = list
+        order = positions
+        index = positions.firstIndex(of: current) ?? 0
+        self.shuffle = shuffle
+        self.repeatMode = repeatMode
+    }
+
+    /// The playing order as positions in `list`.
+    var positions: [Int] { order }
+
     /// All tracks as they play one after another. `index` points into this list.
     var playingOrder: [Track] { order.map { list[$0] } }
 
@@ -69,6 +86,11 @@ struct PlaybackQueue {
         return repeatMode == .off || order.isEmpty ? nil : 0
     }
 
+    /// Tracks that a few taps on the buttons would reach, the nearest first.
+    var neighbors: [Track] {
+        [1, -1, 2, -2, 3].map { index + $0 }.filter(order.indices.contains).map { self[$0] }
+    }
+
     // MARK: - Changes
 
     /// Starts a new list. Shuffle and repeat stay as the user has set them.
@@ -87,6 +109,11 @@ struct PlaybackQueue {
         self.index = index
         isSteppingBack = isBack
         revision += 1
+    }
+
+    /// Goes to a track that is known to be in the queue. Nothing happens if it is not.
+    mutating func select(_ id: Track.ID) {
+        if let place = order.firstIndex(where: { list[$0].id == id }) { move(to: place) }
     }
 
     mutating func setShuffle(_ mode: ShuffleMode) {

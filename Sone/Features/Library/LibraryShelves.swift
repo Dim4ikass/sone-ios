@@ -46,6 +46,7 @@ struct PinnedSection: View {
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
                     ForEach(shown) { pin in card(pin) }
                 }
+                .sectionCard()
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(localization[.pinned])
                 .transition(.opacity)
@@ -63,14 +64,7 @@ struct PinnedSection: View {
                 art: list.map { library.art(of: $0) } ?? CoverArt(library.cover(ofSongs: ids)),
                 title: list?.title ?? pin.title
             )
-            .overlay(alignment: .topTrailing) {
-                Image(systemName: "pin.fill")
-                    .font(.system(size: 9, weight: .bold))
-                    .rotationEffect(.degrees(45))
-                    .foregroundStyle(.tint)
-                    .padding(7)
-                    .accessibilityHidden(true)
-            }
+            .overlay(alignment: .topTrailing) { PinBadge() }
         }
         .buttonStyle(.pressable)
         .contextMenu { PinButton(pin: pin) }

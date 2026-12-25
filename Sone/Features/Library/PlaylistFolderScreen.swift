@@ -23,6 +23,7 @@ struct PlaylistFolderScreen: View {
                         PlaylistRow(list: list, dialogs: $dialogs, folderDialogs: $folderDialogs)
                     }
                 }
+                .listCard()
             }
         }
         .animation(Motion.smooth, value: lists.map(\.id))

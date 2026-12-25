@@ -53,7 +53,8 @@ struct SettingsAccordion<Content: View>: View {
             }
         }
         // The content is cut off at the edge while the panel grows.
-        .clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
+        // A straight edge is enough, nothing reaches into the corners, and it needs no mask while scrolling.
+        .clipped()
         .glassPanel()
     }
 }

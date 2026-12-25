@@ -1,74 +1,6 @@
 import Combine
 import Foundation
 
-enum StatsPeriod: String, CaseIterable, Identifiable {
-    case week, month
-
-    var id: String { rawValue }
-    /// Today is one of them.
-    var days: Int { self == .week ? 7 : 30 }
-
-    var titleKey: L10nKey {
-        switch self {
-        case .week: return .statsWeek
-        case .month: return .statsMonth
-        }
-    }
-}
-
-/// Everything that the statistics show for one period. Counted from `play_history` the same way as on Windows.
-struct ListeningStats: Equatable {
-    struct Day: Identifiable, Equatable {
-        /// YYYY-MM-DD in the time zone of the device.
-        let date: String
-        let minutes: Int
-        var id: String { date }
-    }
-
-    struct TopTrack: Identifiable, Equatable {
-        let id: String
-        let title: String
-        let artist: String
-        let plays: Int
-        /// Nil for a file that exists only on the computer of a backup.
-        let playable: Track?
-    }
-
-    struct TopArtist: Identifiable, Equatable {
-        let name: String
-        let minutes: Int
-        /// The song that was heard longest lends its cover.
-        let track: Track?
-        var id: String { Credits.key(name) }
-    }
-
-    let period: StatsPeriod
-    let totalMinutes: Int
-    /// The same number of days before.
-    let previousMinutes: Int
-    let playCount: Int
-    /// One entry for every day, from old to new.
-    let days: [Day]
-    let topTracks: [TopTrack]
-    let topArtists: [TopArtist]
-
-    var isEmpty: Bool { playCount == 0 }
-    /// More than zero means more than before.
-    var change: Int { totalMinutes - previousMinutes }
-    var averageMinutes: Int { Int((Double(totalMinutes) / Double(max(1, days.count))).rounded()) }
-    /// 0 means less than one a day.
-    var playsPerDay: Int { Int((Double(playCount) / Double(max(1, days.count))).rounded()) }
-    var bestDay: Day? { days.max { $0.minutes < $1.minutes }.flatMap { $0.minutes > 0 ? $0 : nil } }
-
-    /// Part of all plays, from 0 to 1.
-    func share(of track: TopTrack) -> Double { Double(track.plays) / Double(max(1, playCount)) }
-
-    /// Part of the listening time. A joint song counts for each of its artists, so the sum may exceed the total.
-    func share(of artist: TopArtist) -> Double {
-        Double(artist.minutes) / Double(max(1, totalMinutes, topArtists.reduce(0) { $0 + $1.minutes }))
-    }
-}
-
 @MainActor
 final class ListeningStatsService: ObservableObject {
     @Published private(set) var period: StatsPeriod = .week
@@ -135,25 +67,44 @@ extension LibraryDatabase {
             """, [String(1 - days)]).first?["start"] else { throw LibraryFailure.invalid }
             return start
         }
-        let since = try start(period.days)
+        func number(_ text: String?) -> Int { Int(text ?? "") ?? 0 }
+
+        // A curve needs a few points, even if the first song was heard today.
+        let week = try start(7)
+        let oldest = try period.days == nil ? db.rows("""
+        SELECT unixepoch(min(started_at),'unixepoch','localtime','start of day','utc') AS start FROM play_history
+        """).first?["start"] : nil
+        let since = try period.days.map(start) ?? String(min(number(oldest ?? week), number(week)))
+
         guard let sums = try db.rows("""
         SELECT CAST(round(total(listened_sec) FILTER(WHERE started_at>=CAST(?1 AS INTEGER))/60) AS INTEGER) AS total,
           CAST(round(total(listened_sec) FILTER(WHERE started_at<CAST(?1 AS INTEGER))/60) AS INTEGER) AS previous,
           count(*) FILTER(WHERE started_at>=CAST(?1 AS INTEGER)) AS plays
         FROM play_history WHERE started_at>=CAST(?2 AS INTEGER)
-        """, [since, try start(period.days * 2)]).first else { throw LibraryFailure.invalid }
-        func number(_ text: String?) -> Int { Int(text ?? "") ?? 0 }
+        """, [since, try period.days.map { try start($0 * 2) } ?? since]).first else { throw LibraryFailure.invalid }
 
         let days = try db.rows("""
         WITH RECURSIVE dates(d) AS (
           SELECT date(CAST(?1 AS INTEGER),'unixepoch','localtime')
           UNION ALL SELECT date(d,'+1 day') FROM dates WHERE d<date('now','localtime')
         ), sums AS (
-          SELECT date(started_at,'unixepoch','localtime') AS day,total(listened_sec) AS secs
+          SELECT date(started_at,'unixepoch','localtime') AS day,total(listened_sec) AS secs,count(*) AS plays
           FROM play_history WHERE started_at>=CAST(?1 AS INTEGER) GROUP BY day
         )
-        SELECT d,CAST(round(coalesce(secs,0)/60) AS INTEGER) AS minutes FROM dates LEFT JOIN sums ON d=day ORDER BY d
-        """, [since]).map { ListeningStats.Day(date: $0["d"] ?? "", minutes: number($0["minutes"])) }
+        SELECT d,coalesce(secs,0) AS secs,coalesce(plays,0) AS plays FROM dates LEFT JOIN sums ON d=day ORDER BY d
+        """, [since]).map {
+            ListeningStats.Day(date: $0["d"] ?? "", seconds: Double($0["secs"] ?? "") ?? 0, plays: number($0["plays"]))
+        }
+        let step = ListeningStats.Step(days: days.count)
+
+        var hours = Array(repeating: 0, count: 24)
+        for row in try db.rows("""
+        SELECT CAST(strftime('%H',started_at,'unixepoch','localtime') AS INTEGER) AS hour,
+          CAST(round(total(listened_sec)/60) AS INTEGER) AS minutes
+        FROM play_history WHERE started_at>=CAST(? AS INTEGER) GROUP BY hour
+        """, [since]) where hours.indices.contains(number(row["hour"])) {
+            hours[number(row["hour"])] = number(row["minutes"])
+        }
 
         let topTracks = try db.rows("""
         SELECT \(Self.trackColumns),h.plays FROM (
@@ -167,9 +118,23 @@ extension LibraryDatabase {
             )
         }
         return ListeningStats(
-            period: period, totalMinutes: number(sums["total"]), previousMinutes: number(sums["previous"]),
-            playCount: number(sums["plays"]), days: days, topTracks: topTracks, topArtists: try topArtists(since: since)
+            period: period, totalMinutes: number(sums["total"]),
+            previousMinutes: period.days == nil ? nil : number(sums["previous"]), playCount: number(sums["plays"]),
+            // The silent days that were only added for the curve do not lower the average.
+            dayCount: period.days ?? days.count - (days.firstIndex { $0.plays > 0 } ?? 0),
+            step: step, buckets: ListeningStats.buckets(days, by: step), hours: hours, streak: try streak(),
+            topTracks: topTracks, topArtists: try topArtists(since: since)
         )
+    }
+
+    private func streak() throws -> ListeningStats.Streak {
+        // The numbers of the days do not know about months and summer time.
+        let rows = try open().rows("""
+        SELECT DISTINCT CAST(julianday(date(started_at,'unixepoch','localtime')) AS INTEGER) AS day,
+          CAST(julianday(date('now','localtime')) AS INTEGER) AS today
+        FROM play_history ORDER BY day DESC
+        """)
+        return ListeningStats.streak(rows.compactMap { Int($0["day"] ?? "") }, today: Int(rows.first?["today"] ?? "") ?? 0)
     }
 
     private func topArtists(since: String) throws -> [ListeningStats.TopArtist] {

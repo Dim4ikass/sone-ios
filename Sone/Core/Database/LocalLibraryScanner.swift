@@ -12,16 +12,19 @@ enum CoverCache {
 
     static func image(_ name: String, _ size: CoverImageCache.Size = .full) -> UIImage? {
         guard !name.contains("/"), name.hasSuffix(".jpg") else { return nil }
-        let key = "\(size.rawValue) \(name)" as NSString
-        if let hit = images.object(forKey: key) { return hit }
+        if let hit = cached(name, size) { return hit }
         let file = directory.appendingPathComponent(name)
         guard let image = size == .row ? CoverImageCache.thumbnail(of: file) : UIImage(contentsOfFile: file.path) else {
             return nil
         }
         let side = min(480, size.rawValue)
-        images.setObject(image, forKey: key, cost: side * side * 4)
+        images.setObject(image, forKey: key(name, size), cost: side * side * 4)
         return image
     }
+
+    static func cached(_ name: String, _ size: CoverImageCache.Size) -> UIImage? { images.object(forKey: key(name, size)) }
+
+    private static func key(_ name: String, _ size: CoverImageCache.Size) -> NSString { "\(size.rawValue) \(name)" as NSString }
 
     static func save(_ data: Data) -> String? {
         let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true,

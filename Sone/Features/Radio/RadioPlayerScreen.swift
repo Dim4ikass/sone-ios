@@ -79,6 +79,8 @@ struct RadioPlayerScreen: View {
                     .lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .contextMenu { StartPinButton(.station(station)) }
             StationStar(station: station)
         }
     }

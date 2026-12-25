@@ -39,10 +39,12 @@ extension AppContainer {
         theme.appearance = .standard
         layout.reset()
         pins.reset()
+        startPins.reset()
         updates.reset()
         explore.reset()
         stats.reset()
         router.reset()
+        rememberPlayback()
         await recommendations.refresh()
     }
 }

@@ -24,6 +24,7 @@ final class AppContainer: ObservableObject {
     let profile = UserProfileStore()
     let layout = LibraryLayoutStore()
     let pins = PinStore()
+    let startPins = StartPinStore()
     let downloads = OfflineDownloadManager()
     let toasts = ToastCenter()
     let reset = DataResetService()
@@ -32,7 +33,14 @@ final class AppContainer: ObservableObject {
     /// See `showRadio`.
     var isRadioShown = false
 
-    private var cancellables = Set<AnyCancellable>()
+    /// See `rememberPlayback`.
+    var isPlaybackRestored = false
+    var rememberedQueue: PlaybackMemory.Queue?
+    var rememberedPlace: PlaybackMemory.Place?
+    var memoryTask: Task<Void, Never>?
+    var queueTask: Task<Void, Never>?
+
+    var cancellables = Set<AnyCancellable>()
     private var coverTask: Task<Void, Never>?
 
     init() {
@@ -86,7 +94,11 @@ final class AppContainer: ObservableObject {
 
         // The first value is the empty library before it was read.
         library.$data.dropFirst()
-            .sink { [pins] data in pins.keep(playlists: Set(data.playlists.map(\.id))) }
+            .sink { [pins, startPins] data in
+                let playlists = Set(data.playlists.map(\.id))
+                pins.keep(playlists: playlists)
+                startPins.keep(playlists: playlists)
+            }
             .store(in: &cancellables)
         library.onCovers = { [audio] covers in audio.show(covers: covers) }
         downloads.onChange = { [library] in await library.reloadDownloads() }
@@ -109,6 +121,8 @@ final class AppContainer: ObservableObject {
                 self?.showRadio()
             }
             .store(in: &cancellables)
+
+        connectMemory()
     }
 
     /// The settings that only this app has.
@@ -169,24 +183,26 @@ final class AppContainer: ObservableObject {
         coverTask?.cancel()
         // The colors belong to the station then.
         guard !isRadioShown else { return }
-        if let track, let artwork = track.artwork {
-            theme.updateCover(artwork, key: track.coverName ?? track.coverURL ?? track.id)
-            return
-        }
-        guard let address = track?.coverURL else {
+        guard let track, let key = track.coverName ?? track.coverURL else {
             theme.clearCover()
             return
         }
         // The previous colors stay until the new ones are known, otherwise the player would flash.
+        theme.awaitCover()
+        let neighbors = audio.queue.neighbors
         coverTask = Task { [weak self] in
-            let image = await RemoteCovers.load(address)
+            let image = await track.loadArtwork(.full)
             guard !Task.isCancelled, let self, !isRadioShown else { return }
-            guard let image else {
+            if let image {
+                theme.updateCover(image, key: key)
+                audio.updateNowPlaying()
+            } else {
                 theme.clearCover()
-                return
             }
-            theme.updateCover(image, key: address)
-            audio.updateNowPlaying()
+            // The next steps through the queue then find their covers in memory.
+            for neighbor in neighbors where !Task.isCancelled && neighbor.cachedArtwork(.row) == nil {
+                _ = await neighbor.loadArtwork(.row)
+            }
         }
     }
 }

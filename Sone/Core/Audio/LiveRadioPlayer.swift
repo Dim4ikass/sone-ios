@@ -53,6 +53,14 @@ final class LiveRadioPlayer: ObservableObject {
         begin()
     }
 
+    /// Shows the station of the last launch, paused and without a connection.
+    func restore(_ station: RadioStation) {
+        guard self.station == nil else { return }
+        state = .paused
+        self.station = station
+        loadArtwork(of: station)
+    }
+
     func togglePlayPause() {
         if isActive { pause() } else { resume() }
     }

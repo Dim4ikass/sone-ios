@@ -20,6 +20,7 @@ struct ReleaseFeedScreen: View {
             LazyVStack(spacing: 0) {
                 ForEach(recommendations.releases) { item in FollowedReleaseRow(item: item) }
             }
+            .listCard(isShown: !recommendations.releases.isEmpty)
         }
     }
 }
@@ -80,6 +81,7 @@ struct DislikesScreen: View {
                     .padding(.vertical, 4)
                 }
             }
+            .listCard(isShown: !recommendations.dislikes.isEmpty)
         }
     }
 }

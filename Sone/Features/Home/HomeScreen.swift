@@ -6,7 +6,6 @@ struct HomeScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
-    @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var stats: ListeningStatsService
     @Environment(\.isActiveTab) private var isActiveTab
 
@@ -15,18 +14,23 @@ struct HomeScreen: View {
         let revision: Int
     }
 
-    private static let playlistCount = 4
     private static let shelfLimit = 12
+    /// Six seconds of the arrow, see `refresh`.
+    private static let arrowSteps = 30
+
+    /// Grows with every pull, so that covers that have failed are tried again.
+    @State private var refreshCount = 0
 
     var body: some View {
         TabScaffold(.home, title: localization[.home]) {
             ProfileButton()
         } content: {
-            playlists
+            StartGrid().id(refreshCount)
             mixes
             newReleases
             recents
         }
+        .refreshable { await refresh() }
         .task(id: History(isActive: isActiveTab, revision: library.historyRevision)) {
             guard isActiveTab else { return }
             await explore.loadMostPlayed()
@@ -34,35 +38,17 @@ struct HomeScreen: View {
         }
     }
 
-    // MARK: - Playlists
-
-    /// What is played most often. New playlists fill the places that are left.
-    private var topPlaylists: [LibraryPlaylist] {
-        let all = library.data.playlists
-        let played = explore.mostPlayed.compactMap { entry in all.first { $0.id == entry.id } }
-        let rest = all.filter { list in !played.contains { $0.id == list.id } }
-        return Array((played + rest).prefix(Self.playlistCount))
-    }
-
-    private var playlists: some View {
-        SectionView(localization[.mostPlayedPlaylists]) {
-            let lists = topPlaylists
-            if lists.isEmpty {
-                VStack(alignment: .leading, spacing: Metrics.gap) {
-                    hint(.homePlaylistsHint)
-                    AccentButton(title: localization[.quickAdd], symbolName: "plus") { router.quickAdd = .menu }
-                }
-            } else {
-                LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
-                    ForEach(lists) { list in
-                        NavigationLink(value: AppRoute.playlist(list.id)) {
-                            CompactCard(art: library.art(of: list), title: list.title)
-                        }
-                        .buttonStyle(.pressable)
-                    }
-                }
-                .animation(Motion.smooth, value: lists.map(\.id))
-            }
+    /// Tiles, mixes, releases and covers. The work goes on when the screen is left. The arrow is there for the first
+    /// seconds, after that the button beside the mixes shows that something is still on its way.
+    private func refresh() async {
+        refreshCount += 1
+        library.retryCovers()
+        await explore.loadMostPlayed()
+        await stats.loadRecent()
+        Task { [recommendations] in await recommendations.refresh(force: true) }
+        for _ in 0..<Self.arrowSteps {
+            guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
+            if !recommendations.isRefreshing { return }
         }
     }
 

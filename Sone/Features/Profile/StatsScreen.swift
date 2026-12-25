@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What was heard in the last week or month.
+/// What was heard in the last week, in the last month and in all the time.
 struct StatsScreen: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
@@ -29,9 +29,10 @@ struct StatsScreen: View {
                     )
                 } else {
                     totals(stats)
-                    DayChart(stats: stats)
-                    topTracks(stats)
+                    ActivityChart(stats: stats)
                     topArtists(stats)
+                    topTracks(stats)
+                    HoursChart(stats: stats)
                 }
                 Text(localization[.statsLocal])
                     .font(.footnote)
@@ -66,7 +67,17 @@ struct StatsScreen: View {
                 tile(.statsAverage, value: localization.listeningTime(stats.averageMinutes), note: nil)
             }
             .fixedSize(horizontal: false, vertical: true)
+            HStack(alignment: .top, spacing: Metrics.gap) {
+                tile(.statsStreak, value: days(stats.streak.current), note: nil)
+                tile(.statsStreakBest, value: days(stats.streak.longest), note: nil)
+            }
+            .fixedSize(horizontal: false, vertical: true)
         }
+    }
+
+    /// "5 days" with the right plural.
+    private func days(_ count: Int) -> String {
+        Duration.seconds(count * 86400).formatted(.units(allowed: [.days], width: .wide).locale(localization.locale))
     }
 
     private func tile(_ title: L10nKey, value: String, note: String?, isLarge: Bool = false) -> some View {
@@ -92,11 +103,12 @@ struct StatsScreen: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func change(_ stats: ListeningStats) -> String {
-        if stats.change == 0 { return localization[.statsSame] }
+    private func change(_ stats: ListeningStats) -> String? {
+        guard let change = stats.change else { return nil }
+        if change == 0 { return localization[.statsSame] }
         return String(
-            format: localization[stats.change > 0 ? .statsMore : .statsLess],
-            localization.listeningTime(abs(stats.change))
+            format: localization[change > 0 ? .statsMore : .statsLess],
+            localization.listeningTime(abs(change))
         )
     }
 
@@ -140,7 +152,7 @@ struct StatsScreen: View {
                             cover: item.track,
                             title: item.name,
                             subtitle: nil,
-                            value: localization.listeningTime(item.minutes),
+                            value: "\(localization.listeningTime(item.minutes)) · \(Int((stats.share(of: item) * 100).rounded())) %",
                             share: stats.share(of: item),
                             isRound: true
                         )
@@ -191,65 +203,6 @@ private struct TopRow: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel([title, subtitle, value].compactMap { $0 }.joined(separator: ", "))
         .accessibilityValue("\(localization[.statsShare]) \(Int((share * 100).rounded())) %")
-    }
-}
-
-/// One bar for every day. The longest one fills the height.
-private struct DayChart: View {
-    @EnvironmentObject private var localization: LocalizationManager
-
-    let stats: ListeningStats
-
-    private static let height: CGFloat = 120
-
-    var body: some View {
-        let longest = max(1, stats.days.map(\.minutes).max() ?? 1)
-        SectionView(localization[.statsPerDay]) {
-            VStack(alignment: .leading, spacing: Metrics.gap) {
-                HStack(alignment: .bottom, spacing: stats.period == .week ? 10 : 3) {
-                    ForEach(stats.days) { day in
-                        VStack(spacing: 6) {
-                            UnevenRoundedRectangle(topLeadingRadius: 4, topTrailingRadius: 4)
-                                .fill(day.minutes > 0 ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.15)))
-                                .frame(height: day.minutes > 0 ? max(4, Self.height * CGFloat(day.minutes) / CGFloat(longest)) : 2)
-                                .frame(height: Self.height, alignment: .bottom)
-                            if stats.period == .week {
-                                Text(localization.day(day.date, .init().weekday(.abbreviated)))
-                                    .font(.caption2)
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                                    .minimumScaleFactor(0.7)
-                            }
-                        }
-                        .frame(maxWidth: .infinity)
-                        .accessibilityElement(children: .ignore)
-                        .accessibilityLabel(localization.day(day.date))
-                        .accessibilityValue(localization.listeningTime(day.minutes))
-                    }
-                }
-                if stats.period == .month, let first = stats.days.first, let last = stats.days.last {
-                    HStack {
-                        Text(localization.day(first.date))
-                        Spacer(minLength: Metrics.gap)
-                        Text(localization.day(last.date))
-                    }
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
-                    .accessibilityHidden(true)
-                }
-                if let best = stats.bestDay {
-                    Text(String(
-                        format: localization[.statsPeak],
-                        localization.listeningTime(best.minutes),
-                        localization.day(best.date)
-                    ))
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                }
-            }
-            .padding(Metrics.margin)
-            .glassPanel()
-        }
     }
 }
 
