@@ -120,11 +120,19 @@ extension LibraryDatabase {
         return hits.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element)
     }
 
-    // MARK: - Audio of Deezer and Spotify songs
+    // MARK: - Where the audio comes from
 
     /// The page that delivered the audio last time.
     func resolvedPage(of id: String) throws -> String? {
         try open().rows("SELECT resolved_url FROM tracks WHERE id=?", [id]).first?["resolved_url"]
+    }
+
+    /// Another upload that took the place of a song of YouTube or SoundCloud. Windows writes the page of the song itself
+    /// into the same field.
+    func replacementPage(of id: String) throws -> String? {
+        try open().rows("""
+        SELECT resolved_url FROM tracks WHERE id=? AND source IN('youtube','soundcloud') AND resolved_url!=source_url
+        """, [id]).first?["resolved_url"]
     }
 
     /// The same song may be known from SoundCloud already.

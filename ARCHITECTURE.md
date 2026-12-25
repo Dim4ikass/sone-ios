@@ -2,25 +2,26 @@
 
 Вход: `Sone/App/SoneApp.swift` → `AppContainer` (создаёт и связывает все сервисы) → `RootView` (слои: вкладки, меню, экраны меню, плеер).
 Сервисы — `ObservableObject` на главном акторе, экраны получают их через `@EnvironmentObject` и друг о друге не знают.
-Звук треков: `AudioEngineManager` → `AudioSourceLoader` → файл или `AudioStreamCache` → `Voice` на `PlaybackDeck` в `AudioGraph`.
+Звук треков (`AVAudioEngine`, не `AVPlayer`): `AudioEngineManager` → `AudioSourceLoader` → файл или `AudioStreamCache` → `Voice` на `PlaybackDeck` в `AudioGraph`.
 Живое радио: `LiveRadioPlayer` на `AVPlayer`, мимо `AudioGraph`. Одновременно звучит только один из двух плееров.
 
 ## Слои
-Исходники лежат в `Sone/`: `App`, `Features`, `SharedUI`, `Core`. Сигнатуры всех файлов — в `docs/AI_INDEX.md`.
+Исходники лежат в `Sone/`: `App`, `Features`, `SharedUI`, `Core`. Все файлы и имена того, что в них доступно, — в `docs/AI_INDEX.md`.
 Это папки одного модуля, компилятор границы не проверяет. Тип навигации `AppRoute` из `App/AppRouter`
 используют все слои; `Core` от верхних слоёв не зависит. `Sone/Wallpapers` и `Sone/Assets.xcassets` — картинки.
 
 ## Проверка на Windows
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
 RU/DE/EN, `project.yml`, обои и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
-- С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift`:
-  коллажи жанровых миксов, файлы Exportify, импорт длинных списков, плитки главной, очередь после перезапуска, расчёт статистики. Экран, звук и база в тестах не участвуют.
+- С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift` и `tests_core.swift`:
+  коллажи жанровых миксов, файлы Exportify, импорт длинных списков, плитки главной, очередь после перезапуска, расчёт статистики; лимиты и повторы запросов, починка ссылок, план автокэша, лог, тайминги переходов. Экран, звук и база в тестах не участвуют.
 - Swift 6.4.4 распакован в `%TEMP%`, путь записан в начале скрипта. Другое место задаёт `SONE_SWIFT_HOME`.
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
 
 ## App — запуск, навигация и слои главного окна
 - `SoneApp` — вход; `AppContainer` — сервисы и связи между ними
 - `AppContainer+Radio` — радио и треки: кто кого останавливает, экран блокировки и цвета станции; связи режима вождения
+- `AppContainer+Background` — связи починки ссылок (и её сообщения) и автокэша
 - `AppContainer+Resume` — плеер после перезапуска: сохраняет очередь и место при паузе, смене трека, уходе в фон и каждые 10 с, восстанавливает на паузе
 - `AppContainer+Reset` — полный сброс: порядок остановки и очистки; `DataResetService` — его состояние для настроек
 - `AppRouter` — вкладки, `AppRoute`, экраны из меню, переходы; `RouteView` — экран для `AppRoute`
@@ -38,7 +39,10 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `+Autoplay` — похожие треки в конец очереди (`findSimilar`), ожидание поиска на последнем треке
   - `+Loading` — открытие трека, буферизация и нехватка данных потока
   - `+Playback` — запуск и остановка голосов, конец трека, ошибки, громкость
-  - `+Crossfade` — таймер, подготовка следующего трека, стык без паузы и кроссфейд
+  - `+Crossfade` — таймер, подготовка следующего трека на второй деке, стык без паузы и кроссфейд; `TransitionTiming` — его расчёты.
+    Стык после потока возможен, когда декодер дошёл до конца. Пауза, перемотка, пропуск и ошибка очищают обе деки (`haltVoices`)
+  - `+Recovery` — трек не открылся или оборвался: `recover` ищет замену (`LinkRepairer`), потом идёт дальше по очереди, не больше 3 пропусков подряд.
+    Без интернета ничего не чинит и не пропускает
   - `+NowPlaying` — экран блокировки, история прослушивания, системные события
 - `AudioGraph` — `AVAudioEngine`, две деки, эквалайзер; `Voice` — трек, который звучит на деке
   Порядок узлов: деки → микшер → `AVAudioUnitTimePitch` → `AVAudioUnitVarispeed` → эквалайзер → лимитер. Скорость меняет один из двух узлов
@@ -48,6 +52,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `PlayableSource` — открытый файл или поток и `AudioSourceLoader`; `Track` — модель трека
 - `StreamDecoder`, `GrowingFile` — воспроизведение ещё не докачанного файла; `AudioStreamCache` — кэш на диске,
   в имени файла стоит качество (`-saver`, `-standard`, `-max`); без сети играет любое сохранённое
+- `AutoCacheService` — автокэш по Wi-Fi: настройки (`UserDefaults`, в бэкап не входят), одна загрузка за раз; `AutoCachePlan` — что загрузить следующим,
+  до 90 % лимита кэша; `AudioStreamCache+Ahead` — сама загрузка, уступает потокам и не идёт без безлимитного Wi-Fi
 - `OfflineStorage` — скачанные навсегда треки (`Application Support/OfflineTracks`) и их отметка в базе;
   всегда в лучшем качестве; `OfflineDownloadManager` — очередь загрузок, прогресс, ошибки и ожидание Wi-Fi (`mayLoad`)
 - `PlaybackModels` — состояния, ошибки, `SourceInfo`; `PlaybackQueue` — порядок; `PlaybackMemory` — снимок для перезапуска: очередь в `Application Support/Playback`,
@@ -88,12 +94,16 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `lyrics_cache`; `settings` (key, value) — лимит кэша, звук, `mix_revision`, описания плейлистов
 - Триггеры: `refresh_lyrics`, `loudness_stale`, `mix_exclusion`, `mix_added`, `mix_removed`
 
+### Core/Diagnostics — диагностический лог
+- `DiagnosticLog` — `DiagnosticLog.shared.add(уровень, модуль, текст)` из любого потока, копия в `Application Support/Diagnostics`; `LogBuffer` — последние 300 записей.
+  В текст идут только ключ трека (`youtube:abc`) и `describe(error)`: без названий, путей и имён. `clean` дополнительно вырезает адреса, пути и ключи
+
 ### Core/Import — списки песен извне
 - `ExportifyZipReader` — ZIP без библиотек: центральный каталог, методы 0 и 8 (`Compression`), CRC-32 и предел размера
 - `LikedSongs` — имена файла с любимыми треками Spotify на разных языках; такой файл, из ZIP или отдельный CSV, идёт в «Избранное»
 - `VKAndTextImporter` — строки «Исполнитель — Название», M3U и HTML страницы VK; `SongMatcher` — песня по названию: Deezer, YouTube, SoundCloud.
   VK без входа треков не отдаёт: ошибка `.blocked`, интерфейс предлагает вставить список. Вход и капчу не обходить
-- `BulkImport` — поиск длинных списков: пачки по 20 песен, не больше 4 запросов сразу, пауза между пачками, повтор после отказа сервера.
+- `BulkImport` — поиск длинных списков: пачки по 20 песен, не больше 4 запросов сразу, пауза между пачками, ещё одна попытка для отказанных.
   Каждая пачка сохраняется до начала следующей; `ImportProgress` — ход, `ImportStop` — почему импорт закончился раньше
 
 ### Core/Localization — RU/DE/EN
@@ -101,8 +111,11 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ### Core/Network — сеть
 - `HTTP` — запросы, `OnlineFailure`, `JSON`; `YouTube`, `SoundCloud` — поиск и плейлисты, `+Audio` — ссылки на звук; `Deezer` — каталог
-  `YouTube+Mix` — бесконечный список к ролику для Autoplay
-- `NetworkStatus` — Wi-Fi или мобильная сеть и качество потока для неё
+- `RequestLimiter` — через него `HTTP` шлёт все запросы к YouTube, Deezer и SoundCloud: места для каждого сайта, повторы с растущей паузой после 429, 5xx и таймаутов.
+  Длинные работы запускать в `RequestLimiter.bulk { Task { … } }`: у них интервал между запросами, и они пропускают вперёд пользователя. Сам звук идёт мимо
+- `LinkRepair` — какая ошибка значит битую ссылку и что годится на замену (±25 с), `RepairLimits`; `LinkRepairer` — поиск замены, 2 попытки на трек за запуск, результат в `resolved_url`
+- `YouTube+Mix` — бесконечный список к ролику для Autoplay
+- `NetworkStatus` — Wi-Fi или мобильная сеть, качество потока для неё и `isUnmeteredWiFi`
 - `RadioBrowserService` — каталог станций radio-browser.info и `RadioStation`; `StationLogos` — логотипы на белом квадрате
 - `OnlineTrack` — модель; `OnlineSearch` — общий поиск
 - `RemoteCovers` — загрузка обложек; `CoverAddress` — адреса нужного размера; `CoverImageCache` — кэш в памяти и на диске;
@@ -115,7 +128,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `GenreMixes` — жанровые миксы: радио любимых артистов жанра и редакционные станции Deezer, запасные пути — чарт жанра и YouTube;
   новые раз в 24 часа или по кнопке. Новый жанр — `case` в `MixKind`, рецепт в `GenreMixes`, цвет и значок в `MixCard`, название в `MixScreen`
 - `RecommendationStore` — состояние; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
-- `ArtistLink` — ссылка на страницу артиста; `AutoplayService` — похожие треки через Deezer, запасной путь — YouTube
+- `CatalogLoader` — страница артиста и песни релиза; `ArtistLink` — ссылка на страницу артиста; `AutoplayService` — похожие треки через Deezer, запасной путь — YouTube
 
 ### Core/Theme — вид
 - `AppDesignStyle` — 4 дизайна (Liquid Glass, Aura, Swiss, Scrapbook); `ActiveDesign` — текущий; `ControlShape` — форма кнопок
@@ -185,7 +198,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   или файлом TXT/M3U; `ImportStatus` — ход, отмена и итог импорта
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
   `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс),
-  `StorageSection` — «Хранилище»
+  `StorageSection` — «Хранилище» и `AutoCacheSettings`, `DiagnosticsSection` — копирование, экспорт и очистка лога
 
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:

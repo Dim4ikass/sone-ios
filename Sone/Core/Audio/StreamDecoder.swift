@@ -33,6 +33,9 @@ final class StreamDecoder: @unchecked Sendable {
 
     var progress: Progress { lock.withLock { state } }
 
+    /// Why the rest of the file will not come. Nil when the file is the problem.
+    var failure: Error? { file.failure }
+
     /// Waits for the header of the file. Throws if Core Audio cannot read this kind of file piece by piece.
     static func open(_ file: GrowingFile) async throws -> StreamDecoder {
         try await withCheckedThrowingContinuation { continuation in

@@ -152,7 +152,7 @@ extension LibraryStore {
         playlistError = nil
         ScreenAwake.shared.set(true, for: id.uuidString)
         // A task of its own, so that `cancelImport` can reach it from any screen.
-        let task = Task { try await work(id) }
+        let task = RequestLimiter.bulk { Task { try await work(id) } }
         importTask = task
         let result = await task.result
         ScreenAwake.shared.set(false, for: id.uuidString)
@@ -164,12 +164,14 @@ extension LibraryStore {
         switch result {
         case .success(let report):
             if case .playlist(let playlist) = report { importedPlaylist = playlist }
+            if let stop = report.stop, stop != .cancelled { DiagnosticLog.shared.add(.warning, .imports, "stopped early: \(stop)") }
             fillCovers()
             if isAnnounced { onImport?(report) }
             return report
         case .failure(let error):
             let message = task.isCancelled ? .importCancelled : Self.message(for: error)
             playlistError = message
+            if !task.isCancelled { DiagnosticLog.shared.add(.error, .imports, DiagnosticLog.describe(error)) }
             if isAnnounced, !task.isCancelled { onImportFailure?(message) }
             return nil
         }

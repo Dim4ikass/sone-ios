@@ -7,6 +7,7 @@ extension AudioEngineManager {
     /// Plays the track at a place of the playing order.
     func jump(to place: Int) {
         guard queue.playingOrder.indices.contains(place), place != queue.index else { return }
+        limits.didPlay()
         queue.move(to: place, isBack: place < queue.index)
         loadCurrent()
     }

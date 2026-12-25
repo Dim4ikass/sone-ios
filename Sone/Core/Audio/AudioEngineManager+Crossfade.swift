@@ -34,6 +34,7 @@ extension AudioEngineManager {
             break
         }
 
+        if voice.position - voice.start > 3 { limits.didPlay() }
         if voice.position > 5 { requestSimilar() }
         if transition == nil { prepareNext(behind: voice) }
         if let transition {
@@ -62,10 +63,10 @@ extension AudioEngineManager {
             voice.deck.volume = voice.level
             return isGliding
         }
-        // Equal power: the sum of both stays equally loud.
-        let progress = outgoing.fade > 0 ? min(1, voice.position / outgoing.fade) : 1
-        voice.deck.volume = voice.level * sin(progress * .pi / 2)
-        outgoing.voice.deck.volume = outgoing.voice.level * cos(progress * .pi / 2)
+        let progress = outgoing.fade > 0 ? voice.position / outgoing.fade : 1
+        let (rise, fall) = TransitionTiming.levels(at: progress)
+        voice.deck.volume = voice.level * rise
+        outgoing.voice.deck.volume = outgoing.voice.level * fall
         guard progress >= 1 else { return true }
         outgoing.voice.halt()
         self.outgoing = nil
@@ -79,9 +80,9 @@ extension AudioEngineManager {
 
         switch next {
         case nil:
-            // A download needs more time than a file that is already here.
-            guard left <= (track.site != nil ? 60 : 10) else { return }
-            if track.id == voice.item.track.id {
+            guard TransitionTiming.isTimeToOpen(left: left, isOnline: track.site != nil) else { return }
+            // One stream cannot play its end and its beginning at the same time.
+            if track.id == voice.item.track.id, voice.item.source.fileURL != nil {
                 next = .ready(voice.item)
             } else {
                 openNext(track, after: voice.item.track)
@@ -96,17 +97,24 @@ extension AudioEngineManager {
     private func openNext(_ track: Track, after current: Track) {
         next = .loading
         let isMeasured = enhancements.normalization
+        let repair = repair
         nextTask = Task { [weak self] in
             await AudioStreamCache.shared.keep([current, track])
-            let source = try? await AudioSourceLoader.load(track, isComplete: true)
+            var result = await Result { try await AudioSourceLoader.load(track, isComplete: true) }
+            // There is time enough for a repair, so the listener does not notice it.
+            if case .failure(let error) = result, !Task.isCancelled, let repair, await repair(track, error) {
+                result = await Result { try await AudioSourceLoader.load(track, isComplete: true) }
+            }
             var gain: Double?
-            if isMeasured, let url = source?.fileURL {
+            if isMeasured, let url = (try? result.get())?.fileURL {
                 gain = await LoudnessMeter.gain(of: track, at: url)
             }
             guard !Task.isCancelled else { return }
-            if let source {
+            switch result {
+            case .success(let source):
                 self?.next = .ready(LoadedTrack(track: track, source: source, gain: gain))
-            } else {
+            case .failure(let error):
+                DiagnosticLog.shared.add(.warning, .player, "next, \(track.storedKey ?? "file"): \(DiagnosticLog.describe(error))")
                 self?.next = .failed
             }
         }
@@ -115,14 +123,19 @@ extension AudioEngineManager {
     private func lineUp(_ item: LoadedTrack, place: Int, behind voice: Voice) {
         guard graph.isRunning else { return }
         let left = voice.duration - voice.position
-        // A track that repeats does not blend into itself.
-        let fade = item === voice.item
-            ? 0
-            : enhancements.fade(from: voice.duration, to: item.source.duration, left: left)
-        // The exact end of a stream is not known in advance.
-        if fade == 0, voice.item.source.fileURL == nil { return }
+        let fade = TransitionTiming.fade(
+            enhancements.crossfade, from: voice.duration, to: item.source.duration, left: left,
+            isSameTrack: item.track.id == voice.item.track.id
+        )
+        var decoded: (end: TimeInterval, isLast: Bool)?
+        if case .stream(let decoder, _) = voice.item.source.content {
+            let progress = decoder.progress
+            decoded = (progress.end, progress.isLast)
+        }
+        // The next tick knows more about a stream.
+        guard let end = TransitionTiming.end(estimated: voice.duration, decoded: decoded, fade: fade) else { return }
 
-        let time = voice.duration - fade
+        let time = end - fade
         let clock = voice.origin + time - voice.start
         let incoming: Voice
         var startsByHand = false

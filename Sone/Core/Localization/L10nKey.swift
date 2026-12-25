@@ -112,7 +112,6 @@ enum L10nKey: String, CaseIterable {
     case normalizationHint
     case crossfade
     case crossfadeHint
-    case crossfadeLength
     case gapless
     case gaplessHint
     case soundSaveFailed
@@ -163,6 +162,8 @@ enum L10nKey: String, CaseIterable {
     case trackCount
     case errorOffline
     case errorNotFound
+    case linkRepaired
+    case trackSkipped
 
     // Recommendations
     case mixes
@@ -398,6 +399,22 @@ enum L10nKey: String, CaseIterable {
     case storageCovers
     case storageHint
     case storageCleared
+    case autoCache
+    case autoCacheHint
+    case autoCacheRecent
+    case autoCacheBoth
+    case autoCacheLoading
+    case autoCacheWaiting
+    case autoCacheFull
+    case autoCacheDone
+    case autoCacheStopped
+    case diagnostics
+    case diagnosticsHint
+    case diagnosticsCount
+    case diagnosticsCopy
+    case diagnosticsExport
+    case diagnosticsClear
+    case diagnosticsCopied
     case carMode
     case carOpen
     case carExit

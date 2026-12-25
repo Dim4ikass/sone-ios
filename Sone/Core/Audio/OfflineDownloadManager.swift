@@ -102,9 +102,11 @@ final class OfflineDownloadManager: ObservableObject {
         while running.count < Self.parallel, !waiting.isEmpty, mayLoad() {
             let track = waiting.removeFirst()
             let token = UUID()
-            let task = Task { [weak self] in
-                let result = await Result { try await self?.load(track, token: token) }
-                await self?.finish(track, token: token, result)
+            let task = RequestLimiter.bulk {
+                Task { [weak self] in
+                    let result = await Result { try await self?.load(track, token: token) }
+                    await self?.finish(track, token: token, result)
+                }
             }
             running[track.id] = Run(track: track, token: token, task: task)
         }
@@ -131,6 +133,7 @@ final class OfflineDownloadManager: ObservableObject {
         progress[track.id] = nil
         if case .failure(let error) = result {
             failed[track.id] = track
+            DiagnosticLog.shared.add(.warning, .cache, "download, \(track.storedKey ?? ""): \(DiagnosticLog.describe(error))")
             if (error as? URLError)?.code == .notConnectedToInternet { failWaiting() }
         } else {
             arrived += 1

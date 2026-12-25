@@ -3,7 +3,7 @@
 #   powershell -File scripts/typecheck.ps1          both compiler branches, texts, project.yml, migrations, wallpapers,
 #                                                    imports, iOS 26 guards, and writes docs/AI_INDEX.md
 #   powershell -File scripts/typecheck.ps1 -Quick   the same with -typecheck only (faster, finds less)
-#   powershell -File scripts/typecheck.ps1 -Tests   only builds and runs scripts/tests.swift
+#   powershell -File scripts/typecheck.ps1 -Tests   only builds and runs scripts/tests*.swift
 #
 # The Apple frameworks are small hand-written stubs in %LOCALAPPDATA%\sone-ios-dev\stubs. An API that is new to
 # the project has to be added there first, with the signature from Apple's documentation.
@@ -140,7 +140,8 @@ function Test-Logic {
         }
     }
     $files = @(Get-ChildItem "$root\Sone" -Recurse -Filter *.swift | Where-Object Name -ne 'SoneApp.swift' |
-        ForEach-Object { $_.FullName.Substring($root.Length + 1) }) + 'scripts\tests.swift' + "$stubs\gaps.swift"
+        ForEach-Object { $_.FullName.Substring($root.Length + 1) }) +
+        @(Get-ChildItem "$root\scripts\tests*.swift" | ForEach-Object { "scripts\$($_.Name)" }) + "$stubs\gaps.swift"
     $arguments = @('-parse-as-library', '-wmo', '-Onone', '-suppress-warnings', '-swift-version', '5',
         '-module-name', 'SoneTests', '-Xfrontend', '-import-module', '-Xfrontend', 'FoundationNetworking', '-I', $objects) +
         $files + @($modules | ForEach-Object { "$objects\$_.obj" }) + @('-o', "$work\tests.exe")
@@ -309,7 +310,7 @@ function Test-Rules {
     $long | ForEach-Object { Write-Host "note  $_, split it above 280" -ForegroundColor Yellow }
 }
 
-# Fails above 20 KB, the LIMIT in gen_index.py: every agent reads the index at the start of a session.
+# Fails above 18 KB, the LIMIT in gen_index.py: every agent reads the index at the start of a session.
 function Update-Index {
     # The reason of a failure is on stderr, which Windows PowerShell would turn into an exception.
     $process = Start-Process python -ArgumentList "`"$PSScriptRoot\gen_index.py`"" -NoNewWindow -PassThru `

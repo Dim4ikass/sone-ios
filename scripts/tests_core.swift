@@ -1,0 +1,312 @@
+// The parts of the app that work without being seen: requests, repairs, the cache for Wi-Fi, the log and the transitions.
+// Built and started together with tests.swift.
+import Foundation
+
+func testCore() async throws {
+    testLogBuffer()
+    testLogPrivacy()
+    try testLogOnDisk()
+    testBackoff()
+    try await testParallelRequests()
+    try await testRetries()
+    try await testCancelledRequests()
+    testRepairLimits()
+    testReplacements()
+    testAutoCache()
+    testTransitions()
+}
+
+// MARK: - Diagnostic log
+
+private func entry(_ number: Int) -> LogEntry {
+    LogEntry(date: Date(timeIntervalSince1970: Double(number)), level: .warning, module: .network, message: "\(number)")
+}
+
+private func testLogBuffer() {
+    var buffer = LogBuffer()
+    for number in 0..<750 { buffer.append(entry(number)) }
+    check(buffer.entries.count == 300, "log: 750 entries leave 300")
+    check(buffer.entries.map(\.message) == (450..<750).map(String.init), "log: the newest entries stay, in their order")
+
+    var same = LogBuffer()
+    for _ in 0..<40 { same.append(entry(7)) }
+    same.append(entry(8))
+    check(same.entries.count == 2 && same.entries.first?.times == 40, "log: a repeated entry is counted and does not push out others")
+
+    let copy = try? JSONDecoder().decode(LogBuffer.self, from: JSONEncoder().encode(buffer))
+    check(copy == buffer, "log: survives writing and reading")
+    let long = try? JSONDecoder().decode(LogBuffer.self, from: JSONEncoder().encode(["entries": (0..<900).map(entry)]))
+    check(long?.entries.count == 300 && long?.entries.last?.message == "899", "log: a file with too many entries is cut")
+}
+
+private func testLogPrivacy() {
+    let secrets = [
+        "GET https://api-v2.soundcloud.com/tracks?client_id=abcdefghijklmnopqrstuvwxyz012345 failed": "client_id",
+        "open /var/mobile/Containers/Data/Application/1B2C/Library/Application Support/My Songs/a.m4a": "My Songs",
+        "open C:\\Users\\Name\\Music\\a.mp3": "Name",
+        "file:///private/var/mobile/Name/a.mp3 is damaged": "Name",
+        "visitor CgtabcdefghijklmnopqrstuvwxYZ0123 refused": "Cgtabc",
+        "token=abc refused": "abc",
+        "mail of name@example.com": "name@"
+    ]
+    for (text, secret) in secrets { check(!DiagnosticLog.clean(text).contains(secret), "log: hides \(secret)") }
+    check(DiagnosticLog.clean(Array(secrets.keys).first { $0.hasPrefix("GET") } ?? "").contains("api-v2.soundcloud.com"), "log: the server stays readable")
+    check(DiagnosticLog.clean("youtube:dQw4w9WgXcQ refused(403)") == "youtube:dQw4w9WgXcQ refused(403)", "log: a plain message stays as it is")
+    check(DiagnosticLog.describe(OnlineFailure.refused(403)) == "refused(403)", "log: status of a server")
+    check(DiagnosticLog.describe(URLError(.timedOut)) == "URLError -1001", "log: number of a network error")
+}
+
+private func testLogOnDisk() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sone-log-\(UUID().uuidString)")
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let file = folder.appendingPathComponent("log.json")
+    let log = DiagnosticLog(file: file)
+    DispatchQueue.concurrentPerform(iterations: 500) { log.add(.error, .player, "message \($0)") }
+    log.flush()
+    let next = DiagnosticLog(file: file)
+    check(log.count == 300 && next.count == 300 && next.text() == log.text(), "log: comes back after a restart, written from many threads")
+    check(next.text().contains("ERROR player message"), "log: level, module and message in one line")
+    let report = next.export().flatMap { try? String(contentsOf: $0, encoding: .utf8) }
+    check(report?.hasPrefix("Sone ") == true && report?.contains(next.text()) == true, "log: the file for sharing holds all of it")
+    next.clear()
+    check(next.export() == nil, "log: an empty one is not shared")
+    check(next.count == 0 && DiagnosticLog(file: file).count == 0, "log: cleared for good")
+    try Data("{".utf8).write(to: file)
+    check(DiagnosticLog(file: file).count == 0, "log: a damaged file is an empty log")
+}
+
+// MARK: - Limits for requests
+
+private func testBackoff() {
+    let steps = (1...7).map { RequestLimiter.backoff(attempt: $0, jitter: 0) }
+    check(steps.prefix(4) == [.seconds(1), .seconds(2), .seconds(4), .seconds(8)], "limiter: every wait is twice as long")
+    check(steps.last == .seconds(30), "limiter: no wait is longer than 30 s")
+    check(RequestLimiter.backoff(attempt: 2, jitter: 1) == .milliseconds(2500), "limiter: at most a quarter is random")
+
+    func attempts(_ error: Error, _ isBulk: Bool) -> Int { RequestLimiter.attempts(after: error, isBulk: isBulk) }
+    check([OnlineFailure.rateLimited, .refused(500), .refused(503)].allSatisfy { attempts($0, false) > 1 && attempts($0, true) > attempts($0, false) },
+          "limiter: 429 and 5xx are tried again, more often in long lists")
+    check(attempts(URLError(.timedOut), false) > 1, "limiter: a timeout is tried again")
+    check([OnlineFailure.refused(403), .refused(404), .unavailable, .noMatch].allSatisfy { attempts($0, true) == 1 } && attempts(CancellationError(), true) == 1,
+          "limiter: a clear answer is final")
+
+    let hosts: [(String, RequestLimiter.Provider?)] = [
+        ("https://www.youtube.com/youtubei/v1/search", .youtube), ("https://api.deezer.com/search", .deezer),
+        ("https://api-v2.soundcloud.com/resolve", .soundcloud), ("https://soundcloud.com/", .soundcloud),
+        ("https://rr1.googlevideo.com/videoplayback", nil), ("https://notyoutube.com/", nil), ("https://lrclib.net/api", nil)
+    ]
+    check(hosts.allSatisfy { RequestLimiter.Provider(URL(string: $0.0)) == $0.1 }, "limiter: knows its servers and leaves audio alone")
+}
+
+/// Counts what runs at the same time and when it starts.
+private actor Meter {
+    private(set) var peak = 0
+    private(set) var starts: [ContinuousClock.Instant] = []
+    private(set) var order: [String] = []
+    private var running = 0
+
+    func begin(_ name: String = "") {
+        running += 1
+        peak = max(peak, running)
+        starts.append(.now)
+        order.append(name)
+    }
+
+    func end() { running -= 1 }
+
+    func work(_ name: String = "", for time: Duration = .milliseconds(10)) async throws {
+        begin(name)
+        try? await Task.sleep(for: time)
+        end()
+    }
+}
+
+private func limiter(parallel: Int, interval: Duration = .zero, unit: Duration = .milliseconds(1)) -> RequestLimiter {
+    RequestLimiter(policy: { _ in .init(parallel: parallel, bulkInterval: interval) }, unit: unit, log: { _, _ in })
+}
+
+private func testParallelRequests() async throws {
+    let requests = limiter(parallel: 3)
+    let (tapped, bulk, other) = (Meter(), Meter(), Meter())
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        for _ in 0..<40 {
+            group.addTask { try await requests.run(.youtube, isBulk: false) { try await tapped.work() } }
+        }
+        try await group.waitForAll()
+        for _ in 0..<20 {
+            group.addTask { try await requests.run(.youtube, isBulk: true) { try await bulk.work() } }
+            group.addTask { try await requests.run(.deezer, isBulk: false) { try await other.work() } }
+        }
+        try await group.waitForAll()
+    }
+    let peaks = await [tapped.peak, bulk.peak, other.peak]
+    check(peaks == [3, 2, 3], "limiter: 3 at a time, long lists leave one place free, servers do not share, was \(peaks)")
+
+    // A tap must not wait behind a long list.
+    let single = limiter(parallel: 1)
+    let line = Meter()
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        group.addTask { try await single.run(.deezer, isBulk: true) { try await line.work("first", for: .milliseconds(120)) } }
+        try await Task.sleep(for: .milliseconds(40))
+        for _ in 0..<3 { group.addTask { try await single.run(.deezer, isBulk: true) { try await line.work("bulk") } } }
+        try await Task.sleep(for: .milliseconds(40))
+        group.addTask { try await single.run(.deezer, isBulk: false) { try await line.work("tap") } }
+        try await group.waitForAll()
+    }
+    let order = await line.order
+    check(order == ["first", "tap", "bulk", "bulk", "bulk"], "limiter: a tap overtakes a list, was \(order)")
+
+    let paced = limiter(parallel: 8, interval: .milliseconds(30))
+    let pace = Meter()
+    try await withThrowingTaskGroup(of: Void.self) { group in
+        for _ in 0..<6 { group.addTask { try await paced.run(.soundcloud, isBulk: true) { try await pace.work(for: .zero) } } }
+        try await group.waitForAll()
+    }
+    let starts = await pace.starts.sorted()
+    check(starts.count == 6 && starts[5] - starts[0] >= .milliseconds(140), "limiter: requests of a list keep their distance")
+    let isInherited = await RequestLimiter.$isBulk.withValue(true) { await Task { RequestLimiter.isBulk }.value }
+    check(isInherited && !RequestLimiter.isBulk, "limiter: everything below a long list counts as part of it")
+}
+
+private actor Counter {
+    private(set) var count = 0
+    func next() -> Int { count += 1; return count }
+}
+
+private func testRetries() async throws {
+    let requests = limiter(parallel: 2)
+    let twice = Counter()
+    let answer = try await requests.run(.youtube, isBulk: false) { () -> String in
+        guard await twice.next() > 2 else { throw OnlineFailure.rateLimited }
+        return "ok"
+    }
+    check(answer == "ok", "limiter: goes on after two refusals")
+
+    for (error, isBulk) in [(OnlineFailure.rateLimited as Error, true), (OnlineFailure.refused(502), false), (OnlineFailure.refused(404), true)] {
+        let counter = Counter()
+        var problem: Error?
+        do { try await requests.run(.youtube, isBulk: isBulk) { _ = await counter.next(); throw error } } catch { problem = error }
+        let count = await counter.count
+        check(count == RequestLimiter.attempts(after: error, isBulk: isBulk) && problem as? OnlineFailure == error as? OnlineFailure,
+              "limiter: gives up on \(error) after \(count)")
+    }
+
+    // One refusal holds back everybody at this server.
+    let paused = limiter(parallel: 4, unit: .milliseconds(100))
+    let first = Counter()
+    let start = ContinuousClock.now
+    async let refused: Void = paused.run(.deezer, isBulk: false) { if await first.next() == 1 { throw OnlineFailure.rateLimited } }
+    try await Task.sleep(for: .milliseconds(30))
+    let late = try await paused.run(.deezer, isBulk: false) { ContinuousClock.now }
+    try await refused
+    check(late - start >= .milliseconds(90), "limiter: after a 429 the others wait too")
+}
+
+private func testCancelledRequests() async throws {
+    let requests = limiter(parallel: 1)
+    let blocker = Task { try await requests.run(.youtube, isBulk: false) { try await Task.sleep(for: .milliseconds(80)) } }
+    try await Task.sleep(for: .milliseconds(20))
+    let counter = Counter()
+    let waiting = Task { try await requests.run(.youtube, isBulk: false) { await counter.next() } }
+    try await Task.sleep(for: .milliseconds(20))
+    waiting.cancel()
+    let result = await waiting.result
+    try await blocker.value
+    let after = try await requests.run(.youtube, isBulk: false) { await counter.next() }
+    check((try? result.get()) == nil && after == 1, "limiter: a cancelled request leaves the line and blocks nobody")
+}
+
+// MARK: - Repairs
+
+private func testRepairLimits() {
+    var limits = RepairLimits()
+    check((0..<5).map { _ in limits.mayRepair("a") } == [true, true, false, false, false], "repair: twice for one song, then never again")
+    check(limits.mayRepair("b"), "repair: another song has its own attempts")
+
+    check((0..<5).map { _ in limits.maySkip() } == [true, true, true, false, false], "repair: three broken songs in a row end the search")
+    limits.didPlay()
+    check(limits.maySkip(), "repair: a song that plays allows to skip again")
+
+    check([OnlineFailure.refused(403), .refused(404), .refused(410), .unavailable, .noMatch, .unexpected].allSatisfy(LinkRepair.isBroken),
+          "repair: expired, deleted and private songs")
+    check(LinkRepair.isBroken(PlaybackError.unreadableSource), "repair: audio that cannot be decoded")
+    let others: [Error] = [OnlineFailure.rateLimited, OnlineFailure.refused(503), URLError(.notConnectedToInternet), PlaybackError.session, CancellationError()]
+    check(!others.contains(where: LinkRepair.isBroken), "repair: a busy server or a lost connection says nothing about the song")
+}
+
+private func testReplacements() {
+    func upload(_ id: String, _ artist: String, _ title: String, _ duration: TimeInterval) -> OnlineTrack {
+        OnlineTrack(youtube: id, title: title, channel: artist, duration: duration)
+    }
+    let broken = Track(id: "1", source: .online(OnlineReference(site: .youtube, id: "own")), title: "Группа крови", artist: "Кино", duration: 285, coverName: nil)
+    let found = [
+        upload("own", "Кино", "Группа крови", 285), upload("other", "Кино", "Звезда по имени Солнце", 285),
+        upload("long", "Кино", "Группа крови", 320), upload("far", "Кино - Topic", "Группа крови", 307), upload("near", "Кино", "Группа крови", 283)
+    ]
+    let pages = { (tracks: [OnlineTrack]) in tracks.map(\.id) }
+    check(pages(LinkRepair.candidates(found, for: broken, refused: [])) == ["near", "far"], "repair: same song within 25 s, never the broken one")
+    check(pages(LinkRepair.candidates(found, for: broken, refused: [found[4].page])) == ["far"], "repair: no page is tried twice")
+    let endless = Track(id: "2", source: broken.source, title: broken.title, artist: broken.artist, duration: 0, coverName: nil)
+    check(LinkRepair.candidates(found, for: endless, refused: []).count == 3, "repair: an unknown length excludes nothing")
+}
+
+// MARK: - Cache for Wi-Fi
+
+private func testAutoCache() {
+    let songs = (0..<4).map { song($0, cover: nil) }
+    let size = AutoCachePlan.size(of: songs[0])
+    var plan = AutoCachePlan(limit: size * 100, used: 0, isOnWiFi: true)
+    check(plan.next(of: songs, without: []) == .load(songs[0]), "auto cache: begins with the first song")
+    check(plan.next(of: songs, without: ["deezer:0", "deezer:1"]) == .load(songs[2]), "auto cache: leaves out what is there")
+    check(plan.next(of: songs, without: Set((0..<4).map { "deezer:\($0)" })) == .done, "auto cache: ends with the last song")
+    check(plan.next(of: [], without: []) == .done, "auto cache: no songs, nothing to do")
+
+    plan.isOnWiFi = false
+    check(plan.next(of: songs, without: []) == .waitForWiFi, "auto cache: never without Wi-Fi")
+    plan.isOnWiFi = true
+    check(plan.next(of: songs, without: []) == .load(songs[0]), "auto cache: goes on when Wi-Fi is back")
+
+    plan.used = size * 90
+    check(plan.next(of: songs, without: []) == .full, "auto cache: stops before the cache would delete older songs")
+    plan.used = size * 89
+    check(plan.next(of: songs, without: []) == .load(songs[0]), "auto cache: uses the room that is left")
+    let mix = Track(id: "9", source: .online(OnlineReference(site: .youtube, id: "9")), title: "", artist: nil, duration: 200 * 50, coverName: nil)
+    check(plan.next(of: [mix] + songs, without: []) == .load(songs[0]), "auto cache: a long mix does not block the songs behind it")
+    let file = Track(id: "8", source: .file(URL(fileURLWithPath: "a.mp3")), title: "", artist: nil, duration: 200, coverName: nil)
+    check(plan.next(of: [file], without: []) == .done, "auto cache: files of the user are there already")
+    plan.limit = 0
+    check(plan.next(of: songs, without: []) == .full, "auto cache: a cache without room stays empty")
+}
+
+// MARK: - Transitions
+
+private func testTransitions() {
+    let lengths = [-1, 0, 0.3, 0.5, 1, 2.4, 5, 10, 60, .nan].map(PlaybackEnhancements.crossfade)
+    check(lengths == [0, 0, 1, 1, 1, 2, 5, 10, 10, 0], "crossfade: whole seconds from 1 to 10, or none, was \(lengths)")
+    check(PlaybackEnhancements().gapless && PlaybackEnhancements().crossfade == 0, "gapless is on and the crossfade off at first")
+    check(PlaybackEnhancements(gapless: true).joinsTracks && PlaybackEnhancements(crossfade: 3, gapless: false).joinsTracks
+        && !PlaybackEnhancements(gapless: false).joinsTracks, "either of them prepares the next track")
+
+    func fade(_ length: Double, _ from: Double, _ to: Double, _ left: Double, same: Bool = false) -> Double {
+        TransitionTiming.fade(length, from: from, to: to, left: left, isSameTrack: same)
+    }
+    check(fade(10, 200, 200, 12) == 10, "crossfade: full length between two songs")
+    check(fade(10, 8, 200, 12) == 4 && fade(10, 200, 6, 12) == 3, "crossfade: at most half of a short song")
+    check(fade(10, 200, 200, 2.5) == 2.5, "crossfade: a late one ends with the song")
+    check(fade(10, 200, 200, 12, same: true) == 0, "crossfade: a repeated song does not blend into itself")
+    check(fade(0, 200, 200, 2) == 0, "gapless: no fade")
+
+    check(TransitionTiming.levels(at: 0) == (0, 1) && TransitionTiming.levels(at: 2) == TransitionTiming.levels(at: 1), "crossfade: from one song to the other")
+    check(stride(from: 0, through: 1, by: 0.05).allSatisfy {
+        let (rise, fall) = TransitionTiming.levels(at: $0)
+        return abs(rise * rise + fall * fall - 1) < 1e-9
+    }, "crossfade: equally loud all the time")
+
+    check(TransitionTiming.isTimeToOpen(left: 60, isOnline: true) && !TransitionTiming.isTimeToOpen(left: 61, isOnline: true)
+        && TransitionTiming.isTimeToOpen(left: 10, isOnline: false) && !TransitionTiming.isTimeToOpen(left: 11, isOnline: false),
+          "the next song is opened in time, one from the internet earlier")
+    check(TransitionTiming.end(estimated: 200, decoded: nil, fade: 0) == 200, "gapless: a file knows its end")
+    check(TransitionTiming.end(estimated: 200, decoded: (199.2, false), fade: 0) == nil, "gapless: a stream has to be decoded first")
+    check(TransitionTiming.end(estimated: 200, decoded: (199.2, true), fade: 0) == 199.2, "gapless: then its last sample counts")
+    check(TransitionTiming.end(estimated: 200, decoded: (150, false), fade: 5) == 200, "crossfade: the length of the server is good enough")
+}

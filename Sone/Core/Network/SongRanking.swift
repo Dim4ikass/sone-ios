@@ -76,7 +76,7 @@ enum SongRanking {
 
     /// Uploads that can be the recording `title` by `artist`, the most likely first.
     static func candidates(
-        _ tracks: [OnlineTrack], artist: String, title: String, duration: TimeInterval
+        _ tracks: [OnlineTrack], artist: String, title: String, duration: TimeInterval, tolerance: TimeInterval = tolerance
     ) -> [OnlineTrack] {
         let title = SongText.split(title.lowercased())
         let artist = SongText.split((artist.components(separatedBy: ",").first ?? artist).lowercased())

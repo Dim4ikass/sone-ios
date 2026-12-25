@@ -9,10 +9,12 @@ extension LibraryStore {
     /// Safe to call at any time. A song without a result is not asked for again until the next launch.
     func fillCovers() {
         guard coverTask == nil else { return }
-        coverTask = Task(priority: .utility) { [weak self] in
-            await self?.findCovers()
-            // After a reset, another search may be running.
-            if !Task.isCancelled { self?.coverTask = nil }
+        coverTask = RequestLimiter.bulk {
+            Task(priority: .utility) { [weak self] in
+                await self?.findCovers()
+                // After a reset, another search may be running.
+                if !Task.isCancelled { self?.coverTask = nil }
+            }
         }
     }
 

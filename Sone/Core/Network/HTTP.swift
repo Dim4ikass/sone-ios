@@ -31,18 +31,28 @@ enum HTTP {
         return URLSession(configuration: configuration)
     }()
 
-    static func data(_ request: URLRequest) async throws -> Data {
+    /// YouTube, Deezer and SoundCloud are asked in turn, see `RequestLimiter`.
+    /// - Parameter check: Throws when the answer itself is a refusal.
+    static func data(
+        _ request: URLRequest, check: @escaping @Sendable (Data) throws -> Void = { _ in }
+    ) async throws -> Data {
+        guard let provider = RequestLimiter.Provider(request.url) else { return try await load(request, check) }
+        return try await RequestLimiter.shared.run(provider) { try await load(request, check) }
+    }
+
+    private static func load(_ request: URLRequest, _ check: @Sendable (Data) throws -> Void) async throws -> Data {
         let (data, response) = try await session.data(for: request)
         guard let status = (response as? HTTPURLResponse)?.statusCode else { throw OnlineFailure.unexpected }
         guard status != 429 else { throw OnlineFailure.rateLimited }
         guard (200..<300).contains(status) else { throw OnlineFailure.refused(status) }
+        try check(data)
         return data
     }
 
     /// Where a short link ends.
     static func destination(of request: URLRequest) async throws -> URL? {
-        let (_, response) = try await session.data(for: request)
-        return response.url
+        guard let provider = RequestLimiter.Provider(request.url) else { return try await session.data(for: request).1.url }
+        return try await RequestLimiter.shared.run(provider) { try await session.data(for: request).1.url }
     }
 
     static func json(_ url: URL) async throws -> JSON {

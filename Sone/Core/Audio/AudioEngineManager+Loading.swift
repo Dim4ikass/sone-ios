@@ -35,7 +35,7 @@ extension AudioEngineManager {
             guard !Task.isCancelled else { return }
             switch result {
             case .success(let source): self?.finishLoading(LoadedTrack(track: track, source: source, gain: gain))
-            case .failure(let error): self?.fail(PlaybackError(error))
+            case .failure(let error): self?.recover(from: error)
             }
         }
     }
@@ -60,19 +60,16 @@ extension AudioEngineManager {
         state = .preparing
         updateNowPlaying()
         loadTask = Task { [weak self] in
-            let isReady = (try? await decoder.prime(at: position)) != nil
+            let result = await Result { try await decoder.prime(at: position) }
             guard !Task.isCancelled else { return }
-            self?.finishPriming(at: position, isReady: isReady)
+            switch result {
+            case .success: self?.finishPriming(at: position)
+            case .failure(let error): self?.recover(from: decoder.failure ?? error)
+            }
         }
     }
 
-    private func finishPriming(at position: TimeInterval, isReady: Bool) {
-        guard isReady else {
-            // The next attempt has to open the stream again.
-            loaded = nil
-            fail(.unreadableSource)
-            return
-        }
+    private func finishPriming(at position: TimeInterval) {
         primedPosition = position
         if startsWhenReady {
             start()
@@ -91,8 +88,10 @@ extension AudioEngineManager {
         haltVoices()
         basePosition = progress.end
         if progress.hasFailed {
-            loaded = nil
-            fail(.unreadableSource)
+            startsWhenReady = true
+            var failure: Error?
+            if case .stream(let decoder, _) = voice.item.source.content { failure = decoder.failure }
+            recover(from: failure ?? PlaybackError.unreadableSource)
         } else {
             // The network is too slow. Playback goes on by itself when enough has arrived.
             start()

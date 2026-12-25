@@ -30,6 +30,11 @@ final class AudioEngineManager: ObservableObject {
     var autoplays = false
     /// Looks for them. Gets the last track of the queue and everything that is in it.
     var findSimilar: ((Track, [Track]) async -> [Track])?
+    /// Looks for another upload of a track that is gone, see `recover`. True when a second attempt makes sense.
+    var repair: ((Track, Error) async -> Bool)?
+    /// Receives a track that could not be played while the queue goes on.
+    var onSkipBroken: ((Track) -> Void)?
+    var limits = RepairLimits()
     /// Called right before music starts, so that nothing else sounds at the same time.
     var onWillPlay: (() -> Void)?
 
@@ -139,6 +144,7 @@ final class AudioEngineManager: ObservableObject {
         } else {
             queue.start([track], at: 0)
         }
+        limits.didPlay()
         load(track)
         requestSmartOrder()
     }
@@ -219,6 +225,7 @@ final class AudioEngineManager: ObservableObject {
 
     func skipForward() {
         guard let place = queue.skipTarget else { return }
+        limits.didPlay()
         queue.move(to: place)
         loadCurrent()
     }
@@ -235,6 +242,7 @@ final class AudioEngineManager: ObservableObject {
     /// Always changes the track, unlike `skipBack`.
     func skipToPrevious() {
         guard canSkipToPrevious else { return }
+        limits.didPlay()
         queue.move(to: queue.index - 1, isBack: true)
         loadCurrent()
     }

@@ -134,18 +134,9 @@ enum GenreMixes {
         }
     }
 
-    /// Deezer allows 50 questions in 5 seconds, and the other mixes have just asked theirs. Nil when it did not work out.
+    /// Nil when it did not work out, also after the attempts of `RequestLimiter`.
     private static func ask<T>(_ request: () async throws -> T) async -> T? {
-        for isRetry in [false, true] {
-            do {
-                return try await request()
-            } catch OnlineFailure.rateLimited where !isRetry {
-                try? await Task.sleep(for: .seconds(5))
-            } catch {
-                return nil
-            }
-        }
-        return nil
+        try? await request()
     }
 }
 

@@ -4,14 +4,14 @@ import Foundation
 
 private var failures = 0
 
-private func check(_ isTrue: Bool, _ name: String) {
+func check(_ isTrue: Bool, _ name: String) {
     if !isTrue { failures += 1 }
     print(isTrue ? "ok   " : "FAIL ", name)
 }
 
 // MARK: - Collage of the mixes by genre
 
-private func song(_ number: Int, cover: String?, file: String? = nil) -> Track {
+func song(_ number: Int, cover: String?, file: String? = nil) -> Track {
     Track(id: "\(number)", source: .online(OnlineReference(site: .deezer, id: "\(number)")), title: "Song \(number)",
           artist: "Artist \(number)", duration: 200, coverName: file, coverURL: cover)
 }
@@ -391,6 +391,7 @@ enum Tests {
         await testStart()
         try testPlaybackMemory()
         testStats()
+        try await testCore()
         print(failures == 0 ? "all tests passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

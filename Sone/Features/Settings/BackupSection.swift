@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Import and export of the library, and what it takes on the device. `SettingsScreen` shows the file dialogs.
+/// Import and export of the library, what it takes on the device, and the diagnostic log. `SettingsScreen` shows the file dialogs.
 struct BackupSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
@@ -31,6 +31,8 @@ struct BackupSection: View {
             }
             Divider().padding(.vertical, 4)
             StorageSection()
+            Divider().padding(.vertical, 4)
+            DiagnosticsSection()
             Divider().padding(.vertical, 4)
             resetButton
         }

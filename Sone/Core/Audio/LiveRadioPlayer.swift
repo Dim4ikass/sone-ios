@@ -193,6 +193,7 @@ final class LiveRadioPlayer: ObservableObject {
         playingSince = nil
         attempts += 1
         guard attempts <= Self.maxAttempts else {
+            DiagnosticLog.shared.add(.error, .radio, "no sound after \(Self.maxAttempts) attempts")
             state = .failed
             return
         }
