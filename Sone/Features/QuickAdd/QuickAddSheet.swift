@@ -1,30 +1,14 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// The menu behind "+": a new playlist, or music from elsewhere.
 struct QuickAddSheet: View {
-    @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private enum FileKind {
-        case audio, csv
-    }
-
-    /// What came out of an import.
-    private struct Outcome: Equatable {
-        let text: String
-        var playlistID: String? = nil
-    }
-
     @State private var page: QuickAddPage
     @State private var name = ""
-    @State private var link = ""
-    @State private var fileKind = FileKind.audio
-    @State private var isPickerPresented = false
-    @State private var outcome: Outcome?
     @State private var hasCreateFailed = false
     /// The sheet is exactly as high as its page, so the keyboard lifts it instead of stretching it.
     @State private var height: CGFloat
@@ -34,7 +18,8 @@ struct QuickAddSheet: View {
 
     init(page: QuickAddPage) {
         _page = State(initialValue: page)
-        _height = State(initialValue: page == .load ? 540 : 290)
+        let isLong = page == .load || page == .names
+        _height = State(initialValue: isLong ? 600 : 290)
     }
 
     var body: some View {
@@ -45,7 +30,8 @@ struct QuickAddSheet: View {
                     switch page {
                     case .menu: menu.transition(change(from: .leading))
                     case .create: creation.transition(change(from: .trailing))
-                    case .load: importing.transition(change(from: .trailing))
+                    case .load: QuickAddImport { show(.names) }.transition(change(from: .trailing))
+                    case .names: SongListImport().transition(change(from: .trailing))
                     }
                 }
             }
@@ -61,24 +47,9 @@ struct QuickAddSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .dismissesKeyboard()
         .animation(Motion.smooth, value: page)
-        .animation(Motion.smooth, value: outcome)
         .presentationDetents([.height(min(height, Self.maximumHeight))])
         .presentationDragIndicator(.visible)
         .glassSheet()
-        .fileImporter(
-            isPresented: $isPickerPresented,
-            allowedContentTypes: fileKind == .audio ? AudioImporter.contentTypes : PlaylistImporter.contentTypes,
-            allowsMultipleSelection: fileKind == .audio
-        ) { result in
-            guard case .success(let urls) = result, !urls.isEmpty else { return }
-            let kind = fileKind
-            Task {
-                switch kind {
-                case .audio: await importAudio(urls)
-                case .csv: await importPlaylist { await library.importPlaylist(csv: urls[0]) }
-                }
-            }
-        }
     }
 
     private func change(from edge: Edge) -> AnyTransition {
@@ -90,13 +61,14 @@ struct QuickAddSheet: View {
         case .menu: return .quickAdd
         case .create: return .createPlaylist
         case .load: return .importMusic
+        case .names: return .songList
         }
     }
 
     private var header: some View {
         HStack(spacing: Metrics.gap) {
             if page != .menu {
-                Button { show(.menu) } label: {
+                Button { show(page == .names ? .load : .menu) } label: {
                     Image(systemName: "chevron.left")
                         .font(.system(size: 16, weight: .semibold))
                         .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
@@ -118,7 +90,6 @@ struct QuickAddSheet: View {
     }
 
     private func show(_ page: QuickAddPage) {
-        outcome = nil
         hasCreateFailed = false
         // The keyboard leaves together with the field, not after it.
         isNameFocused = false
@@ -129,15 +100,9 @@ struct QuickAddSheet: View {
 
     private var menu: some View {
         VStack(spacing: Metrics.gap) {
-            option(.createPlaylist, hint: .createPlaylistHint, symbolName: "music.note.list") { show(.create) }
-            option(.importMusic, hint: .importMusicHint, symbolName: "square.and.arrow.down") { show(.load) }
+            QuickAddOption(.createPlaylist, hint: .createPlaylistHint, symbolName: "music.note.list") { show(.create) }
+            QuickAddOption(.importMusic, hint: .importMusicHint, symbolName: "square.and.arrow.down") { show(.load) }
         }
-    }
-
-    private func option(
-        _ title: L10nKey, hint: L10nKey, symbolName: String, action: @escaping () -> Void
-    ) -> some View {
-        QuickAddOption(title: localization[title], hint: localization[hint], symbolName: symbolName, action: action)
     }
 
     // MARK: - New playlist
@@ -172,108 +137,5 @@ struct QuickAddSheet: View {
                 hasCreateFailed = true
             }
         }
-    }
-
-    // MARK: - Import
-
-    private var importing: some View {
-        VStack(alignment: .leading, spacing: Metrics.gap) {
-            option(.importAudio, hint: .importAudioHint, symbolName: "waveform") { pick(.audio) }
-            linkCard
-            option(.importCSV, hint: .importCSVHint, symbolName: "tablecells") { pick(.csv) }
-
-            if library.isBusy {
-                HStack(spacing: Metrics.gap) {
-                    ProgressView()
-                    Text(localization[.importing]).font(.footnote).foregroundStyle(.secondary)
-                }
-            } else if let outcome {
-                Text(outcome.text).font(.footnote)
-                if let id = outcome.playlistID {
-                    AccentButton(title: localization[.openPlaylist], symbolName: "music.note.list") { router.openPlaylist(id) }
-                }
-            }
-        }
-        .disabled(library.isBusy)
-    }
-
-    private var linkCard: some View {
-        VStack(alignment: .leading, spacing: Metrics.gap) {
-            HStack(spacing: Metrics.margin) {
-                Image(systemName: "link")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localization[.importPlaylist]).font(.headline)
-                    Text(localization[.importPlaylistHint])
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            HStack(spacing: 8) {
-                TextField(localization[.playlistLink], text: $link)
-                    .keyboardType(.URL)
-                    .textInputAutocapitalization(.never)
-                    .autocorrectionDisabled()
-                    .submitLabel(.go)
-                    .onSubmit(importLink)
-                    .padding(.horizontal, Metrics.margin)
-                    .frame(minHeight: Metrics.touchTarget)
-                    .insetSurface(in: ControlShape())
-                Button(action: importLink) {
-                    Image(systemName: "arrow.right")
-                        .font(.system(size: 16, weight: .semibold))
-                        .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                        .insetSurface(in: ControlShape())
-                        .contentShape(Circle())
-                }
-                .buttonStyle(.pressable(haptic: true))
-                .disabled(link.allSatisfy(\.isWhitespace))
-                .accessibilityLabel(localization[.importAction])
-            }
-        }
-        .padding(Metrics.margin)
-        .insetSurface(in: QuickAddOption.cardShape)
-    }
-
-    private func pick(_ kind: FileKind) {
-        outcome = nil
-        fileKind = kind
-        isPickerPresented = true
-    }
-
-    private func importLink() {
-        guard !link.allSatisfy(\.isWhitespace), !library.isBusy else { return }
-        let address = link
-        Task {
-            await importPlaylist { await library.importPlaylist(link: address) }
-            if outcome?.playlistID != nil { link = "" }
-        }
-    }
-
-    private func importPlaylist(_ work: () async -> PlaylistImportResult?) async {
-        outcome = nil
-        if let result = await work() {
-            outcome = Outcome(text: localization.summary(of: result), playlistID: result.playlistID)
-        } else if let error = library.playlistError {
-            outcome = Outcome(text: localization[error])
-        }
-    }
-
-    /// Starts the first new song, unless something is already playing.
-    private func importAudio(_ urls: [URL]) async {
-        outcome = nil
-        let imported = await library.importFiles(urls)
-        var lines: [String] = []
-        if !imported.isEmpty { lines.append(String(format: localization[.eventFiles], imported.count)) }
-        if !library.failedImports.isEmpty {
-            lines.append(localization[.importFailedText])
-            lines += library.failedImports
-        }
-        if let problem = library.problem { lines.append(localization[problem]) }
-        outcome = Outcome(text: lines.joined(separator: "\n"))
-        if let first = imported.first, !audio.isActive { audio.play(first, in: library.tracks) }
     }
 }

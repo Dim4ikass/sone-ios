@@ -13,6 +13,8 @@ enum PlaylistLink: Equatable {
     case soundcloud(String)
     case spotify(Kind, String)
     case deezer(Kind, String)
+    /// Owner and number of the list, "-147845620_2083". Some lists open only with the hash from their link.
+    case vk(String, hash: String?)
 
     private static let lengthLimit = 4096
     private static let shorteners: Set<String> = [
@@ -42,6 +44,8 @@ enum PlaylistLink: Equatable {
             guard path.count >= 2, let kind = Kind(rawValue: path[0]), path[1].utf8.count <= 19,
                   !path[1].isEmpty, path[1].utf8.allSatisfy((48...57).contains) else { return nil }
             self = .deezer(kind, path[1])
+        case "vk.com", "www.vk.com", "m.vk.com", "vk.ru", "www.vk.ru", "m.vk.ru":
+            self.init(vk: address, path: path)
         default:
             return nil
         }
@@ -70,6 +74,23 @@ enum PlaylistLink: Equatable {
         self = .youtubeVideo(id)
     }
 
+    /// "/music/playlist/1_2_hash", "/music/album/…", "/audio_playlist1_2", "?act=audio_playlist1_2&access_hash=…" and
+    /// "?z=audio_playlist1_2/hash".
+    private init?(vk address: URLComponents, path: [String]) {
+        func value(_ name: String) -> String? { address.queryItems?.first { $0.name == name }?.value }
+        let mark = "audio_playlist"
+        var name: String?
+        if path.count >= 3, path[0] == "music", ["playlist", "album"].contains(path[1]) {
+            name = path[2]
+        } else if let part = [value("act"), value("z"), path.first].compactMap({ $0 }).first(where: { $0.hasPrefix(mark) }) {
+            name = String(part.dropFirst(mark.count))
+        }
+        guard let parts = name?.split(whereSeparator: { "_/%".contains($0) }).map(String.init), parts.count >= 2,
+              Int64(parts[0]) != nil, let number = Int64(parts[1]), number >= 0 else { return nil }
+        let hash = (parts.count > 2 ? parts[2] : value("access_hash") ?? "").filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        self = .vk("\(parts[0])_\(parts[1])", hash: hash.isEmpty ? nil : hash)
+    }
+
     /// Named like this in the column `source_url`, the same as on Windows.
     var canonical: String {
         switch self {
@@ -78,15 +99,18 @@ enum PlaylistLink: Equatable {
         case .soundcloud(let address): return address
         case .spotify(let kind, let id): return "https://open.spotify.com/\(kind.rawValue)/\(id)"
         case .deezer(let kind, let id): return "https://www.deezer.com/\(kind.rawValue)/\(id)"
+        case .vk(let list, _): return "https://vk.com/music/playlist/\(list)"
         }
     }
 
-    var site: OnlineSite {
+    /// Nil for VK, which names songs but plays none.
+    var site: OnlineSite? {
         switch self {
         case .youtubePlaylist, .youtubeVideo: return .youtube
         case .soundcloud: return .soundcloud
         case .spotify: return .spotify
         case .deezer: return .deezer
+        case .vk: return nil
         }
     }
 
@@ -94,7 +118,7 @@ enum PlaylistLink: Equatable {
     var isSong: Bool {
         switch self {
         case .youtubeVideo, .spotify(.track, _), .deezer(.track, _): return true
-        case .youtubePlaylist, .spotify, .deezer: return false
+        case .youtubePlaylist, .spotify, .deezer, .vk: return false
         case .soundcloud(let address): return !address.contains("/sets/")
         }
     }

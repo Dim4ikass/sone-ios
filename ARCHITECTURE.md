@@ -18,13 +18,13 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ## App — запуск, навигация и слои главного окна
 - `SoneApp` — вход; `AppContainer` — сервисы и связи между ними
-- `AppContainer+Radio` — радио и треки: кто кого останавливает, экран блокировки и цвета станции
+- `AppContainer+Radio` — радио и треки: кто кого останавливает, экран блокировки и цвета станции; связи режима вождения
 - `AppContainer+Reset` — полный сброс: порядок остановки и очистки; `DataResetService` — его состояние для настроек
 - `AppRouter` — вкладки, `AppRoute`, экраны из меню, переходы; `RouteView` — экран для `AppRoute`
 - `RootView` — порядок слоёв, снизу вверх:
   - `TabPages`, `TabPager` — вкладки рядом друг с другом, свайпы между ними и от левого края
   - `DrawerLayer` — меню профиля и затемнение; `MenuLayer` — экраны из меню поверх таб-бара
-  - `PlayerLayer` (в `Features/Player`) — плеер; `ToastLayer` (в `SharedUI/Toast`) — всплывающие сообщения
+  - `PlayerLayer` (в `Features/Player`) — плеер; `CarModeLayer` (в `Features/CarMode`) — режим вождения; `ToastLayer` (в `SharedUI/Toast`) — всплывающие сообщения
 - На экранах настроек мини-плеера нет, это решает `MenuLayer`
 
 ## Core — логика без экранов
@@ -48,12 +48,15 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `OfflineStorage` — скачанные навсегда треки (`Application Support/OfflineTracks`) и их отметка в базе;
   всегда в лучшем качестве; `OfflineDownloadManager` — очередь загрузок, прогресс, ошибки и ожидание Wi-Fi (`mayLoad`)
 - `PlaybackModels` — состояния, ошибки, `SourceInfo`; `PlaybackQueue` — порядок; `SmartShuffle` — умное перемешивание
-- `AudioSessionController` — `AVAudioSession`; `NowPlayingController` — системный плеер и кнопки наушников, `Broadcast` — станция вместо трека
-- `SoundSettings`, `SoundStore` — эквалайзер, нормализация, кроссфейд; `LoudnessMeter` — измерение громкости
+- `AudioSessionController` — `AVAudioSession` и `BluetoothDevice`; `NowPlayingController` — системный плеер и кнопки наушников, `Broadcast` — станция вместо трека
+- `SoundSettings`, `SoundStore` — эквалайзер, нормализация, кроссфейд; `LoudnessMeter` — поправка громкости до −14 dBFS RMS
+  (от −12 до +6 дБ, пик не выше −0,5 dBFS), хранится в `tracks.loudness_gain_db`. Поток измеряется, когда докачан; `+Crossfade` ведёт
+  громкость к поправке плавно. Другой уровень — новое `targetLevel`: `LibraryRepository` сам забудет старые поправки
+- `StorageUsage` — размер загрузок, кэша аудио и обложек и очистка кэшей. Загрузки и файлы пользователя не очищает никогда
 - `DeviceEqualizers` — своя кривая для каждого аудиовыхода (`UserDefaults`); общая остаётся в базе и действует, пока своей нет
 - `SleepTimer` — таймер сна: любое число минут считает сам, «до конца трека» выполняет движок (`stopsAfterTrack`)
 - `LibraryStore` — библиотека для интерфейса (импорт, избранное, сброс); `AudioImporter` — копирование файлов
-  - `+Playlists` — изменение и импорт плейлистов, их название, описание и обложка; `+Covers` — фоновый поиск недостающих обложек
+  - `+Playlists` — изменение плейлистов, их название, описание и обложка; `+Import` — импорт по ссылке, из CSV, ZIP и списком; `+Covers` — фоновый поиск недостающих обложек
   - `+Folders` — папки и расчёт умных плейлистов; `+Duplicates` — `offer`: добавление с вопросом о дубликатах.
     Из интерфейса треки в существующий плейлист добавлять только через `offer`, а не через `add`
 - `ListOrder` — сортировка и поиск внутри списков
@@ -80,6 +83,11 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `lyrics_cache`; `settings` (key, value) — лимит кэша, звук, `mix_revision`, описания плейлистов
 - Триггеры: `refresh_lyrics`, `loudness_stale`, `mix_exclusion`, `mix_added`, `mix_removed`
 
+### Core/Import — списки песен извне
+- `ExportifyZipReader` — ZIP без библиотек: центральный каталог, методы 0 и 8 (`Compression`), CRC-32 и предел размера
+- `VKAndTextImporter` — строки «Исполнитель — Название», M3U и HTML страницы VK; `SongMatcher` — песни по названиям: Deezer, YouTube, SoundCloud.
+  VK без входа треков не отдаёт: ошибка `.blocked`, интерфейс предлагает вставить список. Вход и капчу не обходить
+
 ### Core/Localization — RU/DE/EN
 - `L10nKey` — все ключи; `Strings+RU/DE/EN` — тексты; `LocalizationManager` — `localization[.key]`; `AppLanguage`
 
@@ -92,7 +100,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `RemoteCovers` — загрузка обложек; `CoverAddress` — адреса нужного размера; `CoverImageCache` — кэш в памяти и на диске;
   `CoverFinder` — поиск обложки для трека без неё
 - `SongResolver`, `SongRanking`, `SongText` — подбор звука к треку; `RemoteAudio`, `FragmentedAudio` — fMP4 → M4A
-- `PlaylistLink`, `PlaylistImporter`, `ExportifyCSV` — импорт плейлистов; `Lyrics` — LRCLIB и разбор LRC
+- `PlaylistLink`, `PlaylistImporter`, `ExportifyCSV` — импорт плейлистов (разбор ZIP и списков — в `Core/Import`); `Lyrics` — LRCLIB и разбор LRC
 - `ArtistProfiles` — фото и фанаты артиста из Deezer и биография; `Wikipedia` — поиск статьи и всё её вступление; `ReleaseDates` — дата выхода
 
 ### Core/Recommendations — миксы и релизы
@@ -149,14 +157,19 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
     `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера
   - `LyricsScreen`, `QueueSheet` (системный `List`: перенос и свайпы), `SpeedSheet`, `EqualizerScreen`, `DeviceEqualizerPanel`, `ArtistScreen`
+- `CarMode/` — режим вождения: `CarModeController` — когда он открыт, машина, автозапуск и `isIdleTimerDisabled` (единственное место, где он меняется);
+  `CarModeScreen` (и слой `CarModeLayer` над плеером), `CarLists` — крупные списки, `CarControls` — кнопки и строки, `CarModeSettings` — блок настроек.
+  iOS не будит приложение по Bluetooth: режим открывается сразу, только если Sone на экране, иначе при следующем открытии
 - `Profile/` — `ProfileDrawerView`, `ProfileEditSheet`, `UserProfileStore` — имя и аватар; `ProfileAvatar` — аватар и кнопка меню
   - `StatsScreen`, `ListeningStatsService` — статистика; `UpdatesScreen`, `UpdatesService` — лента и версия
   - `WhatsNewSheet` — «Что нового»: сам открывается один раз (`lastSeenWhatsNewVersion`), кнопка — в обновлениях и настройках.
     Новый список новинок — новое значение `WhatsNew.edition`: номер версии в CI не меняется, меняется только номер сборки
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
-- `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
+- `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»; `QuickAddImport` — ссылка, CSV и ZIP; `SongListImport` — список текстом
+  или файлом TXT/M3U; `ImportStatus` — ход и итог импорта
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
-  `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс)
+  `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс),
+  `StorageSection` — «Хранилище»
 
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:

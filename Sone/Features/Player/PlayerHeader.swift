@@ -1,7 +1,9 @@
 import SwiftUI
 
 /// The player closes with a swipe down. The bar is a button as well, for everybody who cannot swipe.
+/// The driving mode begins here, because both players have this bar.
 struct PlayerHeader: View {
+    @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
 
@@ -22,5 +24,9 @@ struct PlayerHeader: View {
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(localization[.closePlayer])
+        .overlay(alignment: .trailing) {
+            RoundGlassButton(symbolName: "car.fill", title: localization[.carMode]) { car.open() }
+                .padding(.trailing, Metrics.margin)
+        }
     }
 }

@@ -115,6 +115,7 @@ extension AudioEngineManager {
         loaded = item
         sourceInfo = item.source.info
         if currentTrack != item.track { currentTrack = item.track }
+        measureGain()
     }
 
     func fail(_ error: PlaybackError) {
@@ -130,9 +131,13 @@ extension AudioEngineManager {
     func apply(_ equalizer: EqualizerSettings, _ enhancements: PlaybackEnhancements) {
         graph.apply(equalizer.active)
         guard enhancements != self.enhancements else { return }
+        var before = self.enhancements
+        before.normalization = enhancements.normalization
         self.enhancements = enhancements
-        disarm()
+        // The level alone never touches the prepared track, the volume only glides to its new value.
+        if before != enhancements { disarm() }
         measureGain()
+        if state == .playing { startMonitor() }
     }
 
     /// Nothing starts again: the rate changes under the running music.
@@ -154,15 +159,23 @@ extension AudioEngineManager {
         enhancements.normalization ? pow(10, (item.gain ?? 0) / 20) : 1
     }
 
-    /// The track plays at its own level until the result is there, then it glides to the common one.
+    /// The track plays at its own level until the result is there, then it glides to the common one. A stream is
+    /// measured when the rest of it has arrived.
     func measureGain() {
-        guard enhancements.normalization, let item = loaded, item.gain == nil, let url = item.source.fileURL
-        else { return }
         measureTask?.cancel()
-        measureTask = Task {
-            let gain = await LoudnessMeter.gain(of: item.track, at: url)
+        guard enhancements.normalization, let item = loaded, item.gain == nil else { return }
+        measureTask = Task { [weak self] in
+            let track = item.track
+            var gain = await LoudnessMeter.storedGain(of: track)
+            if gain == nil {
+                var url = item.source.fileURL
+                if url == nil { url = await AudioStreamCache.shared.loadedFile(for: track) }
+                guard let url, !Task.isCancelled else { return }
+                gain = await LoudnessMeter.gain(of: track, at: url)
+            }
             guard !Task.isCancelled else { return }
             item.gain = gain
+            if let self, state == .playing { startMonitor() }
         }
     }
 }

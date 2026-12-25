@@ -87,7 +87,7 @@ struct PlaybackEnhancements: Equatable {
         return ((seconds * 10).rounded() / 10).clamped(to: crossfadeRange)
     }
 
-    var normalization = false
+    var normalization = true
     var crossfade: TimeInterval = 0
     /// Applies while the crossfade is off.
     var gapless = true

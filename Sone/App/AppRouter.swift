@@ -27,6 +27,8 @@ enum AppRoute: Hashable {
 /// Where the sheet behind "+" starts.
 enum QuickAddPage: Identifiable {
     case menu, create, load
+    /// Songs from a text or a file with their names.
+    case names
     var id: Self { self }
 }
 

@@ -147,8 +147,12 @@ extension LibraryDatabase {
 
     // MARK: - Sound
 
+    /// Only this app has the key, it does not travel with a backup.
+    static let loudnessKey = "loudness_target"
+
     func soundSettings() throws -> (EqualizerSettings, PlaybackEnhancements) {
         let db = try open()
+        try adoptLoudnessTarget(db)
         let values = try settings(db, matching: "*")
         let enhancements = PlaybackEnhancements(
             normalization: values["normalization_enabled"] == "1",
@@ -156,6 +160,20 @@ extension LibraryDatabase {
             gapless: values["gapless_enabled"] != "0"
         )
         return (try readEQ(db), enhancements)
+    }
+
+    /// Gains for another target level would make the tracks unequal. A library that has never seen this level also gets
+    /// the normalization switched on, once. From then on the switch belongs to the user.
+    private func adoptLoudnessTarget(_ db: SQLite) throws {
+        let target = LoudnessMeter.targetLevel
+        // The column turns "-14.0" into "-14", so the numbers are compared and not the texts.
+        guard try settings(db, matching: Self.loudnessKey)[Self.loudnessKey].flatMap(Double.init) != target else { return }
+        try db.transaction {
+            try db.rows("UPDATE tracks SET loudness_gain_db=NULL WHERE loudness_gain_db IS NOT NULL")
+            try db.rows("INSERT OR REPLACE INTO settings(key,value) VALUES('normalization_enabled','1'),(?,?)", [
+                Self.loudnessKey, String(target)
+            ])
+        }
     }
 
     func saveSound(_ equalizer: EqualizerSettings, _ enhancements: PlaybackEnhancements) throws {

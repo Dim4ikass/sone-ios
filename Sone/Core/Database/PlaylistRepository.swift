@@ -122,8 +122,26 @@ extension LibraryDatabase {
                 added += 1
             }
             return PlaylistImportResult(
-                playlistID: id, title: title, added: added, total: playlist.tracks.count, isPartial: playlist.isPartial
+                playlistID: id, title: title, added: added, total: playlist.listed ?? playlist.tracks.count,
+                isPartial: playlist.isPartial
             )
+        }
+    }
+
+    /// Likes songs from elsewhere. The first of them is on top afterwards, those that were liked before stay in place.
+    /// - Returns: How many are new.
+    func addFavorites(_ songs: [OnlineTrack]) throws -> Int {
+        let db = try open()
+        return try db.transaction {
+            // Every like needs a time of its own, the list is sorted by it.
+            try insert(songs, isPreview: false, into: db).reversed().reduce(0) { count, id in
+                let new = try db.rows("""
+                INSERT INTO favorites(track_id,added_at)
+                SELECT ?,max(CAST(unixepoch('subsec')*1000 AS INTEGER),coalesce(max(added_at)+1,0)) FROM favorites WHERE true
+                ON CONFLICT(track_id) DO NOTHING RETURNING track_id
+                """, [id])
+                return count + new.count
+            }
         }
     }
 }

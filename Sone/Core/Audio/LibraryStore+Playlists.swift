@@ -1,6 +1,6 @@
 import UIKit
 
-/// Playlists: made by the user, changed by the user, or brought from elsewhere.
+/// Playlists: made and changed by the user. What comes from elsewhere is in `LibraryStore+Import.swift`.
 extension LibraryStore {
     func playlist(_ id: String) -> LibraryPlaylist? { data.playlists.first { $0.id == id } }
 
@@ -82,49 +82,5 @@ extension LibraryStore {
     static func name(_ title: String) -> String? {
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         return title.isEmpty ? nil : title
-    }
-
-    // MARK: - Playlists from elsewhere
-
-    /// - Parameter link: A playlist, an album or a song on YouTube, SoundCloud, Spotify or Deezer.
-    func importPlaylist(link: String) async -> PlaylistImportResult? {
-        await importPlaylist { try await PlaylistImporter.load(link) }
-    }
-
-    /// - Parameter csv: A file from Exportify.
-    func importPlaylist(csv: URL) async -> PlaylistImportResult? {
-        await importPlaylist {
-            try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(csv: csv) }.value
-        }
-    }
-
-    private func importPlaylist(_ load: () async throws -> ImportedPlaylist) async -> PlaylistImportResult? {
-        guard !isBusy else { return nil }
-        isBusy = true
-        defer { isBusy = false }
-        importedPlaylist = nil
-        playlistError = nil
-        do {
-            let result = try await db.save(await load())
-            data = try await db.snapshot()
-            importedPlaylist = result
-            fillCovers()
-            return result
-        } catch {
-            playlistError = Self.message(for: error)
-            return nil
-        }
-    }
-
-    private static func message(for error: Error) -> L10nKey {
-        switch error {
-        case PlaylistImportFailure.link: return .playlistLinkUnsupported
-        case PlaylistImportFailure.file: return .playlistFileInvalid
-        case PlaylistImportFailure.empty: return .playlistEmpty
-        case OnlineFailure.rateLimited: return .playlistRateLimited
-        case is URLError: return .errorOffline
-        case is LibraryFailure: return .libraryFailure
-        default: return .playlistImportFailed
-        }
     }
 }

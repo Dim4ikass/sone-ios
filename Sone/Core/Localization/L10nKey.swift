@@ -248,6 +248,18 @@ enum L10nKey: String, CaseIterable {
     case playlistEmpty
     case playlistRateLimited
     case playlistImportFailed
+    case playlistBlocked
+    case importProgress
+    case favoritesImported
+    case profileImported
+    case songList
+    case songListHint
+    case songListFormat
+    case songListExample
+    case songListEmpty
+    case chooseListFile
+    case importTarget
+    case newPlaylist
 
     // Backup export
     case exportBackup
@@ -370,6 +382,24 @@ enum L10nKey: String, CaseIterable {
     case linkImport
     case resetAll
     case resetAllHint
+    case storage
+    case storageDownloads
+    case storageAudio
+    case storageCovers
+    case storageHint
+    case storageCleared
+    case carMode
+    case carOpen
+    case carExit
+    case carAutomatic
+    case carAutomaticHint
+    case carDevice
+    case carDeviceNone
+    case carDeviceChoose
+    case carDeviceHint
+    case carResume
+    case carResumeHint
+    case clear
     case resetAllQuestion
     case resetAllText
     case resetAllConfirm
@@ -480,16 +510,16 @@ enum L10nKey: String, CaseIterable {
     case wallpaperScrapbookCity
     case whatsNew
     case whatsNewDone
-    case newDesigns
-    case newDesignsText
-    case newRadio
-    case newRadioText
-    case newSound
-    case newSoundText
-    case newPlaylists
-    case newPlaylistsText
-    case newDownloads
-    case newDownloadsText
-    case newGlass
-    case newGlassText
+    case newCarMode
+    case newCarModeText
+    case newSpotify
+    case newSpotifyText
+    case newLists
+    case newListsText
+    case newLoudness
+    case newLoudnessText
+    case newStorage
+    case newStorageText
+    case newMixes
+    case newMixesText
 }

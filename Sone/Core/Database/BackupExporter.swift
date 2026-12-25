@@ -37,10 +37,13 @@ enum BackupExporter {
         let copy = try SQLite(file.path)
         try copy.transaction {
             // Imported Windows paths get back their old form. An empty `modified` makes the scanner of either
-            // version read the tags and the cover again, because covers do not travel with a backup.
+            // version read the tags and the cover again, because covers do not travel with a backup. Neither do the
+            // loudness gains, Windows brings its tracks to another level.
             try copy.script("""
             UPDATE tracks SET cover_path=NULL,cached_path=NULL,cached_size_bytes=0,last_accessed_at=NULL;
             UPDATE tracks SET modified='' WHERE source='local';
+            UPDATE tracks SET loudness_gain_db=NULL;
+            DELETE FROM settings WHERE key='\(LibraryDatabase.loudnessKey)';
             UPDATE tracks SET file_path=substr(file_path,4) WHERE file_path GLOB 'pc:*';
             DELETE FROM library_folders WHERE path='ios:Documents';
             DELETE FROM mix_tracks WHERE kind GLOB 'genre-*';

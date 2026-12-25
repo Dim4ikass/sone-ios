@@ -8,7 +8,7 @@ import AVFoundation
 actor OfflineStorage {
     static let shared = OfflineStorage()
 
-    private static let folder = URL.applicationSupportDirectory
+    static let folder = URL.applicationSupportDirectory
         .appendingPathComponent("OfflineTracks", isDirectory: true)
     private static let formats = ["m4a", "mp3"]
     private static let partSuffix = ".part"

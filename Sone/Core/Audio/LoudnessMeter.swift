@@ -1,10 +1,12 @@
 import AVFoundation
 
-/// Finds the gain that brings a track to the common level.
-/// The same rules as in Sone for Windows 1.0.0, see `audio/loudness.rs` there.
+/// Finds the gain that brings a track to the common level. The way to measure is the one of Sone for Windows 1.0.0, see
+/// `audio/loudness.rs` there. The level itself is higher here, so the gains of both versions must not be mixed.
 enum LoudnessMeter {
-    /// Average RMS level that every track is moved to, close to -14 LUFS for typical music.
-    private static let targetLevel = -17.0
+    /// Average RMS level in dBFS that every track is moved to. A new value makes `LibraryDatabase` forget all gains.
+    static let targetLevel = -14.0
+    /// No sample may be louder than this after the gain, in dBFS.
+    private static let ceiling = -0.5
     /// Quiet recordings get at most 6 dB, so tape hiss and room noise stay in the background.
     private static let gainRange: ClosedRange<Double> = -12...6
     private static let silence = -50.0
@@ -71,9 +73,9 @@ enum LoudnessMeter {
         guard let first = average(above: silence), let level = average(above: max(first - 10, silence))
         else { return 0 }
         let wanted = (targetLevel - level).clamped(to: gainRange)
-        // A boost may use the free headroom only, never lean on the limiter.
-        let headroom = -1 - 20 * log10(max(peak, 1e-6))
-        return min(wanted, max(headroom, 0))
+        // The peaks decide in the end, so that no gain ever leans on the limiter.
+        let headroom = ceiling - 20 * log10(max(peak, 1e-6))
+        return max(min(wanted, headroom), gainRange.lowerBound)
     }
 
     private static func decibels(_ power: Double) -> Double {
