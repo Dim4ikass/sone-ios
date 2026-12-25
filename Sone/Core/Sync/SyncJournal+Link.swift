@@ -248,23 +248,30 @@ extension SyncJournal {
         """)
     }
 
+    private static let designKeys: Set<String> = ["design", "ui_design", "design_style", "theme_design"]
+
     private func linkSettings() throws {
+        let designList = Self.designKeys.map { "'\($0)'" }.joined(separator: ",")
         for row in try db.rows("""
         SELECT s.id,s.payload->>'value' AS value,s.deleted_at,o.value AS old FROM sync_items s LEFT JOIN settings o ON o.key=s.id
-        WHERE s.type='setting' AND s.pending=1 AND (s.id IN(\(Self.settings)) OR s.id GLOB '\(LibraryDatabase.notePrefix)*')
+        WHERE s.type='setting' AND s.pending=1 AND (s.id IN(\(Self.settings),\(designList)) OR s.id GLOB '\(LibraryDatabase.notePrefix)*')
         """) {
             guard let key = row["id"] else { continue }
-            let isNote = key.hasPrefix(LibraryDatabase.notePrefix)
-            guard let value = row["value"], row["deleted_at"] == nil else {
-                // Without its other settings the app would not start.
-                if isNote { try db.rows("DELETE FROM settings WHERE key=?", [key]) }
+            guard let raw = row["value"], row["deleted_at"] == nil else {
+                if key.hasPrefix(LibraryDatabase.notePrefix) { try db.rows("DELETE FROM settings WHERE key=?", [key]) }
                 continue
             }
-            let isFlag = ["normalization_enabled", "gapless_enabled"].contains(key)
-            guard !isFlag || ["0", "1"].contains(value), key != "crossfade_secs" || Double(value)?.isFinite == true else { continue }
+            let value: String
+            if Self.designKeys.contains(key) {
+                guard let style = AppDesignStyle(stored: raw) else { continue }
+                value = style.rawValue
+            } else {
+                let isFlag = ["normalization_enabled", "gapless_enabled"].contains(key)
+                guard !isFlag || ["0", "1"].contains(raw), key != "crossfade_secs" || Double(raw)?.isFinite == true else { continue }
+                value = raw
+            }
             let save = "INSERT OR REPLACE INTO settings(key,value) VALUES(?,?)"
             try db.rows(save, [key, value])
-            // One unreadable value would lock the equalizer and every import of a backup.
             if key.hasPrefix("eq_"), (try? LibraryDatabase.readEQ(db)) == nil, let old = row["old"] { try db.rows(save, [key, old]) }
         }
     }

@@ -39,6 +39,7 @@ struct SoneApp: App {
                 .environmentObject(container.reset)
                 .environmentObject(container.sync)
                 .onChange(of: scenePhase) { _, phase in
+                    container.sync.setActive(phase == .active)
                     guard phase != .active else { return }
                     container.rememberPlayback()
                     DiagnosticLog.shared.flush()

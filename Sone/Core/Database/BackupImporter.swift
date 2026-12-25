@@ -84,7 +84,7 @@ extension LibraryDatabase {
         "CASE WHEN \(column) GLOB 'ios:*' THEN \(column) ELSE 'pc:'||\(column) END"
     }
 
-    fileprivate func merge(_ url: URL) throws -> ImportSummary {
+    func merge(_ url: URL) throws -> ImportSummary {
         let db = try open()
         try db.rows("ATTACH DATABASE ? AS incoming", [url.path])
         defer { try? db.script("DETACH DATABASE incoming") }
@@ -152,6 +152,16 @@ extension LibraryDatabase {
             CREATE TEMP TABLE import_counts AS SELECT changes() AS history;
             INSERT OR REPLACE INTO main.settings(key,value) SELECT key,value FROM incoming.settings
               WHERE key IN ('eq_enabled','eq_preset','eq_preamp_db','eq_bands_json');
+            INSERT OR REPLACE INTO main.settings(key,value)
+              SELECT key,CASE lower(trim(value,' "'))
+                WHEN 'neumorphism' THEN 'aura'
+                WHEN 'liquidglass' THEN 'liquidGlass'
+                WHEN 'liquid-glass' THEN 'liquidGlass'
+                WHEN 'liquid_glass' THEN 'liquidGlass'
+                ELSE lower(trim(value,' "')) END
+              FROM incoming.settings
+              WHERE key IN ('design','ui_design','design_style','theme_design')
+                AND lower(trim(value,' "')) IN ('neumorphism','liquidglass','liquid-glass','liquid_glass','aura','swiss','scrapbook');
             INSERT OR REPLACE INTO main.settings(key,value) SELECT '\(Self.notePrefix)'||m.local_id,s.value
               FROM incoming.settings s JOIN list_map m ON s.key='\(Self.notePrefix)'||m.old;
             """)

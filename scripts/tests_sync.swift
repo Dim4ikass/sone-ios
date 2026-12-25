@@ -21,6 +21,8 @@ func testSync() async throws {
     try await testSyncPrivacy(folder)
     try await testSyncSpeed(folder)
     try await testSyncService(folder)
+    try await testSyncPolling(folder)
+    try await testThemeMigration(folder)
 }
 
 // MARK: - Links and parts
@@ -112,7 +114,8 @@ private func testSyncService(_ folder: URL) async throws {
     defer { defaults.removePersistentDomain(forName: suite) }
     let device = SyncDevice("x", folder, cloud)
     try await device.add(0..<3)
-    let sync = SyncService(defaults: defaults, library: device.library, send: cloud.answer)
+    var clock = Date()
+    let sync = SyncService(defaults: defaults, library: device.library, send: cloud.answer, now: { clock }, pollPause: 25, changePause: 0.02)
     var changes: [Set<SyncEntity>] = []
     sync.read = { SyncLocal() }
     sync.onChange = { changes.append($0) }
@@ -124,7 +127,7 @@ private func testSyncService(_ folder: URL) async throws {
     SyncKeychain.save(syncKey)
     await sync.wake()
     sync.changed()
-    sync.didBecomeActive()
+    sync.setActive(true)
     check(cloud.pulls == 0 && SyncKeychain.token == nil, "sync service: without a profile nobody is asked, and an old token goes")
     cloud.status = 401
     check(await sync.connect(to: syncServer) == .syncTokenRefused && sync.account == nil && SyncKeychain.token == nil,
@@ -134,27 +137,62 @@ private func testSyncService(_ folder: URL) async throws {
     await rest()
     check(cloud.count(.track) == 3 && sync.account?.lastSync != nil && sync.status == .idle, "sync service: the first round follows at once")
 
-    let pulls = cloud.pulls
-    sync.didBecomeActive()
-    sync.changed()
+    // Shared 8 s cooldown for foreground return and key screen switches.
+    var pulls = cloud.pulls
+    sync.setActive(true)
+    sync.pull()
+    clock = clock.addingTimeInterval(7)
+    sync.pull()
     await sync.finishChanges()
-    check(cloud.pulls == pulls, "sync service: a return within a minute and a round without a change ask nobody")
+    check(cloud.pulls == pulls, "sync service: pull stays blocked within the 8 s cooldown")
+    clock = clock.addingTimeInterval(1.5)
+    sync.pull()
+    await rest()
+    check(cloud.pulls == pulls + 1, "sync service: pull runs once 8 s have elapsed")
+    pulls = cloud.pulls
+    sync.setActive(true)
+    try? await Task.sleep(for: .milliseconds(30))
+    check(cloud.pulls == pulls, "sync service: foreground return shares the 8 s cooldown")
+
     try await device.like(1)
-    try? await Task.sleep(for: .milliseconds(600))
+    clock = clock.addingTimeInterval(1)
     sync.changed()
     await sync.finishChanges()
     check(cloud.count(.favorite) == 1, "sync service: a change is sent before the app sleeps")
 
+    // playback_resume: 5 s minimum on pause/track change/background, 30 s during continuous playback.
     var position = 10.0
     sync.read = {
         position += 10
-        return SyncLocal(resume: SyncLocal.Resume(place: .init(trackID: "1", position: position), queue: nil, savedAt: Date()))
+        return SyncLocal(resume: SyncLocal.Resume(place: .init(trackID: "1", position: position), queue: nil, savedAt: clock))
     }
     await sync.finishChanges()
-    let sent = cloud.item(.playbackResume, "current")?.payload?["position_sec"].int
+    let firstResume = cloud.item(.playbackResume, "current")?.payload?["position_sec"].int
+    clock = clock.addingTimeInterval(3)
     await sync.finishChanges()
-    check(sent == 20 && cloud.item(.playbackResume, "current")?.payload?["position_sec"].int == 20,
-          "sync service: the place of playback goes along, at most every 30 s")
+    let blockedQuick = cloud.item(.playbackResume, "current")?.payload?["position_sec"].int
+    clock = clock.addingTimeInterval(3)
+    sync.changed(playback: true)
+    try? await Task.sleep(for: .milliseconds(40))
+    await rest()
+    let afterPause = cloud.item(.playbackResume, "current")?.payload?["position_sec"].int
+    check(firstResume == 20 && blockedQuick == 20 && afterPause == 40,
+          "sync service: playback_resume uses 5 s spacing on pause/background (\(String(describing: firstResume)), \(String(describing: blockedQuick)), \(String(describing: afterPause)))")
+
+    // During continuous playback (non-urgent change), 30 s spacing still applies.
+    try await device.like(2)
+    clock = clock.addingTimeInterval(10)
+    sync.changed()
+    try? await Task.sleep(for: .milliseconds(40))
+    await rest()
+    let duringPlayback = cloud.item(.playbackResume, "current")?.payload?["position_sec"].int
+    clock = clock.addingTimeInterval(21)
+    sync.changed()
+    try? await Task.sleep(for: .milliseconds(40))
+    await rest()
+    let after30s = cloud.item(.playbackResume, "current")?.payload?["position_sec"].int
+    check(cloud.count(.favorite) == 2 && duringPlayback == 40 && (after30s ?? 0) > 40,
+          "sync service: continuous playback keeps 30 s resume spacing (\(String(describing: duringPlayback)) -> \(String(describing: after30s)))")
     sync.read = { SyncLocal() }
 
     cloud.status = 401
@@ -163,20 +201,87 @@ private func testSyncService(_ folder: URL) async throws {
     let pushes = cloud.pushes
     check(sync.status == .revoked && SyncAccount.load(from: defaults)?.isRevoked == true, "sync service: 401 ends the sync")
     cloud.status = 200
-    try await device.like(2)
-    try? await Task.sleep(for: .milliseconds(600))
+    try await device.add(3..<4)
+    try await device.like(3)
+    clock = clock.addingTimeInterval(1)
     sync.changed()
     sync.networkDidChange()
     await sync.finishChanges()
     check(cloud.pushes == pushes && sync.status == .revoked, "sync service: after that nobody asks by itself")
     await sync.syncNow()
     await rest()
-    check(sync.status == .idle && cloud.count(.favorite) == 2, "sync service: until the user tries again")
+    check(sync.status == .idle && cloud.count(.favorite) == 3, "sync service: until the user tries again")
 
     await sync.disconnect()
     let left = try await device.values("SELECT (SELECT count(*) FROM sync_items)+(SELECT count(*) FROM sync_state),count(*) FROM tracks")
-    check(sync.account == nil && SyncKeychain.token == nil && left == ["0|3"] && SyncAccount.load(from: defaults) == nil && cloud.count(.track) == 3,
+    check(sync.account == nil && SyncKeychain.token == nil && left == ["0|4"] && SyncAccount.load(from: defaults) == nil && cloud.count(.track) == 4,
           "sync service: disconnecting forgets the profile, both libraries stay \(left)")
+}
+
+@MainActor
+private func testSyncPolling(_ folder: URL) async throws {
+    let pollSuite = "sone.tests.sync.poll"
+    let pollDefaults = UserDefaults(suiteName: pollSuite)!
+    pollDefaults.removePersistentDomain(forName: pollSuite)
+    defer { pollDefaults.removePersistentDomain(forName: pollSuite) }
+    let pollCloud = SyncCloud()
+    let pollDevice = SyncDevice("poll", folder, pollCloud)
+    let poller = SyncService(defaults: pollDefaults, library: pollDevice.library, send: pollCloud.answer, pollPause: 0.04, changePause: 0.02)
+    poller.read = { SyncLocal() }
+    check(await poller.connect(to: syncServer) == nil, "sync poll: connects")
+    try? await Task.sleep(for: .milliseconds(140))
+    let activePulls = pollCloud.pulls
+    check(activePulls >= 2, "sync poll: polls periodically while active (\(activePulls))")
+    poller.setActive(false)
+    try? await Task.sleep(for: .milliseconds(60))
+    let pausedPulls = pollCloud.pulls
+    try? await Task.sleep(for: .milliseconds(140))
+    check(pollCloud.pulls == pausedPulls, "sync poll: stops completely when inactive/background (\(pausedPulls) -> \(pollCloud.pulls))")
+    poller.setActive(true)
+    try? await Task.sleep(for: .milliseconds(140))
+    check(pollCloud.pulls > pausedPulls, "sync poll: resumes when active again (\(pausedPulls) -> \(pollCloud.pulls))")
+    await poller.disconnect()
+}
+
+// MARK: - Theme migration
+
+@MainActor
+private func testThemeMigration(_ folder: URL) async throws {
+    check(!AppDesignStyle.allCases.map(\.rawValue).contains("neumorphism"), "theme: no neumorphism in UI styles")
+    check(AppDesignStyle(stored: "neumorphism") == .aura && AppDesignStyle(stored: " \"Neumorphism\" ") == .aura
+        && AppDesignStyle(stored: "liquidGlass") == .liquidGlass && AppDesignStyle(stored: "unknown") == nil,
+          "theme: legacy neumorphism maps to aura")
+
+    let suite = "sone.tests.theme.migration"
+    let defaults = UserDefaults(suiteName: suite)!
+    defaults.removePersistentDomain(forName: suite)
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("neumorphism", forKey: "settings.design")
+    let store = AppearanceStore(defaults: defaults)
+    check(store.design == .aura && defaults.string(forKey: "settings.design") == "aura",
+          "theme: AppearanceStore migrates stored neumorphism to aura")
+
+    // Cloud setting with neumorphism maps safely to aura in SQLite.
+    let cloud = SyncCloud()
+    cloud.put(SyncItem(type: "setting", id: "design", payload: .object(["value": .string("neumorphism")]), updatedAt: SyncJournal.now))
+    let device = SyncDevice("theme", folder, cloud)
+    _ = try await device.sync()
+    let synced = try await device.library.storedDesign()
+    let rawSynced = try await device.values("SELECT value FROM settings WHERE key='design'")
+    check(synced == .aura && rawSynced == ["aura"], "theme: cloud setting neumorphism maps to aura (\(rawSynced))")
+
+    // Legacy .sonebackup with neumorphism maps safely to aura on import.
+    let backupURL = folder.appendingPathComponent("legacy.sonebackup")
+    do {
+        let backup = try SQLite(backupURL.path)
+        try backup.migrate()
+        try backup.rows("INSERT OR REPLACE INTO settings(key,value) VALUES('design','neumorphism')")
+        try backup.script("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE")
+    }
+    let target = LibraryDatabase(folder: folder.appendingPathComponent("backup-target", isDirectory: true))
+    _ = try await target.merge(backupURL)
+    let imported = try await target.storedDesign()
+    check(imported == .aura, "theme: backup setting neumorphism maps to aura")
 }
 
 // MARK: - Token and speed

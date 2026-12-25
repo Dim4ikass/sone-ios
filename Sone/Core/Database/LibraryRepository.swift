@@ -214,6 +214,11 @@ extension LibraryDatabase {
         )
     }
 
+    func storedDesign() throws -> AppDesignStyle? {
+        let rows = try open().rows("SELECT value FROM settings WHERE key IN ('design','ui_design','design_style','theme_design')")
+        return rows.compactMap { $0["value"].flatMap(AppDesignStyle.init(stored:)) }.first
+    }
+
     private static func settings(_ db: SQLite, matching pattern: String) throws -> [String: String] {
         var values: [String: String] = [:]
         for row in try db.rows("SELECT key,value FROM settings WHERE key GLOB ?", [pattern]) {

@@ -5,28 +5,48 @@ extension AppContainer {
     func connectSync() {
         sync.read = { [weak self] in self?.syncLocal() ?? SyncLocal() }
         sync.show = { [weak self] outcome, before in self?.show(outcome, before) ?? [:] }
-        sync.onChange = { [library, sound] kinds in
+        sync.onChange = { [weak self, library, sound] kinds in
             if !kinds.isDisjoint(with: [.track, .playlist, .playlistTrack, .favorite, .setting]) {
                 await library.loadStored()
                 library.fillCovers()
             }
             if kinds.contains(.history) { library.history.didChange() }
-            if kinds.contains(.setting) { await sound.load() }
+            if kinds.contains(.setting) {
+                await sound.load()
+                await self?.applyStoredDesign(force: false)
+            }
         }
         sync.onResume = { [weak self] resume in Task { await self?.take(resume) } }
         NetworkStatus.shared.onChange { [sync] in sync.networkDidChange() }
 
         // Only that something has changed. What it was, the journal finds out by itself.
         let note = { [sync] in sync.changed() }
+        let notePlayback = { [sync] in sync.changed(playback: true) }
         library.$data.dropFirst().sink { _ in note() }.store(in: &cancellables)
         stations.$favorites.dropFirst().sink { _ in note() }.store(in: &cancellables)
         startPins.$pins.dropFirst().sink { _ in note() }.store(in: &cancellables)
         sound.$equalizer.dropFirst().sink { _ in note() }.store(in: &cancellables)
         sound.$enhancements.dropFirst().sink { _ in note() }.store(in: &cancellables)
         // The end of a song also ends its entry in the history.
-        audio.$currentTrack.removeDuplicates().dropFirst().sink { _ in note() }.store(in: &cancellables)
-        audio.$state.removeDuplicates().sink { state in if state == .paused { note() } }.store(in: &cancellables)
-        radio.$station.removeDuplicates().dropFirst().sink { _ in note() }.store(in: &cancellables)
+        audio.$currentTrack.removeDuplicates().dropFirst().sink { _ in notePlayback() }.store(in: &cancellables)
+        audio.$state.removeDuplicates().sink { state in if state == .paused { notePlayback() } }.store(in: &cancellables)
+        radio.$station.removeDuplicates().dropFirst().sink { _ in notePlayback() }.store(in: &cancellables)
+        radio.$state.removeDuplicates().sink { state in if state == .paused { notePlayback() } }.store(in: &cancellables)
+        router.$tab.removeDuplicates().dropFirst().sink { [sync] tab in
+            if tab == .home || tab == .library { sync.pull() }
+        }.store(in: &cancellables)
+        router.$menuRoot.removeDuplicates().dropFirst().sink { [sync, router] root in
+            if root == nil, router.tab == .home || router.tab == .library { sync.pull() }
+        }.store(in: &cancellables)
+    }
+
+    /// Applies a design imported from cloud sync or a backup (with legacy `neumorphism -> aura` mapping).
+    func applyStoredDesign(force: Bool) async {
+        guard let style = try? await LibraryDatabase.shared.storedDesign() else { return }
+        let key = "sync.appliedDesign"
+        guard force || UserDefaults.standard.string(forKey: key) != style.rawValue else { return }
+        UserDefaults.standard.set(style.rawValue, forKey: key)
+        appearance.choose(style)
     }
 
     /// iOS lets the app finish what it has begun.

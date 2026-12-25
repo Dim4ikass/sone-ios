@@ -33,7 +33,7 @@ extension AppContainer {
     /// The app is back on the screen. At the launch `launch` does the same in its own order.
     func didBecomeActive() async {
         guard isAwake else { return }
-        sync.didBecomeActive()
+        sync.setActive(true)
         await recommendations.refresh()
         await updates.checkVersion()
     }

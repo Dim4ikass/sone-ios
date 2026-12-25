@@ -6,13 +6,13 @@
 Тексты: `Core/Localization/L10nKey.swift` (536 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
-AppContainer 237 {show}
+AppContainer 238 {show}
 +Background {connectRepairs connectAutoCache}
 +Launch {launch didBecomeActive}
 +Radio {connectRadio connectCar showRadio}
 +Reset {resetEverything}
 +Resume {connectMemory rememberPlayback}
-+Sync {connectSync syncInBackground}
++Sync 159 {connectSync applyStoredDesign syncInBackground}
 AppRouter AppTab; AppRoute; QuickAddPage; {.tab .isPlayerPresented select open openPlaylist reset openMenuScreen closeMenuScreen}
 DataResetService {.isRunning run}
 DrawerLayer DrawerPull {.progress .isMoving begin move release}
@@ -74,9 +74,9 @@ Voice LoadedTrack; {.position .duration schedule halt} ListeningSession
 
 ## Core/Database
 BackupExporter {clear create name} BackupDocument
-BackupImporter 182 +UTType {.soneBackup} ImportSummary; {isBackup load}
+BackupImporter 192 +UTType {.soneBackup} ImportSummary; {isBackup load} +DB {merge}
 LibraryCatalog LibraryAlbum; LibraryArtist; +DB {albums artists page releaseDate}
-LibraryRepository 224 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {.loudnessKey snapshot toggleFavorite history record playStatistics loudness saveLoudness cacheLimit soundSettings saveSound readEQ}
+LibraryRepository 229 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {.loudnessKey snapshot toggleFavorite history record playStatistics loudness saveLoudness cacheLimit soundSettings saveSound readEQ storedDesign}
 LocalLibraryScanner 174 CoverCache {image save clear} ScannedAudio; {url scan} +DB {fileIndex synchronize}
 OnlineLibrary 179 +DB {.trackColumns track tracks store insert removeUnusedPreviews search resolvedPage replacementPage soundCloudPage saveResolved album lyrics save}
 PlaylistCoverStore {has image save delete clear}
@@ -151,15 +151,15 @@ SyncAccount {load save device} SyncKeychain {save}
 SyncClient {profile pull push failure}
 SyncCycle {capture exchange confirm} +SyncJournal {stores confirm resume}
 SyncJournal 261 {capture observe compare receive outgoing finish retryRejected clear}
-+Link 271 {link}
++Link 278 {link}
 SyncLocal 185 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {keys} SyncHash {hex}
 SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJSON; SyncFailure; SyncServer; SyncBatch {split}
-SyncService 270 {.account .status pause wake didBecomeActive networkDidChange changed finishChanges connect syncNow disconnect takeResume dismissResume}
+SyncService 270 {.account .status pause wake setActive pull networkDidChange changed finishChanges connect syncNow disconnect takeResume dismissResume}
 
 ## Core/Theme
 AppDesignStyle ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
 Appearance
-AppearanceStore 233 WallpaperLook; {.chosenDesign .design choose show loadPhoto setPhoto setCrop reset resetAll}
+AppearanceStore 237 WallpaperLook; {.chosenDesign .design choose show loadPhoto setPhoto setCrop reset resetAll}
 ColorSampler {sample}
 CoverTones ToneCurve {color}
 DesignSurface 167 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop

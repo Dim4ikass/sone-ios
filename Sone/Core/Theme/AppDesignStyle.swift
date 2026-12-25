@@ -7,6 +7,23 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
 
     static let standard = AppDesignStyle.liquidGlass
 
+    /// Parses a stored, synced, or backed-up design identifier. Legacy `neumorphism` maps to `aura`.
+    init?(stored value: String) {
+        let clean = value.trimmingCharacters(in: .whitespacesAndNewlines)
+            .trimmingCharacters(in: CharacterSet(charactersIn: "\""))
+        if let exact = Self(rawValue: clean) {
+            self = exact
+            return
+        }
+        switch clean.lowercased() {
+        case "neumorphism", "aura": self = .aura
+        case "liquidglass", "liquid-glass", "liquid_glass": self = .liquidGlass
+        case "swiss": self = .swiss
+        case "scrapbook": self = .scrapbook
+        default: return nil
+        }
+    }
+
     var id: String { rawValue }
 
     var titleKey: L10nKey {
