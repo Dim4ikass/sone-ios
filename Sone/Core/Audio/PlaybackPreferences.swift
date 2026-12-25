@@ -40,7 +40,6 @@ enum StreamQuality: String, CaseIterable, Identifiable, Comparable {
 @MainActor
 final class PlaybackPreferences: ObservableObject {
     private enum Key: String, CaseIterable {
-        case autoplay = "playback.autoplay"
         case rate = "playback.rate"
         case changesPitch = "playback.changesPitch"
         case wifiQuality = "playback.quality.wifi"
@@ -48,8 +47,8 @@ final class PlaybackPreferences: ObservableObject {
         case downloadsOnlyOnWiFi = "downloads.onlyWiFi"
     }
 
-    /// Similar songs follow when the queue ends.
-    @Published var autoplays: Bool { didSet { save(autoplays, .autoplay) } }
+    /// Similar songs follow when the queue ends. The switch in the queue counts until the app is started again.
+    @Published var autoplays = true
     @Published var speed: PlaybackSpeed {
         didSet {
             save(speed.rate, .rate)
@@ -67,7 +66,6 @@ final class PlaybackPreferences: ObservableObject {
             defaults.string(forKey: key.rawValue).flatMap(StreamQuality.init(rawValue:))
         }
         self.defaults = defaults
-        autoplays = defaults.object(forKey: Key.autoplay.rawValue) as? Bool ?? true
         speed = PlaybackSpeed(
             rate: PlaybackSpeed.rate(defaults.object(forKey: Key.rate.rawValue) as? Double ?? 1),
             changesPitch: defaults.bool(forKey: Key.changesPitch.rawValue)

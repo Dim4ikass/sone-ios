@@ -36,24 +36,12 @@ enum WhatsNew: CaseIterable, Identifiable {
 
     var symbolName: String {
         switch self {
-        case .designs: return "paintpalette.fill"
+        case .designs: return "paintpalette"
         case .radio: return "dot.radiowaves.left.and.right"
         case .sound: return "headphones"
-        case .playlists: return "folder.fill"
-        case .downloads: return "arrow.down.circle.fill"
-        case .glass: return "drop.fill"
-        }
-    }
-
-    /// White symbols are readable on all of them.
-    var color: Color {
-        switch self {
-        case .designs: return RGB(0x7A4FD0).color
-        case .radio: return RGB(0xD03A32).color
-        case .sound: return RGB(0xB85A12).color
-        case .playlists: return RGB(0x2563C9).color
-        case .downloads: return RGB(0x23804A).color
-        case .glass: return RGB(0x197A94).color
+        case .playlists: return "folder"
+        case .downloads: return "arrow.down.circle"
+        case .glass: return "drop"
         }
     }
 }
@@ -61,71 +49,108 @@ enum WhatsNew: CaseIterable, Identifiable {
 /// Opens by itself once after an update, and at any time from the updates and the settings.
 struct WhatsNewSheet: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
+
+    private static let margin: CGFloat = 24
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: Metrics.gap) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(localization[.whatsNew])
-                        .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
-                        .tracking(ActiveDesign.tokens.titleTracking)
-                        .accessibilityAddTraits(.isHeader)
-                    Text(verbatim: "Sone \(AppVersion.installed?.version ?? "")")
-                        .font(.subheadline)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
-                .padding(.bottom, 8)
-                ForEach(WhatsNew.allCases) { item in card(item) }
+            VStack(alignment: .leading, spacing: 28) {
+                header
+                designs
+                news
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 32)
-            .padding(.bottom, 16)
+            .padding(.horizontal, Self.margin)
+            .padding(.top, 40)
+            .padding(.bottom, Self.margin)
         }
         .scrollIndicators(.hidden)
-        .safeAreaInset(edge: .bottom) {
-            AccentButton(title: localization[.whatsNewDone], symbolName: "checkmark") { dismiss() }
-                .padding(.vertical, 12)
-        }
+        .scrollBounceBehavior(.basedOnSize)
+        // The list ends above this bar, and scrolls away behind a surface instead of behind the button alone.
+        .safeAreaInset(edge: .bottom, spacing: 0) { doneBar }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .glassSheet()
     }
 
-    private func card(_ item: WhatsNew) -> some View {
-        VStack(alignment: .leading, spacing: Metrics.gap) {
-            HStack(alignment: .top, spacing: 14) {
-                Image(systemName: item.symbolName)
-                    .font(.system(size: 19, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 44, height: 44)
-                    .background(item.color, in: RoundedRectangle(cornerRadius: min(12, Metrics.cardRadius), style: .continuous))
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localization[item.titleKey]).font(.headline)
-                    Text(localization[item.textKey])
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            if item == .designs { designs }
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(localization[.whatsNew])
+                .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
+                .tracking(ActiveDesign.tokens.titleTracking)
+                .accessibilityAddTraits(.isHeader)
+            Text(verbatim: "Sone \(AppVersion.installed?.version ?? "")")
+                .font(.subheadline)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
         }
-        .padding(14)
-        .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-        .accessibilityElement(children: .combine)
     }
 
     private var designs: some View {
-        HStack(spacing: 8) {
+        HStack(alignment: .top, spacing: 10) {
             ForEach(AppDesignStyle.allCases) { design in
-                DesignPreview(design: design, isMini: true)
-                    .frame(height: 84)
-                    .clipShape(RoundedRectangle(cornerRadius: min(12, Metrics.cardRadius), style: .continuous))
+                let shape = RoundedRectangle(cornerRadius: min(12, Metrics.cardRadius), style: .continuous)
+                VStack(spacing: 6) {
+                    DesignPreview(design: design, isMini: true)
+                        .frame(height: 96)
+                        .clipShape(shape)
+                        .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
+                    Text(localization[design.titleKey])
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                }
+                .frame(maxWidth: .infinity)
             }
         }
+        // The first entry of the list says the same.
+        .accessibilityHidden(true)
+    }
+
+    private var news: some View {
+        VStack(alignment: .leading, spacing: ActiveDesign.tokens.hasRules ? 14 : 22) {
+            ForEach(WhatsNew.allCases) { item in
+                if ActiveDesign.tokens.hasRules { Rectangle().fill(Color.primary.opacity(0.3)).frame(height: 1) }
+                row(item)
+            }
+        }
+    }
+
+    private func row(_ item: WhatsNew) -> some View {
+        HStack(spacing: 16) {
+            Image(systemName: item.symbolName)
+                .font(.system(size: 22, weight: ActiveDesign.tokens.hasRules ? .bold : .regular))
+                .foregroundStyle(.tint)
+                .frame(width: 32)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(localization[item.titleKey]).font(.headline)
+                Text(localization[item.textKey])
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var doneBar: some View {
+        Button { dismiss() } label: {
+            Text(localization[.whatsNewDone])
+                .font(.headline)
+                .foregroundStyle(theme.onAccent(for: colorScheme))
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(theme.accent(for: colorScheme), in: ControlShape())
+                .contentShape(ControlShape())
+        }
+        .buttonStyle(.pressable(haptic: true))
+        .padding(.horizontal, Self.margin)
+        .padding(.vertical, 12)
+        .background { BarBackdrop(edge: .bottom).ignoresSafeArea(edges: .bottom) }
     }
 }
 

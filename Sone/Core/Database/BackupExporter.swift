@@ -43,6 +43,8 @@ enum BackupExporter {
             UPDATE tracks SET modified='' WHERE source='local';
             UPDATE tracks SET file_path=substr(file_path,4) WHERE file_path GLOB 'pc:*';
             DELETE FROM library_folders WHERE path='ios:Documents';
+            DELETE FROM mix_tracks WHERE kind GLOB 'genre-*';
+            DELETE FROM mixes WHERE kind GLOB 'genre-*';
             UPDATE library_folders SET path=substr(path,4) WHERE path GLOB 'pc:*';
             """)
         }

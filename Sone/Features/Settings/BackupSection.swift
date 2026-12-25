@@ -5,7 +5,12 @@ struct BackupSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
 
+    private enum Action {
+        case load, save
+    }
+
     @Binding var isImporterPresented: Bool
+    let isExporting: Bool
     let isSaved: Bool
     let export: () -> Void
 
@@ -15,12 +20,7 @@ struct BackupSection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             Text(localization[.backupHint]).font(.footnote).foregroundStyle(.secondary)
-            AccentButton(title: localization[.importBackup], symbolName: "square.and.arrow.down") {
-                isImporterPresented = true
-            }
-            .disabled(library.isBusy)
-            AccentButton(title: localization[.exportBackup], symbolName: "square.and.arrow.up") { export() }
-                .disabled(library.isBusy)
+            transferBar
             if library.isBusy { ProgressView() }
             if let failure = library.backupError {
                 Text(localization[failure]).font(.footnote)
@@ -37,6 +37,32 @@ struct BackupSection: View {
             Button(localization[.resetAllConfirm], role: .destructive) { Task { await reset.run() } }
         } message: {
             Text(localization[.resetAllText])
+        }
+    }
+
+    /// Both ways in one capsule. The lens rests on the import and stays on the export only for as long as it runs.
+    private var transferBar: some View {
+        LensBar(
+            items: [Action.load, .save], selection: isExporting ? .save : .load, height: 56,
+            isEnabled: { _ in !library.isBusy && !isExporting }, onSelect: select
+        ) { action, isMarked in
+            Label(
+                localization[action == .load ? .importBackup : .exportBackup],
+                systemImage: action == .load ? "square.and.arrow.down" : "square.and.arrow.up"
+            )
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(isMarked ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 10)
+        }
+        .insetSurface(in: ControlShape())
+    }
+
+    private func select(_ action: Action) {
+        switch action {
+        case .load: isImporterPresented = true
+        case .save: export()
         }
     }
 

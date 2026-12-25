@@ -169,6 +169,12 @@ enum L10nKey: String, CaseIterable {
     case mixDaily
     case mixWeekly
     case mixReleases
+    case mixHipHop
+    case mixElectronic
+    case mixPop
+    case mixRock
+    case mixChill
+    case mixEnergy
     case mixHint
     case recommendationsFailure
     case newReleases
