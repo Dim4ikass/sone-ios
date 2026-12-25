@@ -3,15 +3,16 @@
 Создаёт `scripts/gen_index.py`, не править. Строка: файл (`+Часть` — продолжение типа выше), типы {функции}; `private` не показан.
 `{` сразу после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`, `.имя` — свойство (у объектов первые 2). Число — строк в файле, если их от 150.
 Параметры и остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (513 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (536 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
-AppContainer 232 {show}
+AppContainer 237 {show}
 +Background {connectRepairs connectAutoCache}
 +Launch {launch didBecomeActive}
 +Radio {connectRadio connectCar showRadio}
 +Reset {resetEverything}
 +Resume {connectMemory rememberPlayback}
++Sync {connectSync syncInBackground}
 AppRouter AppTab; AppRoute; QuickAddPage; {.tab .isPlayerPresented select open openPlaylist reset openMenuScreen closeMenuScreen}
 DataResetService {.isRunning run}
 DrawerLayer DrawerPull {.progress .isMoving begin move release}
@@ -41,7 +42,7 @@ AutoCacheService 168 {.isOn .source wake networkDidChange refreshSoon refresh re
 DeviceEqualizers {key save clear}
 GrowingFile {.failure range read missingPiece write fail}
 ImportReport ImportTarget; ProfileImportResult
-LibraryStore 275 {.data .isBusy loadStored reload importFiles delete toggle restore makeBackup reloadDownloads change reset queue cover record}
+LibraryStore 279 {.data .isBusy loadStored reload importFiles delete toggle restore makeBackup reloadDownloads change reset queue cover record}
 +Covers {fillCovers retryCovers}
 +Duplicates DuplicateQuestion; {offer answer removeDuplicates}
 +Folders {folder playlists createFolder renameFolder deleteFolder movePlaylist loadSmartPlaylists}
@@ -55,7 +56,7 @@ OfflineDownloadManager 162 {.active .failed download networkDidChange cancel del
 OfflineStorage 171 actor {file contains size files storedKeys key save remove clear} +DB {downloads saveDownload removeDownload synchronizeDownloads}
 PlayableSource {.duration .fileURL} AudioSourceLoader {load}
 PlaybackFocus {.trackID .isPlaying} PlayHistory {.revision didChange} ImportMeter {.progress} DownloadMeter {.shares set advance} +EnvironmentValues {.engine .libraryActions} +View {historyTask}
-PlaybackMemory {place save queue} +PlaybackQueue {.memory}
+PlaybackMemory {place save savedAt queue} +PlaybackQueue {.memory}
 PlaybackModels PlaybackState; PlaybackError; AudioPlatform; SourceInfo; OutputInfo; TrackPresentation
 PlaybackPreferences PlaybackSpeed {rate} StreamQuality; {.autoplays .speed reset}
 PlaybackQueue 215 ShuffleMode; RepeatMode; {start move select setShuffle apply remove removeOthers insertNext append show clear}
@@ -75,7 +76,7 @@ Voice LoadedTrack; {.position .duration schedule halt} ListeningSession
 BackupExporter {clear create name} BackupDocument
 BackupImporter 182 +UTType {.soneBackup} ImportSummary; {isBackup load}
 LibraryCatalog LibraryAlbum; LibraryArtist; +DB {albums artists page releaseDate}
-LibraryRepository 221 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {.loudnessKey snapshot toggleFavorite history record playStatistics loudness saveLoudness cacheLimit soundSettings saveSound readEQ}
+LibraryRepository 224 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {.loudnessKey snapshot toggleFavorite history record playStatistics loudness saveLoudness cacheLimit soundSettings saveSound readEQ}
 LocalLibraryScanner 174 CoverCache {image save clear} ScannedAudio; {url scan} +DB {fileIndex synchronize}
 OnlineLibrary 179 +DB {.trackColumns track tracks store insert removeUnusedPreviews search resolvedPage replacementPage soundCloudPage saveResolved album lyrics save}
 PlaylistCoverStore {has image save delete clear}
@@ -83,7 +84,7 @@ PlaylistDetails +DB {.notePrefix .noteLimit playlistNotes saveNote saveCover}
 PlaylistDuplicates +DB {duplicates removeDuplicates}
 PlaylistFolders PlaylistFolder; +DB {folders createFolder renameFolder deleteFolder movePlaylist}
 PlaylistRepository 159 PlaylistImportResult; +DB {createPlaylist add renamePlaylist deletePlaylist remove reorder save timeOfLikes addFavorites}
-SQLite 156 LibraryFailure; {script rows transaction version check migrate} actor LibraryDatabase {open reset}
+SQLite 164 LibraryFailure; {script rows transaction version check migrate} actor LibraryDatabase {open sync reset}
 SmartPlaylists SmartPlaylist; +DB {songs}
 
 ## Core/Diagnostics
@@ -109,7 +110,7 @@ CoverImageCache {Size {covering} image cached decoded thumbnail save clear trim}
 Deezer 198 DeezerArtist; DeezerRelease; DeezerSong; DeezerCatalog; {get rows artist artistID related catalog releases newestFirst songs playlist top radio song} +DeezerSong {.track}
 ExportifyCSV {tracks}
 FragmentedAudio 278 {defaults fragment index}
-HTTP OnlineFailure; {data destination json bytes url} JSON; +Sequence {concurrentMap}
+HTTP 156 OnlineFailure; {data exchange destination json bytes url} JSON; +Sequence {concurrentMap}
 ImageMemory {cost image keep remove clear} ByteCache {value keep remove clear} HeldImage {image hold release}
 LinkRepair RepairLimits {mayRepair maySkip didPlay} {isBroken candidates} actor LinkRepairer {repair}
 Lyrics LRCLIB {lyrics} LyricLine; LyricsParser {lines activeLine} LyricsLoader {lyrics}
@@ -144,6 +145,16 @@ MixProfile MixText {artistKey artistKeys key} HiddenMusic {covers} {allows} +DB 
 Mixes 204 MixKind; Mix; MixPicks {select} +MixPicks {load} MixCalendar; +DB {calendar mixes dueMixes mixRevision save}
 RecommendationStore 238 {.mixes .releases isDisliked isFollowed loadStored refresh reset checkReleases dislike remove allow toggleSubscription markRead markAllRead}
 Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptions subscription subscribe unsubscribe credits librarySongs watchedArtists dueArtists save cleanReleases releaseFeed markRead markAllRead}
+
+## Core/Sync
+SyncAccount {load save device} SyncKeychain {save}
+SyncClient {profile pull push failure}
+SyncCycle {capture exchange confirm} +SyncJournal {stores confirm resume}
+SyncJournal 261 {capture observe compare receive outgoing finish retryRejected clear}
++Link 271 {link}
+SyncLocal 185 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {keys} SyncHash {hex}
+SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJSON; SyncFailure; SyncServer; SyncBatch {split}
+SyncService 270 {.account .status pause wake didBecomeActive networkDidChange changed finishChanges connect syncNow disconnect takeResume dismissResume}
 
 ## Core/Theme
 AppDesignStyle ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
@@ -214,6 +225,7 @@ CarModeSettings
 ## Features/Home
 HomeScreen
 MixCard
+ResumeOffer
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -280,7 +292,7 @@ StatsScreen 215 +LocalizationManager {listeningTime}
 UpdatesScreen +LocalizationManager {title}
 UpdatesService AppEvent; {.releases .events} AppVersion
 UserProfileStore {.name .avatar}
-WhatsNewSheet 201 WhatsNew; WhatsNewPresentation; WhatsNewButton
+WhatsNewSheet 203 WhatsNew; WhatsNewPresentation; WhatsNewButton
 
 ## Features/QuickAdd
 ImportStatus ImportOutcome; +LibraryStore {outcome} CancelImportButton; ImportText
@@ -326,5 +338,6 @@ SettingsAccordion
 SettingsScreen
 SoundSection
 StorageSection
+SyncSection 211 SyncLinkQuestion
 WallpaperPhotoBar
 WallpaperPicker

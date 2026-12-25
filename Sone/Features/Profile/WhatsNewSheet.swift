@@ -158,6 +158,8 @@ struct WhatsNewPresentation: ViewModifier {
 
     /// Another question is open, for example about a backup that was tapped in the Files app.
     @Binding var isBlocked: Bool
+    /// A link for the sync was opened.
+    @Binding var isLinkOpen: Bool
 
     func body(content: Content) -> some View {
         content
@@ -168,7 +170,7 @@ struct WhatsNewPresentation: ViewModifier {
             .task {
                 // After the first frames. When it is blocked, the next launch shows it.
                 try? await Task.sleep(for: .milliseconds(700))
-                if !Task.isCancelled, !isBlocked, !car.isPresented { updates.showWhatsNewOnce() }
+                if !Task.isCancelled, !isBlocked, !isLinkOpen, !car.isPresented { updates.showWhatsNewOnce() }
             }
     }
 }

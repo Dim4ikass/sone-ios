@@ -37,10 +37,12 @@ struct SoneApp: App {
                 .environmentObject(container.autoCache)
                 .environmentObject(container.toasts)
                 .environmentObject(container.reset)
+                .environmentObject(container.sync)
                 .onChange(of: scenePhase) { _, phase in
                     guard phase != .active else { return }
                     container.rememberPlayback()
                     DiagnosticLog.shared.flush()
+                    if phase == .background { container.syncInBackground() }
                 }
         }
     }

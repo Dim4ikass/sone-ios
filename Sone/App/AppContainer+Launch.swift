@@ -22,6 +22,7 @@ extension AppContainer {
         try? await Task.sleep(for: Self.pause)
         await library.reload()
         await downloads.synchronize()
+        await sync.wake()
         await recommendations.refresh()
         await updates.checkVersion()
         isAwake = true
@@ -32,6 +33,7 @@ extension AppContainer {
     /// The app is back on the screen. At the launch `launch` does the same in its own order.
     func didBecomeActive() async {
         guard isAwake else { return }
+        sync.didBecomeActive()
         await recommendations.refresh()
         await updates.checkVersion()
     }

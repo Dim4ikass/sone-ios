@@ -30,6 +30,7 @@ struct PlaybackMemory {
     }
 
     private static let placeKey = "playback.place"
+    private static let timeKey = "playback.savedAt"
     private static let queueFile = URL.applicationSupportDirectory
         .appending(path: "Playback", directoryHint: .isDirectory)
         .appending(path: "queue.json", directoryHint: .notDirectory)
@@ -45,6 +46,12 @@ struct PlaybackMemory {
             return
         }
         defaults.set(data, forKey: placeKey)
+        defaults.set(Date().timeIntervalSince1970, forKey: timeKey)
+    }
+
+    /// When the place was written for the last time.
+    static func savedAt(in defaults: UserDefaults = .standard) -> Date? {
+        (defaults.object(forKey: timeKey) as? Double).map(Date.init(timeIntervalSince1970:))
     }
 
     static func queue() -> Queue? {

@@ -29,6 +29,7 @@ final class AppContainer: ObservableObject {
     let downloads = OfflineDownloadManager()
     let autoCache = AutoCacheService()
     let toasts = ToastCenter()
+    let sync = SyncService()
     let reset = DataResetService()
     let router = AppRouter()
 
@@ -49,6 +50,9 @@ final class AppContainer: ObservableObject {
     var rememberedPlace: PlaybackMemory.Place?
     var memoryTask: Task<Void, Never>?
     var queueTask: Task<Void, Never>?
+
+    /// See `syncInBackground`.
+    var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     var cancellables = Set<AnyCancellable>()
     private var coverTask: Task<Void, Never>?
@@ -145,6 +149,7 @@ final class AppContainer: ObservableObject {
             .store(in: &cancellables)
 
         connectMemory()
+        connectSync()
     }
 
     /// The settings that only this app has.

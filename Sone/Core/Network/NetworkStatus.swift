@@ -11,6 +11,7 @@ final class NetworkStatus: @unchecked Sendable {
     private let lock = NSLock()
     private var isMobile = false
     private var isFree = false
+    private var isUp = false
     private var qualities: (wifi: StreamQuality, cellular: StreamQuality) = (.max, .standard)
     private var observers: [@MainActor () -> Void] = []
 
@@ -19,7 +20,8 @@ final class NetworkStatus: @unchecked Sendable {
             let isUp = path.status == .satisfied
             self?.update(
                 isMobile: isUp && path.usesInterfaceType(.cellular),
-                isFree: isUp && path.usesInterfaceType(.wifi) && !path.isExpensive && !path.isConstrained
+                isFree: isUp && path.usesInterfaceType(.wifi) && !path.isExpensive && !path.isConstrained,
+                isUp: isUp
             )
         }
         monitor.start(queue: DispatchQueue(label: "sone.network-status", qos: .utility))
@@ -38,15 +40,15 @@ final class NetworkStatus: @unchecked Sendable {
         lock.withLock { qualities = (wifi, cellular) }
     }
 
-    /// - Parameter action: Runs whenever `isCellular` or `isUnmeteredWiFi` has changed.
+    /// - Parameter action: Runs whenever `isCellular` or `isUnmeteredWiFi` has changed, or the internet comes and goes.
     func onChange(_ action: @escaping @MainActor () -> Void) {
         lock.withLock { observers.append(action) }
     }
 
-    private func update(isMobile: Bool, isFree: Bool) {
+    private func update(isMobile: Bool, isFree: Bool, isUp: Bool) {
         let observers = lock.withLock {
-            let hasChanged = self.isMobile != isMobile || self.isFree != isFree
-            (self.isMobile, self.isFree) = (isMobile, isFree)
+            let hasChanged = self.isMobile != isMobile || self.isFree != isFree || self.isUp != isUp
+            (self.isMobile, self.isFree, self.isUp) = (isMobile, isFree, isUp)
             return hasChanged ? self.observers : []
         }
         for observer in observers { Task { @MainActor in observer() } }

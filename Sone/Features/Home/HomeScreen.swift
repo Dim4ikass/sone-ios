@@ -20,6 +20,7 @@ struct HomeScreen: View {
         TabScaffold(.home, title: localization[.home]) {
             ProfileButton()
         } content: {
+            ResumeOffer()
             StartGrid().id(refreshCount)
             mixes
             newReleases

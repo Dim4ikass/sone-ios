@@ -164,6 +164,9 @@ function Test-Logic {
     $problems = @(Read-Problems (Start-Swift $arguments $root "$work\tests.log") "$work\tests.log")
     if ($problems) { Write-Result 'Tests do not build' $problems; return }
 
+    # With the real SQLite of Python, but only for the databases of the tests. See the stub SQLite3.swift.
+    $env:SONE_SQLITE = & python -c "import _sqlite3, pathlib; print(pathlib.Path(_sqlite3.__file__).with_name('sqlite3.dll'))"
+    Copy-Item "$root\Sone\Core\Database\*.sql" $work
     $process = Start-Process "$work\tests.exe" -WorkingDirectory $work -NoNewWindow -PassThru `
         -RedirectStandardError "$work\run.err" -RedirectStandardOutput "$work\run.out"
     $null = $process.Handle
@@ -171,8 +174,8 @@ function Test-Logic {
     $lines = @(Get-Content "$work\run.out" -Encoding UTF8)
     $failed = @($lines | Where-Object { $_ -match '^FAIL' })
     # A crash leaves nothing but its message.
-    if ($process.ExitCode -ne 0 -and -not $failed) {
-        $failed = @("exit code $($process.ExitCode)") + @(Get-Content "$work\run.err" -Encoding UTF8 | Select-Object -First 5)
+    if ($process.ExitCode -ne 0 -and "$($lines | Select-Object -Last 1)" -notmatch ' failed$') {
+        $failed += @("exit code $($process.ExitCode)") + @($lines | Select-Object -Last 2) + @(Get-Content "$work\run.err" -Encoding UTF8 | Select-Object -First 30)
     }
     Write-Result "Tests, $(@($lines | Where-Object { $_ -match '^ok' }).Count) passed" $failed
 }
@@ -294,7 +297,7 @@ function Test-Wallpapers {
 # Rules of AGENTS.md that the compiler with its stubs cannot see.
 function Test-Rules {
     $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'Compression', 'CoreGraphics', 'CryptoKit', 'Foundation', 'ImageIO',
-        'MediaPlayer', 'Network', 'Observation', 'PhotosUI', 'SQLite3', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
+        'MediaPlayer', 'Network', 'Observation', 'PhotosUI', 'SQLite3', 'Security', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
     $problems = @()
     $long = @()
     $files = @(Get-ChildItem "$root\Sone" -Recurse -Filter *.swift)

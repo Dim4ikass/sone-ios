@@ -164,7 +164,7 @@ extension LibraryDatabase {
                 LEFT JOIN list_map p ON p.old=h.source_playlist_id WHERE
                 (h.track_id IS NOT NULL AND t.old IS NULL) OR (h.source_playlist_id IS NOT NULL AND p.old IS NULL))
             """).isEmpty else { throw LibraryFailure.invalid }
-            _ = try readEQ(db)
+            _ = try Self.readEQ(db)
             let counts = try db.rows("""
             SELECT (SELECT count(*) FROM list_map) AS lists,(SELECT count(*) FROM incoming.favorites) AS likes,
               (SELECT count(*) FROM incoming.artist_subscriptions) AS artists, history,

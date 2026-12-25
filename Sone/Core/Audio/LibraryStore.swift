@@ -53,10 +53,14 @@ final class LibraryStore: ObservableObject {
     var tracks: [Track] { data.tracks }
     var isImporting: Bool { importID != nil }
 
-    /// The library as it was at the end of the last launch, for the first screen. The files are compared later.
+    /// What is saved, for the first screen and after a sync. The files are compared later.
     func loadStored() async {
-        guard !isBusy, let stored = try? await db.snapshot() else { return }
-        show(stored)
+        repeat {
+            await waitUntilIdle()
+            guard let stored = try? await db.snapshot() else { return }
+            // A change that began meanwhile shows its own result, but maybe only a part of it.
+            if !isBusy { return show(stored) }
+        } while !Task.isCancelled
     }
 
     /// Mostly nothing has changed since the last time, and nothing has to be drawn again.

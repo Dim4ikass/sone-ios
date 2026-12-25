@@ -382,6 +382,8 @@ private func testStats() {
 @main
 enum Tests {
     static func main() async throws {
+        // After a crash the last line has to be there.
+        setvbuf(stdout, nil, _IONBF, 0)
         testCollages()
         try testLikedSongs()
         try testExportify()
@@ -394,6 +396,7 @@ enum Tests {
         try await testCore()
         testInterface()
         await testPerformance()
+        try await testSync()
         print(failures == 0 ? "all tests passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

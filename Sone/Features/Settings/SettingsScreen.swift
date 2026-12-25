@@ -23,6 +23,7 @@ struct SettingsScreen: View {
                         isImporterPresented: $pickingBackup, isExporting: isExporting, isSaved: isBackupSaved, export: export
                     )
                 }
+                SettingsAccordion(title: localization[.syncSection], symbolName: "arrow.triangle.2.circlepath.icloud") { SyncSection() }
                 WhatsNewButton()
             }
 
