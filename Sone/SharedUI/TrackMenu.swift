@@ -30,6 +30,7 @@ struct TrackMenu: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var toasts: ToastCenter
 
     let track: Track
     var linksArtist = true
@@ -57,6 +58,10 @@ struct TrackMenu: View {
         .disabled(library.isBusy)
 
         if track.site != nil { download }
+
+        Button(action: startRadio) {
+            Label(localization[.startTrackRadio], systemImage: "dot.radiowaves.left.and.right")
+        }
 
         if linksArtist, let artist = track.artist.flatMap(Credits.primary) {
             Button { router.open(.artist(ArtistLink(name: artist))) } label: {
@@ -108,9 +113,17 @@ struct TrackMenu: View {
         }
     }
 
-    private func hide(blockArtist: Bool) {
+    private func startRadio() {
         guard let audio else { return }
-        Task { await recommendations.hide(track, blockArtist: blockArtist, from: audio, skips: false) }
+        Task { await recommendations.startTrackRadio(track, audio: audio, toasts: toasts, localization: localization) }
+    }
+
+    private func hide(blockArtist: Bool) {
+        Task {
+            await recommendations.hide(
+                track, blockArtist: blockArtist, from: audio, skips: false, toasts: toasts, localization: localization
+            )
+        }
     }
 }
 
@@ -119,12 +132,18 @@ struct DislikeButton: View {
     @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
+    @EnvironmentObject private var toasts: ToastCenter
 
     let track: Track
     /// In the player: go on with the next track.
     var skips = false
 
     @State private var tapCount = 0
+
+    init(track: Track, skips: Bool = false) {
+        self.track = track
+        self.skips = skips
+    }
 
     var body: some View {
         let isDisliked = recommendations.isDisliked(track)
@@ -133,8 +152,10 @@ struct DislikeButton: View {
             Task {
                 if isDisliked {
                     await recommendations.allow(track)
-                } else if let audio {
-                    await recommendations.hide(track, blockArtist: false, from: audio, skips: skips)
+                } else {
+                    await recommendations.hide(
+                        track, blockArtist: false, from: audio, skips: skips, toasts: toasts, localization: localization
+                    )
                 }
             }
         } label: {
@@ -148,26 +169,5 @@ struct DislikeButton: View {
         .buttonStyle(.pressable)
         .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityLabel(localization[isDisliked ? .allowAgain : .dislike])
-    }
-}
-
-extension RecommendationStore {
-    /// Stores the dislike and leaves the track. In a mix that is playing, hidden tracks leave the queue too.
-    /// - Parameter skips: Go to the next track in any other queue as well.
-    func hide(_ track: Track, blockArtist: Bool, from audio: AudioEngineManager, skips: Bool) async {
-        let queued = Set(audio.queue.list.map(\.id))
-        let isMix = mixes.contains { !queued.isEmpty && queued.isSubset(of: $0.tracks.map(\.id)) }
-        guard await dislike(track, blockArtist: blockArtist) else { return }
-
-        if isMix {
-            for item in audio.queue.list where item.id != audio.currentTrack?.id && isDisliked(item) { audio.remove(item) }
-        }
-        guard isMix || skips, let current = audio.currentTrack, isDisliked(current) else { return }
-        guard audio.queue.list.count > 1, audio.canSkipForward else {
-            audio.pause()
-            return
-        }
-        audio.skipForward()
-        if isMix { audio.remove(current) }
     }
 }

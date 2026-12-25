@@ -35,7 +35,8 @@ struct MixPicks {
     var related: [DeezerSong] = []
     var releases: [DeezerSong] = []
 
-    func select(_ kind: MixKind, for profile: MixProfile) -> [DeezerSong] {
+    func select(_ kind: MixKind, for profile: MixProfile, limit: Int? = nil) -> [DeezerSong] {
+        let target = limit ?? kind.length
         // The weekly mix starts behind the songs of the daily one and wraps for small catalogs.
         func ordered(_ songs: [DeezerSong], daily: Int) -> ArraySlice<DeezerSong> {
             let start = kind == .weekly ? min(daily, songs.count) : 0
@@ -46,7 +47,7 @@ struct MixPicks {
         var releases = self.releases[...]
         var seen: Set<MixText.SongKey> = []
         var result: [DeezerSong] = []
-        while result.count < kind.length {
+        while result.count < target {
             // Half discoveries in the daily mix, three quarters in the weekly one.
             let wantsFamiliar = kind == .daily ? result.count % 2 == 0 : result.count % 4 == 3
             let song: DeezerSong?

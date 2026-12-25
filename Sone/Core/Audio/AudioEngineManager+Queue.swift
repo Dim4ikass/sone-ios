@@ -38,6 +38,7 @@ extension AudioEngineManager {
     /// The current track plays on. Autoplay does not fill the queue again before the track is over.
     func clearQueue() {
         guard queue.list.count > 1 else { return }
+        radioSource = nil
         // Whoever waits for the search still gets its result.
         if !waitsForSimilar {
             autoplayTask?.cancel()

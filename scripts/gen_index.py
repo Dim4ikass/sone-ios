@@ -22,6 +22,9 @@ TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
 # Every agent reads the index at the start of a session.
 LIMIT = 18 * 1024
 MAX_VALUES = 2
+# Cap long member and bare-type lists so one large service or model file cannot eat the budget.
+MAX_MEMBERS = 65
+MAX_TYPES = 80
 # Shorter files are read as a whole anyway.
 LONG = 150
 # They say nothing about a type that its name does not say already.
@@ -185,6 +188,44 @@ def add(result, signature):
         result.append(name)
 
 
+def clip(items, limit, sep=" "):
+    """Joins items up to `limit` characters, ending with an ellipsis if enough bytes are saved."""
+    full = sep.join(items)
+    if len(full) <= limit or len(items) < 2:
+        return full
+    kept, length = [], 0
+    for item in items:
+        step = len(item) + (len(sep) if kept else 0)
+        if kept and length + step + len(sep) + 1 > limit:
+            break
+        kept.append(item)
+        length += step
+    if len(kept) == len(items):
+        return full
+    trimmed = sep.join(kept) + sep + "…"
+    # Keep a single short name rather than replacing it with an ellipsis for a few bytes.
+    return trimmed if len(full.encode("utf-8")) - len(trimmed.encode("utf-8")) >= 6 else full
+
+
+def clip_bare_types(lines):
+    """Caps runs of consecutive bare types on one file line while preserving types with members."""
+    out, bare = [], []
+
+    def flush():
+        if bare:
+            out.append(clip(bare, MAX_TYPES, "; "))
+            bare.clear()
+
+    for line in lines:
+        if "{" in line:
+            flush()
+            out.append(line)
+        else:
+            bare.append(line)
+    flush()
+    return out
+
+
 def heading(found, text, stop):
     """Name of a type, with "actor" or a plus for an extension. Parents and conditions say little to the caller."""
     line = tidy(text[found.start("keyword"):stop])
@@ -235,7 +276,7 @@ def members(code, text, i, end, is_view, parent=None, depth=0):
                 # The inner types matter only together with what they can do.
                 is_plain = depth and all(member.startswith(".") for member in inner)
                 if not is_plain and (inner or not name.startswith("+")):
-                    result.append(name + (" {" + " ".join(inner) + "}" if inner else ""))
+                    result.append(name + (" {" + clip(inner, MAX_MEMBERS) + "}" if inner else ""))
             continue
         if keyword == "typealias":
             i = signature_end(code, stop + 1, "")
@@ -282,10 +323,10 @@ def main():
     result = [
         "# Индекс кода",
         "",
-        "Создаёт `scripts/gen_index.py`, не править. Строка: файл (`+Часть` — продолжение типа выше), типы {функции}; `private` не показан.",
-        "`{` сразу после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`, `.имя` — свойство (у объектов первые "
-        f"{MAX_VALUES}). Число — строк в файле, если их от {LONG}.",
-        "Параметры и остальные поля — в файле, назначение — в `ARCHITECTURE.md`.",
+        "`scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от "
+        f"{LONG}), типы {{.свойства функции}}; `private` скрыт, `…` — список сокращён.",
+        "`{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, "
+        f"у объектов первые {MAX_VALUES} свойства. Назначение — в `ARCHITECTURE.md`.",
         f"Тексты: `Core/Localization/L10nKey.swift` ({count} ключей) и `Strings+RU/DE/EN.swift`.",
     ]
     folder = None
@@ -306,7 +347,8 @@ def main():
             own = re.escape("+" + path.stem.split("+")[0])
             lines = [re.sub(rf"^{own} (?={{)", "· ", line) if "+" in path.stem else line for line in lines]
             # Without members it says no more than the name of the file.
-            parts = "; ".join(line for line in lines if line != "·").replace("· {", "{").replace("}; ", "} ")
+            kept = clip_bare_types([line for line in lines if line != "·"])
+            parts = "; ".join(kept).replace("· {", "{").replace("}; ", "} ")
             base, _, part = path.stem.partition("+")
             name = "+" + part if part and path.with_name(base + ".swift") in files else path.stem
             result.append(" ".join(filter(None, [name, str(count) if count >= LONG else "", parts])))

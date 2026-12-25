@@ -11,7 +11,13 @@ final class RecommendationStore: ObservableObject {
     @Published private(set) var dislikes: [Dislike] = []
     @Published private(set) var isRefreshing = false
     @Published private(set) var isCheckingReleases = false
-    @Published private(set) var problem: L10nKey?
+    @Published var problem: L10nKey?
+    @Published var suggestedPlaylistID: String?
+    @Published var suggestedTracks: [Track] = []
+    @Published var isLoadingSuggestions = false
+    @Published var suggestionsFailed = false
+    var suggestionRequestID = 0
+    var radioRequestID = 0
 
     private var hidden = HiddenMusic()
     private var isCleaned = false
@@ -19,7 +25,7 @@ final class RecommendationStore: ObservableObject {
     private var isStale = false
     private var refreshing: Task<Void, Never>?
     private var checking: Task<Void, Never>?
-    private let db = LibraryDatabase.shared
+    let db = LibraryDatabase.shared
 
     func isDisliked(_ track: Track) -> Bool {
         hidden.covers(artist: track.artist ?? "", title: track.title)
@@ -66,6 +72,12 @@ final class RecommendationStore: ObservableObject {
         (mixes, releases, subscriptions, dislikes) = ([], [], [], [])
         hidden = HiddenMusic()
         problem = nil
+        suggestedPlaylistID = nil
+        suggestedTracks = []
+        isLoadingSuggestions = false
+        suggestionsFailed = false
+        suggestionRequestID += 1
+        radioRequestID += 1
     }
 
     private func update(force: Bool) async {
@@ -113,7 +125,7 @@ final class RecommendationStore: ObservableObject {
         releases = try await db.releaseFeed(watched: db.watchedArtists(profile: profile))
     }
 
-    private func reloadHidden() async throws {
+    func reloadHidden() async throws {
         dislikes = try await db.dislikes()
         hidden = try await db.hiddenMusic()
     }
@@ -174,16 +186,16 @@ final class RecommendationStore: ObservableObject {
 
     // MARK: - Changes
 
-    /// Returns false when the database did not take it.
-    func dislike(_ track: Track, blockArtist: Bool = false) async -> Bool {
+    /// Stores a dislike and returns the newly inserted entries, or nil when the database did not take it.
+    func dislike(_ track: Track, blockArtist: Bool = false) async -> [Dislike]? {
         do {
-            try await db.dislike(track.id, blockArtist: blockArtist)
+            let inserted = try await db.dislike(track.id, blockArtist: blockArtist)
             try await reloadHidden()
             mixes = try await db.mixes()
-            return true
+            return inserted
         } catch {
             problem = .libraryFailure
-            return false
+            return nil
         }
     }
 

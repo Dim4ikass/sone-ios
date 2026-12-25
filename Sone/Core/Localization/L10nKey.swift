@@ -587,4 +587,28 @@ enum L10nKey: String, CaseIterable {
     case syncLinkText
     case resumeOffer
     case resumeHide
+
+    // Track/artist radio, dislikes undo, playlist suggestions
+    case startTrackRadio
+    case trackRadioTitle
+    case trackRadioStarted
+    case trackRadioEmpty
+    case trackRadioError
+    case artistRadio
+    case artistRadioTitle
+    case artistRadioStarted
+    case artistRadioEmpty
+    case artistRadioError
+    case undo
+    case toastHidden
+    case toastArtistHidden
+    case dislikesEmpty
+    case playlistSuggestions
+    case playlistSuggestionsBased
+    case playlistSuggestionsGeneral
+    case refreshSuggestions
+    case playlistSuggestionsLoading
+    case playlistSuggestionsEmpty
+    case playlistSuggestionsError
+    case addedToPlaylist
 }

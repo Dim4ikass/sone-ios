@@ -13,6 +13,8 @@ final class AudioEngineManager: ObservableObject {
     @Published var state: PlaybackState = .idle
     @Published var currentTrack: Track?
     @Published var queue = PlaybackQueue()
+    /// Active track or artist radio stream, nil for normal playback.
+    @Published var radioSource: RadioSource?
     /// Together with `state` and `outputInfo` everything about the engine. Never missing, only incomplete.
     @Published var sourceInfo = SourceInfo()
     @Published var outputInfo = OutputInfo()
@@ -30,6 +32,8 @@ final class AudioEngineManager: ObservableObject {
     var autoplays = false
     /// Looks for them. Gets the last track of the queue and everything that is in it.
     var findSimilar: ((Track, [Track]) async -> [Track])?
+    /// Loads more tracks when approaching the end of an active radio queue.
+    var findRadioMore: ((RadioSource, Track, [Track]) async -> [Track])?
     /// Looks for another upload of a track that is gone, see `recover`. True when a second attempt makes sense.
     var repair: ((Track, Error) async -> Bool)?
     /// Receives a track that could not be played while the queue goes on.
@@ -142,6 +146,8 @@ final class AudioEngineManager: ObservableObject {
     // MARK: - Transport
 
     func play(_ track: Track, in tracks: [Track]) {
+        stopAutoplay()
+        radioSource = nil
         if let position = tracks.firstIndex(where: { $0.id == track.id }) {
             queue.start(tracks, at: position)
         } else {
@@ -155,6 +161,7 @@ final class AudioEngineManager: ObservableObject {
     /// Shows the queue of the last launch, paused. Its audio is opened when somebody presses play.
     func restore(_ queue: PlaybackQueue, at position: TimeInterval) {
         guard currentTrack == nil, state == .idle, let track = queue.current else { return }
+        radioSource = nil
         self.queue = queue
         basePosition = track.duration > 0 ? min(max(0, position), track.duration) : max(0, position)
         sourceInfo = SourceInfo(expecting: track)
@@ -206,6 +213,7 @@ final class AudioEngineManager: ObservableObject {
         haltVoices()
         disarm()
         stopAutoplay()
+        radioSource = nil
         graph.pause()
         loaded = nil
         sourceInfo = SourceInfo()

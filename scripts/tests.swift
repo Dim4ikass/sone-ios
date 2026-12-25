@@ -397,6 +397,7 @@ enum Tests {
         testInterface()
         await testPerformance()
         try await testSync()
+        try await testRecommendations()
         print(failures == 0 ? "all tests passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }

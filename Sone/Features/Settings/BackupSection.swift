@@ -4,6 +4,7 @@ import SwiftUI
 struct BackupSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var recommendations: RecommendationStore
 
     private enum Action {
         case load, save
@@ -31,6 +32,8 @@ struct BackupSection: View {
             }
             Divider().padding(.vertical, 4)
             StorageSection()
+            Divider().padding(.vertical, 4)
+            hiddenRecommendations
             Divider().padding(.vertical, 4)
             DiagnosticsSection()
             Divider().padding(.vertical, 4)
@@ -67,6 +70,38 @@ struct BackupSection: View {
         switch action {
         case .load: isImporterPresented = true
         case .save: export()
+        }
+    }
+
+    private var hiddenRecommendations: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            NavigationLink(value: AppRoute.dislikes) {
+                HStack(spacing: Metrics.gap) {
+                    Image(systemName: "minus.circle")
+                        .font(.system(size: 17, weight: .semibold))
+                        .foregroundStyle(.tint)
+                        .frame(width: 26)
+                        .accessibilityHidden(true)
+                    Text(localization[.dislikes])
+                        .font(.subheadline.weight(.medium))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    Spacer(minLength: Metrics.gap)
+                    Text(String(recommendations.dislikes.count))
+                        .font(.footnote)
+                        .monospacedDigit()
+                        .foregroundStyle(.secondary)
+                    Image(systemName: "chevron.right")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                }
+                .padding(.horizontal, Metrics.margin)
+                .frame(minHeight: 54)
+                .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+            Text(localization[.dislikesHint]).font(.footnote).foregroundStyle(.secondary)
         }
     }
 

@@ -25,6 +25,7 @@ extension AudioEngineManager {
         startsWhenReady = starts
         state = .preparing
         updateNowPlaying()
+        if radioSource != nil { requestSimilar() }
 
         let isMeasured = enhancements.normalization
         loadTask = Task { [weak self] in

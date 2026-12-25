@@ -65,11 +65,19 @@ struct QueueSheet: View {
     // MARK: - Header
 
     private func header(count: Int) -> some View {
-        VStack(spacing: 4) {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: Metrics.gap) {
-                Text(localization[.queue])
-                    .font(.title2.weight(.bold))
-                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(localization[.queue])
+                        .font(.title2.weight(.bold))
+                        .accessibilityAddTraits(.isHeader)
+                    if let radioTitle {
+                        Label(radioTitle, systemImage: "dot.radiowaves.left.and.right")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.tint)
+                            .lineLimit(1)
+                    }
+                }
                 Spacer(minLength: 0)
                 Button { withAnimation(Motion.smooth) { audio.clearQueue() } } label: {
                     Label(localization[.clearQueue], systemImage: "trash")
@@ -95,6 +103,14 @@ struct QueueSheet: View {
         .padding(.horizontal, 20)
         .padding(.top, 24)
         .padding(.bottom, 8)
+    }
+
+    private var radioTitle: String? {
+        guard let source = audio.radioSource else { return nil }
+        switch source {
+        case .track(_, let title, _): return String(format: localization[.trackRadioTitle], title)
+        case .artist(let name, _): return String(format: localization[.artistRadioTitle], name)
+        }
     }
 
     private var autoplaySwitch: some View {

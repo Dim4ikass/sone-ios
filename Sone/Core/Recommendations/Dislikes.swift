@@ -12,9 +12,11 @@ struct Dislike: Identifiable, Equatable {
 }
 
 extension LibraryDatabase {
-    func dislike(_ id: String, blockArtist: Bool) throws {
+    /// Stores the dislike entries and returns those that were newly inserted so an undo action can revert only them.
+    @discardableResult
+    func dislike(_ id: String, blockArtist: Bool) throws -> [Dislike] {
         let db = try open()
-        try db.transaction {
+        return try db.transaction {
             guard let row = try db.rows("""
             SELECT title,artist,source||':'||coalesce(external_id,id) AS source_id FROM tracks WHERE id=?
             """, [id]).first, let title = row["title"], let artist = row["artist"] else { throw LibraryFailure.invalid }
@@ -24,11 +26,18 @@ extension LibraryDatabase {
                 let name = (artist.components(separatedBy: ", ").first ?? artist).trimmingCharacters(in: .whitespaces)
                 entries.append(("artist", key, "", name))
             }
+            var inserted: [Dislike] = []
             for (type, key, title, artist) in entries {
-                try db.rows("""
+                let rows = try db.rows("""
                 INSERT INTO disliked_recommendations(entity_type,key,title,artist,source_id) VALUES(?,?,?,?,?)
                 ON CONFLICT(entity_type,key) DO NOTHING
+                RETURNING entity_type,key,title,artist
                 """, [type, key, title, artist, row["source_id"]])
+                if let saved = rows.first, let savedType = saved["entity_type"], let savedKey = saved["key"] {
+                    inserted.append(
+                        Dislike(type: savedType, key: savedKey, title: saved["title"] ?? "", artist: saved["artist"] ?? "")
+                    )
+                }
             }
             let hidden = try hiddenMusic()
             for row in try db.rows("""
@@ -38,11 +47,23 @@ extension LibraryDatabase {
             }
             // A refresh that is waiting for Deezer right now was filtered without this entry.
             try db.rows("UPDATE settings SET value=value+1 WHERE key='mix_revision'")
+            return inserted
         }
     }
 
     func removeDislike(_ entry: Dislike) throws {
-        try open().rows("DELETE FROM disliked_recommendations WHERE entity_type=? AND key=?", [entry.type, entry.key])
+        try removeDislikes([entry])
+    }
+
+    func removeDislikes(_ entries: [Dislike]) throws {
+        guard !entries.isEmpty else { return }
+        let db = try open()
+        try db.transaction {
+            for entry in entries {
+                try db.rows("DELETE FROM disliked_recommendations WHERE entity_type=? AND key=?", [entry.type, entry.key])
+            }
+            try db.rows("UPDATE settings SET value=value+1 WHERE key='mix_revision'")
+        }
     }
 
     func dislikes() throws -> [Dislike] {

@@ -61,27 +61,46 @@ struct DislikesScreen: View {
     var body: some View {
         ScreenScaffold(title: localization[.dislikes]) {
             if recommendations.dislikes.isEmpty {
-                EmptyStateView(symbolName: "minus.circle", title: localization[.emptyList], text: localization[.dislikesHint])
-            }
-            LazyVStack(spacing: 0) {
-                ForEach(recommendations.dislikes) { entry in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(entry.isArtist ? entry.artist : entry.title)
-                            Text(entry.isArtist ? localization[.wholeArtist] : entry.artist)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                EmptyStateView(
+                    symbolName: "minus.circle",
+                    title: localization[.dislikesEmpty],
+                    text: localization[.dislikesHint]
+                )
+            } else {
+                Text(localization[.dislikesHint])
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                LazyVStack(spacing: 0) {
+                    ForEach(recommendations.dislikes) { entry in
+                        HStack(spacing: Metrics.gap) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(entry.isArtist ? entry.artist : entry.title)
+                                    .font(.body.weight(.medium))
+                                Text(entry.isArtist ? localization[.wholeArtist] : entry.artist)
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                            .lineLimit(1)
+                            Spacer(minLength: Metrics.gap)
+                            Button {
+                                Task { await recommendations.remove(entry) }
+                            } label: {
+                                Text(localization[.allowAgain])
+                                    .font(.footnote.weight(.semibold))
+                                    .padding(.horizontal, 14)
+                                    .frame(minHeight: 34)
+                                    .insetSurface(in: ControlShape())
+                                    .frame(minHeight: Metrics.touchTarget)
+                                    .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.pressable(haptic: true))
                         }
-                        .lineLimit(1)
-                        Spacer(minLength: Metrics.gap)
-                        Button(localization[.allowAgain]) { Task { await recommendations.remove(entry) } }
-                            .font(.footnote.weight(.semibold))
-                            .frame(minHeight: Metrics.touchTarget)
+                        .padding(.vertical, 4)
                     }
-                    .padding(.vertical, 4)
                 }
+                .listCard()
             }
-            .listCard(isShown: !recommendations.dislikes.isEmpty)
         }
+        .task { await recommendations.reloadDislikes() }
     }
 }

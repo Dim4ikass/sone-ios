@@ -156,6 +156,15 @@ final class AppContainer: ObservableObject {
     /// The settings that only this app has.
     private func connectPlayback() {
         audio.findSimilar = { track, queue in await AutoplayService.similar(to: track, queue: queue) }
+        audio.findRadioMore = { source, current, queue in
+            let exclude = Array(queue.suffix(40).map(\.id))
+            switch source {
+            case .track:
+                return (try? await RadioService.trackRadio(track: current, exclude: exclude, limit: 15)) ?? []
+            case .artist(let name, let deezerID):
+                return (try? await RadioService.artistRadio(name: name, deezerID: deezerID, exclude: exclude, limit: 15)) ?? []
+            }
+        }
         playback.$autoplays.removeDuplicates().sink { [audio] isOn in audio.setAutoplay(isOn) }.store(in: &cancellables)
         playback.$speed.removeDuplicates().sink { [audio] speed in audio.apply(speed) }.store(in: &cancellables)
         audio.$outputInfo.removeDuplicates().sink { [sound] output in sound.show(output) }.store(in: &cancellables)

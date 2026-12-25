@@ -38,7 +38,11 @@ struct PlayerScreen: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlayerHeader(title: localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying])
+            PlayerHeader(
+                title: localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying],
+                radioTitle: radioTitle,
+                onRadioTap: radioArtist.map { link in { router.open(.artist(link)) } }
+            )
             GeometryReader { geometry in
                 ScrollView {
                     VStack(spacing: 22) {
@@ -199,6 +203,22 @@ struct PlayerScreen: View {
                 }
             }
             .fixedSize()
+        }
+    }
+
+    private var radioTitle: String? {
+        guard let source = audio.radioSource else { return nil }
+        switch source {
+        case .track(_, let title, _): return String(format: localization[.trackRadioTitle], title)
+        case .artist(let name, _): return String(format: localization[.artistRadioTitle], name)
+        }
+    }
+
+    private var radioArtist: ArtistLink? {
+        guard let source = audio.radioSource else { return nil }
+        switch source {
+        case .track(_, _, let artist): return artist.flatMap(Credits.primary).map { ArtistLink(name: $0) }
+        case .artist(let name, let deezerID): return ArtistLink(name: name, deezerID: deezerID)
         }
     }
 

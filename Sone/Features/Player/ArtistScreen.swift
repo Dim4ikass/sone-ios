@@ -3,18 +3,25 @@ import SwiftUI
 /// Popular songs, releases from new to old and similar artists. The songs of the library are shown
 /// without the network too.
 struct ArtistScreen: View {
+    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
+    @EnvironmentObject private var toasts: ToastCenter
 
     let link: ArtistLink
 
     @State private var page: ArtistPage?
     @State private var hasFailed = false
     @State private var attempt = 0
+    @State private var isStartingRadio = false
 
     private struct Request: Equatable {
         let link: ArtistLink
         let attempt: Int
+    }
+
+    init(link: ArtistLink) {
+        self.link = link
     }
 
     private var name: String { page?.artist?.name ?? Credits.primary(link.name) ?? link.name }
@@ -50,17 +57,61 @@ struct ArtistScreen: View {
                 .frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 10) {
                 Text(name).font(.title2.weight(.bold)).lineLimit(2)
-                AccentButton(
-                    title: localization[isFollowed ? .following : .follow],
-                    symbolName: isFollowed ? "checkmark" : "plus"
-                ) {
-                    Task {
-                        await recommendations.toggleSubscription(name, id: deezerID, cover: page?.artist?.cover)
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) {
+                        followButton(isFollowed: isFollowed)
+                        radioButton
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        followButton(isFollowed: isFollowed)
+                        radioButton
                     }
                 }
-                .accessibilityHint(localization[isFollowed ? .unfollowHint : .followHint])
             }
             Spacer(minLength: 0)
+        }
+    }
+
+    private func followButton(isFollowed: Bool) -> some View {
+        AccentButton(
+            title: localization[isFollowed ? .following : .follow],
+            symbolName: isFollowed ? "checkmark" : "plus"
+        ) {
+            Task {
+                await recommendations.toggleSubscription(name, id: deezerID, cover: page?.artist?.cover)
+            }
+        }
+        .accessibilityHint(localization[isFollowed ? .unfollowHint : .followHint])
+    }
+
+    private var radioButton: some View {
+        Button(action: startRadio) {
+            HStack(spacing: 6) {
+                if isStartingRadio {
+                    ProgressView()
+                } else {
+                    Image(systemName: "dot.radiowaves.left.and.right")
+                }
+                Text(localization[.artistRadio]).lineLimit(1)
+            }
+            .font(.subheadline.weight(.semibold))
+            .padding(.horizontal, 16)
+            .frame(minHeight: Metrics.touchTarget)
+            .glassSurface(in: ControlShape(), interactive: true)
+            .contentShape(ControlShape())
+        }
+        .buttonStyle(.pressable(haptic: true))
+        .disabled(isStartingRadio)
+    }
+
+    private func startRadio() {
+        guard !isStartingRadio, let audio else { return }
+        isStartingRadio = true
+        Task {
+            await recommendations.startArtistRadio(
+                name: name, deezerID: deezerID, audio: audio, toasts: toasts, localization: localization
+            )
+            isStartingRadio = false
         }
     }
 

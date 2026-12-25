@@ -91,3 +91,9 @@ struct TrackPresentation {
     let artist: String
     let artwork: UIImage
 }
+
+/// Active radio stream generated from a seed track or artist.
+enum RadioSource: Equatable {
+    case track(id: Track.ID, title: String, artist: String?)
+    case artist(name: String, deezerID: Int64?)
+}

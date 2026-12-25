@@ -82,6 +82,11 @@ struct PlaylistScreen: View {
             // The last song must not end up below the bar of the selection.
             if selection != nil { Color.clear.frame(height: 72) }
         }
+        if selection == nil, text.allSatisfy(\.isWhitespace) {
+            PlaylistSuggestionsSection(
+                playlistID: id, playlistTitle: list.title, hasTracks: !list.entries.isEmpty
+            )
+        }
     }
 
     /// The button at the top right: the menu, or the end of choosing.

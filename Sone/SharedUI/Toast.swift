@@ -1,12 +1,20 @@
 import SwiftUI
 
-/// Short messages that need no answer. They appear above everything except the sheets of the system.
+/// Short messages that need no answer, or offer a single quick undo action. They appear above everything except system sheets.
 @MainActor
 final class ToastCenter: ObservableObject {
+    struct Action {
+        let title: String
+        let perform: @MainActor () -> Void
+    }
+
     struct Toast: Equatable {
         let id = UUID()
         let text: String
         let symbolName: String
+        let action: Action?
+
+        static func == (lhs: Toast, rhs: Toast) -> Bool { lhs.id == rhs.id }
     }
 
     @Published private(set) var toast: Toast?
@@ -14,14 +22,17 @@ final class ToastCenter: ObservableObject {
     private var hiding: Task<Void, Never>?
 
     /// Long enough to read it, short enough not to be in the way.
-    private static func duration(of text: String) -> Duration { text.count > 60 ? .seconds(6) : .seconds(3) }
+    private static func duration(of text: String, hasAction: Bool) -> Duration {
+        if text.count > 60 { return .seconds(6) }
+        return hasAction ? .seconds(5) : .seconds(3)
+    }
 
-    func show(_ text: String, symbolName: String = "checkmark.circle.fill") {
-        toast = Toast(text: text, symbolName: symbolName)
+    func show(_ text: String, symbolName: String = "checkmark.circle.fill", action: Action? = nil) {
+        toast = Toast(text: text, symbolName: symbolName, action: action)
         UIAccessibility.post(notification: .announcement, argument: text)
         hiding?.cancel()
         hiding = Task { [weak self] in
-            try? await Task.sleep(for: Self.duration(of: text))
+            try? await Task.sleep(for: Self.duration(of: text, hasAction: action != nil))
             if !Task.isCancelled { self?.toast = nil }
         }
     }
@@ -66,22 +77,41 @@ private struct ToastCapsule: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: toast.symbolName)
-                .font(.system(size: 20, weight: .semibold))
-                .foregroundStyle(.tint)
-            Text(toast.text)
-                .font(.subheadline.weight(.semibold))
-                .monospacedDigit()
-                .lineLimit(4)
-                .minimumScaleFactor(0.85)
+            HStack(spacing: 10) {
+                Image(systemName: toast.symbolName)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(.tint)
+                Text(toast.text)
+                    .font(.subheadline.weight(.semibold))
+                    .monospacedDigit()
+                    .lineLimit(4)
+                    .minimumScaleFactor(0.85)
+            }
+            .contentShape(Rectangle())
+            .onTapGesture(perform: onHide)
+
+            if let action = toast.action {
+                Button {
+                    onHide()
+                    action.perform()
+                } label: {
+                    Text(action.title)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.tint)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 34)
+                        .insetSurface(in: ControlShape())
+                        .contentShape(ControlShape())
+                }
+                .buttonStyle(.pressable(haptic: true))
+            }
         }
         .padding(.leading, 14)
-        .padding(.trailing, 20)
+        .padding(.trailing, toast.action == nil ? 20 : 10)
         .frame(minHeight: 48)
         .glassSurface(in: ControlShape(), isDense: true)
         .contentShape(ControlShape())
         .offset(y: pull)
-        .onTapGesture(perform: onHide)
         .gesture(
             DragGesture(minimumDistance: 6)
                 .onChanged { value in
@@ -93,6 +123,6 @@ private struct ToastCapsule: View {
                     if value.predictedEndTranslation.height < -36 { onHide() } else { withAnimation(Motion.bouncy) { pull = 0 } }
                 }
         )
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: toast.action == nil ? .combine : .contain)
     }
 }

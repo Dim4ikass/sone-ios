@@ -13,7 +13,7 @@
 ## Проверка на Windows
 `powershell -File scripts/typecheck.ps1` проверяет обе ветки компилятора (с API iOS 26 и без), ключи и плейсхолдеры
 RU/DE/EN, `project.yml`, обои и миграции, затем обновляет `docs/AI_INDEX.md` (`scripts/gen_index.py`). С `-Quick` быстрее, но находит меньше. Код выхода 0 — ошибок и предупреждений нет.
-- С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift`, `tests_core.swift`, `tests_interface.swift`, `tests_performance.swift` и `tests_sync*.swift`:
+- С `-Tests` скрипт вместо этого собирает приложение с заглушками в программу для Windows и запускает `scripts/tests.swift`, `tests_core.swift`, `tests_interface.swift`, `tests_performance.swift`, `tests_recommendations.swift` и `tests_sync*.swift`:
   коллажи жанровых миксов, файлы Exportify, импорт длинных списков, плитки главной, очередь после перезапуска, расчёт статистики; лимиты и повторы запросов, починка ссылок, план автокэша, лог, тайминги переходов; история и фильтры поиска, поиск внутри списков, пороги свайпов; серии пропусков, шторка плеера, память картинок. Экран и звук в тестах не участвуют.
   Синхронизация проверяется на настоящей SQLite (`sqlite3.dll` из Python, только временные базы): заглушка `SQLite3.swift` включает её по `SONE_SQLITE`.
   `tests_sync_cloud.swift` — сервер в памяти и устройства, `tests_sync_merge.swift` — слияние, `tests_sync.swift` — ссылка, пачки, отказы, расписание, токен
@@ -138,7 +138,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 ### Core/Recommendations — миксы и релизы
 - `GenreMixes` — жанровые миксы: радио любимых артистов жанра и редакционные станции Deezer, запасные пути — чарт жанра и YouTube;
   новые раз в 24 часа или по кнопке. Новый жанр — `case` в `MixKind`, рецепт в `GenreMixes`, цвет и значок в `MixCard`, название в `MixScreen`
-- `RecommendationStore` — состояние; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
+- `RecommendationStore` — состояние; `+Suggestions` — буфер автоподборки плейлиста и отмена «Не рекомендовать»; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
+- `RadioService` — радио по треку и по артисту через Deezer (`top`, `radio`, `related`) с офлайн-фолбэком по библиотеке; `PlaylistSuggestions` — автоподборка треков по составу плейлиста с исключением и офлайн-фолбэком
 - `CatalogLoader` — страница артиста и песни релиза; `ArtistLink` — ссылка на страницу артиста; `AutoplayService` — похожие треки через Deezer, запасной путь — YouTube
 
 ### Core/Sync — облачная синхронизация
@@ -184,7 +185,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `CoverArt` — что показать: своя обложка, коллаж 2×2 или одна обложка; `PlaylistCover` — `library.art(of:)` и вид `ArtCover`
   В `lazy.filter` не менять внешние переменные: условие выполняется на каждом проходе заново, срез такого фильтра роняет приложение
 - `Memo` — последний результат дорогого расчёта (сортировка, фильтр) для `body`, ключ с `library.revision`
-- `TrackRow`, `TrackMenu`, `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
+- `TrackRow`, `TrackMenu`, `RecommendationActions` (запуск радио и «Не рекомендовать» с отменой), `CoverView`, `CoverShelf`, `AvatarView`, `StateViews` — списки, обложки, пустые состояния
 - `PressableButtonStyle` — нажатие кнопок: `.pressable`, а для кнопок плеера `.control` (сжатие до 0,92, пружина и haptic сразу при касании); `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 
 ## Features — экраны и их сервисы
@@ -203,7 +204,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `PlaylistsScreen` — папки и плейлисты вне папок; `PlaylistFolderScreen` — папка, её строка и меню; `PlaylistRow` — строка плейлиста;
     `FolderDialogs` — вопросы о папках
   - `SongRows` — строки песен: выбор, меню; `SongList` — они же с поиском и сортировкой; `TrackSwipes` — свайпы по треку для всех списков, с сообщением
-  - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistDialogs` — переименование и удаление
+  - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistSuggestionsSection` (автоподборка 8 треков внизу плейлиста), `PlaylistDialogs` — переименование и удаление
   - `PlaylistEditSheet` — название, описание и обложка; `DuplicateAlert` — вопрос о дубликатах, `duplicateQuestions()` нужен каждой шторке, где добавляют треки
   - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`

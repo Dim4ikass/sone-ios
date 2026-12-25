@@ -1,19 +1,18 @@
 # Индекс кода
 
-Создаёт `scripts/gen_index.py`, не править. Строка: файл (`+Часть` — продолжение типа выше), типы {функции}; `private` не показан.
-`{` сразу после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`, `.имя` — свойство (у объектов первые 2). Число — строк в файле, если их от 150.
-Параметры и остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (536 ключей) и `Strings+RU/DE/EN.swift`.
+`scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
+`{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
+Тексты: `Core/Localization/L10nKey.swift` (558 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
-AppContainer 238 {show}
+AppContainer 247 {show}
 +Background {connectRepairs connectAutoCache}
 +Launch {launch didBecomeActive}
 +Radio {connectRadio connectCar showRadio}
 +Reset {resetEverything}
 +Resume {connectMemory rememberPlayback}
 +Sync 159 {connectSync applyStoredDesign syncInBackground}
-AppRouter AppTab; AppRoute; QuickAddPage; {.tab .isPlayerPresented select open openPlaylist reset openMenuScreen closeMenuScreen}
+AppRouter AppTab; AppRoute; QuickAddPage; {.tab .isPlayerPresented select open openPlaylist reset …}
 DataResetService {.isRunning run}
 DrawerLayer DrawerPull {.progress .isMoving begin move release}
 MenuLayer
@@ -24,48 +23,48 @@ TabPager {.shift .neighbor begin catchPages drag end place} +AppTab {neighbor} T
 TabPages
 
 ## Core/Audio
-AudioEngineManager 260 {.state .currentTrack play restore togglePlayPause resume pause stop seek skipForward skipBack skipToPrevious remove}
-+Autoplay {setAutoplay requestSimilar waitForSimilar stopAutoplay}
-+Crossfade 194 {startMonitor advance disarm}
+AudioEngineManager 268 {.state .currentTrack play restore togglePlayPause resume pause …}
++Autoplay {playRadio setAutoplay requestSimilar waitForSimilar stopAutoplay}
++Crossfade 195 {startMonitor advance disarm}
 +Loading {loadCurrent load prime streamDidRunDry}
-+NowPlaying {updateNowPlaying beginListening saveListening saveListeningRegularly reportProgress endListening handle}
-+Playback 184 {start schedule suspend haltVoices didFinish endQueue show fail apply level measureGain}
-+Queue {jump playNext enqueue moveInQueue removeFromQueue clearQueue show setShuffle setRepeat requestSmartOrder followingChanged}
++NowPlaying {updateNowPlaying beginListening saveListening …}
++Playback 184 {start schedule suspend haltVoices didFinish endQueue show fail …}
++Queue {jump playNext enqueue moveInQueue removeFromQueue clearQueue …}
 +Recovery {recover}
 AudioGraph 213 PlaybackDeck {.volume .elapsed play halt} {.isRunning rebuild start pause deck connect apply}
 AudioImporter {copyIntoSandbox}
 AudioSessionController BluetoothDevice; {.onEvent .outputInfo activate}
-AudioStreamCache 242 actor {open file loadedFile keep storedKeys bestFile clear removeUnused remove stored prepare store}
+AudioStreamCache 242 actor {open file loadedFile keep storedKeys bestFile clear …}
 +Ahead {cacheAhead usedBytes}
 AutoCachePlan {size next}
 AutoCacheService 168 {.isOn .source wake networkDidChange refreshSoon refresh reset} +DB {favoriteOnlineSongs recentOnlineSongs}
 DeviceEqualizers {key save clear}
 GrowingFile {.failure range read missingPiece write fail}
 ImportReport ImportTarget; ProfileImportResult
-LibraryStore 279 {.data .isBusy loadStored reload importFiles delete toggle restore makeBackup reloadDownloads change reset queue cover record}
+LibraryStore 279 {.data .isBusy loadStored reload importFiles delete toggle …}
 +Covers {fillCovers retryCovers}
 +Duplicates DuplicateQuestion; {offer answer removeDuplicates}
-+Folders {folder playlists createFolder renameFolder deleteFolder movePlaylist loadSmartPlaylists}
++Folders {folder playlists createFolder renameFolder deleteFolder …}
 +Import 230 {importPlaylist importList importProfile importSongs cancelImport}
-+Playlists {playlist createPlaylist renamePlaylist deletePlaylist editPlaylist add remove reorder name}
++Playlists {playlist createPlaylist renamePlaylist deletePlaylist …}
 ListOrder {arrange} +LibraryStore {arrange}
 LiveRadioPlayer 219 {.station .state play restore togglePlayPause resume pause stop handle}
 LoudnessMeter {gain storedGain}
 NowPlayingController 162 {.onCommand .onBroadcastCommand update endBroadcast clear}
-OfflineDownloadManager 162 {.active .failed download networkDidChange cancel delete synchronize reset}
+OfflineDownloadManager 162 {.active .failed download networkDidChange cancel delete …}
 OfflineStorage 171 actor {file contains size files storedKeys key save remove clear} +DB {downloads saveDownload removeDownload synchronizeDownloads}
 PlayableSource {.duration .fileURL} AudioSourceLoader {load}
 PlaybackFocus {.trackID .isPlaying} PlayHistory {.revision didChange} ImportMeter {.progress} DownloadMeter {.shares set advance} +EnvironmentValues {.engine .libraryActions} +View {historyTask}
 PlaybackMemory {place save savedAt queue} +PlaybackQueue {.memory}
-PlaybackModels PlaybackState; PlaybackError; AudioPlatform; SourceInfo; OutputInfo; TrackPresentation
+PlaybackModels PlaybackState; PlaybackError; AudioPlatform; SourceInfo; OutputInfo; …
 PlaybackPreferences PlaybackSpeed {rate} StreamQuality; {.autoplays .speed reset}
-PlaybackQueue 215 ShuffleMode; RepeatMode; {start move select setShuffle apply remove removeOthers insertNext append show clear}
+PlaybackQueue 215 ShuffleMode; RepeatMode; {start move select setShuffle apply remove removeOthers …}
 ScreenAwake {set}
 SkipCoalescer {tap} +AudioEngineManager {.isSkipping skip waitForSkips}
 SleepTimer {.mode .end set trackDidEnd}
 SmartShuffle {order weight arrange primaryArtist}
 SoundSettings EqualizerCurve; EqualizerPreset; EqualizerSettings; PlaybackEnhancements {crossfade}
-SoundStore 171 {.equalizer .enhancements load stopSaving show resetDevices setEqualizerEnabled select setPreamp setBand resetCurve setNormalization setCrossfade setGapless} +Comparable {clamped}
+SoundStore 171 {.equalizer .enhancements load stopSaving show resetDevices …} +Comparable {clamped}
 StorageUsage {measure clear}
 StreamDecoder 206 {.progress .failure open prime start halt}
 Track OnlineReference; {cachedArtwork hasCachedArtwork loadArtwork}
@@ -76,14 +75,14 @@ Voice LoadedTrack; {.position .duration schedule halt} ListeningSession
 BackupExporter {clear create name} BackupDocument
 BackupImporter 192 +UTType {.soneBackup} ImportSummary; {isBackup load} +DB {merge}
 LibraryCatalog LibraryAlbum; LibraryArtist; +DB {albums artists page releaseDate}
-LibraryRepository 229 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {.loudnessKey snapshot toggleFavorite history record playStatistics loudness saveLoudness cacheLimit soundSettings saveSound readEQ storedDesign}
+LibraryRepository 229 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {.loudnessKey snapshot toggleFavorite history record …}
 LocalLibraryScanner 174 CoverCache {image save clear} ScannedAudio; {url scan} +DB {fileIndex synchronize}
-OnlineLibrary 179 +DB {.trackColumns track tracks store insert removeUnusedPreviews search resolvedPage replacementPage soundCloudPage saveResolved album lyrics save}
+OnlineLibrary 179 +DB {.trackColumns track tracks store insert removeUnusedPreviews …}
 PlaylistCoverStore {has image save delete clear}
 PlaylistDetails +DB {.notePrefix .noteLimit playlistNotes saveNote saveCover}
 PlaylistDuplicates +DB {duplicates removeDuplicates}
 PlaylistFolders PlaylistFolder; +DB {folders createFolder renameFolder deleteFolder movePlaylist}
-PlaylistRepository 159 PlaylistImportResult; +DB {createPlaylist add renamePlaylist deletePlaylist remove reorder save timeOfLikes addFavorites}
+PlaylistRepository 159 PlaylistImportResult; +DB {createPlaylist add renamePlaylist deletePlaylist remove reorder …}
 SQLite 164 LibraryFailure; {script rows transaction version check migrate} actor LibraryDatabase {open sync reset}
 SmartPlaylists SmartPlaylist; +DB {songs}
 
@@ -100,14 +99,14 @@ VKAndTextImporter 212 SongLine; {text songs song vk page}
 
 ## Core/Localization
 AppLanguage
-LocalizationManager {.language .locale title artist summary text sampleRate signedNumber decibels seconds speed channels}
+LocalizationManager {.language .locale title artist summary text sampleRate …}
 
 ## Core/Network
 ArtistProfiles ArtistProfile; actor {profile}
 CoverAddress {best candidates isLetterboxed}
 CoverFinder CoverlessSong; {cover} +DB {songsWithoutCover saveCovers}
 CoverImageCache {Size {covering} image cached decoded thumbnail save clear trim}
-Deezer 198 DeezerArtist; DeezerRelease; DeezerSong; DeezerCatalog; {get rows artist artistID related catalog releases newestFirst songs playlist top radio song} +DeezerSong {.track}
+Deezer 203 DeezerArtist; DeezerRelease; DeezerSong; DeezerCatalog; {get rows artist artistID related catalog releases newestFirst …} +DeezerSong {.track}
 ExportifyCSV {tracks}
 FragmentedAudio 278 {defaults fragment index}
 HTTP 156 OnlineFailure; {data exchange destination json bytes url} JSON; +Sequence {concurrentMap}
@@ -139,12 +138,15 @@ YouTube 207 actor {search published playlist single isID seconds post}
 ArtistLink
 AutoplayService {similar} +DB {recentSongs}
 CatalogLoader ArtistPage; {artist tracks}
-Dislikes Dislike; +DB {dislike removeDislike dislikes}
+Dislikes Dislike; +DB {dislike removeDislike removeDislikes dislikes}
 GenreMixes 178 GenreRecipe; +MixKind {.recipe} {load blend} +Deezer {genres songs} +DB {save}
 MixProfile MixText {artistKey artistKeys key} HiddenMusic {covers} {allows} +DB {hiddenMusic mixProfile store save}
-Mixes 204 MixKind; Mix; MixPicks {select} +MixPicks {load} MixCalendar; +DB {calendar mixes dueMixes mixRevision save}
-RecommendationStore 238 {.mixes .releases isDisliked isFollowed loadStored refresh reset checkReleases dislike remove allow toggleSubscription markRead markAllRead}
-Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptions subscription subscribe unsubscribe credits librarySongs watchedArtists dueArtists save cleanReleases releaseFeed markRead markAllRead}
+Mixes 205 MixKind; Mix; MixPicks {select} +MixPicks {load} MixCalendar; +DB {calendar mixes dueMixes mixRevision save}
+PlaylistSuggestions 170 {load} +DB {playlistTaste finishPlaylistSuggestions}
+RadioService 218 {trackRadio artistRadio} +DB {finishRadio songKeys}
+RecommendationStore 250 {.mixes .releases isDisliked isFollowed loadStored refresh reset …}
++Suggestions {reloadDislikes undoDislikes loadSuggestions dropSuggested}
+Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptions subscription subscribe unsubscribe credits …}
 
 ## Core/Sync
 SyncAccount {load save device} SyncKeychain {save}
@@ -154,22 +156,22 @@ SyncJournal 261 {capture observe compare receive outgoing finish retryRejected c
 +Link 278 {link}
 SyncLocal 185 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {keys} SyncHash {hex}
 SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJSON; SyncFailure; SyncServer; SyncBatch {split}
-SyncService 270 {.account .status pause wake setActive pull networkDidChange changed finishChanges connect syncNow disconnect takeResume dismissResume}
+SyncService 270 {.account .status pause wake setActive pull networkDidChange …}
 
 ## Core/Theme
 AppDesignStyle ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
 Appearance
-AppearanceStore 237 WallpaperLook; {.chosenDesign .design choose show loadPhoto setPhoto setCrop reset resetAll}
+AppearanceStore 237 WallpaperLook; {.chosenDesign .design choose show loadPhoto setPhoto setCrop …}
 ColorSampler {sample}
 CoverTones ToneCurve {color}
 DesignSurface 167 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
 DesignTokens {palette}
-GlassSurface 168 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel insetSurface}
+GlassSurface 168 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel …}
 LCH {turn}
 Metrics {innerRadius playShift} Motion {release sheetRelease projected}
 PlaceholderArtwork {clear image}
 RGB {contrast mixed readable}
-ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover awaitCover updateCover accent onAccent}
+ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover …}
 UIImage+Downscale {downscaled squared}
 Wallpaper 186 {presets suits picture plainColor scene} WallpaperScene {repainted}
 WallpaperCrop {frame} WallpaperSmoothing
@@ -195,6 +197,7 @@ Memo
 PinnedScaffold BarBackdrop
 PlaylistCover +LibraryStore {art} ArtCover
 PressableButtonStyle +ButtonStyle {.pressable .control pressable}
+RecommendationActions +RecommendationStore {hide startTrackRadio startArtistRadio}
 RoundGlassButton RoundShareButton
 RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
@@ -208,7 +211,7 @@ StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
 TopEdgeBlur TopEdgeTint; +View {floatingTopBar}
-TrackMenu 173 TrackMenuExtras; DislikeButton; +RecommendationStore {hide}
+TrackMenu 173 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes 173 WallpaperSceneView
@@ -244,7 +247,8 @@ PlaylistEditSheet 176
 PlaylistFolderScreen FolderActions; FolderRow
 PlaylistHeader 198 DownloadButton; DownloadNote
 PlaylistRow
-PlaylistScreen 177
+PlaylistScreen 182
+PlaylistSuggestionsSection 245
 PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
@@ -255,7 +259,7 @@ TrackSwipes +RowAction {playNext like}
 
 ## Features/Player
 AboutArtistCard 237
-ArtistScreen 182 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
+ArtistScreen 233 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
 EqualizerScreen 260
@@ -265,9 +269,9 @@ MiniPlayer 177
 PlaybackControls 209 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerHeader
 PlayerLayer
-PlayerScreen 215
+PlayerScreen 235
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
-QueueSheet 175
+QueueSheet 191
 RoutePicker OutputPill
 SeekBar +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote
@@ -309,8 +313,8 @@ RadioStore RadioSection; {.section .query}
 StationViews 160 StationLogo; LiveBadge; RadioPlayButton; StationStar; RadioTile; +LiveRadioPlayer.State {.messageKey}
 
 ## Features/Search
-Deezer+Explore {chartCountries genres trendingSongs trendingArtists trendingPlaylists songs}
-ExploreModels ChartCountry; DeezerGenre; DeezerPlaylist; ExploreTopic; GenreTrends; PlayedPlaylist
+Deezer+Explore {chartCountries genres trendingSongs trendingArtists …}
+ExploreModels ChartCountry; DeezerGenre; DeezerPlaylist; ExploreTopic; GenreTrends; …
 ExploreService 151 {.countries .country} +DB {mostPlayedPlaylists}
 LinkImportCard
 SearchFilter FoundArtist; SearchIndex; SearchFilterChips

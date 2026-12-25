@@ -173,6 +173,7 @@ extension AudioEngineManager {
         show(transition.voice.item)
         beginListening()
         updateNowPlaying()
+        if radioSource != nil { requestSimilar() }
     }
 
     /// Forgets the prepared track, because the queue or the settings have changed.
