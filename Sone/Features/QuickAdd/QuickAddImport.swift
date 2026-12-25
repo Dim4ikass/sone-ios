@@ -107,7 +107,7 @@ struct QuickAddImport: View {
         Task {
             let result = await library.importPlaylist(link: address)
             outcome = library.outcome(of: result.map(ImportReport.playlist), localization)
-            if result != nil { link = "" }
+            if let result, result.stop == nil { link = "" }
         }
     }
 

@@ -6,11 +6,16 @@ struct ImportedPlaylist {
     /// Names the playlist in the column `source_url`. The same key updates the same playlist.
     let key: String
     let title: String
-    let tracks: [OnlineTrack]
+    var tracks: [OnlineTrack]
     /// The source has more songs than it gave away.
     var isPartial = false
-    /// Length of a list of names, of which only `tracks` were found.
-    var listed: Int? = nil
+}
+
+/// What a link leads to.
+enum ImportSource {
+    case playlist(ImportedPlaylist)
+    /// Only names. `SongMatcher` has to look for every song.
+    case names([SongLine], key: String, title: String)
 }
 
 enum PlaylistImportFailure: Error, Equatable {
@@ -20,6 +25,8 @@ enum PlaylistImportFailure: Error, Equatable {
     case file
     /// Private, deleted or without a single song.
     case empty
+    /// The file is right, but it has no song that could be imported.
+    case noSongs
     /// VK shows a login or a captcha instead of the list.
     case blocked
     /// A text without a single line that names an artist and a song.
@@ -32,6 +39,8 @@ struct ImportedProfile {
     /// Newest first, as Spotify shows them.
     var liked: [OnlineTrack] = []
     var playlists: [ImportedPlaylist] = []
+    /// Files without a single song.
+    var skipped = 0
 }
 
 /// Brings playlists into the library: by link from YouTube, SoundCloud, Spotify, Deezer and VK, from the CSV and ZIP
@@ -48,10 +57,7 @@ enum PlaylistImporter {
 
     // MARK: - Link
 
-    /// - Parameter progress: Called only while the songs of a list are looked for one by one.
-    static func load(
-        _ text: String, progress: @escaping @Sendable (Double) async -> Void = { _ in }
-    ) async throws -> ImportedPlaylist {
+    static func load(_ text: String) async throws -> ImportSource {
         guard let link = try await PlaylistLink.resolve(text) else { throw PlaylistImportFailure.link }
         let playlist: ImportedPlaylist
         do {
@@ -68,26 +74,16 @@ enum PlaylistImporter {
                 playlist = try await Deezer.playlist(kind, id, key: link.canonical)
             case .vk(let list, let hash):
                 let page = try await VKAndTextImporter.vk(list, hash: hash)
-                playlist = try await self.playlist(page.songs, key: link.canonical, title: page.title ?? "VK", progress: progress)
+                return .names(page.songs, key: link.canonical, title: page.title ?? "VK")
             }
         } catch OnlineFailure.unavailable, OnlineFailure.noMatch, OnlineFailure.refused(404) {
             throw PlaylistImportFailure.empty
         }
         guard !playlist.tracks.isEmpty else { throw PlaylistImportFailure.empty }
-        return playlist
+        return .playlist(playlist)
     }
 
     // MARK: - Names
-
-    /// Looks for the songs of a list. The import then tells how many of them were not found.
-    static func playlist(
-        _ lines: [SongLine], key: String, title: String, progress: @escaping @Sendable (Double) async -> Void
-    ) async throws -> ImportedPlaylist {
-        guard !lines.isEmpty else { throw PlaylistImportFailure.empty }
-        let tracks = try await SongMatcher.find(Array(lines.prefix(VKAndTextImporter.limit)), progress: progress)
-        guard !tracks.isEmpty else { throw PlaylistImportFailure.empty }
-        return ImportedPlaylist(key: key, title: title, tracks: tracks, listed: lines.count)
-    }
 
     /// The text of a TXT or M3U file.
     static func load(text source: URL) throws -> String {
@@ -107,7 +103,7 @@ enum PlaylistImporter {
         )
     }
 
-    /// Lists without a song are left out. An archive without any other file is an error.
+    /// Lists without a song are left out and counted. An archive without any other file is an error.
     static func load(zip source: URL) throws -> ImportedProfile {
         let data = try read(source, limit: ExportifyZipReader.sizeLimit)
         return try profile(zip: data, name: source.deletingPathExtension().lastPathComponent)
@@ -121,6 +117,9 @@ enum PlaylistImporter {
             do {
                 let playlist = try playlist(csv: list.csv, name: list.name, title: list.title)
                 if list.isLiked { profile.liked += playlist.tracks } else { profile.playlists.append(playlist) }
+            } catch PlaylistImportFailure.noSongs {
+                profile.skipped += 1
+                problem = problem ?? PlaylistImportFailure.noSongs
             } catch {
                 problem = error
             }
@@ -150,7 +149,7 @@ enum PlaylistImporter {
         do {
             return ImportedPlaylist(key: "csv:" + name.lowercased(), title: title ?? name, tracks: try ExportifyCSV.tracks(data))
         } catch ExportifyCSV.Failure.noSongs {
-            throw PlaylistImportFailure.empty
+            throw PlaylistImportFailure.noSongs
         } catch is ExportifyCSV.Failure {
             throw PlaylistImportFailure.file
         }

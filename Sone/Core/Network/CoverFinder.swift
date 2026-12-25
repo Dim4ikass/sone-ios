@@ -43,7 +43,7 @@ enum CoverFinder {
 
     private static func youtube(_ song: CoverlessSong) async throws -> String? {
         if song.reference.site == .youtube { return "https://i.ytimg.com/vi/\(song.reference.id)/hqdefault.jpg" }
-        let found = try await OnlineSearch.tracks("\(song.artist) \(song.title)", on: .youtube)
+        let found = try await OnlineSearch.tracks(SongText.query(song.artist, song.title), on: .youtube)
         return SongRanking.candidates(found, artist: song.artist, title: song.title, duration: song.duration).first?.cover
     }
 }

@@ -46,6 +46,11 @@ struct LinkImportCard: View {
             .disabled(isRunning)
             .glassSurface(in: RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous), interactive: true)
 
+            if isRunning, isLong {
+                CancelImportButton()
+                    .padding(.horizontal, Metrics.margin)
+                    .transition(.opacity)
+            }
             if let problem {
                 Text(localization[problem])
                     .font(.footnote)
@@ -68,10 +73,16 @@ struct LinkImportCard: View {
         }
     }
 
+    /// The songs of VK are looked for one by one. Everything else is there before anybody could cancel it.
+    private var isLong: Bool {
+        if case .vk = PlaylistLink(link) { return true }
+        return false
+    }
+
     private var subtitle: String {
         if let result { return localization.summary(of: result) }
         if isRunning, let progress = library.importProgress {
-            return String(format: localization[.importProgress], Int(progress * 100))
+            return localization.text(of: progress)
         }
         guard let link = PlaylistLink(link) else { return self.link.trimmingCharacters(in: .whitespacesAndNewlines) }
         return "\(link.site?.title ?? "VK") · \(link.canonical.replacingOccurrences(of: "https://", with: ""))"

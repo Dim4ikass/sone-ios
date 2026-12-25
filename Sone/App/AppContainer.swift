@@ -152,11 +152,14 @@ final class AppContainer: ObservableObject {
             toasts.show(localization.summary(of: report))
             switch report {
             case .playlist: break
-            case .favorites(let added, _):
+            case .favorites(let added, _, _):
                 updates.add(.playlistImported(title: localization[.favorites], added: added))
-            case .profile(let name, _, let songs, let favorites):
-                updates.add(.playlistImported(title: name, added: songs + favorites))
+            case .profile(let result):
+                updates.add(.playlistImported(title: result.name, added: result.songs + result.favorites))
             }
+        }
+        library.onImportFailure = { [toasts, localization] problem in
+            toasts.show(localization[problem], symbolName: "exclamationmark.circle.fill")
         }
         library.onFilesImported = { [updates] count in updates.add(.filesImported(count: count)) }
     }

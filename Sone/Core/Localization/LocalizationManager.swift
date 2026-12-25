@@ -54,17 +54,37 @@ final class LocalizationManager: ObservableObject {
 
     func summary(of result: PlaylistImportResult) -> String {
         let text = String(format: self[.playlistImported], result.title, result.added, result.total)
-        return result.isPartial ? text + "\n" + self[.playlistPartial] : text
+        return lines(text, result.isPartial ? self[.playlistPartial] : nil, reason(of: result.stop))
     }
 
     func summary(of report: ImportReport) -> String {
         switch report {
         case .playlist(let result): return summary(of: result)
-        case .favorites(let added, let total): return String(format: self[.favoritesImported], added, total)
-        case .profile(_, let playlists, let songs, let favorites):
-            return String(format: self[.profileImported], playlists, songs, favorites)
+        case .favorites(let added, let total, let stop):
+            return lines(String(format: self[.favoritesImported], added, total), reason(of: stop))
+        case .profile(let result):
+            return lines(
+                String(format: self[.profileImported], result.playlists, result.songs, result.favorites),
+                result.skipped > 0 ? String(format: self[.importSkipped], result.skipped) : nil, reason(of: result.stop)
+            )
         }
     }
+
+    func text(of progress: ImportProgress) -> String {
+        String(format: self[.importProgress], progress.done, progress.total, progress.found)
+    }
+
+    /// Why an import has ended early.
+    private func reason(of stop: ImportStop?) -> String? {
+        switch stop {
+        case .cancelled: return self[.importStopped]
+        case .offline: return self[.importOffline]
+        case .rateLimited: return self[.importRateLimited]
+        case nil: return nil
+        }
+    }
+
+    private func lines(_ lines: String?...) -> String { lines.compactMap { $0 }.joined(separator: "\n") }
 
     func summary(of result: ImportSummary) -> String {
         String(format: self[.backupSummary], result.playlists, result.favorites, result.subscriptions,

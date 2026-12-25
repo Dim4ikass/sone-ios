@@ -1,0 +1,143 @@
+import SwiftUI
+
+/// Lets scrolling content go out of focus below a floating title, more and more towards the edge of the display. Without
+/// a lower edge and only as strong as the content has moved: at rest there is nothing to see. For iOS 18, on iOS 26 the
+/// system does this itself, see `floatingTopBar`.
+struct TopEdgeBlur: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+
+    /// From 0 to 1.
+    let strength: Double
+
+    /// Where each layer begins to fade and where it ends. A material blurs the ones below it once more, so three thin
+    /// layers of different length become a blur that grows.
+    private static let layers: [(solid: CGFloat, end: CGFloat)] = [(0.45, 1), (0.25, 0.85), (0.05, 0.65)]
+
+    var body: some View {
+        ZStack(alignment: .top) {
+            if !reduceTransparency {
+                ForEach(Self.layers.indices, id: \.self) { index in
+                    let layer = Self.layers[index]
+                    // The mask lies on the material itself. On a group around it the blur would be lost, and so it would
+                    // be with `opacity`: the strength is a part of the mask.
+                    Rectangle()
+                        .fill(.ultraThinMaterial)
+                        .mask { fade(.black, from: layer.solid, to: layer.end, opacity: strength) }
+                }
+            }
+            TopEdgeTint(strength: strength * (reduceTransparency ? 1.6 : 1))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private func fade(_ color: Color, from start: CGFloat, to end: CGFloat, opacity: Double) -> LinearGradient {
+        // Eased, because the eye sees both ends of a straight one.
+        LinearGradient(
+            stops: [
+                Gradient.Stop(color: color.opacity(opacity), location: start),
+                Gradient.Stop(color: color.opacity(opacity * 0.74), location: start + (end - start) * 0.3),
+                Gradient.Stop(color: color.opacity(opacity * 0.26), location: start + (end - start) * 0.7),
+                Gradient.Stop(color: color.opacity(0), location: end)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// A breath of the color of the theme, so that a title stays readable on every picture.
+struct TopEdgeTint: View {
+    @Environment(\.appDesign) private var design
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// From 0 to 1.
+    let strength: Double
+
+    var body: some View {
+        let isDark = colorScheme == .dark
+        let color = design.tokens.palette(isDark: isDark).surface.color
+        let top = min(1, (isDark ? 0.5 : 0.6) * strength)
+        LinearGradient(
+            stops: [
+                Gradient.Stop(color: color.opacity(top), location: 0),
+                Gradient.Stop(color: color.opacity(top * 0.8), location: 0.45),
+                Gradient.Stop(color: color.opacity(top * 0.25), location: 0.8),
+                Gradient.Stop(color: color.opacity(0), location: 1)
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// How far the content has gone below the bar, from 0 at rest to 1.
+private struct EdgeStrength: ViewModifier {
+    @Binding var strength: Double
+
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: Double.self) { geometry in
+            // Behind this distance nothing changes any more, so a long scroll does not redraw the screen.
+            Double(min(1, max(0, (geometry.contentOffset.y + geometry.contentInsets.top) / 28)))
+        } action: { _, value in
+            strength = value
+        }
+    }
+}
+
+/// See `floatingTopBar`.
+private struct FloatingTopBar<Bar: View>: ViewModifier {
+    let height: CGFloat
+    /// Between the bar and the content at rest. The blur ends here.
+    let gap: CGFloat
+    let bar: Bar
+
+    @State private var strength: Double = 0
+
+    func body(content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            content
+                .modifier(EdgeStrength(strength: $strength))
+                .scrollEdgeEffectStyle(.soft, for: .top)
+                // The insets of the content contain the bar already.
+                .overlay { edge(below: 0) { TopEdgeTint(strength: strength * 0.7) } }
+                // Unlike an overlay this makes the effect of the system reach down to the end of the bar.
+                .safeAreaBar(edge: .top, spacing: 0) { bar.frame(height: height) }
+        } else {
+            blurred(content)
+        }
+        #else
+        blurred(content)
+        #endif
+    }
+
+    private func blurred(_ content: Content) -> some View {
+        content
+            .modifier(EdgeStrength(strength: $strength))
+            .safeAreaPadding(.top, height)
+            .overlay { edge(below: height) { TopEdgeBlur(strength: strength) } }
+            .overlay(alignment: .top) { bar.frame(height: height) }
+    }
+
+    /// From the edge of the display to the place where the content begins at rest, so nothing is covered before it is
+    /// scrolled.
+    private func edge<Effect: View>(below barHeight: CGFloat, @ViewBuilder _ effect: @escaping () -> Effect) -> some View {
+        GeometryReader { geometry in
+            effect()
+                .frame(height: geometry.safeAreaInsets.top + barHeight + gap)
+                .offset(y: -geometry.safeAreaInsets.top)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+extension View {
+    /// For a scroll view: a bar without a surface floats above the content, which scrolls through below it up to the edge
+    /// of the display and goes out of focus there. The place of `fadesAtTop` on screens that draw their title themselves.
+    func floatingTopBar<Bar: View>(height: CGFloat, gap: CGFloat, @ViewBuilder _ bar: () -> Bar) -> some View {
+        modifier(FloatingTopBar(height: height, gap: gap, bar: bar()))
+    }
+}

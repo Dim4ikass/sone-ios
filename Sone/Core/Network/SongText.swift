@@ -17,6 +17,12 @@ enum SongText {
 
     static func words(_ text: String) -> [String] { split(fold(text)) }
 
+    /// What a search gets: "ФОГЕЛЬ;Вектор А" and "ФОГЕЛЬ, Вектор А" become the two names with a space between them.
+    static func query(_ artist: String, _ title: String) -> String {
+        let names = artist.split { $0 == ";" || $0 == "," || $0.isWhitespace }
+        return (names + title.split(whereSeparator: \.isWhitespace)).joined(separator: " ")
+    }
+
     /// The words of `text`, with accents.
     static func split(_ text: String) -> [String] {
         text.unicodeScalars

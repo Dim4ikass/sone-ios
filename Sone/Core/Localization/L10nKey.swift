@@ -250,6 +250,12 @@ enum L10nKey: String, CaseIterable {
     case playlistImportFailed
     case playlistBlocked
     case importProgress
+    case importSkipped
+    case importStopped
+    case importOffline
+    case importRateLimited
+    case importCancelled
+    case fileWithoutTracks
     case favoritesImported
     case profileImported
     case songList

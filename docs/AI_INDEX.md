@@ -3,17 +3,17 @@
 Создаёт `scripts/gen_index.py`, не править. Строка: файл, число строк, типы {функции(метки параметров)} без private.
 `{` после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`.
 У объектов — и первые 3 свойства состояния. Остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (473 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (479 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer+Radio 57 {connectRadio() connectCar() showRadio()}
 AppContainer+Reset 48 {resetEverything()}
-AppContainer 189 {show(_)}
+AppContainer 192 {show(_)}
 AppRouter 109 AppTab; AppRoute; QuickAddPage; {tab isPlayerPresented isDrawerOpen select(_) open(_) openPlaylist(_) reset() openMenuScreen(_) closeMenuScreen()}
 DataResetService 15 {isRunning run()}
 DrawerLayer 99 DrawerPull {progress isMoving begin() move(by) release(_,router)} {init(pull)}
 MenuLayer 92
-RootView 118
+RootView 111
 RouteView 29
 SoneApp 35
 TabPager 133 {shift neighbor width begin(_,side) catchPages() drag(to) end(_,select) place(of,current)} +AppTab {neighbor(side)} TabPagePlace {init(pager,tab,current)} StillBackground
@@ -33,12 +33,13 @@ AudioSessionController 137 BluetoothDevice; {onEvent outputInfo bluetoothDevice 
 AudioStreamCache 233 actor {open(_) file(for) loadedFile(for) keep(_) storedKeys() bestFile(for) clear() removeUnused() remove(_)}
 DeviceEqualizers 47 {key(of) save() clear()}
 GrowingFile 109 {failure init(url,size) range(of) read(at,count,into) missingPiece() write(_,piece) fail(_)}
+ImportReport 38 ImportTarget; ProfileImportResult
 LibraryStore+Covers 73 {fillCovers()}
 LibraryStore+Duplicates 49 DuplicateQuestion; {offer(_,toPlaylist,onDone) answer(_,addsAnyway) removeDuplicates(fromPlaylist)}
 LibraryStore+Folders 45 {folder(_) playlists(in) createFolder(_,with) renameFolder(_,to) deleteFolder(_) movePlaylist(_,toFolder) loadSmartPlaylists()}
-LibraryStore+Import 155 ImportTarget; ImportReport; {importPlaylist(link) importList(csv) importProfile(zip) importSongs(_,to)}
+LibraryStore+Import 228 {importPlaylist(link) importList(csv) importProfile(zip) importSongs(_,to) cancelImport()}
 LibraryStore+Playlists 86 {playlist(_) createPlaylist(_,with) renamePlaylist(_,to) deletePlaylist(_) editPlaylist(_,title,note,cover) add(_,toPlaylist) remove(_,fromPlaylist) reorder(_,inPlaylist) name(_)}
-LibraryStore 242 {data isBusy failedImports reload() importFiles(_) delete(_) toggle(_) restore(_) makeBackup() reloadDownloads() change(_) reset() queue(_,playlistID) cover(of) cover(ofSongs) record(_)}
+LibraryStore 246 {data isBusy failedImports reload() importFiles(_) delete(_) toggle(_) restore(_) makeBackup() reloadDownloads() change(_) reset() queue(_,playlistID) cover(of) cover(ofSongs) record(_)}
 ListOrder 79 {arrange(_,matching,age,names)} +LibraryStore {arrange(_,by,matching,age)}
 LiveRadioPlayer 212 {station state artwork play(_) togglePlayPause() resume() pause() stop() handle(_)}
 LoudnessMeter 84 {gain(of,at) storedGain(of) gain(blocks,peak)}
@@ -49,6 +50,7 @@ PlayableSource 90 {duration fileURL init(content,platform,fileKind)} AudioSource
 PlaybackModels 93 PlaybackState; PlaybackError {init(_)} AudioPlatform; SourceInfo; +AudioPlatform {init?(_)} OutputInfo; TrackPresentation
 PlaybackPreferences 101 PlaybackSpeed {rate(_)} StreamQuality {< (left,right)} {autoplays speed wifiQuality reset()}
 PlaybackQueue 188 ShuffleMode; RepeatMode; {start(_,at) move(to,isBack) setShuffle(_) apply(_) remove(_) move(from,to) removeOthers() insertNext(_) append(_) show(covers) clear()}
+ScreenAwake 22 {init(apply) set(_,for)}
 SleepTimer 63 {mode end onEnd set(_) trackDidEnd()}
 SmartShuffle 113 {order(of,first) weight(plays,lastPlayed,now) arrange(_,first,now) primaryArtist(of)}
 SoundSettings 103 EqualizerCurve; EqualizerPreset; EqualizerSettings; PlaybackEnhancements {crossfade(_) fade(from,to,left)}
@@ -69,19 +71,20 @@ PlaylistCoverStore 51 {image(_) save(_) delete(_) clear()}
 PlaylistDetails 43 +DB {notePrefix noteLimit playlistNotes() saveNote(_,ofPlaylist) saveCover(_,ofPlaylist)}
 PlaylistDuplicates 69 +DB {duplicates(of,inPlaylist) removeDuplicates(inPlaylist)}
 PlaylistFolders 61 PlaylistFolder; +DB {folders() createFolder(_) renameFolder(_,to) deleteFolder(_) movePlaylist(_,toFolder)}
-PlaylistRepository 147 PlaylistImportResult; +DB {createPlaylist(_) add(_,toPlaylist,moving) renamePlaylist(_,to) deletePlaylist(_) remove(_,fromPlaylist) reorder(_,inPlaylist) save(_) addFavorites(_)}
+PlaylistRepository 159 PlaylistImportResult; +DB {createPlaylist(_) add(_,toPlaylist,moving) renamePlaylist(_,to) deletePlaylist(_) remove(_,fromPlaylist) reorder(_,inPlaylist) save(_) timeOfLikes(count) addFavorites(_,at)}
 SQLite 151 LibraryFailure; {init(_,readOnly) script(_) rows(_,_) transaction(_) version() check() migrate()} actor LibraryDatabase {open() reset()}
 SmartPlaylists 44 SmartPlaylist; +DB {songs(of,now)}
 
 ## Core/Import
+BulkImport 113 ImportProgress; ImportStop; {run(_,pace,find,progress,save) isOffline(_)}
 ExportifyZipReader 162 {lists(_)}
 LikedSongs 23 {isName(_)}
-SongMatcher 93 {find(_,progress) best(_,for)}
-VKAndTextImporter 210 SongLine; {text(_) songs(in) song(in) vk(_,hash) page(_)}
+SongMatcher 65 {best(_,for)}
+VKAndTextImporter 212 SongLine; {text(_) songs(in) song(in) vk(_,hash) page(_)}
 
 ## Core/Localization
 AppLanguage 38
-LocalizationManager 125 {language locale title(of) artist(of) summary(of) sampleRate(_) signedNumber(_) decibels(_) seconds(_) speed(_) channels(_)}
+LocalizationManager 145 {language locale title(of) artist(of) summary(of) text(of) sampleRate(_) signedNumber(_) decibels(_) seconds(_) speed(_) channels(_)}
 
 ## Core/Network
 ArtistProfiles 44 ArtistProfile; actor {profile(of,language)}
@@ -89,14 +92,14 @@ CoverAddress 72 {best(_) candidates(_,for) isLetterboxed(_)}
 CoverFinder 81 CoverlessSong; {cover(for)} +DB {songsWithoutCover(except,limit) saveCovers(_)}
 CoverImageCache 112 {image(_,_) thumbnail(of) save(_,for,_,isLetterboxed) clear() trim()}
 Deezer 197 DeezerArtist; DeezerRelease; DeezerSong; DeezerCatalog; {get(_,_,language) rows(_,_,limit) artist(_,id) artistID(_) related(_,limit) artist(_) catalog(_,id,today) releases(_,pages) newestFirst(_) songs(of,limit) playlist(_,_,key) top(_,limit) radio(_,limit) song(_,album)} +DeezerSong {track}
-ExportifyCSV 139 {tracks(_)}
+ExportifyCSV 144 {tracks(_)}
 FragmentedAudio 278 {defaults(_) fragment(_,at,defaults,needed) index(_,end)}
 HTTP 139 OnlineFailure; {data(_) destination(of) json(_) bytes(_,of,headers) url(_,_)} JSON {init(_)} +Sequence {concurrentMap(limit,_)} +Result {init(_)}
 Lyrics 136 LRCLIB {lyrics(artist,title,album,duration)} LyricLine; LyricsParser {lines(_) activeLine(_,at)} LyricsLoader {lyrics(for)}
 NetworkStatus 46 {isCellular streamQuality setQualities(wifi,cellular) onChange(_)}
 OnlineSearch 42 {tracks(_,on) search(_,library)}
 OnlineTrack 65 OnlineSite; +OnlineTrack {init(youtube,title,channel,duration) init(soundcloud,page,title,artist,user,duration,cover)}
-PlaylistImporter 216 ImportedPlaylist; PlaylistImportFailure; ImportedProfile; {isCSV(_) isZip(_) load(_,progress) playlist(_,key,title,progress) load(text) load(csv) load(zip) profile(zip,name) playlist(csv,name,title)} Spotify {playlist(_,_,key)}
+PlaylistImporter 215 ImportedPlaylist; ImportSource; PlaylistImportFailure; ImportedProfile; {isCSV(_) isZip(_) load(_) load(text) load(csv) load(zip) profile(zip,name) playlist(csv,name,title)} Spotify {playlist(_,_,key)}
 PlaylistLink 165 {init?(_) isLink(_) resolve(_) isSpotifyID(_)}
 RadioBrowserService 87 RadioStation; {stations(in,named)}
 ReleaseDates 66 actor {date(of)}
@@ -104,7 +107,7 @@ RemoteAudio 78 {bytes(_) load(_) renewed()}
 RemoteCovers 32 {isAllowed(_) stored(_,_) load(_,_)}
 SongRanking 104 SongPrint {init(artist,title,duration) matches(_)} {rank(_,query,known,matching) candidates(_,artist,title,duration)}
 SongResolver 88 {audio(for,quality) platform(of)}
-SongText 177 {fold(_) words(_) split(_) bareTitle(_)} Credits {init(_) key(_) primary(_) split(_)}
+SongText 183 {fold(_) words(_) query(_,_) split(_) bareTitle(_)} Credits {init(_) key(_) primary(_) split(_)}
 SoundCloud+Audio 185 {formats(_,quality) audio(_,quality) renew(_,id,quality)}
 SoundCloud 125 actor {search(_) playlist(_) get(_,_)}
 StationLogos 54 {stored(_,_) load(_,_)}
@@ -157,7 +160,7 @@ EdgeFade 107 WallpaperFade; BarFade; +View {fadesAtTop(of) fadesAtSides(margin)}
 LensBar 205 LensPicker
 LiveValue 38 +View {reports(_,to)}
 MarqueeText 93
-PinnedScaffold 96 BarBackdrop
+PinnedScaffold 76 BarBackdrop
 PlaylistCover 68 +LibraryStore {art(of) art(ofSongs)} ArtCover
 PressableButtonStyle 25 +ButtonStyle {pressable pressable(haptic)}
 RoundGlassButton 62 RoundShareButton
@@ -170,6 +173,7 @@ SettingControls 91 ValueSlider; HintedToggle; TransitionControls
 StateViews 81 EmptyStateView; LoadingRows
 TabBar 85
 Toast 98 ToastCenter {toast} ToastLayer
+TopEdgeBlur 143 TopEdgeTint; +View {floatingTopBar(height,gap,_)}
 TrackMenu 172 TrackMenuExtras; DislikeButton; +RecommendationStore {hide(_,blockArtist,from,skips)}
 TrackRow 97
 WallpaperPreview 58
@@ -180,7 +184,7 @@ WindowSafeArea 30
 ## Features/CarMode
 CarControls 116 CarStyle; CarButton; CarTab; CarRow
 CarLists 136 CarList; CarListView; +RadioStore {carStations loadForCar()}
-CarModeController 130 {isPresented connected device}
+CarModeController 129 {isPresented connected device}
 CarModeScreen 214 CarModeLayer
 CarModeSettings 67
 
@@ -248,7 +252,7 @@ UserProfileStore 74 {name avatar initials}
 WhatsNewSheet 183 WhatsNew; WhatsNewPresentation; WhatsNewButton
 
 ## Features/QuickAdd
-ImportStatus 60 ImportOutcome; +LibraryStore {outcome(of,_)}
+ImportStatus 84 ImportOutcome; +LibraryStore {outcome(of,_)} CancelImportButton
 QuickAddImport 136
 QuickAddOption 46
 QuickAddSheet 141
@@ -265,9 +269,9 @@ StationViews 157 StationLogo; LiveBadge; RadioPlayButton; StationStar; RadioTile
 Deezer+Explore 64 {chartCountries() genres(language) trendingSongs(genre,limit) trendingArtists(genre,limit) trendingPlaylists(genre,limit) songs(inPlaylist,limit)}
 ExploreModels 65 ChartCountry; DeezerGenre; DeezerPlaylist; ExploreTopic; GenreTrends; PlayedPlaylist
 ExploreService 151 {countries country chart} +DB {mostPlayedPlaylists(limit)}
-LinkImportCard 98
+LinkImportCard 109
 SearchScreen 116 TrackList
-SearchStore 84 {query library online}
+SearchStore 85 {query library online}
 
 ## Features/Search/Explore
 ExploreOverview 134

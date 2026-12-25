@@ -15,8 +15,9 @@ final class LibraryStore: ObservableObject {
     @Published var playlistError: L10nKey?
     /// The running import from elsewhere. A new number, or none, makes an old one stop before it saves.
     @Published var importID: UUID?
-    /// From 0 to 1. Nil when nobody can tell.
-    @Published var importProgress: Double?
+    /// Nil while the list itself is still loading.
+    @Published var importProgress: ImportProgress?
+    var importTask: Task<ImportReport, Error>?
     /// Changes when a play was written down, for lists that are made from the history.
     @Published private(set) var historyRevision = 0
     @Published var smartPlaylists: [SmartPlaylist: [String]] = [:]
@@ -27,6 +28,8 @@ final class LibraryStore: ObservableObject {
     var onFilesImported: ((Int) -> Void)?
     /// Receives what a long import has brought.
     var onImport: ((ImportReport) -> Void)?
+    /// Receives why such an import has brought nothing.
+    var onImportFailure: ((L10nKey) -> Void)?
     /// Receives covers that were found later, by the ID of the song.
     var onCovers: (([String: String]) -> Void)?
     let db = LibraryDatabase.shared
@@ -178,6 +181,7 @@ final class LibraryStore: ObservableObject {
     /// Everything is gone, except for the files in the folder of the app: they are read again.
     func reset() async {
         // A running import or scan would write into the new library.
+        importTask?.cancel()
         importID = nil
         importProgress = nil
         await waitUntilIdle()

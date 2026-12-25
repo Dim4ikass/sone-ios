@@ -64,23 +64,25 @@ Track URI,Track Name,Album Name,Artist Name(s),Duration (ms)
 spotify:track:0000000000000000000001,One,Album,Artist,200000
 """
 
+private func zip(_ names: [String]) -> Data { zip(names.map { ($0, csv) }) }
+
 /// An archive whose files are only stored, not packed.
-private func zip(_ names: [String]) -> Data {
+private func zip(_ entries: [(name: String, csv: String)]) -> Data {
     func bytes(_ value: Int, _ count: Int) -> [UInt8] { (0..<count).map { UInt8(value >> ($0 * 8) & 0xFF) } }
-    let content = [UInt8](csv.utf8)
-    let checksum = Int(~content.reduce(~UInt32(0)) { crc, byte in
-        (0..<8).reduce(crc ^ UInt32(byte)) { value, _ in value & 1 == 1 ? 0xEDB8_8320 ^ (value >> 1) : value >> 1 }
-    })
     var files: [UInt8] = []
     var table: [UInt8] = []
-    for name in names {
+    for (name, text) in entries {
+        let content = [UInt8](text.utf8)
+        let checksum = Int(~content.reduce(~UInt32(0)) { crc, byte in
+            (0..<8).reduce(crc ^ UInt32(byte)) { value, _ in value & 1 == 1 ? 0xEDB8_8320 ^ (value >> 1) : value >> 1 }
+        })
         let path = [UInt8](name.utf8)
         let common = bytes(0x800, 2) + bytes(0, 2) + bytes(0, 4) + bytes(checksum, 4) + bytes(content.count, 4)
             + bytes(content.count, 4) + bytes(path.count, 2) + bytes(0, 2)
         table += bytes(0x0201_4B50, 4) + bytes(20, 2) + bytes(20, 2) + common + bytes(0, 10) + bytes(files.count, 4) + path
         files += bytes(0x0403_4B50, 4) + bytes(20, 2) + common + path + content
     }
-    return Data(files + table + bytes(0x0605_4B50, 4) + bytes(0, 4) + bytes(names.count, 2) + bytes(names.count, 2)
+    return Data(files + table + bytes(0x0605_4B50, 4) + bytes(0, 4) + bytes(entries.count, 2) + bytes(entries.count, 2)
         + bytes(table.count, 4) + bytes(files.count, 4) + bytes(0, 2))
 }
 
@@ -106,11 +108,194 @@ private func testLikedSongs() throws {
     check(plain.liked.isEmpty && plain.playlists.map(\.title) == ["Rock"], "ZIP: a folder says nothing about its files")
 }
 
+// MARK: - Files as Exportify writes them today
+
+private let bom = "\u{FEFF}"
+private let header = "Track URI,Track Name,Album Name,Artist Name(s),Release Date,Duration (ms),Popularity,Explicit,Added By,Added At,"
+    + "Genres,Record Label,Danceability,Energy,Key,Loudness,Mode,Speechiness,Acousticness,Instrumentalness,Liveness,Valence,Tempo,Time Signature"
+private let duet = "spotify:track:0000000000000000000002,\"Песня, часть 2\",Альбом,\"ФОГЕЛЬ;Вектор А\",2024-01-01,185000,10,false,,2024-01-01T00:00:00Z"
+private let solo = "\"spotify:track:0000000000000000000003\",\"Соло\",\"Альбом\",\"ФОГЕЛЬ\",2024-01-01,200000"
+
+private func failure(_ work: () throws -> Void) -> PlaylistImportFailure? {
+    do { try work() } catch { return error as? PlaylistImportFailure }
+    return nil
+}
+
+private func testExportify() throws {
+    // The mark sits right in front of the first column, which is the one with the number of the song.
+    for (name, text) in [
+        ("BOM", bom + header + "\r\n" + duet + "\r\n"), ("BOM before quotes", bom + "\"Track URI\",\"Track Name\",\"Artist Name(s)\"\n"
+            + "spotify:track:0000000000000000000002,Имя,ФОГЕЛЬ\n"),
+        ("two BOMs", bom + bom + header + "\n" + duet), ("no BOM", header + "\n" + duet)
+    ] {
+        let tracks = try? ExportifyCSV.tracks(Data(text.utf8))
+        check(tracks?.map(\.id) == ["0000000000000000000002"], "CSV with \(name)")
+    }
+
+    let song = try ExportifyCSV.tracks(Data((bom + header + "\n" + duet).utf8))[0]
+    check(song.title == "Песня, часть 2" && song.duration == 185, "title with a comma and the duration")
+    check(song.artist == "ФОГЕЛЬ, Вектор А", "several artists are shown with a comma")
+
+    // Real files without songs have 255 to 258 bytes: the header, sometimes with a mark and a line break.
+    for text in [bom + header, bom + header + "\r\n", header + "\n", header + "\r\n\r\n", bom, ""] {
+        for name in ["Liked_Songs", "Saved_Albums", "DJ"] {
+            check(failure { _ = try PlaylistImporter.playlist(csv: Data(text.utf8), name: name) } == .noSongs,
+                  "\(name).csv with \(text.utf8.count) bytes has no songs")
+        }
+    }
+    check(failure { _ = try PlaylistImporter.playlist(csv: Data("a,b\n1,2".utf8), name: "x") } == .file, "another CSV is no Exportify")
+
+    let empty = bom + header + "\r\n"
+    let full = bom + header + "\r\n" + duet + "\r\n" + solo + "\r\n"
+    let profile = try PlaylistImporter.profile(zip: zip([
+        ("Liked_Songs.csv", empty), ("123авб.csv", full), ("DJ.csv", empty), ("Бебебе.csv", full), ("Saved_Albums.csv", empty)
+    ]), name: "spotify")
+    check(profile.playlists.map(\.title) == ["123авб", "Бебебе"], "ZIP: no playlists for empty files")
+    check(profile.playlists.allSatisfy { $0.tracks.count == 2 } && profile.liked.isEmpty, "ZIP: all songs of the others")
+    check(profile.skipped == 3, "ZIP: empty files are counted")
+    check(failure { _ = try PlaylistImporter.profile(zip: zip([("DJ.csv", empty), ("Liked_Songs.csv", empty)]), name: "x") } == .noSongs,
+          "ZIP with nothing but empty files")
+}
+
+// MARK: - Search and long lists
+
+private func testQueries() {
+    for artist in ["ФОГЕЛЬ;Вектор А", "ФОГЕЛЬ; Вектор А", "ФОГЕЛЬ, Вектор А"] {
+        check(SongText.query(artist, "Песня; часть 2") == "ФОГЕЛЬ Вектор А Песня; часть 2", "query for \(artist)")
+    }
+    let lines = VKAndTextImporter.songs(in: "ФОГЕЛЬ;Вектор А - Песня\n1. Кино — Группа крови (4:45)\nno dash")
+    check(lines == [SongLine(artist: "ФОГЕЛЬ, Вектор А", title: "Песня"), SongLine(artist: "Кино", title: "Группа крови", duration: 285)],
+          "text list with several artists")
+}
+
+private func line(_ number: Int) -> SongLine { SongLine(artist: "Artist", title: "\(number)") }
+
+private func answer(_ line: SongLine) -> OnlineTrack {
+    OnlineTrack(site: .deezer, id: line.title, page: "", title: line.title, artist: line.artist, album: "", duration: 0, cover: nil)
+}
+
+/// How many questions run at the same time, and how often each song was asked for.
+private actor Traffic {
+    private(set) var peak = 0
+    private(set) var asked: [String: Int] = [:]
+    private var running = 0
+
+    func begin(_ title: String) -> Int {
+        running += 1
+        peak = max(peak, running)
+        asked[title, default: 0] += 1
+        return asked[title] ?? 0
+    }
+
+    func end() { running -= 1 }
+}
+
+@MainActor
+private final class Log {
+    var portions: [[String]] = []
+    var steps: [ImportProgress] = []
+    var saved: [String] { portions.flatMap { $0 } }
+}
+
+@MainActor
+private func testBulkImport() async throws {
+    let fast = BulkImport.Pace(parallel: 4, pause: .zero, cooldown: .zero)
+
+    // 2000 songs, every tenth of them unknown.
+    let log = Log()
+    let traffic = Traffic()
+    let stop = try await BulkImport.run((0..<2000).map(line), pace: fast) { line in
+        _ = await traffic.begin(line.title)
+        await Task.yield()
+        await traffic.end()
+        guard Int(line.title)! % 10 != 9 else { throw OnlineFailure.noMatch }
+        return answer(line)
+    } progress: { log.steps.append($0) } save: { log.portions.append($0.map(\.title)) }
+    check(stop == nil && log.saved == (0..<2000).filter { $0 % 10 != 9 }.map(String.init), "2000 songs in the order of the list")
+    check(log.portions.count == 100 && log.portions.allSatisfy { $0.count == 18 }, "saved in portions of 20 lines")
+    let peak = await traffic.peak
+    check(peak <= 4, "at most 4 questions at the same time, was \(peak)")
+    check(log.steps.last == ImportProgress(done: 2000, total: 2000, found: 1800)
+        && zip(log.steps, log.steps.dropFirst()).allSatisfy { $0.done <= $1.done && $0.found <= $1.found }, "progress only grows")
+
+    // "Cancel" in the third portion.
+    let cancelled = Log()
+    var task: Task<ImportStop?, Error>?
+    task = Task {
+        try await BulkImport.run((0..<200).map(line), pace: fast) { line in
+            try Task.checkCancellation()
+            return answer(line)
+        } progress: { if $0.done == 45 { task?.cancel() } } save: { songs in
+            try Task.checkCancellation()
+            cancelled.portions.append(songs.map(\.title))
+        }
+    }
+    let reason = try await task?.value
+    check(reason == .cancelled, "cancel ends the import")
+    check(cancelled.saved.count >= 45 && cancelled.saved.count <= 60 && Set(cancelled.saved).count == cancelled.saved.count,
+          "cancel keeps the songs found so far, also of the open portion")
+
+    // The connection breaks after 50 songs.
+    let offline = Log()
+    let lost = try await BulkImport.run((0..<200).map(line), pace: fast) { line in
+        guard Int(line.title)! < 50 else { throw URLError(.notConnectedToInternet) }
+        return answer(line)
+    } progress: { offline.steps.append($0) } save: { offline.portions.append($0.map(\.title)) }
+    check(lost == .offline && offline.saved == (0..<50).map(String.init), "a lost connection keeps what was found")
+    check(offline.steps.last?.done == 80, "a lost connection does not go through the whole list")
+
+    // A server refuses a song once, another one always.
+    let refused = Log()
+    let questions = Traffic()
+    let end = try await BulkImport.run((0..<30).map(line), pace: fast) { line in
+        let count = await questions.begin(line.title)
+        await questions.end()
+        if line.title == "3" && count == 1 || line.title == "4" { throw OnlineFailure.rateLimited }
+        return answer(line)
+    } progress: { refused.steps.append($0) } save: { refused.portions.append($0.map(\.title)) }
+    check(end == nil && refused.saved == (0..<30).filter { $0 != 4 }.map(String.init), "a refused song gets its place in the second round")
+    let asked = await questions.asked
+    check(asked["4"] == 2 && asked["5"] == 1, "only refused songs are asked for again")
+
+    for (error, name) in [(URLError(.notConnectedToInternet) as Error, "offline"), (OnlineFailure.rateLimited, "limit")] {
+        var isThrown = false
+        do {
+            _ = try await BulkImport.run((0..<40).map(line), pace: fast) { _ in throw error } progress: { _ in } save: { _ in }
+        } catch { isThrown = true }
+        check(isThrown, "nothing found: the reason is an error (\(name))")
+    }
+    var hasFailed = false
+    do {
+        _ = try await BulkImport.run((0..<40).map(line), pace: fast) { answer($0) } progress: { _ in } save: { _ in throw LibraryFailure.invalid }
+    } catch { hasFailed = error is LibraryFailure }
+    check(hasFailed, "an error of the library is not swallowed")
+}
+
+@MainActor
+private func testScreenAwake() {
+    var isAwake = false
+    let screen = ScreenAwake { isAwake = $0 }
+    screen.set(true, for: "car")
+    screen.set(true, for: "import")
+    screen.set(false, for: "import")
+    check(isAwake, "the end of an import leaves the display on for the driving mode")
+    screen.set(true, for: "import")
+    screen.set(false, for: "car")
+    check(isAwake, "the end of the driving mode leaves the display on for the import")
+    screen.set(false, for: "import")
+    screen.set(false, for: "import")
+    check(!isAwake, "the display may switch off after both")
+}
+
 @main
 enum Tests {
-    static func main() throws {
+    static func main() async throws {
         testCollages()
         try testLikedSongs()
+        try testExportify()
+        testQueries()
+        try await testBulkImport()
+        await testScreenAwake()
         print(failures == 0 ? "all tests passed" : "\(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
