@@ -89,15 +89,16 @@ extension LibraryDatabase {
         try db.rows("ATTACH DATABASE ? AS incoming", [url.path])
         defer { try? db.script("DETACH DATABASE incoming") }
         return try db.transaction {
-            // Only copy data into our own schema. Windows paths are opaque metadata, never file URLs.
+            // Only copy data into our own schema. Windows paths are opaque metadata, never file URLs. Loudness gains stay
+            // behind, they may belong to another level, see `LoudnessMeter`.
             try db.script("""
             CREATE TEMP TABLE track_map(old INTEGER PRIMARY KEY, local_id INTEGER NOT NULL UNIQUE);
             CREATE TEMP TABLE list_map(old TEXT PRIMARY KEY NOT NULL, local_id TEXT NOT NULL UNIQUE);
             INSERT INTO main.tracks(source,file_path,title,artist,album,year,duration_sec,format,sample_rate,
-              bit_depth,added_at,modified,external_id,source_url,cover_url,resolved_url,preview,generic_cover,loudness_gain_db)
+              bit_depth,added_at,modified,external_id,source_url,cover_url,resolved_url,preview,generic_cover)
             SELECT source,CASE WHEN source='local' THEN \(Self.localPath("file_path")) END,title,artist,album,year,duration_sec,
               format,sample_rate,bit_depth,added_at,modified,external_id,source_url,cover_url,resolved_url,preview,
-              generic_cover,loudness_gain_db FROM incoming.tracks WHERE true
+              generic_cover FROM incoming.tracks WHERE true
             ON CONFLICT DO UPDATE SET title=excluded.title,artist=excluded.artist,album=excluded.album,
               source_url=excluded.source_url,resolved_url=excluded.resolved_url,
               cover_url=CASE WHEN tracks.cover_url IS NOT NULL AND NOT tracks.generic_cover

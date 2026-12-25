@@ -60,10 +60,10 @@ targets:
             CFBundleTypeRole: Editor
             LSHandlerRank: Owner
             LSItemContentTypes: [com.dim4ikass.sone.backup]
-          - CFBundleTypeName: Playlist (CSV)
+          - CFBundleTypeName: Playlists from Exportify
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
-            LSItemContentTypes: [public.comma-separated-text]
+            LSItemContentTypes: [public.comma-separated-text, public.zip-archive]
         # Unlocks 120 Hz animations on ProMotion iPhones.
         CADisableMinimumFrameDurationOnPhone: true
         NSPhotoLibraryUsageDescription: Sone uses the photos you pick as wallpaper and profile picture. They are stored only on this device.

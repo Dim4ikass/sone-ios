@@ -26,6 +26,7 @@ struct LinkImportCard: View {
                         Text(localization[result == nil ? .linkImport : .openPlaylist]).font(.headline)
                         Text(subtitle)
                             .font(.footnote)
+                            .monospacedDigit()
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                     }
@@ -51,6 +52,11 @@ struct LinkImportCard: View {
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, Metrics.margin)
                     .transition(.opacity)
+                if problem == .playlistBlocked {
+                    AccentButton(title: localization[.songList], symbolName: "text.badge.plus") { router.quickAdd = .names }
+                        .padding(.horizontal, Metrics.margin)
+                        .transition(.opacity)
+                }
             }
         }
         .animation(Motion.smooth, value: isRunning)
@@ -64,8 +70,11 @@ struct LinkImportCard: View {
 
     private var subtitle: String {
         if let result { return localization.summary(of: result) }
+        if isRunning, let progress = library.importProgress {
+            return String(format: localization[.importProgress], Int(progress * 100))
+        }
         guard let link = PlaylistLink(link) else { return self.link.trimmingCharacters(in: .whitespacesAndNewlines) }
-        return "\(link.site.title) · \(link.canonical.replacingOccurrences(of: "https://", with: ""))"
+        return "\(link.site?.title ?? "VK") · \(link.canonical.replacingOccurrences(of: "https://", with: ""))"
     }
 
     private func tap() {

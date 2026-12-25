@@ -61,6 +61,8 @@ final class AudioEngineManager: ObservableObject {
 
     static let frame = 1.0 / 60
     static let idleDelay = 0.5
+    /// Time constant of a change in loudness. After three of them it is complete.
+    static let glide = 0.3
 
     let session = AudioSessionController()
     let nowPlaying = NowPlayingController()

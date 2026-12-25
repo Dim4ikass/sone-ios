@@ -9,30 +9,49 @@ struct ImportedPlaylist {
     let tracks: [OnlineTrack]
     /// The source has more songs than it gave away.
     var isPartial = false
+    /// Length of a list of names, of which only `tracks` were found.
+    var listed: Int? = nil
 }
 
 enum PlaylistImportFailure: Error, Equatable {
-    /// Not a link to a playlist, an album or a song of the four sites.
+    /// Not a link to a playlist, an album or a song of the known sites.
     case link
-    /// Not a CSV from Exportify.
+    /// Neither a CSV or a ZIP from Exportify nor a list of songs.
     case file
     /// Private, deleted or without a single song.
     case empty
+    /// VK shows a login or a captcha instead of the list.
+    case blocked
+    /// A text without a single line that names an artist and a song.
+    case noNames
 }
 
-/// Brings playlists into the library: by link from YouTube, SoundCloud, Spotify and Deezer, and from
-/// the CSV files of Exportify. Songs from Spotify and Deezer get their audio from YouTube or
+/// All lists of one archive from Exportify.
+struct ImportedProfile {
+    let name: String
+    /// Newest first, as Spotify shows them.
+    var liked: [OnlineTrack] = []
+    var playlists: [ImportedPlaylist] = []
+}
+
+/// Brings playlists into the library: by link from YouTube, SoundCloud, Spotify, Deezer and VK, from the CSV and ZIP
+/// files of Exportify, and from lists of names. Songs from Spotify and Deezer get their audio from YouTube or
 /// SoundCloud when they are played, see `SongResolver`.
 enum PlaylistImporter {
-    static let contentTypes: [UTType] = [.commaSeparatedText]
+    static let contentTypes: [UTType] = [.commaSeparatedText, .zip]
+    static let textTypes: [UTType] = [.plainText, .m3uPlaylist] + ["m3u", "m3u8", "txt"].compactMap { UTType(filenameExtension: $0) }
     /// Protects from lists without an end.
     static let limit = 2000
 
     static func isCSV(_ url: URL) -> Bool { url.pathExtension.lowercased() == "csv" }
+    static func isZip(_ url: URL) -> Bool { url.pathExtension.lowercased() == "zip" }
 
     // MARK: - Link
 
-    static func load(_ text: String) async throws -> ImportedPlaylist {
+    /// - Parameter progress: Called only while the songs of a list are looked for one by one.
+    static func load(
+        _ text: String, progress: @escaping @Sendable (Double) async -> Void = { _ in }
+    ) async throws -> ImportedPlaylist {
         guard let link = try await PlaylistLink.resolve(text) else { throw PlaylistImportFailure.link }
         let playlist: ImportedPlaylist
         do {
@@ -47,39 +66,89 @@ enum PlaylistImporter {
                 playlist = try await Spotify.playlist(kind, id, key: link.canonical)
             case .deezer(let kind, let id):
                 playlist = try await Deezer.playlist(kind, id, key: link.canonical)
+            case .vk(let list, let hash):
+                let page = try await VKAndTextImporter.vk(list, hash: hash)
+                playlist = try await self.playlist(page.songs, key: link.canonical, title: page.title ?? "VK", progress: progress)
             }
-        } catch OnlineFailure.unavailable, OnlineFailure.refused(404) {
+        } catch OnlineFailure.unavailable, OnlineFailure.noMatch, OnlineFailure.refused(404) {
             throw PlaylistImportFailure.empty
         }
         guard !playlist.tracks.isEmpty else { throw PlaylistImportFailure.empty }
         return playlist
     }
 
-    // MARK: - CSV
+    // MARK: - Names
+
+    /// Looks for the songs of a list. The import then tells how many of them were not found.
+    static func playlist(
+        _ lines: [SongLine], key: String, title: String, progress: @escaping @Sendable (Double) async -> Void
+    ) async throws -> ImportedPlaylist {
+        guard !lines.isEmpty else { throw PlaylistImportFailure.empty }
+        let tracks = try await SongMatcher.find(Array(lines.prefix(VKAndTextImporter.limit)), progress: progress)
+        guard !tracks.isEmpty else { throw PlaylistImportFailure.empty }
+        return ImportedPlaylist(key: key, title: title, tracks: tracks, listed: lines.count)
+    }
+
+    /// The text of a TXT or M3U file.
+    static func load(text source: URL) throws -> String {
+        guard let text = VKAndTextImporter.text(try read(source, limit: VKAndTextImporter.sizeLimit)) else {
+            throw PlaylistImportFailure.file
+        }
+        return text
+    }
+
+    // MARK: - Exportify
 
     /// The playlist is called like the file, because the file does not contain its name.
     static func load(csv source: URL) throws -> ImportedPlaylist {
+        guard isCSV(source) else { throw PlaylistImportFailure.file }
+        return try playlist(
+            csv: try read(source, limit: ExportifyCSV.sizeLimit), name: source.deletingPathExtension().lastPathComponent
+        )
+    }
+
+    /// Lists without a song are left out. An archive without any other file is an error.
+    static func load(zip source: URL) throws -> ImportedProfile {
+        let data = try read(source, limit: ExportifyZipReader.sizeLimit)
+        return try profile(zip: data, name: source.deletingPathExtension().lastPathComponent)
+    }
+
+    static func profile(zip data: Data, name: String) throws -> ImportedProfile {
+        guard let lists = try? ExportifyZipReader.lists(data), !lists.isEmpty else { throw PlaylistImportFailure.file }
+        var profile = ImportedProfile(name: name)
+        var problem: Error?
+        for list in lists {
+            do {
+                let playlist = try playlist(csv: list.csv, name: list.name, title: list.title)
+                if list.isLiked { profile.liked += playlist.tracks } else { profile.playlists.append(playlist) }
+            } catch {
+                problem = error
+            }
+        }
+        if profile.liked.isEmpty, profile.playlists.isEmpty { throw problem ?? PlaylistImportFailure.empty }
+        return profile
+    }
+
+    private static func read(_ source: URL, limit: Int) throws -> Data {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
-        guard isCSV(source) else { throw PlaylistImportFailure.file }
-
         var coordinationError: NSError?
         var result: Result<Data, Error> = .failure(PlaylistImportFailure.file)
         // The coordinator downloads the file first if it still lives in iCloud.
         NSFileCoordinator().coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { url in
             result = Result {
                 let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                guard size <= ExportifyCSV.sizeLimit else { throw PlaylistImportFailure.file }
+                guard size <= limit else { throw PlaylistImportFailure.file }
                 return try Data(contentsOf: url)
             }
         }
         if let error = coordinationError { throw error }
-        return try playlist(csv: result.get(), name: source.deletingPathExtension().lastPathComponent)
+        return try result.get()
     }
 
-    static func playlist(csv data: Data, name: String) throws -> ImportedPlaylist {
+    static func playlist(csv data: Data, name: String, title: String? = nil) throws -> ImportedPlaylist {
         do {
-            return ImportedPlaylist(key: "csv:" + name.lowercased(), title: name, tracks: try ExportifyCSV.tracks(data))
+            return ImportedPlaylist(key: "csv:" + name.lowercased(), title: title ?? name, tracks: try ExportifyCSV.tracks(data))
         } catch ExportifyCSV.Failure.noSongs {
             throw PlaylistImportFailure.empty
         } catch is ExportifyCSV.Failure {

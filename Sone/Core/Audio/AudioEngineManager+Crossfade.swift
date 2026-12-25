@@ -49,7 +49,8 @@ extension AudioEngineManager {
     /// Moves loudness and crossfade one step. Returns false when nothing is in motion.
     private func moveLevels(of voice: Voice) -> Bool {
         let now = ProcessInfo.processInfo.systemUptime
-        let step = 1 - exp(-(now - lastTick) / 0.15)
+        // After an idle time the first step must not be a jump.
+        let step = 1 - exp(-min(now - lastTick, 0.05) / Self.glide)
         lastTick = now
 
         let target = level(of: voice.item)

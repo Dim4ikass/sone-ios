@@ -12,6 +12,7 @@ final class AppContainer: ObservableObject {
     let radio = LiveRadioPlayer()
     let stations = RadioStore()
     let playback = PlaybackPreferences()
+    let car = CarModeController()
     let library = LibraryStore()
     let recommendations = RecommendationStore()
     let search = SearchStore()
@@ -81,6 +82,7 @@ final class AppContainer: ObservableObject {
         connectUpdates()
         connectPlayback()
         connectRadio()
+        connectCar()
 
         // The first value is the empty library before it was read.
         library.$data.dropFirst()
@@ -145,6 +147,17 @@ final class AppContainer: ObservableObject {
             .compactMap { $0 }
             .sink { [updates] result in updates.add(.playlistImported(title: result.title, added: result.added)) }
             .store(in: &cancellables)
+        library.onImport = { [updates, toasts, localization] report in
+            // The sheet may be closed by now, then this is the only answer.
+            toasts.show(localization.summary(of: report))
+            switch report {
+            case .playlist: break
+            case .favorites(let added, _):
+                updates.add(.playlistImported(title: localization[.favorites], added: added))
+            case .profile(let name, _, let songs, let favorites):
+                updates.add(.playlistImported(title: name, added: songs + favorites))
+            }
+        }
         library.onFilesImported = { [updates] count in updates.add(.filesImported(count: count)) }
     }
 

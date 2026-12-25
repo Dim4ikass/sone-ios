@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Equalizer, loudness, crossfade, and how much of the internet the music may use.
+/// Equalizer, loudness, crossfade, how much of the internet the music may use, and the driving mode.
 struct SoundSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var sound: SoundStore
@@ -34,6 +34,8 @@ struct SoundSection: View {
             TransitionControls()
             Divider()
             PlaybackSettings()
+            Divider()
+            CarModeSettings()
             if sound.hasSaveFailed {
                 Text(localization[.soundSaveFailed]).font(.footnote).foregroundStyle(.secondary)
             }

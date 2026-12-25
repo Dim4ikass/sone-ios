@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The layers of the app from the bottom to the top: the tabs with their bars, the menu of the profile, the screens
-/// opened from it, the player and short messages. Also everything that applies to the whole app.
+/// opened from it, the player, the driving mode and short messages. Also everything that applies to the whole app.
 struct RootView: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
@@ -32,6 +32,7 @@ struct RootView: View {
             MenuLayer(dock: dock)
                 .accessibilityHidden(router.isPlayerPresented)
             PlayerLayer(dock: dock)
+            CarModeLayer()
             ToastLayer()
         }
         .environmentObject(pager)
@@ -82,7 +83,7 @@ struct RootView: View {
         }
     }
 
-    /// A backup or a CSV that was tapped in the Files app.
+    /// A backup, or a CSV or ZIP from Exportify, that was tapped in the Files app.
     private func open(_ url: URL) {
         if BackupImporter.isBackup(url) {
             openedBackup = url
@@ -91,6 +92,11 @@ struct RootView: View {
             Task {
                 let result = await library.importPlaylist(csv: url)
                 show(result.map { localization.summary(of: $0) } ?? library.playlistError.map { localization[$0] })
+            }
+        } else if PlaylistImporter.isZip(url) {
+            Task {
+                // A success shows itself, see `LibraryStore.onImport`.
+                if await library.importProfile(zip: url) == nil { show(library.playlistError.map { localization[$0] }) }
             }
         }
     }

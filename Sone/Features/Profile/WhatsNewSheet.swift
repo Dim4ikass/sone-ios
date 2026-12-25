@@ -2,10 +2,10 @@ import SwiftUI
 
 /// The news of a release. A new list needs a new `edition`, otherwise nobody who saw the last one gets to see it.
 enum WhatsNew: CaseIterable, Identifiable {
-    case designs, radio, sound, playlists, downloads, glass
+    case carMode, spotify, lists, loudness, storage, mixes
 
     /// The builds of one version differ only in their number, and most of them bring no news worth a sheet.
-    private static let edition = "designs"
+    private static let edition = "carmode"
 
     /// What `UpdatesService` remembers.
     static var version: String { "\(AppVersion.installed?.version ?? "0")-\(edition)" }
@@ -14,34 +14,34 @@ enum WhatsNew: CaseIterable, Identifiable {
 
     var titleKey: L10nKey {
         switch self {
-        case .designs: return .newDesigns
-        case .radio: return .newRadio
-        case .sound: return .newSound
-        case .playlists: return .newPlaylists
-        case .downloads: return .newDownloads
-        case .glass: return .newGlass
+        case .carMode: return .newCarMode
+        case .spotify: return .newSpotify
+        case .lists: return .newLists
+        case .loudness: return .newLoudness
+        case .storage: return .newStorage
+        case .mixes: return .newMixes
         }
     }
 
     var textKey: L10nKey {
         switch self {
-        case .designs: return .newDesignsText
-        case .radio: return .newRadioText
-        case .sound: return .newSoundText
-        case .playlists: return .newPlaylistsText
-        case .downloads: return .newDownloadsText
-        case .glass: return .newGlassText
+        case .carMode: return .newCarModeText
+        case .spotify: return .newSpotifyText
+        case .lists: return .newListsText
+        case .loudness: return .newLoudnessText
+        case .storage: return .newStorageText
+        case .mixes: return .newMixesText
         }
     }
 
     var symbolName: String {
         switch self {
-        case .designs: return "paintpalette"
-        case .radio: return "dot.radiowaves.left.and.right"
-        case .sound: return "headphones"
-        case .playlists: return "folder"
-        case .downloads: return "arrow.down.circle"
-        case .glass: return "drop"
+        case .carMode: return "car.fill"
+        case .spotify: return "square.and.arrow.down.on.square"
+        case .lists: return "text.badge.plus"
+        case .loudness: return "waveform"
+        case .storage: return "internaldrive"
+        case .mixes: return "square.stack"
         }
     }
 }
@@ -59,7 +59,6 @@ struct WhatsNewSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 28) {
                 header
-                designs
                 news
             }
             .padding(.horizontal, Self.margin)
@@ -86,28 +85,6 @@ struct WhatsNewSheet: View {
                 .monospacedDigit()
                 .foregroundStyle(.secondary)
         }
-    }
-
-    private var designs: some View {
-        HStack(alignment: .top, spacing: 10) {
-            ForEach(AppDesignStyle.allCases) { design in
-                let shape = RoundedRectangle(cornerRadius: min(12, Metrics.cardRadius), style: .continuous)
-                VStack(spacing: 6) {
-                    DesignPreview(design: design, isMini: true)
-                        .frame(height: 96)
-                        .clipShape(shape)
-                        .overlay { shape.strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5) }
-                    Text(localization[design.titleKey])
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                }
-                .frame(maxWidth: .infinity)
-            }
-        }
-        // The first entry of the list says the same.
-        .accessibilityHidden(true)
     }
 
     private var news: some View {
@@ -156,6 +133,7 @@ struct WhatsNewSheet: View {
 
 /// Belongs to the root of the app, so that the sheet can open above every screen.
 struct WhatsNewPresentation: ViewModifier {
+    @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var updates: UpdatesService
     @Environment(\.colorScheme) private var colorScheme
@@ -172,7 +150,7 @@ struct WhatsNewPresentation: ViewModifier {
             .task {
                 // After the first frames. When it is blocked, the next launch shows it.
                 try? await Task.sleep(for: .milliseconds(700))
-                if !Task.isCancelled, !isBlocked { updates.showWhatsNewOnce() }
+                if !Task.isCancelled, !isBlocked, !car.isPresented { updates.showWhatsNewOnce() }
             }
     }
 }

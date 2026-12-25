@@ -31,7 +31,8 @@ actor AudioStreamCache {
     /// Core Audio cannot open WebM and Opus.
     private static let formats = ["m4a", "mp3"]
 
-    private let folder = URL.cachesDirectory.appendingPathComponent("AudioCache", isDirectory: true)
+    static let folder = URL.cachesDirectory.appendingPathComponent("AudioCache", isDirectory: true)
+    private let folder = AudioStreamCache.folder
     private var downloads: [String: Download] = [:]
     /// Names of the tracks that must not be deleted now.
     private var kept: Set<String> = []
@@ -80,6 +81,13 @@ actor AudioStreamCache {
         }
     }
 
+    /// The whole track as soon as its download has ended. Never starts one.
+    func loadedFile(for track: Track) async -> URL? {
+        guard let name = track.storageName else { return nil }
+        if let filling = downloads[name]?.filling { return try? await filling.value }
+        return stored(name)
+    }
+
     /// Protects these tracks and stops all other downloads.
     func keep(_ tracks: [Track]) {
         kept = Set(tracks.compactMap(\.storageName))
@@ -111,6 +119,15 @@ actor AudioStreamCache {
         keep([])
         try? FileManager.default.removeItem(at: folder)
         isPrepared = false
+    }
+
+    /// Deletes everything that is not needed for the current and the next track.
+    func removeUnused() {
+        let parts = Set(downloads.values.map { $0.id.uuidString + Self.partSuffix })
+        let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
+        for url in urls where !parts.contains(url.lastPathComponent) && !kept.contains(Self.name(of: url)) {
+            try? FileManager.default.removeItem(at: url)
+        }
     }
 
     func remove(_ track: Track) {

@@ -1,13 +1,17 @@
 import UIKit
 
-/// The radio and the tracks share the audio session, the lock screen and the colors, but only one of them sounds.
+/// The radio and the tracks share the audio session, the lock screen and the colors, but only one of them sounds. The
+/// driving mode continues whichever was on last.
 extension AppContainer {
     func connectRadio() {
         radio.activate = { [audio] in try audio.session.activate() }
         // The queue stays where it is.
         radio.onWillPlay = { [audio] in audio.pause() }
         audio.onWillPlay = { [radio] in radio.stop() }
-        audio.onSessionEvent = { [radio] event in radio.handle(event) }
+        audio.onSessionEvent = { [radio, car] event in
+            radio.handle(event)
+            car.outputDidChange()
+        }
         radio.onChange = { [weak self] in self?.showRadio() }
         audio.nowPlaying.onBroadcastCommand = { [radio] command in
             switch command {
@@ -16,6 +20,18 @@ extension AppContainer {
             case .togglePlayPause: radio.togglePlayPause()
             case .next, .previous, .seek, .setRepeat, .setShuffle: break
             }
+        }
+    }
+
+    func connectCar() {
+        car.currentDevice = { [audio] in audio.session.bluetoothDevice }
+        car.onOpen = { [router] in
+            // A sheet would lie on top of the driving mode, and the ones of the player close with it.
+            router.quickAdd = nil
+            router.isPlayerPresented = false
+        }
+        car.onResume = { [audio, radio] in
+            if radio.station != nil { radio.resume() } else if audio.currentTrack != nil { audio.resume() }
         }
     }
 

@@ -69,7 +69,7 @@ final class SearchStore: ObservableObject {
         } catch {
             if Task.isCancelled { return }
             // An empty answer reads as "nothing found".
-            if !(error is PlaylistImportFailure) { online.failed = [link.site] }
+            if !(error is PlaylistImportFailure) { online.failed = [link.site].compactMap { $0 } }
         }
         isSearching = false
     }

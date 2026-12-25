@@ -90,7 +90,7 @@ function Update-Stubs {
     }
     # In the order in which they import each other. gaps.swift is compiled together with the app.
     $modules = 'Combine', 'UIKit', 'ImageIO', 'AudioToolbox', 'UniformTypeIdentifiers', 'AVFoundation', 'SwiftUI',
-        'AVKit', 'MediaPlayer', 'Network', 'PhotosUI', 'SQLite3'
+        'AVKit', 'MediaPlayer', 'Network', 'PhotosUI', 'SQLite3', 'Compression'
     $sources = $modules | ForEach-Object { Get-Item "$stubs\$_.swift" }
     $newest = ($sources | Measure-Object LastWriteTime -Maximum).Maximum
     $isCurrent = -not ($modules | Where-Object {
@@ -230,7 +230,7 @@ function Test-Wallpapers {
 
 # Rules of AGENTS.md that the compiler with its stubs cannot see.
 function Test-Rules {
-    $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'CoreGraphics', 'CryptoKit', 'Foundation', 'ImageIO',
+    $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'Compression', 'CoreGraphics', 'CryptoKit', 'Foundation', 'ImageIO',
         'MediaPlayer', 'Network', 'Observation', 'PhotosUI', 'SQLite3', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
     $problems = @()
     $long = @()

@@ -10,7 +10,7 @@ enum CoverImageCache {
         case full = 800
     }
 
-    private static let directory = URL.cachesDirectory.appendingPathComponent("Covers", isDirectory: true)
+    static let directory = URL.cachesDirectory.appendingPathComponent("Covers", isDirectory: true)
     /// Before there were two sizes.
     private static let oldDirectory = URL.cachesDirectory.appendingPathComponent("RemoteCovers", isDirectory: true)
     private static let diskLimit = 300 * 1024 * 1024

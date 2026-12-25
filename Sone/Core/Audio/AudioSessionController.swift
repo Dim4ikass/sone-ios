@@ -1,6 +1,13 @@
 import AVFoundation
 import Combine
 
+/// A car, a speaker or headphones on the other side of a Bluetooth connection.
+struct BluetoothDevice: Equatable, Codable {
+    /// Address of the device. It stays the same when the user gives the device another name.
+    let id: String
+    let name: String
+}
+
 /// Owns `AVAudioSession` and turns its notifications into a few events for the engine.
 @MainActor
 final class AudioSessionController {
@@ -49,6 +56,15 @@ final class AudioSessionController {
         case .airPlay, .HDMI, .carAudio: return .wireless
         default: return .headphones
         }
+    }
+
+    /// Nil without a Bluetooth output.
+    var bluetoothDevice: BluetoothDevice? {
+        let types: [AVAudioSession.Port] = [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP]
+        guard let output = session.currentRoute.outputs.first(where: { types.contains($0.portType) }) else { return nil }
+        // The ending names the profile: music and calls come from the same device.
+        let ending = ["-tacl", "-tsco"].first(where: output.uid.hasSuffix) ?? ""
+        return BluetoothDevice(id: String(output.uid.dropLast(ending.count)), name: output.portName)
     }
 
     /// True while the external output is already gone but the route notification has not arrived yet.

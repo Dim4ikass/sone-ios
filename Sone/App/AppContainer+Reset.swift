@@ -18,6 +18,7 @@ extension AppContainer {
         sound.stopSaving()
         sound.resetDevices()
         playback.reset()
+        car.reset()
         stations.reset()
         await recommendations.reset()
         await downloads.reset()

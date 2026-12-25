@@ -57,6 +57,15 @@ final class LocalizationManager: ObservableObject {
         return result.isPartial ? text + "\n" + self[.playlistPartial] : text
     }
 
+    func summary(of report: ImportReport) -> String {
+        switch report {
+        case .playlist(let result): return summary(of: result)
+        case .favorites(let added, let total): return String(format: self[.favoritesImported], added, total)
+        case .profile(_, let playlists, let songs, let favorites):
+            return String(format: self[.profileImported], playlists, songs, favorites)
+        }
+    }
+
     func summary(of result: ImportSummary) -> String {
         String(format: self[.backupSummary], result.playlists, result.favorites, result.subscriptions,
                result.history, result.eqKeys)

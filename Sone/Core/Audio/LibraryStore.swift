@@ -13,6 +13,10 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var backupError: L10nKey?
     @Published var importedPlaylist: PlaylistImportResult?
     @Published var playlistError: L10nKey?
+    /// The running import from elsewhere. A new number, or none, makes an old one stop before it saves.
+    @Published var importID: UUID?
+    /// From 0 to 1. Nil when nobody can tell.
+    @Published var importProgress: Double?
     /// Changes when a play was written down, for lists that are made from the history.
     @Published private(set) var historyRevision = 0
     @Published var smartPlaylists: [SmartPlaylist: [String]] = [:]
@@ -21,6 +25,8 @@ final class LibraryStore: ObservableObject {
     var duplicateHosts: [UUID] = []
     /// Receives the number of new songs after every import of files.
     var onFilesImported: ((Int) -> Void)?
+    /// Receives what a long import has brought.
+    var onImport: ((ImportReport) -> Void)?
     /// Receives covers that were found later, by the ID of the song.
     var onCovers: (([String: String]) -> Void)?
     let db = LibraryDatabase.shared
@@ -28,6 +34,7 @@ final class LibraryStore: ObservableObject {
     /// Songs that were asked for since the launch.
     var coverAttempts: Set<String> = []
     var tracks: [Track] { data.tracks }
+    var isImporting: Bool { importID != nil }
 
     func reload() async {
         guard !isBusy else { return }
@@ -171,6 +178,8 @@ final class LibraryStore: ObservableObject {
     /// Everything is gone, except for the files in the folder of the app: they are read again.
     func reset() async {
         // A running import or scan would write into the new library.
+        importID = nil
+        importProgress = nil
         await waitUntilIdle()
         isBusy = true
         coverTask?.cancel()

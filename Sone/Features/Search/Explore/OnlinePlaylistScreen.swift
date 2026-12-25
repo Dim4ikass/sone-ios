@@ -71,7 +71,7 @@ struct OnlinePlaylistScreen: View {
                 Task { await save() }
             } label: {
                 HStack(spacing: 8) {
-                    if library.isBusy {
+                    if library.isImporting {
                         ProgressView()
                     } else {
                         Image(systemName: "plus")
@@ -85,7 +85,7 @@ struct OnlinePlaylistScreen: View {
             }
             .buttonStyle(.pressable(haptic: true))
             .glassSurface(in: ControlShape(), interactive: true)
-            .disabled(library.isBusy)
+            .disabled(library.isBusy || library.isImporting)
             if let savedMessage {
                 Text(savedMessage)
                     .font(.footnote)

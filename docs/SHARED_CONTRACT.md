@@ -40,6 +40,8 @@
 - `lyrics_cache` (`track_id`, `synced_lrc`, `plain_text`, `source`, `updated_at`)
 - `settings` (`key`, `value`): `cache_limit_bytes`, `mix_revision`, `eq_enabled`, `eq_preset`, `eq_preamp_db`, `eq_bands_json` (10 чисел),
   `normalization_enabled`, `crossfade_secs`, `gapless_enabled`, `hotkeys_enabled`, `hotkeys_json` (последние два — только ПК)
+  - **iOS**: `loudness_target` — уровень, для которого посчитаны `loudness_gain_db`. На iOS это −14 dBFS RMS, на ПК −17, поэтому поправки
+    между версиями не переносятся: экспорт iOS очищает их и удаляет ключ, импорт iOS их не читает
   - **iOS**: `playlist_note:<id плейлиста>` — описание, строка JSON в кавычках, до 500 символов. ПК ключ не читает, но хранит и отдаёт в бэкапе
 - Плейлист в папке не входит в `saved`; при удалении папки её плейлисты возвращаются в `saved` и в корень
 
@@ -162,6 +164,9 @@
 
 Длительность: `м:сс` / `ч:мм:сс`, иначе мс; число < 10000 в колонке `Duration` — секунды. `;` между артистами → `, `. Трек: `source=spotify`, `generic_cover=1`.
 Пустые строки пропускаются, любая неверная — `invalid_csv` на весь файл. Название плейлиста — имя файла.
+
+**iOS**: ZIP из Exportify — каждый CSV как отдельный плейлист (`_` → пробел), `liked_songs.csv` — в избранное. Список строк или M3U — ключ
+`text:<название в нижнем регистре>`, VK — `https://vk.com/music/playlist/<владелец>_<id>`; песни из них ищутся по названию в Deezer, YouTube и SoundCloud.
 
 **Подбор звука для spotify/deezer** (`cache/resolve.rs`, `ytdlp/candidates.rs`): сохранённый `resolved_url` → поиск YouTube → SoundCloud, до 3 кандидатов на шаг.
 - Отсев при разнице длительности > 15 с (и после загрузки). Порядок: число недостающих слов названия и первого артиста,
