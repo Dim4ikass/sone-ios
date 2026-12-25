@@ -17,7 +17,7 @@ struct ResumeOffer: View {
         }
         .animation(Motion.smooth, value: sync.resume?.updatedAt)
         .animation(Motion.smooth, value: track?.id)
-        .task(id: sync.resume?.trackID) {
+        .task(id: sync.resume) {
             guard let id = sync.resume?.trackID else { return track = nil }
             track = try? await LibraryDatabase.shared.tracks([id]).first
         }

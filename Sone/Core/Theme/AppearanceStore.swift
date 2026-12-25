@@ -89,7 +89,11 @@ final class AppearanceStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let design = defaults.string(forKey: StorageKey.design).flatMap(AppDesignStyle.init(rawValue:)) ?? .standard
+        let storedDesign = defaults.string(forKey: StorageKey.design)
+        let design = storedDesign.flatMap(AppDesignStyle.init(stored:)) ?? .standard
+        if storedDesign != nil, storedDesign != design.rawValue {
+            defaults.set(design.rawValue, forKey: StorageKey.design)
+        }
         self.design = design
         chosenDesign = design
         ActiveDesign.shared.style = design

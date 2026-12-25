@@ -83,11 +83,12 @@ final class AppContainer: ObservableObject {
         // A backup brings its own equalizer and its own taste.
         library.$summary
             .compactMap { $0 }
-            .sink { [sound, recommendations, updates, downloads] summary in
+            .sink { [weak self, sound, recommendations, updates, downloads] summary in
                 updates.add(.backupImported(playlists: summary.playlists, favorites: summary.favorites))
                 Task {
                     await downloads.synchronize()
                     await sound.load()
+                    await self?.applyStoredDesign(force: true)
                     await recommendations.refresh()
                 }
             }

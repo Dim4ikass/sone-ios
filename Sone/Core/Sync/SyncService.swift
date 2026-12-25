@@ -23,38 +23,26 @@ final class SyncService: ObservableObject {
     /// The user wants to go on here with what another device has played.
     var onResume: ((SyncResume) -> Void)?
 
-    /// A series of changes is sent at once, but does not wait for its end forever.
-    private static let calm: TimeInterval = 9
-    private static let patience: TimeInterval = 30
-    /// Between two rounds that only the return to the app has started, and between two places of playback.
-    private static let returnPause: TimeInterval = 60
-    private static let resumePause: TimeInterval = 30
-    private static let changedKey = "sync.changedAt"
-    private static let dismissedKey = "sync.dismissedResume"
-
-    private let defaults: UserDefaults
-    private let device: String
-    private let library: LibraryDatabase
-    private let send: SyncClient.Transport
-    private var isAwake = false
-    private var task: Task<Void, Never>?
-    private var timer: Task<Void, Never>?
+    private static let calm: TimeInterval = 2.5, patience: TimeInterval = 15, pullPause: TimeInterval = 8
+    private static let defaultPollPause: TimeInterval = 25, quickResumePause: TimeInterval = 5, resumePause: TimeInterval = 30
+    private static let changedKey = "sync.changedAt", dismissedKey = "sync.dismissedResume"
+    private let defaults: UserDefaults, device: String, library: LibraryDatabase
+    private let send: SyncClient.Transport, now: () -> Date
+    private let pollPause: TimeInterval, changePause: TimeInterval
+    private var isAwake = false, isActive = true, isResumeUrgent = false, failures = 0
+    private var task: Task<Void, Never>?, timer: Task<Void, Never>?, pollTask: Task<Void, Never>?
     private var firstChange: Date?
-    private var lastChange = Date.distantPast
-    private var lastRound = Date.distantPast
-    private var lastResume = Date.distantPast
-    private var failures = 0
+    private var lastChange = Date.distantPast, lastRound = Date.distantPast, lastResume = Date.distantPast
 
     /// - Parameters: Other ones only for tests.
     init(
         defaults: UserDefaults = .standard, library: LibraryDatabase = .shared,
-        send: @escaping SyncClient.Transport = { try await HTTP.exchange($0) }
+        send: @escaping SyncClient.Transport = { try await HTTP.exchange($0) },
+        now: @escaping () -> Date = Date.init, pollPause: TimeInterval? = nil, changePause: TimeInterval? = nil
     ) {
-        self.defaults = defaults
-        self.library = library
-        self.send = send
-        account = SyncAccount.load(from: defaults)
-        device = SyncAccount.device(in: defaults)
+        self.defaults = defaults; self.library = library; self.send = send; self.now = now
+        self.pollPause = pollPause ?? Self.defaultPollPause; self.changePause = changePause ?? Self.calm
+        account = SyncAccount.load(from: defaults); device = SyncAccount.device(in: defaults)
         if account?.isRevoked == true { status = .revoked }
     }
 
@@ -69,7 +57,7 @@ final class SyncService: ObservableObject {
     func wake() async {
         isAwake = true
         // The keychain outlives the app. After it was installed anew nobody needs the old token.
-        if account == nil { SyncKeychain.save(nil) } else { await retry() }
+        if account == nil { SyncKeychain.save(nil) } else { await retry(); updatePolling() }
     }
 
     private func retry() async {
@@ -77,35 +65,60 @@ final class SyncService: ObservableObject {
         start(onlyChanges: false)
     }
 
-    func didBecomeActive() {
-        if Date().timeIntervalSince(lastRound) > Self.returnPause { start(onlyChanges: false) }
+    /// Starts active-only polling and pulls on foreground return; stops polling in `.inactive`/`.background`.
+    func setActive(_ active: Bool) {
+        isActive = active
+        if active { pull(); updatePolling() } else { stopPolling() }
+    }
+
+    /// Pulls new items if the shared 8 s cooldown has elapsed.
+    func pull() {
+        guard isAwake, isActive, now().timeIntervalSince(lastRound) >= Self.pullPause else { return }
+        start(onlyChanges: false)
     }
 
     func networkDidChange() {
-        if status == .offline || status == .failed { start(onlyChanges: false) }
+        if status == .offline || status == .failed { start(onlyChanges: false); updatePolling() }
     }
 
     /// Something was changed here, maybe. A round that finds no change asks nobody.
-    func changed() {
+    func changed(playback: Bool = false) {
         guard account != nil else { return }
-        let now = Date()
-        // A slider reports every step.
-        guard now.timeIntervalSince(lastChange) > 0.5 else { return }
-        lastChange = now
-        // During the launch the stores only read what is there. A change of the last launch keeps its time.
-        if isAwake { defaults.set(now.timeIntervalSince1970, forKey: Self.changedKey) }
-        let first = firstChange ?? now
-        firstChange = first
-        // After a failure the longer wait counts.
+        if playback { isResumeUrgent = true }
+        let time = now()
+        guard playback || time.timeIntervalSince(lastChange) > 0.5 else { return }
+        lastChange = time
+        if isAwake { defaults.set(time.timeIntervalSince1970, forKey: Self.changedKey) }
+        let first = firstChange ?? time; firstChange = first
         guard failures == 0 else { return }
-        schedule(in: min(Self.calm, max(0, Self.patience - now.timeIntervalSince(first))), onlyChanges: true)
+        schedule(in: min(changePause, max(0, Self.patience - time.timeIntervalSince(first))), onlyChanges: true)
     }
 
     /// The app goes to the background and may end there. Returns when everything is sent that may be sent now.
     func finishChanges() async {
-        // Also without a change: the song has moved on.
-        start(onlyChanges: true)
-        await task?.value
+        isResumeUrgent = true; await task?.value
+        start(onlyChanges: true); await task?.value
+    }
+
+    private func stopPolling() { pollTask?.cancel(); pollTask = nil }
+
+    private func updatePolling() {
+        guard isActive, isAwake, let account, !account.isRevoked else { return stopPolling() }
+        guard pollTask == nil else { return }
+        let interval = pollPause
+        pollTask = Task { [weak self] in
+            while !Task.isCancelled {
+                guard let self, self.isActive else { return }
+                let remaining = interval - self.now().timeIntervalSince(self.lastRound)
+                let delay = self.failures == 0 && remaining > 0 ? max(0.005, remaining) : interval
+                guard (try? await Task.sleep(for: .seconds(delay))) != nil else { return }
+                guard self.isActive, !Task.isCancelled else { return }
+                if let running = self.task { await running.value; continue }
+                if self.failures == 0, self.now().timeIntervalSince(self.lastRound) >= interval {
+                    self.start(onlyChanges: false); await self.task?.value
+                }
+            }
+        }
     }
 
     private func schedule(in seconds: TimeInterval, onlyChanges: Bool) {
@@ -118,18 +131,14 @@ final class SyncService: ObservableObject {
 
     private func start(onlyChanges: Bool) {
         guard isAwake, let account, !account.isRevoked else { return }
-        guard task == nil else { return schedule(in: Self.calm, onlyChanges: onlyChanges) }
-        timer?.cancel()
-        firstChange = nil
+        guard task == nil else { if isActive { schedule(in: changePause, onlyChanges: onlyChanges) }; return }
+        timer?.cancel(); firstChange = nil
         guard let token = SyncKeychain.token, let server = SyncServer(address: account.url.absoluteString, token: token) else {
-            // A phone that was set up from the copy of another one has the settings, but not the keychain.
             return revoke()
         }
-        // After a failure the server has to be asked again, whether something has changed here or not.
         let isQuiet = onlyChanges && failures == 0
         task = Task { [weak self, device, library, send] in
-            let client = SyncClient(server: server, device: device, send: send)
-            await self?.round(SyncCycle(client: client, library: library), onlyChanges: isQuiet)
+            await self?.round(SyncCycle(client: SyncClient(server: server, device: device, send: send), library: library), onlyChanges: isQuiet)
             self?.task = nil
         }
     }
@@ -138,35 +147,26 @@ final class SyncService: ObservableObject {
 
     private func round(_ cycle: SyncCycle, onlyChanges: Bool) async {
         guard var local = read?() else { return }
+        let time = now()
         let changedAt = defaults.object(forKey: Self.changedKey) as? Double
         local.changedAt = changedAt.map(Date.init(timeIntervalSince1970:))
         if local.resume != nil {
-            let rest = Self.resumePause - Date().timeIntervalSince(lastResume)
-            if rest > 0 {
-                local.resume = nil
-                schedule(in: rest, onlyChanges: true)
-            } else {
-                lastResume = Date()
-            }
-        }
+            let rest = (isResumeUrgent ? Self.quickResumePause : Self.resumePause) - time.timeIntervalSince(lastResume)
+            if rest > 0 { local.resume = nil; if isActive { schedule(in: rest, onlyChanges: true) } }
+            else { lastResume = time; isResumeUrgent = false }
+        } else { isResumeUrgent = false }
         do {
             let hasChanges = try await cycle.capture(local)
             if defaults.object(forKey: Self.changedKey) as? Double == changedAt { defaults.removeObject(forKey: Self.changedKey) }
             guard hasChanges || !onlyChanges else { return }
-            lastRound = Date()
-            status = .syncing
+            lastRound = now(); status = .syncing
             let outcome = try await cycle.exchange(local)
             try Task.checkCancellation()
             try await cycle.confirm(show?(outcome, local) ?? [:])
             offer(outcome.resume)
-            failures = 0
-            account?.lastSync = Date()
-            SyncAccount.save(account, to: defaults)
-            status = .idle
+            failures = 0; account?.lastSync = now(); SyncAccount.save(account, to: defaults); status = .idle
             if !outcome.changed.isEmpty { await onChange?(outcome.changed) }
-        } catch {
-            fail(error)
-        }
+        } catch { fail(error) }
     }
 
     private func fail(_ error: Error) {
@@ -176,11 +176,11 @@ final class SyncService: ObservableObject {
         status = error is URLError ? .offline : .failed
         // Without internet nothing is broken.
         if status == .failed { DiagnosticLog.shared.add(.warning, .sync, DiagnosticLog.describe(error)) }
-        schedule(in: Self.pause(after: failures), onlyChanges: false)
+        if isActive { schedule(in: Self.pause(after: failures), onlyChanges: false) }
     }
 
     private func revoke() {
-        timer?.cancel()
+        timer?.cancel(); stopPolling()
         account?.isRevoked = true
         SyncAccount.save(account, to: defaults)
         status = .revoked
@@ -211,6 +211,7 @@ final class SyncService: ObservableObject {
         }
         isAwake = true
         start(onlyChanges: false)
+        updatePolling()
         return nil
     }
 
@@ -220,6 +221,7 @@ final class SyncService: ObservableObject {
         account?.isRevoked = false
         failures = 0
         await retry()
+        updatePolling()
     }
 
     /// Forgets the profile and its token. The library stays as it is.
@@ -235,11 +237,9 @@ final class SyncService: ObservableObject {
     }
 
     private func stop() async {
-        timer?.cancel()
-        firstChange = nil
-        failures = 0
-        task?.cancel()
-        await task?.value
+        timer?.cancel(); stopPolling()
+        firstChange = nil; failures = 0
+        task?.cancel(); await task?.value
         timer?.cancel()
     }
 

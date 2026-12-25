@@ -54,9 +54,8 @@ private func testSheet() {
           "sheet: the corners get round on the way, up to 36")
     let steps = stride(from: CGFloat(0), through: 200, by: 5).map(SheetMotion.corner)
     check(zip(steps, steps.dropFirst()).allSatisfy { $0 <= $1 }, "sheet: the corners never jump back")
-    check(SheetMotion.scale(at: 0) == 0.96 && SheetMotion.scale(at: 1) == 1 && SheetMotion.scale(at: 1.1) == 1
-        && abs(SheetMotion.scale(at: 0.5) - 0.98) < 0.0001, "sheet: the app behind it comes back to its size")
-    check(SheetMotion.dim(at: 1) == 0 && SheetMotion.dim(at: -0.1) == SheetMotion.backdropDim, "sheet: nothing is dark behind a closed player")
+    check(SheetMotion.dim(at: 1) == 0 && SheetMotion.dim(at: -0.1) == SheetMotion.backdropDim
+        && abs(SheetMotion.dim(at: 0.5) - SheetMotion.backdropDim / 2) < 0.0001, "sheet: dims smoothly behind the player")
     check(!SheetMotion.closes(offset: 110, velocity: 0) && SheetMotion.closes(offset: 110.5, velocity: 0), "sheet: closes beyond 110 points")
     check(!SheetMotion.closes(offset: 50, velocity: 400) && SheetMotion.closes(offset: 50, velocity: 401), "sheet: a flick that would lead beyond 150")
     check(!SheetMotion.closes(offset: 300, velocity: -400), "sheet: a flick up keeps it open")

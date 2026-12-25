@@ -17,8 +17,7 @@ enum SheetMotion {
     static let cornerRadius: CGFloat = 36
     /// Way on which the corners get round.
     private static let cornerDistance: CGFloat = 96
-    /// The app behind the open player is a little smaller and darker.
-    static let backdropScale: CGFloat = 0.96
+    /// The app behind the open player stays still at full size and only dims smoothly.
     static let backdropDim: CGFloat = 0.4
 
     private static let closingDistance: CGFloat = 110
@@ -29,10 +28,6 @@ enum SheetMotion {
     /// `offset` is the way in points from the open player.
     static func corner(at offset: CGFloat) -> CGFloat {
         cornerRadius * min(1, max(0, offset / cornerDistance))
-    }
-
-    static func scale(at closure: CGFloat) -> CGFloat {
-        backdropScale + (1 - backdropScale) * min(1, max(0, closure))
     }
 
     static func dim(at closure: CGFloat) -> CGFloat {
@@ -75,10 +70,9 @@ struct SheetPlace: ViewModifier, Animatable {
     }
 }
 
-/// The app behind the player: a little smaller and darker while it is covered.
+/// Dims the app behind the player while the sheet is open or moving, keeping the base layer full-bleed.
 struct BehindPlayer: ViewModifier {
     @ObservedObject private var sheet: PlayerSheet
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(sheet: PlayerSheet) {
         self.sheet = sheet
@@ -86,8 +80,6 @@ struct BehindPlayer: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .scaleEffect(reduceMotion ? 1 : SheetMotion.scale(at: sheet.closure))
-            .background { Color.black.ignoresSafeArea() }
             .overlay {
                 Color.black
                     .opacity(SheetMotion.dim(at: sheet.closure))

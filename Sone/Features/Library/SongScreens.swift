@@ -3,11 +3,13 @@ import SwiftUI
 struct FavoritesScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var sync: SyncService
 
     var body: some View {
         ScreenScaffold(title: localization[.favorites]) {
             SongList(ids: library.data.favorites, symbolName: "heart", allowsSwipes: true)
         }
+        .onAppear { sync.pull() }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
