@@ -3,7 +3,7 @@
 Создаёт `scripts/gen_index.py`, не править. Строка: файл, число строк, типы {функции(метки параметров)} без private.
 `{` после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`.
 У объектов — и первые 3 свойства состояния. Остальные поля — в файле, назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (437 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (443 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer+Radio 41 {connectRadio() showRadio()}
@@ -46,7 +46,7 @@ OfflineDownloadManager 152 {progress failed onChange download(_) networkDidChang
 OfflineStorage 171 actor {file(for) contains(file) size(of) files() storedKeys() key(of) save(_,onProgress) remove(_) clear()} +DB {downloads() saveDownload(_,of) removeDownload(of) synchronizeDownloads()}
 PlayableSource 90 {duration fileURL init(content,platform,fileKind)} AudioSourceLoader {load(_,isComplete)}
 PlaybackModels 93 PlaybackState; PlaybackError {init(_)} AudioPlatform; SourceInfo; +AudioPlatform {init?(_)} OutputInfo; TrackPresentation
-PlaybackPreferences 103 PlaybackSpeed {rate(_)} StreamQuality {< (left,right)} {autoplays speed wifiQuality reset()}
+PlaybackPreferences 101 PlaybackSpeed {rate(_)} StreamQuality {< (left,right)} {autoplays speed wifiQuality reset()}
 PlaybackQueue 188 ShuffleMode; RepeatMode; {start(_,at) move(to,isBack) setShuffle(_) apply(_) remove(_) move(from,to) removeOthers() insertNext(_) append(_) show(covers) clear()}
 SleepTimer 63 {mode end onEnd set(_) trackDidEnd()}
 SmartShuffle 113 {order(of,first) weight(plays,lastPlayed,now) arrange(_,first,now) primaryArtist(of)}
@@ -57,7 +57,7 @@ Track 45 OnlineReference; {artwork(_)}
 Voice 76 LoadedTrack {init(track,source,gain)} {position duration init(_,on,start,origin,level) schedule(onEnd) halt()} ListeningSession
 
 ## Core/Database
-BackupExporter 81 {clear() create() name(for)} BackupDocument
+BackupExporter 83 {clear() create() name(for)} BackupDocument
 BackupImporter 181 +UTType {soneBackup} ImportSummary; {isBackup(_) load(_)}
 LibraryCatalog 68 LibraryAlbum; LibraryArtist; +DB {albums() artists() page(of) releaseDate(of)}
 LibraryRepository 203 LibraryItem; PlaylistEntry; LibraryPlaylist; LibrarySnapshot; +DB {snapshot() toggleFavorite(_) history() record(_) playStatistics(_) loudness(of) saveLoudness(_,of) cacheLimit() soundSettings() saveSound(_,_) readEQ(_)}
@@ -109,9 +109,10 @@ YouTube 207 actor {search(_) published(_) playlist(_,key) single(_,key) isID(_) 
 ArtistLink 5
 AutoplayService 65 {similar(to,queue)} +DB {recentSongs(limit)}
 Dislikes 56 Dislike; +DB {dislike(_,blockArtist) removeDislike(_) dislikes()}
+GenreMixes 187 GenreRecipe; +MixKind {recipe} {load(_,for) blend(_,_,seen,profile)} +Deezer {genres(ofArtist) songs(ofStation,limit)} +DB {save(_,profile,revision)}
 MixProfile 148 MixText {artistKey(_) artistKeys(_) key(_,_)} HiddenMusic {covers(artist,title)} {allows(artist,title)} +DB {hiddenMusic() mixProfile(cached) store(_,profile) save(_,profile,in)}
-Mixes 191 MixKind; Mix; MixPicks {select(_,for)} +MixPicks {load(for,top,fresh,calendar)} MixCalendar; +DB {calendar() mixes() dueMixes() mixRevision() save(_,as,profile,revision)}
-RecommendationStore 266 {mixes releases subscriptions isDisliked(_) isFollowed(_,id) refresh(force) reset() checkReleases() dislike(_,blockArtist) remove(_) allow(_) toggleSubscription(_,id,cover) markRead(_) markAllRead()} ArtistPage; CatalogLoader {artist(_) tracks(of) tracks(_)}
+Mixes 204 MixKind; Mix; MixPicks {select(_,for)} +MixPicks {load(for,top,fresh,calendar)} MixCalendar; +DB {calendar() mixes() dueMixes(_) mixRevision() save(_,as,profile,revision)}
+RecommendationStore 278 {mixes releases subscriptions isDisliked(_) isFollowed(_,id) refresh(force) reset() checkReleases() dislike(_,blockArtist) remove(_) allow(_) toggleSubscription(_,id,cover) markRead(_) markAllRead()} ArtistPage; CatalogLoader {artist(_) tracks(of) tracks(_)}
 Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptions() subscription(_,deezerID) subscribe(_,deezerID,cover) unsubscribe(_) credits() librarySongs(of) watchedArtists(profile) dueArtists(_,force) save(_,for) cleanReleases(watched) releaseFeed(watched,limit) markRead(_) markAllRead()}
 
 ## Core/Theme
@@ -147,13 +148,14 @@ EdgeFade 107 WallpaperFade; BarFade; +View {fadesAtTop(of) fadesAtSides(margin)}
 LensBar 205 LensPicker
 LiveValue 38 +View {reports(_,to)}
 MarqueeText 93
-PlaylistCover 77 CoverArt; +LibraryStore {art(of) art(ofSongs)} ArtCover
+PinnedScaffold 81 BarBackdrop
+PlaylistCover 85 CoverArt; +LibraryStore {art(of) art(ofSongs)} ArtCover
 PressableButtonStyle 25 +ButtonStyle {pressable pressable(haptic)}
 RoundGlassButton 62 RoundShareButton
 RowSwipe 125 RowAction; +View {rowSwipe(right,farRight,left)}
 ScaleTicks 64 ScaleBar
 ScreenEnvironment 81 TabPresence; +EnvironmentValues {tabPresence isActiveTab barHeight} +UIApplication {endEditing()} +View {tabEntrance() clearsBars() dismissesKeyboard()}
-ScreenScaffold 202 TabScaffold; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 203 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField 79 ListTools
 SettingControls 91 ValueSlider; HintedToggle; TransitionControls
 StateViews 81 EmptyStateView; LoadingRows
@@ -166,7 +168,8 @@ WallpaperScenes 173 WallpaperSceneView
 WallpaperView 44 CroppedPhoto
 
 ## Features/Home
-HomeScreen 155
+HomeScreen 150
+MixCard 70
 
 ## Features/Library
 AddTracksSheet 110
@@ -215,7 +218,7 @@ TrackSlide 72
 ## Features/Profile
 FeedScreens 85 ReleaseFeedScreen; FollowedReleaseRow; FollowedReleaseLink; DislikesScreen
 ListeningStatsService 198 StatsPeriod; ListeningStats; {period stats isLoading} +DB {recentTracks(limit) listeningStats(_)}
-MixScreen 59
+MixScreen 65
 ProfileAvatar 41 ProfileButton
 ProfileDrawerView 102
 ProfileEditSheet 121
@@ -225,7 +228,7 @@ StatsScreen 263 +LocalizationManager {listeningTime(_)}
 UpdatesScreen 114 +LocalizationManager {title(of)}
 UpdatesService 149 AppEvent; {releases events isWhatsNewPresented} AppVersion
 UserProfileStore 74 {name avatar initials}
-WhatsNewSheet 180 WhatsNew; WhatsNewPresentation; WhatsNewButton
+WhatsNewSheet 205 WhatsNew; WhatsNewPresentation; WhatsNewButton
 
 ## Features/QuickAdd
 QuickAddOption 37
@@ -255,12 +258,12 @@ OnlinePlaylistScreen 104
 
 ## Features/Settings
 AppearanceSection 25
-BackupSection 62
+BackupSection 88
 DesignPicker 54
-PhotoCropScreen 222 PhotoToCrop; CropWindow; CropPosition
-PlaybackSettings 32
+PhotoCropScreen 234 PhotoToCrop; CropWindow; CropPosition
+PlaybackSettings 30
 SettingsAccordion 59
-SettingsScreen 56
+SettingsScreen 71
 SoundSection 42
 WallpaperPhotoBar 57
 WallpaperPicker 147

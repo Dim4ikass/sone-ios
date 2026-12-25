@@ -33,28 +33,40 @@ struct PhotoCropScreen: View {
     @State private var position = CropPosition()
 
     var body: some View {
-        picture
-            .ignoresSafeArea()
-            .accessibilityLabel(localization[window == .square ? .playlistCover : .wallpaperPhoto])
-            .overlay {
-                VStack(spacing: 0) {
-                    HStack {
-                        button(.cancel, symbolName: "xmark", action: onCancel)
-                        Spacer(minLength: Metrics.gap)
-                        button(.done, symbolName: "checkmark") { onDone(position.crop ?? photo.crop) }
-                    }
-                    Spacer(minLength: 0)
-                    Text(localization[.cropHint])
-                        .font(.footnote.weight(.semibold))
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 18)
-                        .padding(.vertical, 10)
-                        .glassSurface(in: ControlShape())
-                        .allowsHitTesting(false)
+        // Empty, so that the bars get their place from the safe area. Only the photo behind them ignores it.
+        Color.clear
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .allowsHitTesting(false)
+            .safeAreaInset(edge: .top, spacing: 0) { buttons }
+            .safeAreaInset(edge: .bottom, spacing: 0) { hint }
+            .background {
+                ZStack {
+                    Color.black
+                    picture.accessibilityLabel(localization[window == .square ? .playlistCover : .wallpaperPhoto])
                 }
-                .padding(Metrics.margin)
+                .ignoresSafeArea()
             }
-            .background { Color.black.ignoresSafeArea() }
+    }
+
+    private var buttons: some View {
+        HStack {
+            button(.cancel, symbolName: "xmark", action: onCancel)
+            Spacer(minLength: Metrics.gap)
+            button(.done, symbolName: "checkmark") { onDone(position.crop ?? photo.crop) }
+        }
+        .padding(.horizontal, Metrics.margin)
+        .padding(.vertical, 8)
+    }
+
+    private var hint: some View {
+        Text(localization[.cropHint])
+            .font(.footnote.weight(.semibold))
+            .multilineTextAlignment(.center)
+            .padding(.horizontal, 18)
+            .padding(.vertical, 10)
+            .glassSurface(in: ControlShape())
+            .padding(Metrics.margin)
+            .allowsHitTesting(false)
     }
 
     @ViewBuilder

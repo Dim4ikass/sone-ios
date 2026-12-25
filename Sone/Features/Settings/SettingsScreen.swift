@@ -3,20 +3,25 @@ import SwiftUI
 struct SettingsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var router: AppRouter
     @State private var pickingBackup = false
     @State private var backup: BackupDocument?
+    /// From the tap until the dialog of the system is closed.
+    @State private var isExporting = false
     @State private var isExporterPresented = false
     @State private var isBackupSaved = false
 
     var body: some View {
-        ScreenScaffold(title: localization[.settings]) {
+        PinnedScaffold(title: localization[.settings], onBack: close) {
             VStack(spacing: Metrics.gap) {
                 SettingsAccordion(title: localization[.appearanceSection], symbolName: "paintpalette", startsOpen: true) {
                     AppearanceSection()
                 }
                 SettingsAccordion(title: localization[.soundSection], symbolName: "speaker.wave.2") { SoundSection() }
                 SettingsAccordion(title: localization[.backupSection], symbolName: "externaldrive") {
-                    BackupSection(isImporterPresented: $pickingBackup, isSaved: isBackupSaved, export: export)
+                    BackupSection(
+                        isImporterPresented: $pickingBackup, isExporting: isExporting, isSaved: isBackupSaved, export: export
+                    )
                 }
                 WhatsNewButton()
             }
@@ -44,13 +49,23 @@ struct SettingsScreen: View {
             if case .success = result { isBackupSaved = true }
             backup = nil
         }
+        // Without a file `fileExporter` reports nothing, but it always takes back this value.
+        .onChange(of: isExporterPresented) { _, isPresented in
+            if !isPresented { isExporting = false }
+        }
+    }
+
+    private func close() {
+        withAnimation(Motion.smooth) { router.closeMenuScreen() }
     }
 
     private func export() {
         isBackupSaved = false
+        isExporting = true
         Task {
             backup = await library.makeBackup()
             isExporterPresented = backup != nil
+            if backup == nil { isExporting = false }
         }
     }
 }

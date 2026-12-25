@@ -73,6 +73,7 @@ final class RecommendationStore: ObservableObject {
             try await refreshMixes(profile, force: force)
             try await refreshReleases(profile)
             try await reload(profile)
+            try await refreshGenres(profile, force: force)
         } catch is CancellationError {
             return
         } catch { problem = .recommendationsFailure }
@@ -108,7 +109,7 @@ final class RecommendationStore: ObservableObject {
     }
 
     private func refreshMixes(_ profile: MixProfile, force: Bool) async throws {
-        let due = force ? MixKind.allCases : try await db.dueMixes()
+        let due = force ? MixKind.personal : try await db.dueMixes(MixKind.personal)
         guard !due.isEmpty else { return }
         let revision = try await db.mixRevision()
         var picks = MixPicks()
@@ -120,13 +121,24 @@ final class RecommendationStore: ObservableObject {
                 )
             } catch {
                 // The old mixes are better than what is on the device alone.
-                if !mixes.isEmpty {
+                if mixes.contains(where: { $0.kind.recipe == nil }) {
                     if force { problem = .recommendationsFailure }
                     return
                 }
             }
         }
         _ = try await db.save(picks, as: due, profile: profile, revision: revision)
+        mixes = try await db.mixes()
+    }
+
+    /// Last, because it has to wait when Deezer was asked too much. A genre without an answer keeps its songs.
+    private func refreshGenres(_ profile: MixProfile, force: Bool) async throws {
+        let due = force ? MixKind.genres : try await db.dueMixes(MixKind.genres)
+        guard !due.isEmpty else { return }
+        let revision = try await db.mixRevision()
+        let songs = try await GenreMixes.load(due, for: profile)
+        if songs.isEmpty, force { problem = .recommendationsFailure }
+        try await db.save(songs, profile: profile, revision: revision)
         mixes = try await db.mixes()
     }
 

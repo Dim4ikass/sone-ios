@@ -9,6 +9,14 @@ struct CoverArt {
 
 extension CoverArt {
     init(_ track: Track?) { self.init(tracks: track.map { [$0] } ?? []) }
+
+    /// Songs from the internet, for a list that is not in the library. Their covers are told apart by the address.
+    init(collageOf songs: [Track]) {
+        var seen: Set<String> = []
+        let distinct = songs.lazy.filter { song in (song.coverName ?? song.coverURL).map { seen.insert($0).inserted } ?? false }
+        let covers = Array(distinct.prefix(4))
+        self.init(tracks: covers.count == 4 ? covers : Array(songs.prefix(1)))
+    }
 }
 
 extension LibraryStore {

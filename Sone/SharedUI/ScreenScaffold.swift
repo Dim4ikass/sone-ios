@@ -76,7 +76,8 @@ struct TabScaffold<Actions: View, Content: View>: View {
     }
 }
 
-private struct ScreenStack<Content: View>: View {
+/// The column of sections in a scrolling screen.
+struct ScreenStack<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {

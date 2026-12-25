@@ -39,7 +39,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `+NowPlaying` — экран блокировки, история прослушивания, системные события
 - `AudioGraph` — `AVAudioEngine`, две деки, эквалайзер; `Voice` — трек, который звучит на деке
   Порядок узлов: деки → микшер → `AVAudioUnitTimePitch` → `AVAudioUnitVarispeed` → эквалайзер → лимитер. Скорость меняет один из двух узлов
-- `PlaybackPreferences` — скорость и тон, Autoplay, качество по Wi-Fi и мобильной сети, загрузки только по Wi-Fi (`UserDefaults`, в бэкап не входят)
+- `PlaybackPreferences` — скорость и тон, качество по Wi-Fi и мобильной сети, загрузки только по Wi-Fi (`UserDefaults`, в бэкап не входят);
+  Autoplay при каждом запуске включён, переключатель в `QueueSheet` действует до закрытия приложения
 - `LiveRadioPlayer` — прямые потоки: пауза рвёт соединение, обрыв — до 4 новых попыток
 - `PlayableSource` — открытый файл или поток и `AudioSourceLoader`; `Track` — модель трека
 - `StreamDecoder`, `GrowingFile` — воспроизведение ещё не докачанного файла; `AudioStreamCache` — кэш на диске,
@@ -74,7 +75,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `playlist_tracks` (position, added_at в мс), `favorites` (track_id, added_at в мс)
 - `library_folders`, `folder_tracks` — папки на диске; `saved` (kind, id)
 - `play_history` — track_id, started_at, listened_sec, source_playlist_id
-- `mixes`, `mix_tracks` — готовые миксы; `disliked_recommendations` — ключ по нормализованному имени
+- `mixes`, `mix_tracks` — готовые миксы (жанровые — `genre-*`, экспорт бэкапа их удаляет); `disliked_recommendations` — ключ по нормализованному имени
 - `artist_subscriptions`, `artist_releases_cache`, `artist_release_checks` — подписки и релизы
 - `lyrics_cache`; `settings` (key, value) — лимит кэша, звук, `mix_revision`, описания плейлистов
 - Триггеры: `refresh_lyrics`, `loudness_stale`, `mix_exclusion`, `mix_added`, `mix_removed`
@@ -95,6 +96,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `ArtistProfiles` — фото и фанаты артиста из Deezer и биография; `Wikipedia` — поиск статьи и всё её вступление; `ReleaseDates` — дата выхода
 
 ### Core/Recommendations — миксы и релизы
+- `GenreMixes` — жанровые миксы: радио любимых артистов жанра и редакционные станции Deezer, запасные пути — чарт жанра и YouTube;
+  новые раз в 24 часа или по кнопке. Новый жанр — `case` в `MixKind`, рецепт в `GenreMixes`, цвет и значок в `MixCard`, название в `MixScreen`
 - `RecommendationStore` — состояние; `Mixes`, `MixProfile` — подбор; `Dislikes`; `Subscriptions` — подписки
 - `ArtistLink` — ссылка на страницу артиста; `AutoplayService` — похожие треки через Deezer, запасной путь — YouTube
 
@@ -110,6 +113,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
 
 ## SharedUI — общие компоненты
+- `PinnedScaffold` — рамка экрана с шапкой-поверхностью в стиле дизайна (настройки); `BarBackdrop` — подложка панели во всю ширину
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
 - `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
@@ -124,7 +128,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `PressableButtonStyle`, `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 
 ## Features — экраны и их сервисы
-- `Home/` — `HomeScreen`
+- `Home/` — `HomeScreen`; `MixCard` — карточка микса, у жанровых коллаж 2×2 с цветом и значком
 - `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `LinkImportCard` — импорт по вставленной ссылке
   - `ExploreService` — состояние чартов и жанров; `ExploreModels` — его модели; `Deezer+Explore` — запросы к Deezer
   - `Explore/` — `ExploreOverview`, `ExploreTopicScreen`, `GenreScreen`, `OnlinePlaylistScreen`, `ExploreParts` (общее)
@@ -152,7 +156,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
-  `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (Autoplay, качество, загрузки), `BackupSection`
+  `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс)
 
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:

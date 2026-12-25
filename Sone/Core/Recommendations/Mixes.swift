@@ -2,6 +2,12 @@ import Foundation
 
 enum MixKind: String, CaseIterable, Identifiable {
     case daily, weekly, releases
+    // Only on iOS, `BackupExporter` leaves them out.
+    case hipHop = "genre-hiphop", electronic = "genre-electronic", pop = "genre-pop"
+    case rock = "genre-rock", chill = "genre-chill", energy = "genre-energy"
+
+    static let personal: [MixKind] = [.daily, .weekly, .releases]
+    static let genres = allCases.filter { !personal.contains($0) }
 
     var id: String { rawValue }
 
@@ -12,6 +18,7 @@ enum MixKind: String, CaseIterable, Identifiable {
         case .daily: return 25
         case .weekly: return 35
         case .releases: return 24
+        default: return GenreMixes.length
         }
     }
 }
@@ -133,22 +140,28 @@ extension LibraryDatabase {
     func mixes() throws -> [Mix] {
         let hidden = try hiddenMusic()
         var tracks: [String: [Track]] = [:]
+        var known: [String: Int] = [:]
         for row in try open().rows("""
-        SELECT \(Self.trackColumns),m.kind FROM mix_tracks m JOIN tracks t ON t.id=m.track_id ORDER BY m.kind,m.position
+        SELECT \(Self.trackColumns),m.kind,t.artist IN (SELECT artist FROM tracks WHERE preview=0) AS known
+        FROM mix_tracks m JOIN tracks t ON t.id=m.track_id ORDER BY m.kind,m.position
         """) {
             guard let kind = row["kind"], let track = Self.track(row),
                   !hidden.covers(artist: track.artist ?? "", title: track.title) else { continue }
             tracks[kind, default: []].append(track)
+            if row["known"] == "1" { known[kind, default: 0] += 1 }
         }
-        return MixKind.allCases.compactMap { kind in
-            tracks[kind.rawValue].map { Mix(kind: kind, tracks: $0) }
-        }
+        let all = MixKind.allCases.compactMap { kind in tracks[kind.rawValue].map { Mix(kind: kind, tracks: $0) } }
+        // The genres with the most songs of known artists come first, the others keep their order.
+        let genres = all.enumerated().filter { $0.element.kind.recipe != nil }
+            .map { (place: $0.offset, mix: $0.element, known: known[$0.element.kind.rawValue] ?? 0) }
+            .sorted { ($1.known, $0.place) < ($0.known, $1.place) }
+        return all.filter { $0.kind.recipe == nil } + genres.map(\.mix)
     }
 
     /// A mix without songs from the internet is tried again after a quarter of an hour.
-    func dueMixes() throws -> [MixKind] {
+    func dueMixes(_ kinds: [MixKind]) throws -> [MixKind] {
         let db = try open()
-        return try MixKind.allCases.filter { kind in
+        return try kinds.filter { kind in
             try db.rows("""
             SELECT 1 FROM mixes WHERE kind=?
             AND updated_at+CASE WHEN fallback THEN 900 ELSE \(kind.days * 86400) END>unixepoch()

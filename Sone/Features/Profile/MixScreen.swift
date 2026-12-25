@@ -6,6 +6,12 @@ extension MixKind {
         case .daily: return .mixDaily
         case .weekly: return .mixWeekly
         case .releases: return .mixReleases
+        case .hipHop: return .mixHipHop
+        case .electronic: return .mixElectronic
+        case .pop: return .mixPop
+        case .rock: return .mixRock
+        case .chill: return .mixChill
+        case .energy: return .mixEnergy
         }
     }
 }

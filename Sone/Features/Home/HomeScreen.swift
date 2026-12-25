@@ -79,12 +79,7 @@ struct HomeScreen: View {
             } else {
                 CoverShelf(items: recommendations.mixes) { mix in
                     NavigationLink(value: AppRoute.mix(mix.kind)) {
-                        CoverCard(
-                            track: mix.tracks.first,
-                            title: localization[mix.kind.titleKey],
-                            subtitle: String(format: localization[.trackCount], mix.tracks.count),
-                            width: 156
-                        )
+                        MixCard(mix: mix)
                     }
                     .buttonStyle(.pressable)
                 }
