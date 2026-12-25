@@ -36,6 +36,7 @@ struct RootView: View {
             ToastLayer()
         }
         .environmentObject(pager)
+        .environmentObject(dock.flight)
         .duplicateQuestions()
         .sheet(item: $router.quickAdd) { page in
             QuickAddSheet(page: page)

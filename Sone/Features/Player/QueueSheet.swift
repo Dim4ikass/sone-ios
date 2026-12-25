@@ -162,8 +162,10 @@ struct QueueSheet: View {
             }
         }
         .swipeActions(edge: .leading) {
-            if !isCurrent { action(.playNext(entry.track, audio, localization)) }
-            action(.like(entry.track, library, localization))
+            if !isCurrent { action(.playNext(localization) { audio.playNext(entry.track) }) }
+            action(.like(isLiked: library.data.favorites.contains(entry.track.id), localization) {
+                Task { await library.toggle(entry.track.id) }
+            })
         }
     }
 

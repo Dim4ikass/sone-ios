@@ -119,6 +119,7 @@ private struct MiniPlayerBar: View {
         HStack(spacing: Metrics.gap) {
             CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
                 .frame(width: coverSide, height: coverSide)
+                .modifier(FliesToPlayer())
             VStack(alignment: .leading, spacing: 1) {
                 MarqueeText(localization.title(of: track), isRunning: isSeen)
                     .font(.subheadline.weight(.semibold))

@@ -29,12 +29,15 @@ struct Track: Identifiable, Equatable {
         return nil
     }
 
-    /// Name of the audio on disk, such as "youtube:abc". Percent encoding keeps every name unique and leaves no
-    /// character with a meaning in a path. Nil for a file of the user.
-    var storageName: String? {
+    /// Names the song in the caches and in the log, such as "youtube:abc". Nil for a file of the user.
+    var storedKey: String? {
         guard case .online(let song) = source else { return nil }
-        return "\(song.site.rawValue):\(song.id)".addingPercentEncoding(withAllowedCharacters: .alphanumerics)
+        return "\(song.site.rawValue):\(song.id)"
     }
+
+    /// `storedKey` as a file name. Percent encoding keeps every name unique and leaves no character with a meaning in a
+    /// path.
+    var storageName: String? { storedKey?.addingPercentEncoding(withAllowedCharacters: .alphanumerics) }
 
     /// What is on the device already. `RemoteCovers.load` gets the rest.
     var artwork: UIImage? { artwork(.full) }

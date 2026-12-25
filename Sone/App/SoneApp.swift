@@ -30,10 +30,13 @@ struct SoneApp: App {
                 .environmentObject(container.pins)
                 .environmentObject(container.startPins)
                 .environmentObject(container.downloads)
+                .environmentObject(container.autoCache)
                 .environmentObject(container.toasts)
                 .environmentObject(container.reset)
                 .onChange(of: scenePhase) { _, phase in
-                    if phase != .active { container.rememberPlayback() }
+                    guard phase != .active else { return }
+                    container.rememberPlayback()
+                    DiagnosticLog.shared.flush()
                 }
         }
     }

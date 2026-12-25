@@ -22,6 +22,7 @@ extension AppContainer {
         stations.reset()
         await recommendations.reset()
         await downloads.reset()
+        autoCache.reset()
         await AudioStreamCache.shared.clear()
 
         // The covers of the audio files are made again while the library reads these files.
@@ -45,6 +46,7 @@ extension AppContainer {
         stats.reset()
         router.reset()
         rememberPlayback()
+        DiagnosticLog.shared.clear()
         await recommendations.refresh()
     }
 }

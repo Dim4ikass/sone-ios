@@ -7,6 +7,9 @@ final class SearchStore: ObservableObject {
     @Published private(set) var library: [Track] = []
     @Published private(set) var online = OnlineSearch.Results()
     @Published private(set) var isSearching = false
+    @Published var filter = SearchFilter.all
+    @Published private(set) var history = SearchHistory(from: .standard)
+    @Published private(set) var index = SearchIndex()
 
     /// The query is a link to a playlist or an album, or a short link that may lead to one.
     var hasPlaylistLink: Bool { PlaylistLink.isLink(query) && PlaylistLink(query)?.isSong != true }
@@ -75,7 +78,44 @@ final class SearchStore: ObservableObject {
         isSearching = false
     }
 
+    /// Artists and albums of the library, for the filters.
+    func loadIndex() async {
+        let database = LibraryDatabase.shared
+        guard let artists = try? await database.artists(), let albums = try? await database.albums() else { return }
+        let index = await Task.detached(priority: .userInitiated) { SearchIndex(artists: artists, albums: albums) }.value
+        if !Task.isCancelled { self.index = index }
+    }
+
+    // MARK: - History
+
+    /// Keeps the query. Not with every letter, only when it was sent or has led to something. Links are no words to look for.
+    func remember() {
+        guard !SongText.words(query).isEmpty, !PlaylistLink.isLink(query) else { return }
+        change { $0.add(query) }
+    }
+
+    func repeatQuery(_ query: String) {
+        self.query = query
+        remember()
+    }
+
+    func forget(_ query: String) { change { $0.remove(query) } }
+
+    func clearHistory() { change { $0.clear() } }
+
+    private func change(_ edit: (inout SearchHistory) -> Void) {
+        var changed = history
+        edit(&changed)
+        guard changed != history else { return }
+        history = changed
+        changed.save(in: .standard)
+    }
+
+    /// Back to the state after installing.
     func reset() {
+        clearHistory()
+        filter = .all
+        index = SearchIndex()
         query = ""
         library = []
         online = OnlineSearch.Results()

@@ -17,22 +17,18 @@ final class SoundStore: ObservableObject {
     /// The equalizer of the library. It plays on every device that has none of its own.
     private var common = EqualizerSettings()
     private var device = DeviceEqualizers.key(of: OutputInfo())
-    /// Comes back when the crossfade is switched on again.
-    private var lastCrossfade = 2.0
 
     /// Call at launch and after a backup import. Unreadable settings leave the current ones in place.
     func load() async {
         guard let (equalizer, enhancements) = try? await database.soundSettings() else { return }
         common = equalizer
         self.enhancements = enhancements
-        if enhancements.crossfade > 0 { lastCrossfade = enhancements.crossfade }
         showEqualizer()
     }
 
     /// A change that is still waiting must not reach a library that was just made new.
     func stopSaving() {
         saveTask?.cancel()
-        lastCrossfade = 2
     }
 
     // MARK: - Devices
@@ -80,20 +76,14 @@ final class SoundStore: ObservableObject {
         set { setNormalization(newValue) }
     }
 
-    /// Length of the crossfade, also while it is off.
+    /// Seconds, 0 switches it off.
     var crossfade: Double {
-        get { enhancements.crossfade > 0 ? enhancements.crossfade : lastCrossfade }
+        get { enhancements.crossfade }
         set { setCrossfade(newValue) }
     }
 
-    var isCrossfadeOn: Bool {
-        get { enhancements.crossfade > 0 }
-        set { setCrossfade(newValue ? lastCrossfade : 0) }
-    }
-
-    /// Tracks either follow each other without a gap or blend into each other.
     var isGaplessOn: Bool {
-        get { enhancements.gapless && !isCrossfadeOn }
+        get { enhancements.gapless }
         set { setGapless(newValue) }
     }
 
@@ -145,13 +135,11 @@ final class SoundStore: ObservableObject {
 
     func setCrossfade(_ seconds: TimeInterval) {
         enhancements.crossfade = PlaybackEnhancements.crossfade(seconds)
-        if enhancements.crossfade > 0 { lastCrossfade = enhancements.crossfade }
         changed()
     }
 
     func setGapless(_ isOn: Bool) {
         enhancements.gapless = isOn
-        if isOn { enhancements.crossfade = 0 }
         changed()
     }
 

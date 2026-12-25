@@ -10,18 +10,26 @@ final class NetworkStatus: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
     private var isMobile = false
+    private var isFree = false
     private var qualities: (wifi: StreamQuality, cellular: StreamQuality) = (.max, .standard)
-    private var observer: (@MainActor () -> Void)?
+    private var observers: [@MainActor () -> Void] = []
 
     private init() {
         monitor.pathUpdateHandler = { [weak self] path in
-            self?.update(isMobile: path.status == .satisfied && path.usesInterfaceType(.cellular))
+            let isUp = path.status == .satisfied
+            self?.update(
+                isMobile: isUp && path.usesInterfaceType(.cellular),
+                isFree: isUp && path.usesInterfaceType(.wifi) && !path.isExpensive && !path.isConstrained
+            )
         }
         monitor.start(queue: DispatchQueue(label: "sone.network-status", qos: .utility))
     }
 
     /// The internet comes over the mobile network. False while there is none.
     var isCellular: Bool { lock.withLock { isMobile } }
+
+    /// Wi-Fi that costs nothing: no hotspot of a phone, and no Low Data Mode.
+    var isUnmeteredWiFi: Bool { lock.withLock { isFree } }
 
     /// For everything that is streamed. Downloads always take the best.
     var streamQuality: StreamQuality { lock.withLock { isMobile ? qualities.cellular : qualities.wifi } }
@@ -30,17 +38,17 @@ final class NetworkStatus: @unchecked Sendable {
         lock.withLock { qualities = (wifi, cellular) }
     }
 
-    /// - Parameter action: Runs after every change between Wi-Fi and the mobile network.
+    /// - Parameter action: Runs whenever `isCellular` or `isUnmeteredWiFi` has changed.
     func onChange(_ action: @escaping @MainActor () -> Void) {
-        lock.withLock { observer = action }
+        lock.withLock { observers.append(action) }
     }
 
-    private func update(isMobile: Bool) {
-        let observer = lock.withLock {
-            let hasChanged = self.isMobile != isMobile
-            self.isMobile = isMobile
-            return hasChanged ? self.observer : nil
+    private func update(isMobile: Bool, isFree: Bool) {
+        let observers = lock.withLock {
+            let hasChanged = self.isMobile != isMobile || self.isFree != isFree
+            (self.isMobile, self.isFree) = (isMobile, isFree)
+            return hasChanged ? self.observers : []
         }
-        if let observer { Task { @MainActor in observer() } }
+        for observer in observers { Task { @MainActor in observer() } }
     }
 }

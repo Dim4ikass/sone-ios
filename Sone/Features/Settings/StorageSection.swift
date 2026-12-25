@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// What the music from the internet takes on the device, and the buttons that empty the caches.
+/// What the music from the internet takes on the device, the buttons that empty the caches, and the cache for Wi-Fi.
 struct StorageSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
@@ -29,6 +29,7 @@ struct StorageSection: View {
             .padding(.horizontal, Metrics.margin)
             .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
             Text(localization[.storageHint]).font(.footnote).foregroundStyle(.secondary)
+            AutoCacheSettings()
         }
         .animation(Motion.smooth, value: usage)
         // Again after every download and every reset.

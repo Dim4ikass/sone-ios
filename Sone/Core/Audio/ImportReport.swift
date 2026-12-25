@@ -30,6 +30,15 @@ enum ImportReport: Equatable {
     case favorites(added: Int, total: Int, stop: ImportStop?)
     case profile(ProfileImportResult)
 
+    /// Why it has ended early.
+    var stop: ImportStop? {
+        switch self {
+        case .playlist(let result): return result.stop
+        case .favorites(_, _, let stop): return stop
+        case .profile(let result): return result.stop
+        }
+    }
+
     /// The only playlist it went to.
     var playlistID: String? {
         if case .playlist(let result) = self { return result.playlistID }

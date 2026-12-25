@@ -65,7 +65,7 @@ struct HintedToggle: View {
     }
 }
 
-/// How one track leads over to the next: without a gap, or with a crossfade of the chosen length.
+/// How one track leads over to the next: without a gap, and with a crossfade of the chosen length.
 struct TransitionControls: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var sound: SoundStore
@@ -74,18 +74,14 @@ struct TransitionControls: View {
         VStack(alignment: .leading, spacing: Metrics.margin) {
             HintedToggle(title: localization[.gapless], hint: localization[.gaplessHint], isOn: $sound.isGaplessOn)
             Divider()
-            HintedToggle(title: localization[.crossfade], hint: localization[.crossfadeHint], isOn: $sound.isCrossfadeOn)
-            if sound.isCrossfadeOn {
-                ValueSlider(
-                    title: localization[.crossfadeLength],
-                    valueText: localization.seconds(sound.crossfade),
-                    value: $sound.crossfade,
-                    range: PlaybackEnhancements.crossfadeRange,
-                    step: PlaybackEnhancements.crossfadeStep
-                )
-                .transition(.opacity)
-            }
+            ValueSlider(
+                title: localization[.crossfade],
+                valueText: sound.crossfade > 0 ? localization.seconds(sound.crossfade) : localization[.off],
+                hint: localization[.crossfadeHint],
+                value: $sound.crossfade,
+                range: PlaybackEnhancements.crossfadeRange,
+                step: PlaybackEnhancements.crossfadeStep
+            )
         }
-        .animation(Motion.smooth, value: sound.isCrossfadeOn)
     }
 }

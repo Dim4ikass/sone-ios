@@ -77,27 +77,21 @@ struct EqualizerSettings: Equatable, Codable {
 
 /// How tracks follow each other.
 struct PlaybackEnhancements: Equatable {
-    /// Seconds a crossfade can last. 0 stands for none and is not part of the slider.
-    static let crossfadeRange: ClosedRange<Double> = 0.5...5
-    static let crossfadeStep = 0.1
+    /// Seconds a crossfade can last. 0 stands for none. The same limits as on Windows.
+    static let crossfadeRange: ClosedRange<Double> = 0...10
+    static let crossfadeStep = 1.0
 
-    /// A length that the slider can show, or 0.
+    /// A length that the slider can show. A short crossfade from a backup does not turn into none.
     static func crossfade(_ seconds: Double) -> Double {
         guard seconds > 0 else { return 0 }
-        return ((seconds * 10).rounded() / 10).clamped(to: crossfadeRange)
+        return seconds.rounded().clamped(to: crossfadeStep...crossfadeRange.upperBound)
     }
 
     var normalization = true
     var crossfade: TimeInterval = 0
-    /// Applies while the crossfade is off.
+    /// Applies where nothing fades: while the crossfade is off, and between a track and its repetition.
     var gapless = true
 
     /// The next track is opened and lined up before the current one ends.
     var joinsTracks: Bool { gapless || crossfade > 0 }
-
-    /// Length of the crossfade between two tracks. Short tracks keep at least half of their time
-    /// for themselves, and a fade that starts late ends with the track.
-    func fade(from current: TimeInterval, to next: TimeInterval, left: TimeInterval) -> TimeInterval {
-        min(crossfade, current / 2, next / 2, max(left, 0.05))
-    }
 }

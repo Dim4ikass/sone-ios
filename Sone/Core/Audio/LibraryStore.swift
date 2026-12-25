@@ -126,7 +126,10 @@ final class LibraryStore: ObservableObject {
             historyRevision += 1
             fillCovers()
         } catch LibraryFailure.newer { backupError = .backupNewer }
-        catch { backupError = .backupFailed }
+        catch {
+            DiagnosticLog.shared.add(.error, .backup, "import: \(DiagnosticLog.describe(error))")
+            backupError = .backupFailed
+        }
     }
 
     /// Nil when there is no backup to hand out, `backupError` then says why.
@@ -138,6 +141,7 @@ final class LibraryStore: ObservableObject {
         do {
             return BackupDocument(file: try await BackupExporter.create())
         } catch {
+            DiagnosticLog.shared.add(.error, .backup, "export: \(DiagnosticLog.describe(error))")
             backupError = .backupExportFailed
             return nil
         }

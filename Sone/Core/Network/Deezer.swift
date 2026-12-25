@@ -45,9 +45,10 @@ enum Deezer {
     static func get(_ path: String, _ query: [(String, String)] = [], language: String? = nil) async throws -> JSON {
         var request = URLRequest(url: try HTTP.url(api + path, query))
         if let language { request.setValue(language, forHTTPHeaderField: "Accept-Language") }
-        let answer = try JSON(await HTTP.data(request))
-        guard answer["error"]["code"].int != 4 else { throw OnlineFailure.rateLimited }
-        return answer
+        return try JSON(await HTTP.data(request) { data in
+            // A refusal comes with status 200. It is short, so long answers need not be read twice.
+            guard data.count > 1000 || (try? JSON(data))?["error"]["code"].int != 4 else { throw OnlineFailure.rateLimited }
+        })
     }
 
     static func rows(_ path: String, _ query: [(String, String)] = [], limit: Int) async throws -> [JSON] {

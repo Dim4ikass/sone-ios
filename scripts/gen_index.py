@@ -1,7 +1,7 @@
-"""Writes docs/AI_INDEX.md: every Swift file by layer, its length and what other files can use of it.
+"""Writes docs/AI_INDEX.md: every Swift file by layer and what other files can use of it.
 
-Types with their functions. Objects also show the first values of their state. The fields of a model, the input of a view and
-constants stand at the top of their file.
+Types with the names of their functions, for objects also the first values of their state. It is a map and no reference: what
+a function takes, the fields of a model, the input of a view and constants stand in the file.
 
     python scripts/gen_index.py
 
@@ -20,8 +20,10 @@ VIEW_LAYERS = {"SharedUI", "Features"}
 # The texts would be longer than everything else together.
 TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
 # Every agent reads the index at the start of a session.
-LIMIT = 20 * 1024
+LIMIT = 18 * 1024
 MAX_VALUES = 2
+# Shorter files are read as a whole anyway.
+LONG = 150
 # They say nothing about a type that its name does not say already.
 TRIVIAL = {"id", "body", "description", "errorDescription", "shared", "title", "titleKey", "symbolName"}
 # Demanded by a protocol, nobody calls them by name.
@@ -176,6 +178,13 @@ def labels(signature):
     return re.sub(r"<.*>$", "", signature[:opening]) + f"({names})"
 
 
+def add(result, signature):
+    """Only the name. Overloads are one entry, and an operator helps nobody to find a file."""
+    name = signature.split("(")[0].strip()
+    if name[:1].isalpha() and name not in result:
+        result.append(name)
+
+
 def heading(found, text, stop):
     """Name of a type, with "actor" or a plus for an extension. Parents and conditions say little to the caller."""
     line = tidy(text[found.start("keyword"):stop])
@@ -184,7 +193,7 @@ def heading(found, text, stop):
 
 
 def members(code, text, i, end, is_view, parent=None, depth=0):
-    """One string per declaration. A type holds its members in braces."""
+    """One string per declaration. A type holds its members in braces, a value begins with a dot."""
     result, values = [], []
     is_start = True
     while i < end:
@@ -224,7 +233,7 @@ def members(code, text, i, end, is_view, parent=None, depth=0):
                 inner = members(code, text, stop + 1, i - 1, is_view, keyword, depth + 1)
                 name = heading(found, text, stop)
                 # The inner types matter only together with what they can do.
-                is_plain = depth and not any("(" in member for member in inner)
+                is_plain = depth and all(member.startswith(".") for member in inner)
                 if not is_plain and (inner or not name.startswith("+")):
                     result.append(name + (" {" + " ".join(inner) + "}" if inner else ""))
             continue
@@ -235,13 +244,8 @@ def members(code, text, i, end, is_view, parent=None, depth=0):
         if keyword == "func":
             if not is_view or parent in (None, "extension"):
                 name = labels(line)
-                if name not in result and name not in REQUIRED:
-                    result.append(name)
-        elif keyword == "init":
-            name = labels("init" + line)
-            # A struct whose values are listed is created with them. Views are created with their input.
-            if name not in ("init()", "init(from)", "init(defaults)") and not values and not is_view:
-                result.append(name)
+                if name not in REQUIRED:
+                    add(result, name)
         elif keyword in ("var", "let"):
             is_stored = keyword == "let" or not code.startswith("{", stop)
             # Of an object only the state that it publishes and what it works out, not its inner parts.
@@ -250,7 +254,7 @@ def members(code, text, i, end, is_view, parent=None, depth=0):
                 continue
             name = line.split(":")[0].split("=")[0].strip()
             if name not in TRIVIAL:
-                values.append(name)
+                values.append("." + name)
     # The first values tell enough about what an object holds. Those of other types are easy to find in the file.
     shown = values[:MAX_VALUES] if parent in ("class", "actor", "extension") else []
     return shown + result
@@ -266,7 +270,8 @@ def index(path):
 def main():
     files = sorted(
         (p for p in SOURCES.rglob("*.swift") if not TEXTS.match(p.name)),
-        key=lambda p: (p.relative_to(SOURCES).parent.as_posix(), p.name),
+        # "Type+Part" follows its type.
+        key=lambda p: (p.relative_to(SOURCES).parent.as_posix(), p.stem.partition("+")),
     )
     strays = [p for p in files if p.relative_to(SOURCES).parts[0] not in LAYERS]
     if strays:
@@ -277,9 +282,10 @@ def main():
     result = [
         "# Индекс кода",
         "",
-        "Создаёт `scripts/gen_index.py`, не править. Строка: файл, число строк, типы {функции(метки параметров)} без private.",
-        "`{` после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`.",
-        f"У объектов — и первые {MAX_VALUES} свойства состояния. Остальные поля — в файле, назначение — в `ARCHITECTURE.md`.",
+        "Создаёт `scripts/gen_index.py`, не править. Строка: файл (`+Часть` — продолжение типа выше), типы {функции}; `private` не показан.",
+        "`{` сразу после файла — тип с его именем, `+Тип` — расширение, `+DB` — `LibraryDatabase`, `.имя` — свойство (у объектов первые "
+        f"{MAX_VALUES}). Число — строк в файле, если их от {LONG}.",
+        "Параметры и остальные поля — в файле, назначение — в `ARCHITECTURE.md`.",
         f"Тексты: `Core/Localization/L10nKey.swift` ({count} ключей) и `Strings+RU/DE/EN.swift`.",
     ]
     folder = None
@@ -301,7 +307,9 @@ def main():
             lines = [re.sub(rf"^{own} (?={{)", "· ", line) if "+" in path.stem else line for line in lines]
             # Without members it says no more than the name of the file.
             parts = "; ".join(line for line in lines if line != "·").replace("· {", "{").replace("}; ", "} ")
-            result.append(f"{path.stem} {count} {parts}".rstrip())
+            base, _, part = path.stem.partition("+")
+            name = "+" + part if part and path.with_name(base + ".swift") in files else path.stem
+            result.append(" ".join(filter(None, [name, str(count) if count >= LONG else "", parts])))
 
     text = ("\n".join(result) + "\n").replace("+LibraryDatabase", "+DB")
     data = text.encode("utf-8")

@@ -115,9 +115,9 @@ final class LocalizationManager: ObservableObject {
         "\(signedNumber(value)) \(self[.decibel])"
     }
 
-    /// "1.2 s". Always with one digit, so that the text keeps its width beside a slider.
+    /// "5 s".
     func seconds(_ value: Double) -> String {
-        let number = value.formatted(.number.precision(.fractionLength(1)).locale(locale))
+        let number = value.formatted(.number.precision(.fractionLength(0)).locale(locale))
         return "\(number) \(self[.secondsShort])"
     }
 

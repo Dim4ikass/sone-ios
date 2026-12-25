@@ -36,7 +36,9 @@ enum L10nKey: String, CaseIterable {
     case newest
     case oldest
     case like
+    case liked
     case unlike
+    case unliked
     case unavailable
     case libraryFailure
     case backupSection
@@ -59,6 +61,9 @@ enum L10nKey: String, CaseIterable {
     case clearSearch
     case searchEmptyTitle
     case searchEmptyText
+    case searchHistory
+    case filterAll
+    case filterTracks
 
     // Player
     case outputDevice
@@ -112,7 +117,6 @@ enum L10nKey: String, CaseIterable {
     case normalizationHint
     case crossfade
     case crossfadeHint
-    case crossfadeLength
     case gapless
     case gaplessHint
     case soundSaveFailed
@@ -163,6 +167,8 @@ enum L10nKey: String, CaseIterable {
     case trackCount
     case errorOffline
     case errorNotFound
+    case linkRepaired
+    case trackSkipped
 
     // Recommendations
     case mixes
@@ -372,7 +378,9 @@ enum L10nKey: String, CaseIterable {
     case addTracks
     case added
     case playNext
+    case playsNext
     case addToQueue
+    case playsLast
     case removeFromPlaylist
     case addToOtherPlaylist
     case sortTitle
@@ -398,6 +406,22 @@ enum L10nKey: String, CaseIterable {
     case storageCovers
     case storageHint
     case storageCleared
+    case autoCache
+    case autoCacheHint
+    case autoCacheRecent
+    case autoCacheBoth
+    case autoCacheLoading
+    case autoCacheWaiting
+    case autoCacheFull
+    case autoCacheDone
+    case autoCacheStopped
+    case diagnostics
+    case diagnosticsHint
+    case diagnosticsCount
+    case diagnosticsCopy
+    case diagnosticsExport
+    case diagnosticsClear
+    case diagnosticsCopied
     case carMode
     case carOpen
     case carExit
@@ -526,10 +550,16 @@ enum L10nKey: String, CaseIterable {
     case newAuraText
     case newStart
     case newStartText
-    case newResume
-    case newResumeText
+    case newSwipes
+    case newSwipesText
+    case newSearch
+    case newSearchText
+    case newTransitions
+    case newTransitionsText
+    case newRepair
+    case newRepairText
+    case newAutoCache
+    case newAutoCacheText
     case newStats
     case newStatsText
-    case newMiniPlayer
-    case newMiniPlayerText
 }

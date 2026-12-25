@@ -26,12 +26,15 @@ final class AppContainer: ObservableObject {
     let pins = PinStore()
     let startPins = StartPinStore()
     let downloads = OfflineDownloadManager()
+    let autoCache = AutoCacheService()
     let toasts = ToastCenter()
     let reset = DataResetService()
     let router = AppRouter()
 
     /// See `showRadio`.
     var isRadioShown = false
+    /// See `connectRepairs`.
+    var isRepairAnnounced = false
 
     /// See `rememberPlayback`.
     var isPlaybackRestored = false
@@ -89,6 +92,8 @@ final class AppContainer: ObservableObject {
 
         connectUpdates()
         connectPlayback()
+        connectRepairs()
+        connectAutoCache()
         connectRadio()
         connectCar()
 

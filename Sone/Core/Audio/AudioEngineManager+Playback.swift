@@ -20,7 +20,7 @@ extension AudioEngineManager {
         do {
             try session.activate()
         } catch {
-            fail(.session)
+            fail(.session, because: error)
             return
         }
         let deck = graph.deck(for: item.source.format)
@@ -28,7 +28,7 @@ extension AudioEngineManager {
             graph.connect(deck, format: item.source.format)
             try graph.start(sampleRate: session.outputInfo.sampleRate)
         } catch {
-            fail(.engine)
+            fail(.engine, because: error)
             return
         }
 
@@ -118,7 +118,10 @@ extension AudioEngineManager {
         measureGain()
     }
 
-    func fail(_ error: PlaybackError) {
+    func fail(_ error: PlaybackError, because cause: Error) {
+        DiagnosticLog.shared.add(
+            .error, .player, "\(currentTrack?.storedKey ?? "file"): \(error), \(DiagnosticLog.describe(cause))"
+        )
         saveListening()
         haltVoices()
         graph.pause()

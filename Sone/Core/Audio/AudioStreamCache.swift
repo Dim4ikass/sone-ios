@@ -9,6 +9,8 @@ import Foundation
 ///
 /// The name of a file ends with its quality, such as "youtube%3Aabc-max.m4a". A better file than the wanted one is
 /// always welcome. A worse one plays only without the network.
+///
+/// `cacheAhead` in `AudioStreamCache+Ahead.swift` loads what nobody waits for.
 actor AudioStreamCache {
     static let shared = AudioStreamCache()
 
@@ -17,7 +19,7 @@ actor AudioStreamCache {
         case growing(GrowingFile, duration: TimeInterval)
     }
 
-    private struct Download {
+    struct Download {
         let id: UUID
         /// Ends as soon as the length of the file is known.
         let opening: Task<Stream, Error>
@@ -25,15 +27,15 @@ actor AudioStreamCache {
         var filling: Task<URL, Error>?
     }
 
-    private static let partSuffix = ".part"
+    static let partSuffix = ".part"
     /// Stands in front of the quality. Percent encoding leaves it out of every `storageName`.
     private static let mark = "-"
     /// Core Audio cannot open WebM and Opus.
     private static let formats = ["m4a", "mp3"]
 
     static let folder = URL.cachesDirectory.appendingPathComponent("AudioCache", isDirectory: true)
-    private let folder = AudioStreamCache.folder
-    private var downloads: [String: Download] = [:]
+    let folder = AudioStreamCache.folder
+    private(set) var downloads: [String: Download] = [:]
     /// Names of the tracks that must not be deleted now.
     private var kept: Set<String> = []
     private var isPrepared = false
@@ -130,8 +132,12 @@ actor AudioStreamCache {
         }
     }
 
+    /// Also ends its download.
     func remove(_ track: Track) {
         guard let name = track.storageName else { return }
+        let download = downloads.removeValue(forKey: name)
+        download?.opening.cancel()
+        download?.filling?.cancel()
         for url in files(name) { try? FileManager.default.removeItem(at: url) }
     }
 
@@ -160,6 +166,9 @@ actor AudioStreamCache {
             // Open readers keep their access, renaming does not touch the content.
             return try store(file.url, as: name, audio.quality, audio.fileExtension)
         } catch {
+            if !Task.isCancelled {
+                DiagnosticLog.shared.add(.warning, .cache, "\(name.removingPercentEncoding ?? name): \(DiagnosticLog.describe(error))")
+            }
             file.fail(error)
             try? FileManager.default.removeItem(at: file.url)
             throw error
@@ -169,7 +178,7 @@ actor AudioStreamCache {
     // MARK: - Disk
 
     /// The best file of a track, if it is good enough.
-    private func stored(_ name: String, atLeast quality: StreamQuality = .saver) -> URL? {
+    func stored(_ name: String, atLeast quality: StreamQuality = .saver) -> URL? {
         files(name).first { Self.quality(of: $0) >= quality }
     }
 
@@ -196,7 +205,7 @@ actor AudioStreamCache {
     }
 
     /// Removes the remains of downloads that ended with the app.
-    private func prepare() throws {
+    func prepare() throws {
         guard !isPrepared else { return }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         for file in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
@@ -207,7 +216,7 @@ actor AudioStreamCache {
     }
 
     /// Worse files of the same track are not needed any more. Open ones stay readable.
-    private func store(_ file: URL, as name: String, _ quality: StreamQuality, _ format: String) throws -> URL {
+    func store(_ file: URL, as name: String, _ quality: StreamQuality, _ format: String) throws -> URL {
         for old in files(name) where Self.quality(of: old) <= quality { try? FileManager.default.removeItem(at: old) }
         let url = folder.appendingPathComponent("\(name)\(Self.mark)\(quality.rawValue).\(format)")
         try FileManager.default.moveItem(at: file, to: url)
