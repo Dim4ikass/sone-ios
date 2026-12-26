@@ -1,17 +1,9 @@
 import SwiftUI
 
 struct HomeScreen: View {
-    @Environment(\.engine) private var audio
-    @EnvironmentObject private var explore: ExploreService
-    @Environment(\.libraryActions) private var library
     @EnvironmentObject private var localization: LocalizationManager
-    @EnvironmentObject private var recommendations: RecommendationStore
-    @EnvironmentObject private var stats: ListeningStatsService
-    @Environment(\.isActiveTab) private var isActiveTab
 
-    private static let shelfLimit = 12
-    /// Six seconds of the arrow, see `refresh`.
-    private static let arrowSteps = 30
+    fileprivate static let shelfLimit = 12
 
     /// Grows with every pull, so that covers that have failed are tried again.
     @State private var refreshCount = 0
@@ -22,16 +14,35 @@ struct HomeScreen: View {
         } content: {
             ResumeOffer()
             StartGrid().id(refreshCount)
-            mixes
-            newReleases
-            recents
+            LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+                HomeMixes()
+                HomeReleases()
+                HomeRecents()
+            }
         }
-        .refreshable { await refresh() }
-        .historyTask(id: isActiveTab) {
-            guard isActiveTab else { return }
-            await explore.loadMostPlayed()
-            await stats.loadRecent()
-        }
+        .modifier(HomeRefresh(refreshCount: $refreshCount))
+    }
+}
+
+/// Service updates should not rebuild the tab scaffold.
+private struct HomeRefresh: ViewModifier {
+    @EnvironmentObject private var explore: ExploreService
+    @Environment(\.libraryActions) private var library
+    @EnvironmentObject private var recommendations: RecommendationStore
+    @EnvironmentObject private var stats: ListeningStatsService
+    @Environment(\.isActiveTab) private var isActiveTab
+
+    @Binding var refreshCount: Int
+    private static let arrowSteps = 30
+
+    func body(content: Content) -> some View {
+        content
+            .refreshable { await refresh() }
+            .historyTask(id: isActiveTab) {
+                guard isActiveTab else { return }
+                await explore.loadMostPlayed()
+                await stats.loadRecent()
+            }
     }
 
     /// Tiles, mixes, releases and covers. The work goes on when the screen is left. The arrow is there for the first
@@ -47,17 +58,20 @@ struct HomeScreen: View {
             if !recommendations.isRefreshing { return }
         }
     }
+}
 
-    // MARK: - Recommendations
+private struct HomeMixes: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
 
-    private var mixes: some View {
+    var body: some View {
         SectionView(localization[.mixes]) {
             RefreshButton(isRunning: recommendations.isRefreshing) {
                 Task { await recommendations.refresh(force: true) }
             }
         } content: {
             if recommendations.mixes.isEmpty {
-                hint(.mixHint)
+                HomeHint(key: .mixHint)
             } else {
                 CoverShelf(items: recommendations.mixes) { mix in
                     NavigationLink(value: AppRoute.mix(mix.kind)) {
@@ -71,9 +85,13 @@ struct HomeScreen: View {
             }
         }
     }
+}
 
-    /// From new to old, the same order as in the full list.
-    private var newReleases: some View {
+private struct HomeReleases: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
+
+    var body: some View {
         SectionView(localization[.newReleases]) {
             // A refresh of the mixes looks for releases as well.
             RefreshButton(isRunning: recommendations.isCheckingReleases || recommendations.isRefreshing) {
@@ -81,9 +99,9 @@ struct HomeScreen: View {
             }
         } content: {
             if recommendations.releases.isEmpty {
-                hint(.newReleasesHint)
+                HomeHint(key: .newReleasesHint)
             } else {
-                CoverShelf(items: Array(recommendations.releases.prefix(Self.shelfLimit))) { item in
+                CoverShelf(items: Array(recommendations.releases.prefix(HomeScreen.shelfLimit))) { item in
                     FollowedReleaseLink(item: item) {
                         CoverCard(
                             track: .picture(item.release.cover, seed: item.release.title),
@@ -97,17 +115,21 @@ struct HomeScreen: View {
             }
         }
     }
+}
 
-    // MARK: - Recently played
+private struct HomeRecents: View {
+    @Environment(\.engine) private var audio
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var stats: ListeningStatsService
 
-    private var recents: some View {
+    var body: some View {
         SectionView(localization[.recents]) {
             if !stats.recent.isEmpty { SectionLink(title: localization[.showAll], route: .recents) }
         } content: {
             if stats.recent.isEmpty {
-                hint(.recentsEmpty)
+                HomeHint(key: .recentsEmpty)
             } else {
-                CoverShelf(items: Array(stats.recent.prefix(Self.shelfLimit))) { track in
+                CoverShelf(items: Array(stats.recent.prefix(HomeScreen.shelfLimit))) { track in
                     Button { audio?.play(track, in: stats.recent) } label: {
                         CoverCard(
                             track: track,
@@ -122,8 +144,13 @@ struct HomeScreen: View {
             }
         }
     }
+}
 
-    private func hint(_ key: L10nKey) -> some View {
+private struct HomeHint: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    let key: L10nKey
+
+    var body: some View {
         Text(localization[key])
             .font(.subheadline)
             .foregroundStyle(.secondary)

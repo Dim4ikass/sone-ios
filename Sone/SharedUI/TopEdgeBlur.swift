@@ -89,13 +89,10 @@ private struct EdgeStrength: ViewModifier {
     }
 }
 
-/// See `floatingTopBar`.
-private struct FloatingTopBar<Bar: View>: ViewModifier {
-    let height: CGFloat
-    /// Between the bar and the content at rest. The blur ends here.
+/// A system navigation bar already contributes its height to the safe area.
+private struct ScrollingTopEdge: ViewModifier {
+    let extraHeight: CGFloat
     let gap: CGFloat
-    let bar: Bar
-
     @State private var strength: Double = 0
 
     func body(content: Content) -> some View {
@@ -106,8 +103,6 @@ private struct FloatingTopBar<Bar: View>: ViewModifier {
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 // The insets of the content contain the bar already.
                 .overlay { edge(below: 0) { TopEdgeTint(strength: strength * 0.7) } }
-                // Unlike an overlay this makes the effect of the system reach down to the end of the bar.
-                .safeAreaBar(edge: .top, spacing: 0) { bar.frame(height: height) }
         } else {
             blurred(content)
         }
@@ -119,9 +114,8 @@ private struct FloatingTopBar<Bar: View>: ViewModifier {
     private func blurred(_ content: Content) -> some View {
         content
             .modifier(EdgeStrength(strength: $strength))
-            .safeAreaPadding(.top, height)
-            .overlay { edge(below: height) { TopEdgeBlur(strength: strength) } }
-            .overlay(alignment: .top) { bar.frame(height: height) }
+            .safeAreaPadding(.top, extraHeight)
+            .overlay { edge(below: extraHeight) { TopEdgeBlur(strength: strength) } }
     }
 
     /// From the edge of the display to the place where the content begins at rest, so nothing is covered before it is
@@ -137,9 +131,24 @@ private struct FloatingTopBar<Bar: View>: ViewModifier {
 }
 
 extension View {
+    func navigationTopEdge() -> some View {
+        modifier(ScrollingTopEdge(extraHeight: 0, gap: Metrics.gap))
+    }
+
     /// For a scroll view: a bar without a surface floats above the content, which scrolls through below it up to the edge
     /// of the display and goes out of focus there. The place of `fadesAtTop` on screens that draw their title themselves.
+    @ViewBuilder
     func floatingTopBar<Bar: View>(height: CGFloat, gap: CGFloat, @ViewBuilder _ bar: () -> Bar) -> some View {
-        modifier(FloatingTopBar(height: height, gap: gap, bar: bar()))
+        let edge = ScrollingTopEdge(extraHeight: height, gap: gap)
+        let title = bar().frame(height: height)
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            modifier(edge).safeAreaBar(edge: .top, spacing: 0) { title }
+        } else {
+            modifier(edge).overlay(alignment: .top) { title }
+        }
+        #else
+        modifier(edge).overlay(alignment: .top) { title }
+        #endif
     }
 }

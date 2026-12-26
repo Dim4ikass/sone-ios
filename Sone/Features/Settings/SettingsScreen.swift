@@ -2,7 +2,7 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
-    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.libraryActions) private var library
     @EnvironmentObject private var router: AppRouter
     @State private var pickingBackup = false
     @State private var backup: BackupDocument?
@@ -13,18 +13,20 @@ struct SettingsScreen: View {
 
     var body: some View {
         PinnedScaffold(title: localization[.settings], onBack: close) {
-            VStack(spacing: Metrics.gap) {
-                SettingsAccordion(title: localization[.appearanceSection], symbolName: "paintpalette", startsOpen: true) {
-                    AppearanceSection()
+            GlassGroup(spacing: 0) {
+                VStack(spacing: Metrics.gap) {
+                    SettingsAccordion(title: localization[.appearanceSection], symbolName: "paintpalette", startsOpen: true) {
+                        AppearanceSection()
+                    }
+                    SettingsAccordion(title: localization[.soundSection], symbolName: "speaker.wave.2") { SoundSection() }
+                    SettingsAccordion(title: localization[.backupSection], symbolName: "externaldrive") {
+                        BackupSection(
+                            isImporterPresented: $pickingBackup, isExporting: isExporting, isSaved: isBackupSaved, export: export
+                        )
+                    }
+                    SettingsAccordion(title: localization[.syncSection], symbolName: "arrow.triangle.2.circlepath.icloud") { SyncSection() }
+                    WhatsNewButton()
                 }
-                SettingsAccordion(title: localization[.soundSection], symbolName: "speaker.wave.2") { SoundSection() }
-                SettingsAccordion(title: localization[.backupSection], symbolName: "externaldrive") {
-                    BackupSection(
-                        isImporterPresented: $pickingBackup, isExporting: isExporting, isSaved: isBackupSaved, export: export
-                    )
-                }
-                SettingsAccordion(title: localization[.syncSection], symbolName: "arrow.triangle.2.circlepath.icloud") { SyncSection() }
-                WhatsNewButton()
             }
 
             Text(verbatim: "Sone · \(localization[.version]) \(AppVersion.installed?.version ?? "–")")
@@ -39,7 +41,7 @@ struct SettingsScreen: View {
             // Closing the picker without a file is not a failed import.
             if case .failure(let error) = result, (error as? CocoaError)?.code == .userCancelled { return }
             isBackupSaved = false
-            Task { await library.restore(result) }
+            Task { await library?.restore(result) }
         }
         .fileExporter(
             isPresented: $isExporterPresented,
@@ -64,7 +66,7 @@ struct SettingsScreen: View {
         isBackupSaved = false
         isExporting = true
         Task {
-            backup = await library.makeBackup()
+            backup = await library?.makeBackup()
             isExporterPresented = backup != nil
             if backup == nil { isExporting = false }
         }

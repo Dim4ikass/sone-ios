@@ -44,6 +44,16 @@ struct PinBadge: View {
 /// The quick way to what is pinned and to the playlists that are played most often.
 struct StartGrid: View {
     @EnvironmentObject private var explore: ExploreService
+
+    var body: some View {
+        StartTiles(played: explore.mostPlayed.map(\.id))
+    }
+}
+
+/// Changes to charts and genres do not affect the playlist grid.
+private struct StartTiles: View {
+    let played: [String]
+
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var pins: StartPinStore
@@ -52,7 +62,7 @@ struct StartGrid: View {
 
     var body: some View {
         let tiles = StartPinStore.tiles(
-            pins: pins.pins, played: explore.mostPlayed.map(\.id), all: library.data.playlists.map(\.id)
+            pins: pins.pins, played: played, all: library.data.playlists.map(\.id)
         )
         Group {
             if tiles.isEmpty {
@@ -65,15 +75,17 @@ struct StartGrid: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
-                    ForEach(tiles) { tile in
-                        card(tile)
-                            .buttonStyle(.pressable)
-                            .contextMenu { StartPinButton(tile.pin.target) }
-                            .accessibilityHint(tile.isPinned ? localization[.pinned] : "")
+                GlassGroup(spacing: 0) {
+                    LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
+                        ForEach(tiles) { tile in
+                            card(tile)
+                                .buttonStyle(.pressable)
+                                .contextMenu { StartPinButton(tile.pin.target) }
+                                .accessibilityHint(tile.isPinned ? localization[.pinned] : "")
+                        }
                     }
+                    .animation(Motion.smooth, value: tiles)
                 }
-                .animation(Motion.smooth, value: tiles)
             }
         }
         .sectionCard()

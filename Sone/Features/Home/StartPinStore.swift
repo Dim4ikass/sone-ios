@@ -78,10 +78,15 @@ final class StartPinStore: ObservableObject {
         let known = Set(all)
         let pinned = pins.filter { $0.playlistID.map(known.contains) ?? true }
         var used = Set(pinned.compactMap(\.playlistID))
-        var rest: [String] = []
-        for id in played + all where known.contains(id) && used.insert(id).inserted { rest.append(id) }
-        let tiles = pinned.map { Tile(pin: $0, isPinned: true) } + rest.map { Tile(pin: StartPin(.playlist($0)), isPinned: false) }
-        return Array(tiles.prefix(limit))
+        var tiles = pinned.prefix(limit).map { Tile(pin: $0, isPinned: true) }
+        guard tiles.count < limit else { return tiles }
+        for ids in [played, all] {
+            for id in ids where known.contains(id) && used.insert(id).inserted {
+                tiles.append(Tile(pin: StartPin(.playlist(id)), isPinned: false))
+                if tiles.count == limit { return tiles }
+            }
+        }
+        return tiles
     }
 
     /// A deleted playlist must not hold a place.

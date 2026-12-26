@@ -2,28 +2,36 @@ import SwiftUI
 
 /// Common frame of all screens that open on top of a tab: background, title and scrolling content.
 struct ScreenScaffold<Content: View>: View {
+    let blursAtTop: Bool
     let title: String
     let content: Content
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    init(title: String, blursAtTop: Bool = false, @ViewBuilder content: () -> Content) {
+        self.blursAtTop = blursAtTop
         self.title = title
         self.content = content()
     }
 
     var body: some View {
+        Group {
+            if blursAtTop {
+                scroll.navigationTopEdge().clearsBars().tabEntrance()
+            } else {
+                scroll.withoutTopEdgeEffect().clearsBars().tabEntrance().fadesAtTop()
+            }
+        }
+        .background { AppBackground() }
+        .navigationTitle(title)
+        .navigationBarTitleDisplayMode(.inline)
+        // Keep the system buttons and title above the custom edge.
+        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+    }
+
+    private var scroll: some View {
         ScrollView {
             ScreenStack { content }
         }
         .dismissesKeyboard()
-        .withoutTopEdgeEffect()
-        .clearsBars()
-        .tabEntrance()
-        .fadesAtTop()
-        .background { AppBackground() }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        // `fadesAtTop` clears the space behind the title. The bar of iOS 18 would lay a gray strip over it.
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     }
 }
 

@@ -20,7 +20,7 @@ struct WallpaperPicker: View {
             LazyVGrid(columns: columns, spacing: Metrics.gap) {
                 ForEach(Wallpaper.presets(for: appearance.design)) { wallpaper in
                     tile(for: wallpaper) {
-                        WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark)
+                        WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark, flattenScene: true)
                     }
                 }
                 if let photo = appearance.photo {
@@ -85,7 +85,6 @@ struct WallpaperPicker: View {
             VStack(spacing: 6) {
                 preview()
                     .frame(height: 132)
-                    .drawingGroup()
                     .clipShape(shape)
                     .overlay {
                         shape.strokeBorder(

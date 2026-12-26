@@ -34,20 +34,29 @@ enum WallpaperThumbnails {
     /// Reads only as much of the file as the small size needs. Nil for a wallpaper that is drawn.
     static func load(_ wallpaper: Wallpaper, isDark: Bool) async -> Thumbnail? {
         if let hit = cached(wallpaper, isDark: isDark) { return hit }
-        guard let url = wallpaper.picture(isDark: isDark) else { return nil }
-        let (needsTone, side) = (wallpaper.needsTone, side)
-        let thumbnail = await Task.detached(priority: .utility) { () -> Thumbnail? in
+        return await Decoder.shared.decode(wallpaper, isDark: isDark)
+    }
+
+    // The design and wallpaper grids can request the same image before either has cached it.
+    private actor Decoder {
+        static let shared = Decoder()
+
+        func decode(_ wallpaper: Wallpaper, isDark: Bool) -> Thumbnail? {
+            if let hit = cached(wallpaper, isDark: isDark) { return hit }
+            guard !Task.isCancelled, let url = wallpaper.picture(isDark: isDark) else { return nil }
             let options: [CFString: Any] = [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
+                kCGImageSourceShouldCacheImmediately: true,
                 kCGImageSourceThumbnailMaxPixelSize: Int(side)
             ]
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
             let image = UIImage(cgImage: picture)
-            return Thumbnail(image: image, shift: needsTone ? WallpaperPhoto.Tone(of: image, isDark: isDark).shift : nil)
-        }.value
-        if let thumbnail { keep(thumbnail, key(wallpaper, isDark)) }
-        return thumbnail
+            let shift = wallpaper.needsTone ? WallpaperPhoto.Tone(of: image, isDark: isDark).shift : nil
+            let thumbnail = Thumbnail(image: image, shift: shift)
+            keep(thumbnail, key(wallpaper, isDark))
+            return thumbnail
+        }
     }
 
     /// The whole photo, so that the crop still fits. Its brightness follows the theme and is left to the view.

@@ -7,24 +7,34 @@ struct WallpaperPreview: View {
 
     @State private var thumbnail: WallpaperThumbnails.Thumbnail?
 
-    init(wallpaper: Wallpaper, isDark: Bool) {
+    // Design previews already flatten the whole card, including its wallpaper.
+    private let flattenScene: Bool
+
+    init(wallpaper: Wallpaper, isDark: Bool, flattenScene: Bool = false) {
+        self.flattenScene = flattenScene
         self.wallpaper = wallpaper
         self.isDark = isDark
     }
 
     var body: some View {
         if let scene = wallpaper.scene(isDark: isDark) {
-            WallpaperSceneView(scene: scene).clipped()
+            let drawing = WallpaperSceneView(scene: scene).clipped()
+            if flattenScene {
+                drawing.drawingGroup()
+            } else {
+                drawing
+            }
         } else {
             let shown = WallpaperThumbnails.cached(wallpaper, isDark: isDark) ?? thumbnail
             Wallpaper.plainColor(isDark: isDark).color
                 .overlay {
                     if let shown {
-                        Image(uiImage: shown.image)
-                            .resizable()
-                            .scaledToFill()
-                            .contrast(shown.shift == nil ? 1 : WallpaperPhoto.Tone.contrast)
-                            .brightness(shown.shift ?? 0)
+                        let image = Image(uiImage: shown.image).resizable().scaledToFill()
+                        if let shift = shown.shift {
+                            image.contrast(WallpaperPhoto.Tone.contrast).brightness(shift)
+                        } else {
+                            image
+                        }
                     }
                 }
                 .clipped()

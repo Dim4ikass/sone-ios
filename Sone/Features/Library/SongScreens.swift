@@ -32,7 +32,7 @@ struct SongsScreen: View {
     @State private var fileToDelete: Track?
 
     var body: some View {
-        ScreenScaffold(title: localization[.categorySongs]) {
+        ScreenScaffold(title: localization[.categorySongs], blursAtTop: true) {
             SongList(ids: library.tracks.map(\.id), symbolName: "music.note") { fileToDelete = $0 }
         }
         .fileDeletion($fileToDelete)

@@ -203,14 +203,14 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 204 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 212 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {sectionCard listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur TopEdgeTint; +View {floatingTopBar}
+TopEdgeBlur 154 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
 TrackMenu 173 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
@@ -226,7 +226,7 @@ CarModeScreen 214 CarModeLayer
 CarModeSettings
 
 ## Features/Home
-HomeScreen
+HomeScreen 159
 MixCard
 ResumeOffer
 StartGrid StartPinButton; PinBadge

@@ -31,8 +31,8 @@ struct DesignPicker: View {
                 DesignPreview(design: design)
                     .frame(height: 132)
                     // One finished picture, instead of a dozen shapes with gradients in every frame of a scroll.
-                    .drawingGroup()
                     .clipShape(shape)
+                    .drawingGroup()
                     .overlay {
                         shape.strokeBorder(
                             isSelected ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.15)),
