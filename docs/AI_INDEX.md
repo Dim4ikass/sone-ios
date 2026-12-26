@@ -166,7 +166,7 @@ ColorSampler {sample}
 CoverTones ToneCurve {color}
 DesignSurface 167 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
 DesignTokens {palette}
-GlassSurface 168 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel …}
+GlassSurface 194 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel …}
 LCH {turn}
 Metrics {innerRadius playShift} Motion {release sheetRelease projected}
 PlaceholderArtwork {clear image}
@@ -210,7 +210,7 @@ SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 154 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TopEdgeBlur 184 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
 TrackMenu 173 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
@@ -344,4 +344,4 @@ SoundSection
 StorageSection
 SyncSection 211 SyncLinkQuestion
 WallpaperPhotoBar
-WallpaperPicker
+WallpaperPicker 186

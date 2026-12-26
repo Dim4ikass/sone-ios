@@ -12,6 +12,9 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
     let isInteractive: Bool
     /// For bars above scrolling content: matt enough for small text on any picture.
     let isDense: Bool
+    /// Tall panels use drawn shadows instead of a full-height blur pass in Scrapbook.
+    let isLong: Bool
+    let showsPrintFrame: Bool
 
     @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -31,15 +34,25 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
         if reduceTransparency {
             content
                 .background(solid, in: shape)
-                .overlay { shape.strokeBorder(Color.primary.opacity(0.2), lineWidth: 1).allowsHitTesting(false) }
+                .overlay {
+                    shape.strokeBorder(Color.primary.opacity(0.2), lineWidth: 1).allowsHitTesting(false)
+                    if showsPrintFrame && design.tokens.hasPrintFrame { PrintFrame() }
+                }
         } else {
             #if compiler(>=6.2)
             if #available(iOS 26, *) {
-                content
-                    .background { fill(isFrosted: false) }
-                    .overlay { edge }
-                    // Switched off instead of left out: the content keeps its state when the design changes.
-                    .glassEffect(design == .liquidGlass ? .regular.interactive(isInteractive) : .identity, in: shape)
+                if design == .liquidGlass {
+                    content
+                        .background { fill(isFrosted: false) }
+                        .overlay { edge }
+                        .glassEffect(.regular.interactive(isInteractive), in: shape)
+                        .transition(.identity)
+                } else {
+                    content
+                        .background { fill(isFrosted: false) }
+                        .overlay { edge }
+                        .transition(.identity)
+                }
             } else {
                 frosted(content)
             }
@@ -60,7 +73,7 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
         if isTint {
             shape.fill(design.tokens.palette(isDark: colorScheme == .dark).inset)
         } else {
-            SurfaceFill(shape: shape, isDense: isDense, isFrosted: isFrosted)
+            SurfaceFill(shape: shape, isDense: isDense, isFrosted: isFrosted, isLong: isLong)
         }
     }
 
@@ -71,6 +84,9 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
                 .allowsHitTesting(false)
         } else {
             SurfaceEdge(shape: shape, isDense: isDense)
+        }
+        if showsPrintFrame && design.tokens.hasPrintFrame {
+            PrintFrame()
         }
     }
 
@@ -99,16 +115,21 @@ private struct InsetSurface<S: InsettableShape>: ViewModifier {
     }
 }
 /// Glass shapes that lie close together. On iOS 26 they are drawn in one pass and flow into each other.
+/// Non-glass designs bypass `GlassEffectContainer` completely.
 struct GlassGroup<Content: View>: View {
+    @Environment(\.appDesign) private var design
+
     let spacing: CGFloat
     @ViewBuilder let content: () -> Content
 
     var body: some View {
         #if compiler(>=6.2)
-        if #available(iOS 26, *) {
+        if #available(iOS 26, *), design == .liquidGlass {
             GlassEffectContainer(spacing: spacing, content: content)
+                .transition(.identity)
         } else {
             content()
+                .transition(.identity)
         }
         #else
         content()
@@ -154,13 +175,18 @@ extension View {
 
     /// - Parameter isDense: For bars that float above scrolling content.
     func glassSurface<S: InsettableShape>(in shape: S, interactive: Bool = false, isDense: Bool = false) -> some View {
-        modifier(GlassSurface(shape: shape, isInteractive: interactive, isDense: isDense))
+        modifier(GlassSurface(shape: shape, isInteractive: interactive, isDense: isDense, isLong: false, showsPrintFrame: false))
     }
 
     /// Glass panel with the standard corner radius.
-    func glassPanel(isDense: Bool = false) -> some View {
-        glassSurface(in: RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous), isDense: isDense)
-            .overlay { if !isDense { PrintFrame() } }
+    func glassPanel(isDense: Bool = false, isLong: Bool = false) -> some View {
+        modifier(GlassSurface(
+            shape: RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous),
+            isInteractive: false,
+            isDense: isDense,
+            isLong: isLong,
+            showsPrintFrame: !isDense
+        ))
     }
 
     /// Flat tint for controls that already sit on glass.

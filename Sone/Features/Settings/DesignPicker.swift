@@ -5,11 +5,27 @@ struct DesignPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
 
+    private static let columns = 2
+    private static let rows: [[AppDesignStyle]] = stride(from: 0, to: AppDesignStyle.allCases.count, by: columns).map {
+        Array(AppDesignStyle.allCases[$0..<min($0 + columns, AppDesignStyle.allCases.count)])
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             Text(localization[.design]).font(.subheadline.weight(.semibold))
-            LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
-                ForEach(AppDesignStyle.allCases) { design in tile(for: design) }
+            // Only four fixed cards: an eager grid keeps their flattened previews alive while scrolling.
+            VStack(spacing: Metrics.margin) {
+                ForEach(0..<Self.rows.count, id: \.self) { index in
+                    let row = Self.rows[index]
+                    HStack(alignment: .top, spacing: Metrics.gap) {
+                        ForEach(row) { design in tile(for: design) }
+                        if row.count < Self.columns {
+                            ForEach(0..<(Self.columns - row.count), id: \.self) { _ in
+                                Color.clear.frame(height: 1).frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                }
             }
             Text(localization[.designHint])
                 .font(.footnote)
@@ -50,7 +66,7 @@ struct DesignPicker: View {
                     .multilineTextAlignment(.leading)
             }
             .animation(Motion.design, value: isSelected)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)

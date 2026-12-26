@@ -73,9 +73,15 @@ struct TopEdgeTint: View {
     }
 }
 
+/// Shared scroll progress held outside the scroll container so only the top overlay redraws when crossing the top zone.
+@MainActor
+private final class TopEdgeState: ObservableObject {
+    @Published var strength: Double = 0
+}
+
 /// How far the content has gone below the bar, from 0 at rest to 1.
 private struct EdgeStrength: ViewModifier {
-    @Binding var strength: Double
+    let state: TopEdgeState
 
     func body(content: Content) -> some View {
         content.onScrollGeometryChange(for: Double.self) { geometry in
@@ -84,7 +90,41 @@ private struct EdgeStrength: ViewModifier {
             let part = min(1, max(0, (geometry.contentOffset.y + geometry.contentInsets.top) / 28))
             return Double((part * 14).rounded() / 14)
         } action: { _, value in
-            strength = value
+            if state.strength != value { state.strength = value }
+        }
+    }
+}
+
+/// Isolated overlay that observes `TopEdgeState` without invalidating the scrolling content below it.
+private struct TopEdgeOverlay: View {
+    @ObservedObject var state: TopEdgeState
+    let barHeight: CGFloat
+    let gap: CGFloat
+    let isBlurred: Bool
+
+    @State private var topInset: CGFloat = 0
+
+    var body: some View {
+        Color.clear
+            .onGeometryChange(for: CGFloat.self) { geometry in
+                geometry.safeAreaInsets.top
+            } action: { inset in
+                topInset = inset
+            }
+            .overlay(alignment: .top) {
+                effect
+                    .frame(height: topInset + barHeight + gap)
+                    .offset(y: -topInset)
+            }
+            .allowsHitTesting(false)
+    }
+
+    @ViewBuilder
+    private var effect: some View {
+        if isBlurred {
+            TopEdgeBlur(strength: state.strength)
+        } else {
+            TopEdgeTint(strength: state.strength * 0.7)
         }
     }
 }
@@ -93,16 +133,17 @@ private struct EdgeStrength: ViewModifier {
 private struct ScrollingTopEdge: ViewModifier {
     let extraHeight: CGFloat
     let gap: CGFloat
-    @State private var strength: Double = 0
+    /// Kept, not observed here: updates stay isolated inside `TopEdgeOverlay`.
+    @State private var edgeState = TopEdgeState()
 
     func body(content: Content) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
             content
-                .modifier(EdgeStrength(strength: $strength))
+                .modifier(EdgeStrength(state: edgeState))
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 // The insets of the content contain the bar already.
-                .overlay { edge(below: 0) { TopEdgeTint(strength: strength * 0.7) } }
+                .overlay { TopEdgeOverlay(state: edgeState, barHeight: 0, gap: gap, isBlurred: false) }
         } else {
             blurred(content)
         }
@@ -113,20 +154,9 @@ private struct ScrollingTopEdge: ViewModifier {
 
     private func blurred(_ content: Content) -> some View {
         content
-            .modifier(EdgeStrength(strength: $strength))
+            .modifier(EdgeStrength(state: edgeState))
             .safeAreaPadding(.top, extraHeight)
-            .overlay { edge(below: extraHeight) { TopEdgeBlur(strength: strength) } }
-    }
-
-    /// From the edge of the display to the place where the content begins at rest, so nothing is covered before it is
-    /// scrolled.
-    private func edge<Effect: View>(below barHeight: CGFloat, @ViewBuilder _ effect: @escaping () -> Effect) -> some View {
-        GeometryReader { geometry in
-            effect()
-                .frame(height: geometry.safeAreaInsets.top + barHeight + gap)
-                .offset(y: -geometry.safeAreaInsets.top)
-        }
-        .allowsHitTesting(false)
+            .overlay { TopEdgeOverlay(state: edgeState, barHeight: extraHeight, gap: gap, isBlurred: true) }
     }
 }
 

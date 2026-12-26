@@ -4,6 +4,10 @@ struct SettingsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.libraryActions) private var library
     @EnvironmentObject private var router: AppRouter
+    @State private var isAppearanceOpen = true
+    @State private var isSoundOpen = false
+    @State private var isBackupOpen = false
+    @State private var isSyncOpen = false
     @State private var pickingBackup = false
     @State private var backup: BackupDocument?
     /// From the tap until the dialog of the system is closed.
@@ -15,16 +19,20 @@ struct SettingsScreen: View {
         PinnedScaffold(title: localization[.settings], onBack: close) {
             GlassGroup(spacing: 0) {
                 VStack(spacing: Metrics.gap) {
-                    SettingsAccordion(title: localization[.appearanceSection], symbolName: "paintpalette", startsOpen: true) {
+                    SettingsAccordion(title: localization[.appearanceSection], symbolName: "paintpalette", isOpen: $isAppearanceOpen) {
                         AppearanceSection()
                     }
-                    SettingsAccordion(title: localization[.soundSection], symbolName: "speaker.wave.2") { SoundSection() }
-                    SettingsAccordion(title: localization[.backupSection], symbolName: "externaldrive") {
+                    SettingsAccordion(title: localization[.soundSection], symbolName: "speaker.wave.2", isOpen: $isSoundOpen) {
+                        SoundSection()
+                    }
+                    SettingsAccordion(title: localization[.backupSection], symbolName: "externaldrive", isOpen: $isBackupOpen) {
                         BackupSection(
                             isImporterPresented: $pickingBackup, isExporting: isExporting, isSaved: isBackupSaved, export: export
                         )
                     }
-                    SettingsAccordion(title: localization[.syncSection], symbolName: "arrow.triangle.2.circlepath.icloud") { SyncSection() }
+                    SettingsAccordion(title: localization[.syncSection], symbolName: "arrow.triangle.2.circlepath.icloud", isOpen: $isSyncOpen) {
+                        SyncSection()
+                    }
                     WhatsNewButton()
                 }
             }

@@ -11,23 +11,34 @@ struct WallpaperPicker: View {
     @State private var isPickerPresented = false
     @State private var cropping: PhotoToCrop?
     @State private var isErrorPresented = false
+    @State private var columnCount = 3
 
-    private let columns = [GridItem(.adaptive(minimum: 100), spacing: Metrics.gap)]
+    private static let minTileWidth: CGFloat = 100
 
     var body: some View {
+        let rows = wallpaperRows
         VStack(alignment: .leading, spacing: 16) {
             Text(localization[.wallpaper]).font(.subheadline.weight(.semibold))
-            LazyVGrid(columns: columns, spacing: Metrics.gap) {
-                ForEach(Wallpaper.presets(for: appearance.design)) { wallpaper in
-                    tile(for: wallpaper) {
-                        WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark, flattenScene: true)
+            // At most a handful of tiles: an eager grid prevents destroying and re-rendering previews mid-scroll.
+            VStack(spacing: Metrics.gap) {
+                ForEach(0..<rows.count, id: \.self) { index in
+                    let row = rows[index]
+                    HStack(alignment: .top, spacing: Metrics.gap) {
+                        ForEach(row) { wallpaper in
+                            tileView(for: wallpaper)
+                        }
+                        if row.count < columnCount {
+                            ForEach(0..<(columnCount - row.count), id: \.self) { _ in
+                                Color.clear.frame(height: 1).frame(maxWidth: .infinity)
+                            }
+                        }
                     }
                 }
-                if let photo = appearance.photo {
-                    tile(for: .photo) {
-                        WallpaperPhotoPreview(photo: photo, crop: appearance.crop, isDark: colorScheme == .dark)
-                    }
-                }
+            }
+            .onGeometryChange(for: Int.self) { geometry in
+                Self.columns(for: geometry.size.width)
+            } action: { count in
+                columnCount = count
             }
 
             HintedToggle(
@@ -72,6 +83,33 @@ struct WallpaperPicker: View {
 
     // MARK: - Tiles
 
+    private var wallpaperRows: [[Wallpaper]] {
+        var items = Wallpaper.presets(for: appearance.design)
+        if appearance.photo != nil { items.append(.photo) }
+        let step = max(1, columnCount)
+        return stride(from: 0, to: items.count, by: step).map {
+            Array(items[$0..<min($0 + step, items.count)])
+        }
+    }
+
+    private static func columns(for width: CGFloat) -> Int {
+        guard width > 0 else { return 3 }
+        return max(1, Int(floor((width + Metrics.gap) / (minTileWidth + Metrics.gap))))
+    }
+
+    @ViewBuilder
+    private func tileView(for wallpaper: Wallpaper) -> some View {
+        if wallpaper == .photo, let photo = appearance.photo {
+            tile(for: .photo) {
+                WallpaperPhotoPreview(photo: photo, crop: appearance.crop, isDark: colorScheme == .dark)
+            }
+        } else {
+            tile(for: wallpaper) {
+                WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark, flattenScene: true)
+            }
+        }
+    }
+
     private func tile<Preview: View>(
         for wallpaper: Wallpaper,
         @ViewBuilder preview: () -> Preview
@@ -97,6 +135,7 @@ struct WallpaperPicker: View {
                     .fontDesign(.default)
                     .lineLimit(1)
             }
+            .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)

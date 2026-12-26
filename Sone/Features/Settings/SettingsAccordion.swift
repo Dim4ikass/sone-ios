@@ -8,13 +8,13 @@ struct SettingsAccordion<Content: View>: View {
     private let symbolName: String
     private let content: Content
 
-    @State private var isOpen: Bool
+    @Binding private var isOpen: Bool
 
-    init(title: String, symbolName: String, startsOpen: Bool = false, @ViewBuilder content: () -> Content) {
+    init(title: String, symbolName: String, isOpen: Binding<Bool>, @ViewBuilder content: () -> Content) {
         self.title = title
         self.symbolName = symbolName
         self.content = content()
-        _isOpen = State(initialValue: startsOpen)
+        _isOpen = isOpen
     }
 
     var body: some View {
@@ -55,6 +55,6 @@ struct SettingsAccordion<Content: View>: View {
         // The content is cut off at the edge while the panel grows.
         // A straight edge is enough, nothing reaches into the corners, and it needs no mask while scrolling.
         .clipped()
-        .glassPanel()
+        .glassPanel(isLong: isOpen)
     }
 }
