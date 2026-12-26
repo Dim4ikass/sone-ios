@@ -73,14 +73,8 @@ extension AppContainer {
             return
         }
         let ids = resume.memory.list.map(\.id) + [resume.trackID].compactMap { $0 }
-        guard let id = resume.trackID, let found = try? await LibraryDatabase.shared.tracks(ids) else { return }
-        let tracks = Dictionary(found.map { ($0.id, $0) }) { first, _ in first }
-        var queue = PlaybackQueue(resume.memory, tracks: tracks) ?? PlaybackQueue()
-        queue.select(id)
-        if queue.current?.id != id, let track = tracks[id] {
-            queue = PlaybackQueue()
-            queue.start([track], at: 0)
-        }
+        guard let found = try? await LibraryDatabase.shared.tracks(ids),
+              let queue = resume.playbackQueue(from: found) else { return }
         audio.stop()
         audio.restore(queue, at: resume.position)
         audio.resume()

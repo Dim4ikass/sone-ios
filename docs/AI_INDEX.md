@@ -11,7 +11,7 @@ AppContainer 247 {show}
 +Radio {connectRadio connectCar showRadio}
 +Reset {resetEverything}
 +Resume {connectMemory rememberPlayback}
-+Sync 159 {connectSync applyStoredDesign syncInBackground}
++Sync 153 {connectSync applyStoredDesign syncInBackground}
 AppRouter AppTab; AppRoute; QuickAddPage; {.tab .isPlayerPresented select open openPlaylist reset …}
 DataResetService {.isRunning run}
 DrawerLayer DrawerPull {.progress .isMoving begin move release}
@@ -154,7 +154,7 @@ SyncClient {profile pull push failure}
 SyncCycle {capture exchange confirm} +SyncJournal {stores confirm resume}
 SyncJournal 261 {capture observe compare receive outgoing finish retryRejected clear}
 +Link 278 {link}
-SyncLocal 185 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {keys} SyncHash {hex}
+SyncLocal 195 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {playbackQueue keys} SyncHash {hex}
 SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJSON; SyncFailure; SyncServer; SyncBatch {split}
 SyncService 275 {.account .status pause wake setActive pull networkDidChange …}
 

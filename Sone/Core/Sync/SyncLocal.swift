@@ -108,6 +108,16 @@ extension SyncLocal.Resume {
 }
 
 extension SyncResume {
+    /// Keep the exact occurrence in a shuffled queue. Never apply the position to a different song.
+    func playbackQueue(from found: [Track]) -> PlaybackQueue? {
+        let tracks = Dictionary(found.map { ($0.id, $0) }) { first, _ in first }
+        guard let trackID, let track = tracks[trackID] else { return nil }
+        var queue = PlaybackQueue(memory, tracks: tracks) ?? PlaybackQueue()
+        if queue.current?.id != trackID { queue.select(trackID) }
+        if queue.current?.id != trackID { queue.start([track], at: 0) }
+        return queue
+    }
+
     /// The shared names of all songs in it.
     static func keys(in value: SyncValue) -> [String] {
         [value["track"].string].compactMap { $0 } + value["queue"]["list"].list.compactMap { $0["track"].string }

@@ -236,6 +236,21 @@ func testSyncPlaylists(_ folder: URL) async throws {
 }
 
 func testSyncStores(_ folder: URL) async throws {
+    let remote = SyncValue(text: """
+    {"track":"deezer:2","position_sec":12.7,"queue":{"list":[{"track":"deezer:1"},{"track":"deezer:2"},
+      {"track":"deezer:2","playlist_id":"second"},{"track":"local:missing"}],
+      "order":[1,3,2,0],"index":2,"shuffle":"normal","repeat":"one"}}
+    """)!
+    let resume = SyncResume(remote, updatedAt: 123, ids: ["deezer:1": "1", "deezer:2": "2"])
+    let first = song(1, cover: nil), second = song(2, cover: nil)
+    let restored = resume?.playbackQueue(from: [first, second])
+    check(restored?.current?.playlistID == "second" && restored?.index == 1 && restored?.positions == [1, 2, 0]
+        && restored?.repeatMode == .one && restored?.shuffle == .normal && resume?.position == 12.7,
+          "sync: keep the current duplicate after dropping an unavailable song")
+    check(resume?.playbackQueue(from: [first]) == nil, "sync: do not seek a neighbor if the offered track disappeared")
+    let single = SyncResume(.object(["track": .string("deezer:2")]), updatedAt: 124, ids: ["deezer:2": "2"])
+    check(single?.playbackQueue(from: [second])?.current?.id == "2", "sync: a track can resume without a queue")
+
     let cloud = SyncCloud()
     let one = SyncDevice("one", folder, cloud), two = SyncDevice("two", folder, cloud)
     let station = RadioStation(id: "s1", name: "Radio", stream: URL(string: "http://radio.example/live")!, logo: "https://radio.example/a.png",
