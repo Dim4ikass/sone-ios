@@ -237,9 +237,21 @@ private func testSyncPolling(_ folder: URL) async throws {
     let pausedPulls = pollCloud.pulls
     try? await Task.sleep(for: .milliseconds(140))
     check(pollCloud.pulls == pausedPulls, "sync poll: stops completely when inactive/background (\(pausedPulls) -> \(pollCloud.pulls))")
+    try await pollDevice.add(0..<1)
+    pollCloud.status = 503
+    await poller.finishChanges()
+    check(poller.status == .failed, "sync poll: background flush failed")
+    pollCloud.status = 200
     poller.setActive(true)
     try? await Task.sleep(for: .milliseconds(140))
+    check(poller.status == .idle && pollCloud.count(.track) == 1, "sync poll: foreground retries pending background changes")
     check(pollCloud.pulls > pausedPulls, "sync poll: resumes when active again (\(pausedPulls) -> \(pollCloud.pulls))")
+    pollCloud.status = 401
+    check(await poller.connect(to: syncServer) == .syncTokenRefused, "sync poll: replacement credentials refused")
+    pollCloud.status = 200
+    let beforeRetry = pollCloud.pulls
+    try? await Task.sleep(for: .milliseconds(140))
+    check(pollCloud.pulls > beforeRetry, "sync poll: original account keeps polling after failed replacement")
     await poller.disconnect()
 }
 

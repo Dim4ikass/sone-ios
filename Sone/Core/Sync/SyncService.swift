@@ -67,8 +67,12 @@ final class SyncService: ObservableObject {
 
     /// Starts active-only polling and pulls on foreground return; stops polling in `.inactive`/`.background`.
     func setActive(_ active: Bool) {
+        let returning = !isActive && active
         isActive = active
-        if active { pull(); updatePolling() } else { stopPolling() }
+        guard active else { return stopPolling() }
+        // A failed background flush has no retry timer and polling waits for a successful retry.
+        if returning && failures > 0 { start(onlyChanges: false) } else { pull() }
+        updatePolling()
     }
 
     /// Pulls new items if the shared 8 s cooldown has elapsed.
@@ -205,6 +209,7 @@ final class SyncService: ObservableObject {
             SyncAccount.save(account, to: defaults)
         } catch {
             status = old
+            updatePolling()
             if error as? SyncFailure == .unauthorized { return .syncTokenRefused }
             DiagnosticLog.shared.add(.warning, .sync, "connect: \(DiagnosticLog.describe(error))")
             return error is URLError ? .errorOffline : .syncServerFailed

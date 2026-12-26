@@ -156,7 +156,7 @@ SyncJournal 261 {capture observe compare receive outgoing finish retryRejected c
 +Link 278 {link}
 SyncLocal 185 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {keys} SyncHash {hex}
 SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJSON; SyncFailure; SyncServer; SyncBatch {split}
-SyncService 270 {.account .status pause wake setActive pull networkDidChange …}
+SyncService 275 {.account .status pause wake setActive pull networkDidChange …}
 
 ## Core/Theme
 AppDesignStyle ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
