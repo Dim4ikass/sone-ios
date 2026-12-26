@@ -184,7 +184,7 @@ WallpaperThumbnails {cached load clear}
 AppBackground PlayerBackdrop
 AvatarView
 CoverArt +Track {.coverKey}
-CoverShelf CoverCard; CardGrid; CompactCard; +Track {picture}
+CoverShelf 153 CoverCard; CardGrid; CompactCard; +Track {picture}
 CoverView CoverSkeleton
 Crossfade
 DesignPreview 156
@@ -194,6 +194,7 @@ LensBar 205 LensPicker
 LiveValue +View {reports}
 MarqueeText
 Memo
+PaperCard +EnvironmentValues {.paperIndex} PaperForEach; Paper; +View {paperCard sectionLabel}
 PinnedScaffold BarBackdrop
 PlaylistCover +LibraryStore {art} ArtCover
 PressableButtonStyle +ButtonStyle {.pressable .control pressable}

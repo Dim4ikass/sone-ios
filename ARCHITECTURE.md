@@ -243,6 +243,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   `innerRadius`), отступы и анимации `Motion`
 - `Core/Theme/GlassSurface` — `glassSurface`, `glassPanel`, `glassSheet`, плоская подложка `insetSurface`, цвет поверхностей `SurfaceTone`
 - `SharedUI/CoverShelf` — карточки: `CoverCard`, `CompactCard`, сетка `CardGrid`
+- `SharedUI/PaperCard` — Scrapbook: рамка фотографии с подписью, скотч по индексу и бумажные заголовки
 - `SharedUI/ScreenScaffold` — рамка экрана, заголовки разделов `SectionView`, кнопка `AccentButton`
 
 Правила:

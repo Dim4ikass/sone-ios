@@ -31,12 +31,18 @@ struct StartPinButton: View {
 
 /// Small pin in the corner of a card.
 struct PinBadge: View {
+    @Environment(\.appDesign) private var design
+
+    init() {}
+
     var body: some View {
         Image(systemName: "pin.fill")
             .font(.system(size: 9, weight: .bold))
             .rotationEffect(.degrees(45))
             .foregroundStyle(.tint)
             .padding(7)
+            // In Scrapbook on the paper, not in the room around it.
+            .padding(design == .scrapbook ? Paper.room : EdgeInsets())
             .accessibilityHidden(true)
     }
 }
@@ -77,7 +83,7 @@ private struct StartTiles: View {
             } else {
                 GlassGroup(spacing: 0) {
                     LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
-                        ForEach(tiles) { tile in
+                        PaperForEach(tiles) { tile in
                             card(tile)
                                 .buttonStyle(.pressable)
                                 .contextMenu { StartPinButton(tile.pin.target) }

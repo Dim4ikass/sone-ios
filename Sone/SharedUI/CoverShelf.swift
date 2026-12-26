@@ -15,7 +15,7 @@ struct CoverShelf<Item: Identifiable, Card: View>: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(alignment: .top, spacing: Metrics.gap) {
-                ForEach(items) { item in card(item) }
+                PaperForEach(items) { item in card(item) }
             }
         }
         .scrollClipDisabled()
@@ -25,18 +25,32 @@ struct CoverShelf<Item: Identifiable, Card: View>: View {
 }
 
 struct CoverCard: View {
+    @Environment(\.appDesign) private var design
+
     let art: CoverArt
     let title: String
     let subtitle: String
-    var isRound = false
+    let isRound: Bool
     /// Dot for something that was not opened yet.
-    var isNew = false
-    /// Nil in a grid, where the column decides.
-    var width: CGFloat? = 140
+    let isNew: Bool
+    /// Width of the picture. Nil in a grid, where the column decides.
+    let width: CGFloat?
+
+    init(
+        art: CoverArt, title: String, subtitle: String, isRound: Bool = false, isNew: Bool = false, width: CGFloat? = 140
+    ) {
+        self.art = art
+        self.title = title
+        self.subtitle = subtitle
+        self.isRound = isRound
+        self.isNew = isNew
+        self.width = width
+    }
 
     var body: some View {
+        let radius = design == .scrapbook ? Paper.pictureRadius : Metrics.coverRadius
         VStack(alignment: isRound ? .center : .leading, spacing: 2) {
-            ArtCover(art: art, cornerRadius: isRound ? 400 : Metrics.coverRadius, size: .card)
+            ArtCover(art: art, cornerRadius: isRound ? 400 : radius, size: .card)
                 .padding(.bottom, 6)
             HStack(spacing: 5) {
                 if isNew { Circle().fill(.tint).frame(width: 7, height: 7) }
@@ -51,6 +65,7 @@ struct CoverCard: View {
         }
         .lineLimit(1)
         .frame(width: width)
+        .paperCard()
         .contentShape(Rectangle())
     }
 }
@@ -70,6 +85,8 @@ enum CardGrid {
 
 /// Low, wide card with the cover at its edge, for a grid of two columns.
 struct CompactCard<Picture: View>: View {
+    @Environment(\.appDesign) private var design
+
     private let title: String
     /// Glass is for a handful of cards. In a long grid it would cost too much while scrolling.
     private let isGlass: Bool
@@ -90,7 +107,10 @@ struct CompactCard<Picture: View>: View {
     }
 
     var body: some View {
-        if isGlass {
+        if design == .scrapbook {
+            // The paper is the surface here.
+            card.paperCard().contentShape(Rectangle())
+        } else if isGlass {
             card.glassSurface(in: Self.shape)
         } else {
             card.insetSurface(in: Self.shape)
@@ -100,6 +120,7 @@ struct CompactCard<Picture: View>: View {
     private var card: some View {
         HStack(spacing: 10) {
             picture.frame(width: Self.height, height: Self.height)
+                .clipShape(RoundedRectangle(cornerRadius: design == .scrapbook ? Paper.pictureRadius : 0))
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
@@ -110,7 +131,9 @@ struct CompactCard<Picture: View>: View {
         }
         .frame(height: Self.height)
         .padding(.trailing, 6)
-        .clipShape(Self.shape)
+        .clipShape(RoundedRectangle(
+            cornerRadius: design == .scrapbook ? Paper.pictureRadius : min(12, Metrics.cardRadius), style: .continuous
+        ))
         .contentShape(Self.shape)
     }
 }

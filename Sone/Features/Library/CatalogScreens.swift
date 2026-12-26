@@ -72,7 +72,7 @@ struct AlbumsScreen: View {
                     if shown.isEmpty { NothingFound() }
                 }
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
-                    ForEach(shown) { album in
+                    PaperForEach(shown) { album in
                         NavigationLink(value: AppRoute.album(album)) {
                             CoverCard(
                                 track: library.cover(ofSongs: album.trackIDs),

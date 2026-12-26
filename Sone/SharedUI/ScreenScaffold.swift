@@ -116,8 +116,8 @@ struct SectionView<Accessory: View, Content: View>: View {
             if ActiveDesign.tokens.hasRules { Rectangle().fill(Color.primary.opacity(0.5)).frame(height: 1) }
             HStack(spacing: Metrics.gap) {
                 Text(title)
-                    .font(.title3.weight(ActiveDesign.tokens.titleWeight))
                     .tracking(ActiveDesign.tokens.titleTracking / 2)
+                    .sectionLabel()
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 0)
                 // A long title breaks into two lines, the button stays as it is.

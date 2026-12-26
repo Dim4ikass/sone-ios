@@ -18,7 +18,7 @@ struct ExploreTopicScreen: View {
                 songs(explore.trends.songs)
             case .genres:
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
-                    ForEach(explore.genres) { genre in
+                    PaperForEach(explore.genres) { genre in
                         NavigationLink(value: AppRoute.genre(genre)) {
                             CompactCard(art: CoverArt(.picture(genre.cover, seed: genre.name)), title: genre.name, isGlass: false)
                         }
@@ -97,7 +97,7 @@ private struct ArtistGrid: View {
 
     var body: some View {
         LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
-            ForEach(artists) { artist in
+            PaperForEach(artists) { artist in
                 NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name, deezerID: artist.id))) {
                     CoverCard(
                         track: .picture(artist.cover, seed: artist.name),

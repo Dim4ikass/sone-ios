@@ -22,6 +22,7 @@ private struct GenreMark {
 /// A mix on the start page. The mix of a genre shows four of its covers, tinted in the color of the genre.
 struct MixCard: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.appDesign) private var design
 
     let mix: Mix
 
@@ -38,7 +39,10 @@ struct MixCard: View {
             }
             .lineLimit(1)
             .frame(width: Self.width)
+            .paperCard()
             .contentShape(Rectangle())
+        } else if design == .scrapbook {
+            CoverCard(art: CoverArt(collageOf: mix.tracks), title: title, subtitle: count, width: Self.width)
         } else {
             CoverCard(track: mix.tracks.first, title: title, subtitle: count, width: Self.width)
         }
@@ -46,7 +50,8 @@ struct MixCard: View {
 
     private func cover(_ mark: GenreMark) -> some View {
         // Small pictures are enough for a quarter of the card.
-        ArtCover(art: CoverArt(collageOf: mix.tracks), size: .row)
+        let radius = design == .scrapbook ? Paper.pictureRadius : Metrics.coverRadius
+        return ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: radius, size: .row)
             .overlay(alignment: .bottomLeading) {
                 ZStack(alignment: .bottomLeading) {
                     LinearGradient(
@@ -63,7 +68,7 @@ struct MixCard: View {
                         .foregroundStyle(.white)
                         .padding(12)
                 }
-                .clipShape(RoundedRectangle(cornerRadius: Metrics.coverRadius, style: .continuous))
+                .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
                 .accessibilityHidden(true)
             }
     }

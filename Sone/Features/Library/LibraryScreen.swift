@@ -100,7 +100,7 @@ struct LibraryScreen: View {
             } else {
                 let tracks = Array(library.tracks.prefix(Self.recentLimit))
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
-                    ForEach(tracks) { track in
+                    PaperForEach(tracks) { track in
                         Button { audio?.play(track, in: tracks) } label: {
                             CoverCard(
                                 track: track,
