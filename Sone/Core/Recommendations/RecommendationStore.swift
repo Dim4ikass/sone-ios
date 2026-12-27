@@ -23,6 +23,7 @@ final class RecommendationStore: ObservableObject {
     private var isCleaned = false
     /// Something has changed during a refresh.
     private var isStale = false
+    private var forcePending = false
     private var refreshing: Task<Void, Never>?
     private var checking: Task<Void, Never>?
     let db = LibraryDatabase.shared
@@ -42,25 +43,29 @@ final class RecommendationStore: ObservableObject {
     }
 
     /// Shows what is stored, then asks Deezer for what is due.
-    /// - Parameter force: Make new mixes even if the old ones are still fresh.
+    /// - Parameter force: Refresh mixes and releases even if the cache is fresh.
     func refresh(force: Bool = false) async {
+        forcePending = forcePending || force
         guard !isRefreshing else {
             isStale = true
+            if force { await refreshing?.value }
             return
         }
         isRefreshing = true
         // A task of its own, so that `reset` can stop it.
         let task = RequestLimiter.bulk {
             Task {
+                defer { isRefreshing = false }
                 repeat {
                     isStale = false
-                    await update(force: force)
+                    let requested = forcePending
+                    forcePending = false
+                    await update(force: requested)
                 } while isStale && !Task.isCancelled
             }
         }
         refreshing = task
         await task.value
-        isRefreshing = false
     }
 
     /// Returns when nothing writes into the library any more.
@@ -69,6 +74,7 @@ final class RecommendationStore: ObservableObject {
             task?.cancel()
             await task?.value
         }
+        forcePending = false
         (mixes, releases, subscriptions, dislikes) = ([], [], [], [])
         hidden = HiddenMusic()
         problem = nil
@@ -91,7 +97,7 @@ final class RecommendationStore: ObservableObject {
             let profile = try await db.mixProfile(cached: cached + OfflineStorage.storedKeys())
             try await reload(profile)
             try await refreshMixes(profile, force: force)
-            try await refreshReleases(profile)
+            try await refreshReleases(profile, force: force)
             try await reload(profile)
             try await refreshGenres(profile, force: force)
         } catch is CancellationError {

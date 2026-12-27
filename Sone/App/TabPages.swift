@@ -15,6 +15,7 @@ struct TabPages: View {
     /// A tab is built when it is needed for the first time.
     @State private var visited: Set<AppTab> = []
     @State private var barHeight: CGFloat = 0
+    @State private var barDrop: CGFloat = 0
     @State private var drag: Drag?
 
     /// Belongs to the menu, whatever lies there.
@@ -27,6 +28,12 @@ struct TabPages: View {
             }
         }
         .environment(\.barHeight, barHeight)
+        .onGeometryChange(for: CGFloat.self) { geometry in
+            // Leave room for the home indicator and keep the original position on flat screens.
+            min(12, max(0, geometry.safeAreaInsets.bottom - 22))
+        } action: { drop in
+            barDrop = drop
+        }
         .gesture(DirectionalPan(axis: .horizontal, canBegin: begin, onChange: move, onEnd: end))
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.size.width
@@ -39,6 +46,7 @@ struct TabPages: View {
         }
         .overlay {
             bars
+                .padding(.bottom, -barDrop)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 // The keyboard may cover them. Above it they would take the space of the results.
                 .ignoresSafeArea(.keyboard, edges: .bottom)

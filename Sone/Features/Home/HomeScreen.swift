@@ -32,7 +32,6 @@ private struct HomeRefresh: ViewModifier {
     @Environment(\.isActiveTab) private var isActiveTab
 
     @Binding var refreshCount: Int
-    private static let arrowSteps = 30
 
     func body(content: Content) -> some View {
         content
@@ -44,18 +43,13 @@ private struct HomeRefresh: ViewModifier {
             }
     }
 
-    /// Tiles, mixes, releases and covers. The work goes on when the screen is left. The arrow is there for the first
-    /// seconds, after that the button beside the mixes shows that something is still on its way.
+    /// Keep the system pull indicator visible while the home data is refreshed.
     private func refresh() async {
         refreshCount += 1
         library?.retryCovers()
         await explore.loadMostPlayed()
         await stats.loadRecent()
-        Task { [recommendations] in await recommendations.refresh(force: true) }
-        for _ in 0..<Self.arrowSteps {
-            guard (try? await Task.sleep(for: .milliseconds(200))) != nil else { return }
-            if !recommendations.isRefreshing { return }
-        }
+        await recommendations.refresh(force: true)
     }
 }
 
@@ -65,10 +59,6 @@ private struct HomeMixes: View {
 
     var body: some View {
         SectionView(localization[.mixes]) {
-            RefreshButton(isRunning: recommendations.isRefreshing) {
-                Task { await recommendations.refresh(force: true) }
-            }
-        } content: {
             if recommendations.mixes.isEmpty {
                 HomeHint(key: .mixHint)
             } else {
