@@ -34,21 +34,78 @@ extension LibraryStore {
     func importProfile(zip: URL) async -> ImportReport? {
         await importing { id in
             let profile = try await Task.detached(priority: .userInitiated) { try PlaylistImporter.load(zip: zip) }.value
-            let total = profile.playlists.reduce(profile.liked.count) { $0 + $1.tracks.count }
-            self.show(ImportProgress(total: total), of: id)
-            return try await self.write(id) { db in
-                var result = ProfileImportResult(name: profile.name, skipped: profile.skipped)
-                for playlist in profile.playlists {
-                    let before = self.importProgress?.done ?? 0
-                    guard try await self.save(playlist, in: db, of: id) != nil else { break }
-                    result.playlists += 1
-                    result.songs += (self.importProgress?.done ?? before) - before
+            return try await self.transfer(.spotify(profile), id: id)
+        }
+    }
+
+    func importSelection(_ selection: MusicTransfer) async -> ImportReport? {
+        await importing { id in try await self.transfer(selection, id: id) }
+    }
+
+    private func transfer(_ selection: MusicTransfer, id: UUID) async throws -> ImportReport {
+        let total = selection.lists.reduce(0) { $0 + $1.count }
+        guard total > 0 else { throw PlaylistImportFailure.empty }
+        show(ImportProgress(total: total), of: id)
+        var result = ProfileImportResult(name: selection.name, skipped: selection.skipped)
+        if selection.lists.allSatisfy({ $0.names.isEmpty }) {
+            // Exportify already contains catalog IDs. Refresh the library snapshot only once.
+            try await write(id) { db in
+                for list in selection.lists {
+                    guard self.isRunning(id) else { break }
+                    if let key = list.key {
+                        let item = ImportedPlaylist(key: key, title: list.title, tracks: list.tracks)
+                        let before = self.importProgress?.done ?? 0
+                        if try await self.save(item, in: db, of: id) != nil {
+                            result.playlists += 1
+                            result.songs += (self.importProgress?.done ?? before) - before
+                        }
+                    } else {
+                        result.favorites += try await self.like(list.tracks, in: db, of: id)
+                    }
                 }
-                if !profile.liked.isEmpty { result.favorites = try await self.like(profile.liked, in: db, of: id) }
-                if !self.isRunning(id), self.importProgress?.done != total { result.stop = .cancelled }
-                return .profile(result)
+            }
+        } else {
+            let cache = TransferMatches()
+            for list in selection.lists {
+                guard isRunning(id) else { result.stop = .cancelled; break }
+                // Keep one progress bar across lists, without holding the library lock during searches.
+                let base = importProgress ?? ImportProgress(total: total)
+                var saved = false
+                var time: Int64?
+                do {
+                    result.stop = try await BulkImport.run(list.names, find: { try await cache.find($0) }) { step in
+                        self.show(ImportProgress(done: base.done + step.done, total: total, found: base.found + step.found), of: id)
+                    } save: { tracks in
+                        try await self.write(id) { db in
+                            if let key = list.key {
+                                let item = ImportedPlaylist(key: key, title: list.title, tracks: tracks)
+                                _ = try await db.save(item)
+                                if !saved { result.playlists += 1 }
+                                result.songs += tracks.count
+                            } else {
+                                if time == nil { time = try await db.timeOfLikes(count: list.count) }
+                                if let stamp = time {
+                                    result.favorites += try await db.addFavorites(tracks, at: stamp)
+                                    time = stamp - Int64(tracks.count)
+                                }
+                            }
+                            saved = true
+                        }
+                    }
+                } catch PlaylistImportFailure.empty {
+                    result.skipped += 1
+                } catch OnlineFailure.rateLimited {
+                    result.stop = .rateLimited
+                } catch where BulkImport.isOffline(error) {
+                    result.stop = .offline
+                } catch is CancellationError {
+                    result.stop = .cancelled
+                }
+                if result.stop != nil { break }
             }
         }
+        if !isRunning(id), importProgress?.done != total { result.stop = .cancelled }
+        return .profile(result)
     }
 
     /// - Parameter text: One song per line, or the content of an M3U file.
@@ -217,14 +274,5 @@ extension LibraryStore {
         case is LibraryFailure: return .libraryFailure
         default: return .playlistImportFailed
         }
-    }
-}
-
-private extension PlaylistImportResult {
-    /// The next portion of the same playlist.
-    func adding(to earlier: PlaylistImportResult?) -> PlaylistImportResult {
-        var sum = self
-        sum.added += earlier?.added ?? 0
-        return sum
     }
 }

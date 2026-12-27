@@ -1,7 +1,7 @@
 import Foundation
 
 /// A song that is only known by its name, before `SongMatcher` has found it somewhere.
-struct SongLine: Equatable {
+struct SongLine: Hashable {
     let artist: String
     let title: String
     /// 0 when the list does not tell it.

@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (667 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (671 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 250 {show}
@@ -43,12 +43,12 @@ AutoCacheService 168 {.isOn .source wake networkDidChange refreshSoon refresh re
 CrossfadeCurve {saved save}
 DeviceEqualizers {key save clear}
 GrowingFile {.failure range read missingPiece write fail}
-ImportReport ImportTarget; ProfileImportResult
+ImportReport ImportTarget; ProfileImportResult; +PlaylistImportResult {adding}
 LibraryStore 279 {.data .isBusy loadStored reload importFiles delete toggle …}
 +Covers {fillCovers retryCovers}
 +Duplicates DuplicateQuestion; {offer answer removeReviewed}
 +Folders {folder playlists createFolder renameFolder deleteFolder …}
-+Import 230 {importPlaylist importList importProfile importSongs cancelImport}
++Import 278 {importPlaylist importList importProfile importSelection …}
 +Playlists {playlist createPlaylist renamePlaylist deletePlaylist …}
 ListOrder {arrange} +LibraryStore {arrange}
 LiveRadioPlayer 219 {.station .state play restore togglePlayPause resume pause stop handle}
@@ -99,6 +99,7 @@ LogBuffer LogEntry; {append} +LogBuffer {encode}
 BulkImport ImportProgress; ImportStop; {run isOffline}
 ExportifyZipReader 162 {lists}
 LikedSongs {isName}
+MusicTransfer {selecting spotify load apple} actor TransferMatches {find}
 SongMatcher {best fits}
 VKAndTextImporter 212 SongLine; {text songs song vk page}
 
@@ -121,7 +122,7 @@ Lyrics LRCLIB {lyrics} LyricLine; LyricsParser {lines activeLine} LyricsLoader {
 NetworkStatus {.isCellular .isUnmeteredWiFi setQualities onChange}
 OnlineSearch {tracks search}
 OnlineTrack OnlineSite
-PlaylistImporter 215 ImportedPlaylist; ImportSource; PlaylistImportFailure; ImportedProfile; {isCSV isZip load profile playlist} Spotify {playlist}
+PlaylistImporter 215 ImportedPlaylist; ImportSource; PlaylistImportFailure; ImportedProfile; {isCSV isZip load profile read playlist} Spotify {playlist}
 PlaylistLink 165 {isLink resolve isSpotifyID}
 RadioBrowserService RadioStation; {stations}
 ReleaseDates actor {date}
@@ -335,7 +336,7 @@ WhatsNewSheet 203 WhatsNew; WhatsNewPresentation; WhatsNewButton
 
 ## Features/QuickAdd
 ImportStatus ImportOutcome; +LibraryStore {outcome} CancelImportButton; ImportText
-QuickAddImport
+QuickAddImport 213
 QuickAddOption
 QuickAddSheet
 SongListImport 167

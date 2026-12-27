@@ -255,6 +255,10 @@ enum L10nKey: String, CaseIterable {
     case importAudioHint
     case importCSV
     case importCSVHint
+    case importApple
+    case openExportify
+    case importAppleHint
+    case unpickLists
     case importPlaylist
     case importPlaylistHint
     case playlistLink

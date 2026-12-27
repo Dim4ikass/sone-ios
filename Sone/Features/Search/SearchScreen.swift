@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Searches the library, YouTube and SoundCloud at the same time. Without a query it shows the last ones and what is popular.
+/// Searches the library, YouTube, SoundCloud and Deezer at the same time. Without a query it shows the last ones and what is popular.
 struct SearchScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var search: SearchStore

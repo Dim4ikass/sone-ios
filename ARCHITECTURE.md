@@ -111,6 +111,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ### Core/Import — списки песен извне
 - `ExportifyZipReader` — ZIP без библиотек: центральный каталог, методы 0 и 8 (`Compression`), CRC-32 и предел размера
+- `MusicTransfer` — предварительный выбор избранного и плейлистов из Exportify и Apple Music XML. `LibraryStore+Import` ищет названия из XML после подтверждения и показывает общий прогресс.
 - `LikedSongs` — имена файла с любимыми треками Spotify на разных языках; такой файл, из ZIP или отдельный CSV, идёт в «Избранное»
 - `VKAndTextImporter` — строки «Исполнитель — Название», M3U и HTML страницы VK; `SongMatcher` — песня по названию: Deezer, YouTube, SoundCloud.
   VK без входа треков не отдаёт: ошибка `.blocked`, интерфейс предлагает вставить список. Вход и капчу не обходить
@@ -213,7 +214,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 ## Features — экраны и их сервисы
 - `Home/` — `HomeScreen` (потянуть вниз — обновить); `StartGrid` — плитки быстрого доступа и `StartPinButton` для меню; `StartPinStore` — что закреплено:
   плейлисты, станции, «Избранное» (`UserDefaults`, в бэкап не входит), свободные места занимают самые прослушиваемые; `MixCard` — карточка микса, растровая печать с номером или названием периода
-- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `SearchResults` — выдача; `LinkImportCard` — импорт по вставленной ссылке
+- `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `SearchResults` — первая непустая выдача, затем общий результат YouTube, SoundCloud и Deezer; `LinkImportCard` — импорт по вставленной ссылке
   - `SearchFilter` — чипы и `SearchIndex`: артисты, альбомы и плейлисты из библиотеки и артисты найденных треков, без запросов к сети
   - `SearchHistory` — до 20 последних запросов (`UserDefaults`, в бэкап не входит). Запрос попадает в неё по кнопке «Найти» или по нажатию на результат
   - `ExploreService` — состояние чартов и жанров; `ExploreModels` — его модели; `Deezer+Explore` — запросы к Deezer

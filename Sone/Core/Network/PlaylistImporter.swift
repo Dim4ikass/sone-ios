@@ -128,7 +128,7 @@ enum PlaylistImporter {
         return profile
     }
 
-    private static func read(_ source: URL, limit: Int) throws -> Data {
+    static func read(_ source: URL, limit: Int) throws -> Data {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         var coordinationError: NSError?

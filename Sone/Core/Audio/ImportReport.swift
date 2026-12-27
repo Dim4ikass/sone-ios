@@ -16,7 +16,7 @@ struct ProfileImportResult: Equatable {
     /// New in the favorites.
     var favorites = 0
     /// Files without a single song.
-    let skipped: Int
+    var skipped: Int
     var stop: ImportStop? = nil
 
     init(name: String, skipped: Int) {
@@ -43,5 +43,14 @@ enum ImportReport: Equatable {
     var playlistID: String? {
         if case .playlist(let result) = self { return result.playlistID }
         return nil
+    }
+}
+
+extension PlaylistImportResult {
+    /// The next portion of the same playlist.
+    func adding(to earlier: PlaylistImportResult?) -> PlaylistImportResult {
+        var sum = self
+        sum.added += earlier?.added ?? 0
+        return sum
     }
 }

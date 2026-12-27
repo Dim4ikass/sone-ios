@@ -42,7 +42,9 @@ final class SearchStore: ObservableObject {
 
         do {
             try await Task.sleep(for: .milliseconds(450))
-            let found = try await OnlineSearch.search(query, library: hits)
+            let found = try await OnlineSearch.search(query, library: hits) { tracks in
+                if !Task.isCancelled { self.online.all = tracks }
+            }
             try Task.checkCancellation()
             online = found
             // After a failure the same words may be tried again.

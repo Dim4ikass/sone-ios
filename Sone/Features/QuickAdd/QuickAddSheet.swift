@@ -47,7 +47,7 @@ struct QuickAddSheet: View {
         .scrollBounceBehavior(.basedOnSize)
         .dismissesKeyboard()
         .animation(Motion.smooth, value: page)
-        .presentationDetents([.height(min(height, Self.maximumHeight))])
+        .presentationDetents(page == .load ? [.medium, .large] : [.height(min(height, Self.maximumHeight))])
         .presentationDragIndicator(.visible)
         .glassSheet()
     }

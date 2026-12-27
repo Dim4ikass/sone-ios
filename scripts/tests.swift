@@ -197,6 +197,28 @@ private final class Log {
     var saved: [String] { portions.flatMap { $0 } }
 }
 
+private func testTransfer() throws {
+    check(OnlineSearch.sites == [.youtube, .soundcloud, .deezer], "three catalog sources")
+    let tracks: [String: Any] = [
+        "1": ["Track ID": 1, "Name": "A", "Artist": "One", "Loved": true, "Total Time": 91000],
+        "2": ["Track ID": 2, "Name": "B", "Artist": "Two"],
+        "3": ["Track ID": 3, "Name": "C", "Artist": "Two", "Podcast": true]
+    ]
+    let list: [String: Any] = ["Name": "Road", "Playlist Persistent ID": "ABC",
+                               "Playlist Items": [2, 1, 2, 3, 5].map { ["Track ID": $0] }]
+    let data = try PropertyListSerialization.data(fromPropertyList: ["Tracks": tracks, "Playlists": [list]], format: .xml, options: 0)
+    let input = try MusicTransfer.apple(data)
+    check(input.lists.map(\.count) == [1, 2], "favorites and ordered playlist")
+    check(input.selecting([0]).lists.first?.names.first?.duration == 91, "Apple duration")
+    check(input.selecting([1]).lists.first?.names.map(\.title) == ["B", "A"], "deduplication and order")
+    check(input.selecting([]).lists.isEmpty, "no selection")
+    check((try? MusicTransfer.apple(Data())) == nil, "invalid XML")
+    let track = OnlineTrack(youtube: "test", title: "Test", channel: "Test", duration: 0)
+    let profile = ImportedProfile(name: "Test", liked: [track], playlists: [ImportedPlaylist(key: "csv:a", title: "A", tracks: [track])])
+    let selected = MusicTransfer.spotify(profile).selecting([1])
+    check(selected.lists.count == 1 && selected.lists.first?.key == "csv:a", "skip liked tracks")
+}
+
 @MainActor
 private func testBulkImport() async throws {
     let fast = BulkImport.Pace(parallel: 4, pause: .zero, cooldown: .zero)
@@ -390,6 +412,7 @@ enum Tests {
         try testLikedSongs()
         try testExportify()
         testQueries()
+        try testTransfer()
         try await testBulkImport()
         await testScreenAwake()
         await testStart()
