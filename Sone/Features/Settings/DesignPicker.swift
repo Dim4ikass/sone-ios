@@ -37,6 +37,7 @@ private struct DesignGallery: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var index: Int
     @State private var dark: Bool
     @State private var page: L10nKey = .home
@@ -62,7 +63,7 @@ private struct DesignGallery: View {
                 Spacer(minLength: 4)
                 lighting
                 Button {
-                    appearance.choose(selected)
+                    appearance.choose(selected, animated: !reduced)
                     dismiss()
                 } label: {
                     Text(localization[.designApply])
@@ -130,7 +131,7 @@ private struct DesignGallery: View {
         HStack(spacing: 0) {
             ForEach(designs.indices, id: \.self) { item in
                 let style = designs[item]
-                Button { index = item } label: {
+                Button { withAnimation(reduced ? nil : Motion.smooth) { index = item } } label: {
                     WallpaperPreview(wallpaper: style.defaultWallpaper.resolvedBlock(),
                                      isDark: style == .blockworld || dark, flattenScene: true)
                         .frame(width: 32, height: 32)
@@ -182,6 +183,7 @@ private struct GalleryCarousel: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
             .contentShape(Rectangle())
+            .onChange(of: reduced) { _, _ in drag = 0 }
             .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: { value in
                 guard !reduced else { return }
                 let x = value.translation.x

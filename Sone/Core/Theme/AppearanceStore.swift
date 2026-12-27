@@ -118,7 +118,7 @@ final class AppearanceStore: ObservableObject {
 
     /// Paints the wallpaper of the design first. Then surfaces, type and background change in one short step. Of several
     /// quick taps only the last one counts.
-    func choose(_ selection: AppDesignStyle) {
+    func choose(_ selection: AppDesignStyle, animated: Bool = true) {
         let style = selection.available
         guard style != chosenDesign else { return }
         chosenDesign = style
@@ -130,7 +130,7 @@ final class AppearanceStore: ObservableObject {
             guard let content = await self?.paint(next), !Task.isCancelled, let self else { return }
             // What is being painted for the last design would come too late.
             renderTask?.cancel()
-            withAnimation(Motion.design) {
+            withAnimation(animated ? Motion.design : nil) {
                 self.isSwitching = true
                 self.design = style
                 self.isSwitching = false

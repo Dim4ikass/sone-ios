@@ -32,10 +32,13 @@ struct RootView: View {
         ZStack {
             ZStack {
                 TabPages(pager: pager, drawer: drawer)
+                    .environment(\.wallpaperPaused, router.menuRoot != nil || router.isPlayerPresented)
                     .accessibilityHidden(router.isDrawerOpen || router.menuRoot != nil || router.isPlayerPresented)
                 DrawerLayer(pull: drawer)
+                    .environment(\.wallpaperPaused, router.menuRoot != nil || router.isPlayerPresented)
                     .accessibilityHidden(router.menuRoot != nil)
                 MenuLayer()
+                    .environment(\.wallpaperPaused, router.isPlayerPresented)
                     .accessibilityHidden(router.isPlayerPresented)
             }
             .modifier(BehindPlayer(sheet: sheet))

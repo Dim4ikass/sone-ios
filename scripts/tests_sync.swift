@@ -9,6 +9,7 @@ func testSync() async throws {
     testSyncBatches()
     try await testSyncRefusals()
     try await testConnectController()
+    try await testConnectRecovery()
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sone-database-tests-\(UUID().uuidString)", isDirectory: true)
     defer {
         try? FileManager.default.removeItem(at: folder)
@@ -144,6 +145,58 @@ private func testConnectController() async throws {
         _ = try await old.receivers()
         check(false, "connect: unsupported")
     } catch { check(error as? SyncFailure == .status(404), "connect: unsupported server leaves sync available") }
+}
+
+private actor HandoffRelay {
+    private(set) var writes = 0
+    private(set) var reads = 0
+
+    func answer(_ post: Bool, id: String) throws -> (Data, Int) {
+        if post {
+            writes += 1
+            return (Data(#"{"ok":true}"#.utf8), 200)
+        }
+        reads += 1
+        if reads == 1 { throw URLError(.networkConnectionLost) }
+        if reads == 2 { return (Data(), 503) }
+        let device = reads == 3 ? "other" : "pc"
+        let playing = reads != 4
+        let row = """
+        {"devices":[{"device_id":"\(device)","device_name":"Test","platform":"windows","playing":\(playing),
+         "volume":0.4,"accepted_handoff":"\(id)"}]}
+        """
+        return (Data(row.utf8), 200)
+    }
+}
+
+@MainActor
+private func testConnectRecovery() async throws {
+    let order = SyncClient.Order(target: "pc", action: .handoff, trackID: "deezer:22", position: 450)
+    let relay = HandoffRelay()
+    let client = SyncClient(server: syncServer, device: "phone") { request in
+        try await relay.answer(request.httpBody != nil, id: order.id.uuidString.lowercased())
+    }
+    try await client.control(order)
+    try await ConnectTransfer.confirm(client, order) { true }
+    let counts = await (relay.writes, relay.reads)
+    check(counts == (1, 5), "connect: retry reads once per poll, ignore wrong receiver and state, never replay a command")
+    let refused = SyncClient(server: syncServer, device: "phone") { _ in (Data(), 401) }
+    do {
+        try await ConnectTransfer.confirm(refused, order) { true }
+        check(false, "connect: authorization failure must stop handoff")
+    } catch SyncFailure.unauthorized {
+        check(true, "connect: revoked session stops handoff")
+    }
+    for error: Error in [SyncFailure.unauthorized, SyncFailure.status(409), SyncFailure.status(429),
+                         SyncFailure.unexpected, URLError(.cancelled), CancellationError()] {
+        check(!SyncClient.canRetryRoster(error), "connect: refuse non-transient retries")
+    }
+    do {
+        try await ConnectTransfer.confirm(client, order) { false }
+        check(false, "connect: inactive session cannot accept acknowledgement")
+    } catch ConnectTransfer.Failure.interrupted {
+        check(await relay.reads == 5, "connect: no more reads after session ends")
+    }
 }
 
 private func testConnectTransfer(_ folder: URL) async throws {

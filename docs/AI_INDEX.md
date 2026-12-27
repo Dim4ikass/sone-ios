@@ -154,9 +154,9 @@ RecommendationStore 256 {.mixes .releases isDisliked isFollowed loadStored refre
 Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptions subscription subscribe unsubscribe credits …}
 
 ## Core/Sync
-ConnectTransfer 162 ConnectTrack {valid key} +DB {connectQueue} {automatic take send confirm}
+ConnectTransfer 174 ConnectTrack {valid key} +DB {connectQueue} {automatic take send confirm}
 SyncAccount {load save device} SyncKeychain {save}
-SyncClient 224 {profile pull push failure} +SyncClient {receivers control}
+SyncClient 235 {profile pull push failure} +SyncClient {canRetryRoster receivers control}
 SyncCycle {capture exchange confirm} +SyncJournal {stores confirm resume}
 SyncJournal 261 {capture observe compare receive outgoing finish retryRejected clear}
 +Link 278 {link}
@@ -213,7 +213,7 @@ RoundGlassButton RoundShareButton
 RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
-ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
+ScreenEnvironment TabPresence; +EnvironmentValues {.wallpaperPaused .tabPresence} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
 ScreenScaffold 250 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {listCard}
@@ -226,7 +226,7 @@ TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes 173 WallpaperSceneView
-WallpaperView 155 WallpaperMotion; CroppedPhoto
+WallpaperView 158 WallpaperMotion; CroppedPhoto
 WindowSafeArea
 
 ## Features/CarMode
@@ -249,7 +249,7 @@ MixCard +Mix {.coverTrack}
 MixLook
 MixMotif MixBackdrop; MixFinish
 MixPortrait
-MixPrint 158
+MixPrint 157
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -293,7 +293,7 @@ BlockJukebox 244 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
 EqualizerScreen 207 SoundChoice
-InteractiveCover 243 CoverSwipe
+InteractiveCover 257 CoverSwipe
 LocalSoundProfiles
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
@@ -307,7 +307,7 @@ PlayerHeroPath
 PlayerHeroViews 189 +View {playerHeroSource playerHeroArtwork} PlayerHeroFlight
 PlayerLayer
 PlayerMeters 277 SilkVinylGeometry; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; …
-PlayerScreen 278
+PlayerScreen 279
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
@@ -316,7 +316,7 @@ SeekBar 223 +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet
-TrackTurn 153 TrackHandover
+TrackTurn 154 TrackHandover
 
 ## Features/Profile
 ActivityChart 185 ActivityCurve
@@ -375,9 +375,9 @@ AppearanceSection
 AutoCacheSettings
 BackupSection
 ConnectQueue
-ConnectSheet 224
+ConnectSheet 241
 CrossfadeCurvePicker
-DesignPicker 216 GalleryBounds
+DesignPicker 218 GalleryBounds
 DesignSample 239
 DiagnosticsSection
 OfflineQuotaRow

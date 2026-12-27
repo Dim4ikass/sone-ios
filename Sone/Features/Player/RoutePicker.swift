@@ -22,15 +22,10 @@ struct OutputPill: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: audio.outputInfo.symbolName)
-                .font(.system(size: 15, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
-            Text(audio.outputInfo.name ?? localization[.output])
-                .font(.footnote.weight(.semibold))
-                .lineLimit(1)
+        ViewThatFits(in: .horizontal) {
+            routeLabel
+            symbol.frame(width: Metrics.touchTarget)
         }
-        .padding(.horizontal, 16)
         .frame(minHeight: Metrics.touchTarget)
         .glassSurface(in: ControlShape(), interactive: true)
         .animation(Motion.snappy, value: audio.outputInfo)
@@ -39,5 +34,21 @@ struct OutputPill: View {
                 .accessibilityLabel(localization[.outputDevice])
                 .accessibilityValue(audio.outputInfo.name ?? "")
         }
+    }
+
+    private var symbol: some View {
+        Image(systemName: audio.outputInfo.symbolName)
+            .font(.system(size: 15, weight: .semibold))
+            .contentTransition(.symbolEffect(.replace))
+    }
+
+    private var routeLabel: some View {
+        HStack(spacing: 6) {
+            symbol
+            Text(audio.outputInfo.name ?? localization[.output])
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+        }
+        .padding(.horizontal, 12)
     }
 }

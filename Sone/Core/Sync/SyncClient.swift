@@ -198,6 +198,17 @@ extension SyncClient {
         let position_ms: Int?
     }
 
+    /// Only read-only presence requests can be recovered automatically.
+    static func canRetryRoster(_ error: Error) -> Bool {
+        if case SyncFailure.status(let code) = error { return code == 408 || (500...599).contains(code) }
+        guard let failure = error as? URLError else { return false }
+        switch failure.code {
+        case .networkConnectionLost, .notConnectedToInternet, .timedOut, .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
+            return true
+        default: return false
+        }
+    }
+
     func receivers(fresh: Bool = false) async throws -> [Receiver] {
         let roster: Roster = try decode(await ask("v1/connect/devices", timeout: 7))
         var seen = Set<String>()

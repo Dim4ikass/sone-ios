@@ -14,6 +14,7 @@ struct Crossfade<Value: Equatable, Content: View>: View {
     private let animation: (Value) -> Animation
     private let content: (Value) -> Content
 
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var layers: [Layer]
     /// What has to be on top in the end.
     @State private var target: Value
@@ -45,7 +46,7 @@ struct Crossfade<Value: Equatable, Content: View>: View {
 
     private func fade() {
         let next = Layer(id: (layers.last?.id ?? 0) + 1, value: target)
-        withAnimation(animation(target)) {
+        withAnimation(reduced ? nil : animation(target)) {
             layers.append(next)
         } completion: {
             layers.removeAll { $0.id < next.id }

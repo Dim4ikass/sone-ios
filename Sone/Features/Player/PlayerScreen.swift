@@ -20,6 +20,7 @@ struct PlayerScreen: View {
     @State private var isLyricsPresented = false
     @State private var isQueuePresented = false
     @State private var isSpeedPresented = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var coverFocus = false
     /// The page of the track on its site.
     @State private var page: URL?
@@ -131,11 +132,12 @@ struct PlayerScreen: View {
         )
         .overlay(alignment: .leading) {
             RoundGlassButton(symbolName: coverFocus ? "arrow.down.right.and.arrow.up.left" : "rectangle.stack",
-                             title: localization[coverFocus ? .done : .coverFocus]) { coverFocus.toggle() }
-                .padding(.leading, Metrics.margin)
+                             title: localization[coverFocus ? .done : .coverFocus]) {
+                withAnimation(reduced ? nil : Motion.snappy) { coverFocus.toggle() }
+            }
+            .padding(.leading, Metrics.margin)
         }
     }
-
 
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat, portrait: Bool = false, titleY: CGFloat? = nil) -> some View {
@@ -153,7 +155,7 @@ struct PlayerScreen: View {
         // One shadow for both covers of a change.
         .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: design == .neon ? 0 : 18, y: design == .neon ? 0 : 10)
         .scaleEffect(audio.isActive || design.isStudio ? 1 : Self.pausedScale)
-        .animation(Motion.smooth, value: audio.isActive)
+        .animation(reduced ? nil : Motion.smooth, value: audio.isActive)
         .playerHeroArtwork(scale: audio.isActive || design.isStudio ? 1 : Self.pausedScale)
     }
 
@@ -161,7 +163,6 @@ struct PlayerScreen: View {
     static func coverShadow(isDark: Bool) -> Color {
         .black.opacity(isDark ? 0.2 : 0.18)
     }
-
 
     private var titles: some View {
         HStack(spacing: 0) {
@@ -227,11 +228,11 @@ struct PlayerScreen: View {
     }
 
     private var services: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 6) {
             OutputPill()
             Spacer(minLength: 0)
-            GlassGroup(spacing: 10) {
-                HStack(spacing: 10) {
+            GlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
                     RoundGlassButton(symbolName: "speedometer", title: localization[.speed]) { isSpeedPresented = true }
                         .foregroundStyle(audio.speed.rate != 1 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                         .accessibilityValue(localization.speed(audio.speed.rate))

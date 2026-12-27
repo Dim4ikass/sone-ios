@@ -105,10 +105,11 @@ struct TrackTurn<Content: View>: View {
         let next = Page(id: last.id + 1, track: track)
         pages = [last, next]
         side = audio?.queue.isSteppingBack == true ? -1 : 1
-        withAnimation(style.animation) {
+        withAnimation(reduceMotion ? nil : style.animation) {
             place = CGFloat(next.id)
         } completion: {
-            if pages.last?.id == next.id { pages = [next] }
+            // Only drops the old page. A handover may have given the current one another track meanwhile.
+            if pages.count > 1, pages.last?.id == next.id { pages.removeFirst() }
         }
     }
 }

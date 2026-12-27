@@ -27,7 +27,7 @@ struct AeroMixFace: View {
 
     var body: some View {
         let label = title + (number.map { " \($0)" } ?? "")
-        let letterHeight = side * min(0.118, 0.96 / CGFloat(max(1, label.count)))
+        let letterHeight = side * min(0.098, 0.89 / CGFloat(max(1, label.count)))
         ZStack {
             if number != nil {
                 LinearGradient(colors: [look.top.color, look.bottom.color], startPoint: .top, endPoint: .bottom)
@@ -38,7 +38,7 @@ struct AeroMixFace: View {
             }
             LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)
             Image(systemName: symbol)
-                .font(.system(size: side * 0.095, weight: .bold))
+                .font(.system(size: side * 0.083, weight: .bold))
                 .foregroundStyle(Color.white)
                 .shadow(color: .black.opacity(0.65), radius: 2, y: 1)
                 .padding(side * 0.065)

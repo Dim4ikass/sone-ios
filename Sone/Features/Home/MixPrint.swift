@@ -127,9 +127,9 @@ struct MixPrint: View {
 
     private func badge(style: AppDesignStyle, look: MixLook, side: CGFloat) -> some View {
         Image(systemName: symbol)
-            .font(.system(size: side * 0.085, weight: .heavy))
+            .font(.system(size: side * 0.078, weight: .bold))
             .foregroundStyle(style == .neon ? look.top.color : look.ink.color)
-            .frame(width: side * 0.17, height: side * 0.17)
+            .frame(width: side * 0.15, height: side * 0.15)
             .background { plate(look, radius: side * CGFloat(look.plateRadius) * 0.9) }
             .padding(side * 0.055)
             .frame(width: side, height: side, alignment: .topLeading)
@@ -141,18 +141,17 @@ struct MixPrint: View {
         let rim: Color = style == .neon ? look.top.color : (isPrinted ? Color.black : Color.white).opacity(0.28)
         return HStack(alignment: .firstTextBaseline, spacing: 3) {
             Text(localization[stamp].uppercased())
-            Spacer(minLength: 0)
-            if let number { Text(String(number)) }
+            if let number { Text(String(number)).monospacedDigit() }
         }
-        .font(.system(size: side * 0.095, weight: .heavy))
+        .font(.system(size: side * 0.086, weight: .bold))
         .lineLimit(1)
         .minimumScaleFactor(0.7)
         .foregroundStyle(look.ink.color)
-        .padding(.horizontal, side * 0.07)
-        .frame(width: side * 0.87, height: side * 0.16)
+        .padding(.horizontal, side * 0.048)
+        .frame(height: side * 0.15)
         .background { plate(look, radius: radius) }
         .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(rim, lineWidth: 0.8) }
-        .padding(.bottom, side * 0.055)
-        .frame(width: side, height: side, alignment: .bottom)
+        .padding(side * 0.055)
+        .frame(width: side, height: side, alignment: .bottomLeading)
     }
 }

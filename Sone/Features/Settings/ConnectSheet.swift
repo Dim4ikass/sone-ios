@@ -75,7 +75,7 @@ struct ConnectSheet: View {
     }
 
     private func issue(_ command: SyncClient.Order) {
-        guard !sending, session.active else { return }
+        guard !sending, session.active, problem == nil, devices?.contains(where: { $0.id == command.target }) == true else { return }
         sending = true
         transferring = command.action == .take || command.action == .handoff
         order = command
@@ -90,19 +90,26 @@ struct ConnectSheet: View {
             .fixedSize(horizontal: false, vertical: true)
     }
 
+    private func clearSessionState() {
+        order = nil
+        sending = false
+        transferring = false
+        sent = false
+        devices = nil
+    }
+
     /// One cancellable task owns both commands and reads. Never retry a command after suspension.
     private func observe(_ run: Session) async {
+        guard session == run, !Task.isCancelled else { return }
         guard run.active else {
-            order = nil
-            sending = false
-            transferring = false
-            sent = false
-            devices = nil
+            clearSessionState()
+            if problem == .syncServerFailed { problem = nil }
             return
         }
         guard problem == nil else { return }
         guard let token = SyncKeychain.token,
               let server = SyncServer(address: account.url.absoluteString, token: token) else {
+            clearSessionState()
             problem = .syncTokenRefused
             return
         }
@@ -122,14 +129,28 @@ struct ConnectSheet: View {
                     }
                 default:
                     try await client.control(command)
+                    guard session == run, !Task.isCancelled else { return }
                     sent = true
                     try await Task.sleep(for: .seconds(2))
                 }
                 guard !Task.isCancelled, session == run else { return }
                 transferring = false
             }
+            var misses = 0
             while !Task.isCancelled && session == run {
-                let roster = try await client.receivers()
+                let roster: [SyncClient.Receiver]
+                do {
+                    roster = try await client.receivers()
+                    misses = 0
+                } catch {
+                    guard session == run, !Task.isCancelled else { return }
+                    guard misses < 2, SyncClient.canRetryRoster(error) else { throw error }
+                    // Hide obsolete queue controls until we have a current snapshot.
+                    devices = nil
+                    misses += 1
+                    try await Task.sleep(for: .seconds(misses * 2))
+                    continue
+                }
                 guard !Task.isCancelled, session == run else { return }
                 devices = roster
                 sending = false
@@ -146,11 +167,7 @@ struct ConnectSheet: View {
             case SyncFailure.status(409): problem = sent || transferring ? .remoteLost : .remoteStale
             default: problem = sending ? .remoteFailed : .syncServerFailed
             }
-            order = nil
-            sending = false
-            transferring = false
-            sent = false
-            devices = nil
+            clearSessionState()
         }
     }
 }

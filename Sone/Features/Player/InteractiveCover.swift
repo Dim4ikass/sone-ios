@@ -83,6 +83,7 @@ struct InteractiveCover<Cover: View>: View {
         ))
         .sensoryFeedback(.impact(weight: .light), trigger: swipes)
         .onChange(of: audio.currentTrack?.id) { _, _ in trackChanged() }
+        .onDisappear(perform: letGo)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(localization[.swipeArtCover])
         .accessibilityValue(audio.currentTrack.map { localization.title(of: $0) } ?? "")
@@ -154,6 +155,10 @@ struct InteractiveCover<Cover: View>: View {
             strip = now
             shift = start
             if (start < 0 ? now.next : now.previous) == nil { grip = start / CoverSwipe.resistance }
+        } else {
+            // "Reduce motion" may have been switched on while covers were still on their way.
+            strip = nil
+            shift = 0
         }
         touch = Touch(track: audio.currentTrack?.id, grip: grip)
     }
@@ -184,10 +189,19 @@ struct InteractiveCover<Cover: View>: View {
 
     // MARK: - Rest
 
+    /// The view goes away, maybe without an end of the gesture or of the animation. Nothing of it may stay for the
+    /// next finger.
+    private func letGo() {
+        generation += 1
+        touch = nil
+        land()
+        live.value = 0
+    }
+
     private func settle(to target: CGFloat, velocity: CGFloat) {
         generation += 1
         let current = generation
-        withAnimation(Motion.release(velocity: velocity, distance: target - shift)) {
+        withAnimation(reduceMotion ? nil : Motion.release(velocity: velocity, distance: target - shift)) {
             shift = target
         } completion: {
             if generation == current { land() }
@@ -216,7 +230,7 @@ struct InteractiveCover<Cover: View>: View {
         if let touch, touch.track != id { self.touch?.isVoid = true }
         if strip != nil {
             generation += 1
-            withAnimation(Motion.smooth) {
+            withAnimation(reduceMotion ? nil : Motion.smooth) {
                 strip = nil
                 shift = 0
             }

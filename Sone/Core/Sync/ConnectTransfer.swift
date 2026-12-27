@@ -101,6 +101,7 @@ enum ConnectTransfer {
             }
             let order = SyncClient.Order(target: device.id, action: .take,
                                          revision: snapshot.revision, index: snapshot.index)
+            guard allowed(), !Task.isCancelled, ownsTrack(), audio.isPlaying else { throw Failure.interrupted }
             try await client.control(order)
             try await confirm(client, order) { allowed() && ownsTrack() && audio.isPlaying }
         } catch {
@@ -146,12 +147,23 @@ enum ConnectTransfer {
     }
 
     /// A POST acknowledges delivery to the mailbox only. A matching receiver acknowledgement means playback changed.
+    /// A short outage only repeats the read, the command itself is never sent twice.
     static func confirm(_ client: SyncClient, _ order: SyncClient.Order,
                         allowed: @MainActor () -> Bool) async throws {
+        var failures = 0
         for _ in 0..<8 {
             try await Task.sleep(for: .seconds(1))
             guard allowed() else { throw Failure.interrupted }
-            let devices = try await client.receivers()
+            let devices: [SyncClient.Receiver]
+            do {
+                devices = try await client.receivers()
+                failures = 0
+            } catch {
+                failures += 1
+                guard allowed(), !Task.isCancelled else { throw Failure.interrupted }
+                guard failures < 3, SyncClient.canRetryRoster(error) else { throw error }
+                continue
+            }
             guard allowed(), !Task.isCancelled else { throw Failure.interrupted }
             if let device = devices.first(where: { $0.id == order.target }),
                device.accepted_handoff == order.id.uuidString.lowercased(),

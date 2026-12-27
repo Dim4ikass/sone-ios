@@ -14,7 +14,7 @@ struct WallpaperFade: View {
     let soft: CGFloat
 
     var body: some View {
-        WallpaperView()
+        WallpaperView(showsMotion: false)
             .mask(alignment: side == .top ? .top : .bottom) {
                 VStack(spacing: 0) {
                     if side == .bottom { gradient }

@@ -16,7 +16,16 @@ private struct BarHeightKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
+private struct WallpaperPausedKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var wallpaperPaused: Bool {
+        get { self[WallpaperPausedKey.self] }
+        set { self[WallpaperPausedKey.self] = newValue }
+    }
+
     var tabPresence: TabPresence {
         get { self[TabPresenceKey.self] }
         set { self[TabPresenceKey.self] = newValue }

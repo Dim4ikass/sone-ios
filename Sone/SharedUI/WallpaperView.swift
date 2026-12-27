@@ -7,6 +7,9 @@ struct WallpaperView: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.isActiveTab) private var active
 
+    @Environment(\.wallpaperPaused) private var paused
+    var showsMotion = true
+
     var body: some View {
         Crossfade(appearance.look, animation: { $0.isOfDesign ? Motion.design : Motion.backdrop }) { look in
             WallpaperContentView(content: look.content, crop: appearance.crop)
@@ -26,8 +29,8 @@ struct WallpaperView: View {
         }
         .overlay {
             let wallpaper = appearance.resolvedWallpaper
-            if wallpaper.liveBase != nil {
-                if phase == .active && active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled {
+            if showsMotion && wallpaper.liveBase != nil {
+                if phase == .active && active && !paused && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled {
                     TimelineView(.animation(minimumInterval: 1.0 / 15)) { tick in
                         WallpaperMotion(wallpaper: wallpaper, time: tick.date.timeIntervalSinceReferenceDate)
                     }
