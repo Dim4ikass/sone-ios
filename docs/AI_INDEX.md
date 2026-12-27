@@ -211,7 +211,7 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 255 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 251 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
@@ -280,7 +280,7 @@ LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynce
 LyricsScreen 280
 MiniPlayer 191
 PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
-PlayerArtwork 200 PlayerTransport
+PlayerArtwork 236 PlayerTransport
 PlayerFocus
 PlayerHeader PlayerFrame
 PlayerLayer

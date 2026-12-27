@@ -29,7 +29,7 @@ struct MixCard: View {
                 .frame(width: 142, height: 142)
                 .accessibilityHidden(true)
                 .padding(.bottom, 4)
-            Text(title).font(.subheadline.weight(.semibold)).minimumScaleFactor(0.75)
+            Text(title).font(.subheadline.weight(.semibold))
             Text(subtitle).font(.caption).foregroundStyle(.secondary)
         }
         .lineLimit(1)
@@ -125,9 +125,9 @@ struct MixPrint: View {
                 Spacer(minLength: 0)
                 if let number { Text(String(number)) }
             }
-            .font(.system(size: side * (number == nil ? 0.155 : 0.23), weight: .heavy))
+            .font(.system(size: side * (localization.language == .de ? 0.086 : 0.104), weight: .heavy))
             .tracking(-side * 0.007)
-            .lineLimit(1).minimumScaleFactor(0.65)
+            .lineLimit(1)
         }
         .foregroundStyle(.white)
         .padding(side * 0.065)

@@ -95,11 +95,15 @@ struct PlayerFrame<Header: View, Content: View>: View {
                 if floats {
                     header()
                         .padding(.top, insets.top)
-                        .padding(.bottom, 28)
+                        .padding(.bottom, 60)
                         .background {
                             let shade = scheme == .dark ? Color.black : Color.white
-                            LinearGradient(colors: [shade.opacity(0.68), shade.opacity(0.52), .clear],
-                                           startPoint: .top, endPoint: .bottom)
+                            LinearGradient(stops: [
+                                .init(color: shade.opacity(0.62), location: 0),
+                                .init(color: shade.opacity(0.48), location: 0.44),
+                                .init(color: shade.opacity(0.10), location: 0.82),
+                                .init(color: .clear, location: 1)
+                            ], startPoint: .top, endPoint: .bottom)
                                 .allowsHitTesting(false)
                         }
                 }

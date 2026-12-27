@@ -30,8 +30,7 @@ struct ScreenScaffold<Content: View>: View {
     }
 }
 
-/// First screen of a tab: a large title with its buttons above the content. Both scroll away together and
-/// dissolve below the status bar.
+/// Tab titles use the same pinned edge as Settings.
 struct TabScaffold<Actions: View, Content: View>: View {
     let tab: AppTab
     let homeRefresh: Binding<Int>?
@@ -49,10 +48,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
 
     private var tabScroll: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                header
-                ScreenStack { content }
-            }
+            ScreenStack { content }
         }
         .dismissesKeyboard()
     }
@@ -65,7 +61,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
                 tabScroll
             }
         }
-        .navigationTopEdge(statusOnly: true)
+        .floatingTopBar { header }
         .clearsBars()
         .tabEntrance()
         .background {

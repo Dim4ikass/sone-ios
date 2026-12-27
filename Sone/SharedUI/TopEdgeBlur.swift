@@ -132,7 +132,6 @@ private struct TopEdgeOverlay: View {
 /// A system navigation bar already contributes its height to the safe area.
 private struct ScrollingTopEdge: ViewModifier {
     let extraHeight: CGFloat
-    var needsStatusBlur = false
     let gap: CGFloat
     /// Kept, not observed here: updates stay isolated inside `TopEdgeOverlay`.
     @State private var edgeState = TopEdgeState()
@@ -144,7 +143,7 @@ private struct ScrollingTopEdge: ViewModifier {
                 .modifier(EdgeStrength(state: edgeState))
                 .scrollEdgeEffectStyle(.soft, for: .top)
                 // The insets of the content contain the bar already.
-                .overlay { TopEdgeOverlay(state: edgeState, barHeight: 0, gap: gap, isBlurred: needsStatusBlur) }
+                .overlay { TopEdgeOverlay(state: edgeState, barHeight: 0, gap: gap, isBlurred: false) }
         } else {
             blurred(content)
         }
@@ -162,15 +161,16 @@ private struct ScrollingTopEdge: ViewModifier {
 }
 
 extension View {
-    func navigationTopEdge(statusOnly: Bool = false) -> some View {
-        modifier(ScrollingTopEdge(extraHeight: 0, needsStatusBlur: statusOnly, gap: statusOnly ? 68 : 24))
+    func navigationTopEdge() -> some View {
+        modifier(ScrollingTopEdge(extraHeight: 0, gap: 24))
     }
 
     /// For a scroll view: a bar without a surface floats above the content, which scrolls through below it up to the edge
     /// of the display and goes out of focus there. Used by screens that draw their own title.
     @ViewBuilder
-    func floatingTopBar<Bar: View>(height: CGFloat, gap: CGFloat, @ViewBuilder _ bar: () -> Bar) -> some View {
-        let edge = ScrollingTopEdge(extraHeight: height, gap: gap)
+    func floatingTopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        let height: CGFloat = 52
+        let edge = ScrollingTopEdge(extraHeight: height, gap: Metrics.gap)
         let title = bar().frame(height: height)
         #if compiler(>=6.2)
         if #available(iOS 26, *) {

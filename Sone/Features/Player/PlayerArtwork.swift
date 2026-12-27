@@ -30,18 +30,39 @@ struct PlayerArtwork: View {
                 }
                 .padding(8)
             case .aero:
-                CoverView(track: track, cornerRadius: 20, showsProgress: true)
-                    .padding(8)
-                    .background { RoundedRectangle(cornerRadius: 28).fill(Color.white.opacity(0.24)) }
+                CoverView(track: track, cornerRadius: 22, showsProgress: true)
+                    .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(RGB(0x063B6B).color.opacity(0.65), lineWidth: 1.5) }
+                    .padding(6)
+                    .background {
+                        RoundedRectangle(cornerRadius: 28).fill(LinearGradient(
+                            colors: [.white, RGB(0x84E2FF).color, RGB(0x127BC2).color, RGB(0xDAFBFF).color],
+                            startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)
+                        ))
+                    }
                     .overlay { RoundedRectangle(cornerRadius: 28).fill(Self.shine) }
                     .overlay { ArtworkLight(design: design) }
                     .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.8), lineWidth: 1) }
             case .milk:
                 CoverView(track: track, cornerRadius: 0, showsProgress: true)
                     .overlay { ArtworkLight(design: design) }
+                    .overlay {
+                        Rectangle().fill(.ultraThinMaterial)
+                            .mask {
+                                LinearGradient(stops: [
+                                    .init(color: .clear, location: 0.48),
+                                    .init(color: .white.opacity(0.18), location: 0.61),
+                                    .init(color: .white, location: 0.76)
+                                ], startPoint: .top, endPoint: .bottom)
+                            }
+                            .allowsHitTesting(false)
+                    }
                     .mask {
                         LinearGradient(stops: [
-                            .init(color: .white, location: 0.62), .init(color: .clear, location: 1)
+                            .init(color: .white, location: 0.43),
+                            .init(color: .white.opacity(0.93), location: 0.54),
+                            .init(color: .white.opacity(0.50), location: 0.70),
+                            .init(color: .white.opacity(0.09), location: 0.88),
+                            .init(color: .clear, location: 1)
                         ], startPoint: .top, endPoint: .bottom)
                     }
             default:
@@ -126,8 +147,9 @@ struct PlayerTransport: View {
             ShuffleButton()
                 .background { AeroTransportGlass() }
             Spacer(minLength: 0)
-            SkipButton(direction: .back, iconSize: 26, targetSize: 60)
-                .background { AeroTransportGlass() }
+            SkipButton(direction: .back, iconSize: design == .aero ? 21 : 26, targetSize: 60)
+                .foregroundStyle(design == .aero ? RGB(0x084C86).color : Color.primary)
+                .background { if design == .aero { AeroDisc().frame(width: 46, height: 46) } }
             Spacer(minLength: 0)
             if design.isStudio {
                 StudioPlayButton(design: design)
@@ -136,8 +158,9 @@ struct PlayerTransport: View {
                     .glassSurface(in: ControlShape(), interactive: true)
             }
             Spacer(minLength: 0)
-            SkipButton(direction: .forward, iconSize: 26, targetSize: 60)
-                .background { AeroTransportGlass() }
+            SkipButton(direction: .forward, iconSize: design == .aero ? 21 : 26, targetSize: 60)
+                .foregroundStyle(design == .aero ? RGB(0x084C86).color : Color.primary)
+                .background { if design == .aero { AeroDisc().frame(width: 46, height: 46) } }
             Spacer(minLength: 0)
             RepeatButton()
                 .background { AeroTransportGlass() }
@@ -157,12 +180,7 @@ private struct StudioPlayButton: View {
             .foregroundStyle(ink)
             .background {
                 if design == .aero {
-                    Circle().fill(LinearGradient(
-                        colors: [RGB(0xDCFF92).color, RGB(0x8AD810).color, RGB(0x4FA800).color, RGB(0xBAFF60).color],
-                        startPoint: .top, endPoint: .bottom
-                    ))
-                    .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
-                    .shadow(color: .black.opacity(0.28), radius: 4, y: 3)
+                    AeroDisc()
                 } else if design == .neon {
                     Circle().fill(theme.accent(for: scheme))
                         .shadow(color: theme.accent(for: scheme).opacity(0.4), radius: 12)
@@ -176,14 +194,32 @@ private struct StudioPlayButton: View {
     private var ink: Color {
         switch design {
         case .neon: return theme.onAccent(for: scheme)
-        case .aero: return RGB(0x163D00).color
+        case .aero: return RGB(0x084C86).color
         case .milk: return RGB(0x332C42).color
         default: return .black
         }
     }
 }
 
-/// Keep the glass around side controls separate from the lime play button.
+/// A white lens with a recessed blue rim, shared by the three playback controls.
+private struct AeroDisc: View {
+    var body: some View {
+        Circle().fill(LinearGradient(
+            colors: [.white, RGB(0xF5FCFF).color, RGB(0xAED9F6).color, RGB(0xE2FFFF).color],
+            startPoint: .top, endPoint: .bottom
+        ))
+        .overlay {
+            Circle().strokeBorder(LinearGradient(
+                colors: [RGB(0xA8CAEF).color, RGB(0x15548C).color, RGB(0x042C4B).color],
+                startPoint: .top, endPoint: .bottom
+            ), lineWidth: 2)
+        }
+        .overlay { Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1).padding(2) }
+        .shadow(color: .black.opacity(0.26), radius: 2, y: 2)
+        .allowsHitTesting(false)
+    }
+}
+
 private struct AeroTransportGlass: View {
     @Environment(\.appDesign) private var design
 

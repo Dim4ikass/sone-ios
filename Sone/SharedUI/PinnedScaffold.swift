@@ -5,9 +5,6 @@ import SwiftUI
 struct PinnedScaffold<Content: View>: View {
     @EnvironmentObject private var localization: LocalizationManager
 
-    /// Fixed, because the room for the content and the end of the blur both follow from it.
-    private let barHeight: CGFloat = 52
-
     private let title: String
     private let onBack: () -> Void
     private let content: Content
@@ -24,7 +21,7 @@ struct PinnedScaffold<Content: View>: View {
         }
         .dismissesKeyboard()
         // The stack begins with this gap.
-        .floatingTopBar(height: barHeight, gap: Metrics.gap) { bar }
+        .floatingTopBar { bar }
         .clearsBars()
         .tabEntrance()
         .background { AppBackground() }

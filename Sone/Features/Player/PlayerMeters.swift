@@ -105,7 +105,7 @@ struct StudioMeter: View {
 
     var body: some View {
         GeometryReader { geo in
-            let thumb: CGFloat = isAero ? 21 : 13
+            let thumb: CGFloat = isAero ? 26 : 13
             let progress = geo.size.width * fraction
             ZStack(alignment: .leading) {
                 ZStack(alignment: .leading) {
@@ -120,16 +120,22 @@ struct StudioMeter: View {
                 .clipShape(Capsule())
                 Group {
                     if isAero {
-                        Circle().fill(RadialGradient(
-                            colors: [.white, RGB(0xADFAFF).color, RGB(0x039FDB).color, RGB(0x6EFFFF).color],
-                            center: UnitPoint(x: 0.38, y: 0.25), startRadius: 1, endRadius: 15
+                        RoundedRectangle(cornerRadius: 5).fill(LinearGradient(
+                            colors: [RGB(0x32DA21).color, RGB(0x058900).color],
+                            startPoint: .top, endPoint: .bottom
                         ))
-                        .overlay { Circle().strokeBorder(.white, lineWidth: 1) }
+                        .overlay {
+                            Rectangle().fill(LinearGradient(
+                                colors: [.white, RGB(0xA7CAE8).color, RGB(0xEBFCFF).color],
+                                startPoint: .top, endPoint: .bottom
+                            )).padding(.horizontal, 5).padding(.vertical, 1)
+                        }
+                        .overlay { RoundedRectangle(cornerRadius: 5).strokeBorder(.white.opacity(0.7), lineWidth: 1) }
                     } else {
                         Circle().fill(.primary)
                     }
                 }
-                .frame(width: thumb, height: thumb)
+                .frame(width: thumb, height: isAero ? 17 : thumb)
                 .shadow(color: .black.opacity(0.28), radius: 3, y: 1)
                 .offset(x: progress - thumb / 2)
             }
