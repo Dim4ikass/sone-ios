@@ -1,0 +1,197 @@
+import SwiftUI
+
+/// The controller is opt-in. Opening ordinary settings never starts a presence poll.
+struct ConnectSheet: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var sync: SyncService
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.dismiss) private var dismiss
+    let account: SyncAccount
+
+    @State private var devices: [SyncClient.Receiver]?
+    @State private var problem: L10nKey?
+    @State private var order: SyncClient.Order?
+    @State private var sending = false
+    @State private var sent = false
+    @State private var revision = 0
+
+    init(account: SyncAccount) { self.account = account }
+
+    private struct Session: Equatable {
+        let active: Bool
+        let revision: Int
+    }
+
+    private var session: Session {
+        let current = sync.account
+        return Session(active: phase == .active && current?.profileID == account.profileID &&
+                       current?.url == account.url && current?.isRevoked == false, revision: revision)
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: Metrics.margin) {
+                    if let problem {
+                        message(problem)
+                        if problem != .syncTokenRefused {
+                            AccentButton(title: localization[.refresh], symbolName: "arrow.clockwise") {
+                                self.problem = nil
+                                revision += 1
+                            }
+                        }
+                    } else if let devices {
+                        if devices.isEmpty { message(.remoteEmpty) }
+                        ForEach(devices) { device in
+                            RemoteControls(device: device) { action, volume in
+                                guard !sending, session.active else { return }
+                                sending = true
+                                order = SyncClient.Order(target: device.id, action: action, volume: volume)
+                                sent = false
+                                revision += 1
+                            }
+                            .disabled(sending || !session.active)
+                        }
+                        if sent { message(.remotePending) }
+                    } else {
+                        ProgressView()
+                    }
+                }
+                .padding(Metrics.margin)
+            }
+            .navigationTitle(localization[.remoteTitle])
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(localization[.done]) { dismiss() }
+                }
+            }
+        }
+        .glassSheet()
+        .task(id: session) { await observe(session) }
+    }
+
+    private func message(_ key: L10nKey) -> some View {
+        Text(localization[key])
+            .font(.subheadline)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
+    /// One cancellable task owns both commands and reads. Never retry a command after suspension.
+    private func observe(_ run: Session) async {
+        guard run.active else {
+            order = nil
+            sending = false
+            sent = false
+            devices = nil
+            return
+        }
+        guard problem == nil else { return }
+        guard let token = SyncKeychain.token,
+              let server = SyncServer(address: account.url.absoluteString, token: token) else {
+            problem = .syncTokenRefused
+            return
+        }
+        let client = SyncClient(server: server, device: SyncAccount.device(in: .standard))
+        do {
+            try Task.checkCancellation()
+            if let command = order {
+                order = nil
+                try await client.control(command)
+                guard !Task.isCancelled, session == run else { return }
+                sending = false
+                sent = true
+                // The relay accepted the order. The receiver publishes actual state on its own schedule.
+                try await Task.sleep(for: .seconds(2))
+            }
+            while !Task.isCancelled && session == run {
+                let roster = try await client.receivers()
+                guard !Task.isCancelled, session == run else { return }
+                devices = roster
+                sent = false
+                try await Task.sleep(for: .seconds(4))
+            }
+        } catch {
+            guard !Task.isCancelled, session == run else { return }
+            switch error as? SyncFailure {
+            case .unauthorized: problem = .syncTokenRefused
+            case .status(404), .status(405): problem = .remoteUnsupported
+            case .status(409): problem = .remoteLost
+            default: problem = sending ? .remoteFailed : .syncServerFailed
+            }
+            order = nil
+            sending = false
+            sent = false
+            devices = nil
+        }
+    }
+}
+
+private struct RemoteControls: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    let device: SyncClient.Receiver
+    let send: (SyncClient.Control, Double?) -> Void
+    @State private var value = 0.0
+    @State private var editing = false
+
+    init(device: SyncClient.Receiver, send: @escaping (SyncClient.Control, Double?) -> Void) {
+        self.device = device
+        self.send = send
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Metrics.gap) {
+            HStack {
+                Image(systemName: "desktopcomputer").foregroundStyle(.tint)
+                Text(verbatim: device.device_name).font(.headline).lineLimit(1)
+                Spacer(minLength: 0)
+                Text(localization[device.playing ? .remotePlaying : .remotePaused])
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 3) {
+                Text(verbatim: device.title ?? localization[.nothingPlaying])
+                    .font(.title3.weight(.semibold)).lineLimit(2)
+                if let artist = device.artist {
+                    Text(verbatim: artist).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                }
+            }
+            HStack(spacing: 20) {
+                Spacer(minLength: 0)
+                control(.previous, "backward.fill", .previousTrack)
+                control(device.playing ? .pause : .play, device.playing ? "pause.fill" : "play.fill",
+                        device.playing ? .pause : .play)
+                control(.next, "forward.fill", .nextTrack)
+                Spacer(minLength: 0)
+            }
+            HStack {
+                Text(localization[.remoteVolume]).font(.footnote.weight(.medium))
+                Spacer(minLength: 0)
+                Text("\(Int(value.rounded()))%").font(.footnote).monospacedDigit()
+            }
+            Slider(value: $value, in: 0...100, step: 1) {
+                Text(localization[.remoteVolume])
+            } onEditingChanged: { active in
+                editing = active
+                if !active { send(.volume, value / 100) }
+            }
+            .onChange(of: device.volume, initial: true) { _, volume in
+                if !editing { value = volume * 100 }
+            }
+        }
+        .padding(Metrics.margin)
+        .glassPanel()
+    }
+
+    private func control(_ action: SyncClient.Control, _ icon: String, _ key: L10nKey) -> some View {
+        Button { send(action, nil) } label: {
+            Image(systemName: icon)
+                .font(.system(size: 20, weight: .semibold))
+                .frame(width: 50, height: 50)
+                .glassSurface(in: Circle(), interactive: true)
+        }
+        .buttonStyle(.pressable(haptic: true))
+        .accessibilityLabel(localization[key])
+    }
+}

@@ -36,12 +36,10 @@ private struct DesignGallery: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.colorScheme) private var scheme
     @State private var index: Int
     @State private var dark: Bool
     @State private var page: L10nKey = .home
-    @State private var drag: CGFloat = 0
 
     private let designs = AppDesignStyle.allCases
     private var selected: AppDesignStyle { designs[index] }
@@ -88,7 +86,7 @@ private struct DesignGallery: View {
                     }
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 20)
-                    carousel
+                    GalleryCarousel(index: $index, page: page, dark: dark)
                     swatches
                     Text(localization[selected.hintKey])
                         .font(.footnote)
@@ -132,7 +130,7 @@ private struct DesignGallery: View {
         HStack(spacing: 0) {
             ForEach(designs.indices, id: \.self) { item in
                 let style = designs[item]
-                Button { move(item - index) } label: {
+                Button { index = item } label: {
                     WallpaperPreview(wallpaper: style.defaultWallpaper.resolvedBlock(),
                                      isDark: style == .blockworld || dark, flattenScene: true)
                         .frame(width: 32, height: 32)
@@ -153,14 +151,24 @@ private struct DesignGallery: View {
         }
     }
 
-    /// Only the selected scene and immediate neighbours participate in a gesture.
-    private var carousel: some View {
+}
+
+/// Keep drag updates local so the wallpaper strip and controls do not rebuild on every frame.
+private struct GalleryCarousel: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Binding var index: Int
+    let page: L10nKey
+    let dark: Bool
+    private let designs = AppDesignStyle.allCases
+    @State private var drag: CGFloat = 0
+
+    var body: some View {
         GeometryReader { proxy in
             let stride = max(20, proxy.size.width)
-            let scale = min(1.22, (stride - 36) / 244)
+            let scale = max(0.1, min(1.22, (stride - 36) / 244))
             ZStack {
                 ForEach(designs.indices, id: \.self) { item in
-                    if abs(item - index) <= 1 {
+                    if item == index || (drag != 0 && abs(item - index) == 1) {
                         let shift = CGFloat(item - index) * stride + drag
                         let distance = min(1, abs(shift) / max(1, stride))
                         DesignSample(design: designs[item], page: page, dark: dark)

@@ -627,6 +627,15 @@ enum L10nKey: String, CaseIterable {
     case syncOffline
     case syncFailed
     case syncLast
+    case remoteTitle
+    case remoteVolume
+    case remoteEmpty
+    case remoteUnsupported
+    case remoteLost
+    case remoteFailed
+    case remotePending
+    case remotePlaying
+    case remotePaused
     case syncNow
     case syncDisconnect
     case syncDisconnectQuestion

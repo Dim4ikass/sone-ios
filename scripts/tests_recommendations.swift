@@ -3,6 +3,17 @@
 import Foundation
 
 func testRecommendations() async throws {
+    var pull = HomePull()
+    pull.update(12)
+    check(!pull.finish(), "home: ignore overscroll without a user gesture")
+    pull.begin()
+    for step in [4, 12, 11, 12, 10] { pull.update(step) }
+    check(pull.ticks == 1 && !pull.finish(), "home: one haptic, release below threshold cancels")
+    pull.begin()
+    pull.update(14)
+    let accepted = pull.finish()
+    check(accepted && !pull.finish() && pull.stage == 0 && pull.ticks == 2,
+          "home: one refresh per completed pull")
     let response = try JSON(Data("""
     {"query":{"pages":[{"title":"Billie Eilish","extract":"American singer and songwriter",
     "langlinks":[{"lang":"de","title":"Billie Eilish"},{"lang":"ru","title":"Айлиш, Билли"}]}]}}

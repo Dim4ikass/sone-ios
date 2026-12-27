@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (606 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (615 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 247 {show}
@@ -151,7 +151,7 @@ Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptio
 
 ## Core/Sync
 SyncAccount {load save device} SyncKeychain {save}
-SyncClient {profile pull push failure}
+SyncClient 172 {profile pull push failure} +SyncClient {receivers control}
 SyncCycle {capture exchange confirm} +SyncJournal {stores confirm resume}
 SyncJournal 261 {capture observe compare receive outgoing finish retryRejected clear}
 +Link 278 {link}
@@ -233,9 +233,9 @@ CarModeSettings
 
 ## Features/Home
 BlockFlow HomeFlow; FlowRibbon
-HomeLayout HomeLayoutEditor
-HomeScreen 272 HomeRefresh
-MixCard 151 MixPrint
+HomeLayout HomeLayoutEditor; HomePull
+HomeScreen 270 HomeRefresh
+MixCard 170 MixPrint
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -350,7 +350,8 @@ OnlinePlaylistScreen
 AppearanceSection
 AutoCacheSettings
 BackupSection
-DesignPicker 197
+ConnectSheet 192
+DesignPicker 205
 DesignSample 231
 DiagnosticsSection
 PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition
@@ -359,6 +360,6 @@ SettingsAccordion
 SettingsScreen
 SoundSection
 StorageSection
-SyncSection 211 SyncLinkQuestion
+SyncSection 217 SyncLinkQuestion
 WallpaperPhotoBar
 WallpaperPicker 188

@@ -136,9 +136,28 @@ struct MixPrint: View {
 
 private struct PrintDots: Shape {
     let square: Bool
+    // The same 1,024 dots occur on every card. Cache only the six fixed layouts.
+    private nonisolated static let masks: [Int: Path] = {
+        var result = [Int: Path]()
+        for side in [90, 106, 142] {
+            for blocks in [true, false] {
+                result[blocks ? -side : side] = make(width: CGFloat(side), square: blocks)
+            }
+        }
+        return result
+    }()
+
     nonisolated func path(in rect: CGRect) -> Path {
+        let side = rect.width
+        if side > 0, let key = Int(exactly: side), let cached = Self.masks[square ? -key : key] {
+            return cached
+        }
+        return Self.make(width: side, square: square)
+    }
+
+    private nonisolated static func make(width: CGFloat, square: Bool) -> Path {
         var path = Path()
-        let unit = rect.width / 32
+        let unit = width / 32
         for row in 0..<32 {
             for column in 0..<32 {
                 let box = CGRect(x: CGFloat(column) * unit, y: CGFloat(row) * unit,

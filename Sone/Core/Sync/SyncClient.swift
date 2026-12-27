@@ -93,10 +93,10 @@ struct SyncClient: Sendable {
         return data
     }
 
-    private func ask(_ path: String, body: Data? = nil) async throws -> Data {
+    private func ask(_ path: String, body: Data? = nil, timeout: TimeInterval = 30) async throws -> Data {
         guard let url = URL(string: server.url.absoluteString + "/" + path) else { throw SyncFailure.unexpected }
         var request = URLRequest(url: url)
-        request.timeoutInterval = 30
+        request.timeoutInterval = timeout
         request.setValue("Bearer \(server.token)", forHTTPHeaderField: "Authorization")
         if let body {
             request.httpMethod = "POST"
@@ -121,5 +121,52 @@ struct SyncClient: Sendable {
 
     private func decode<T: Decodable>(_ data: Data) throws -> T {
         do { return try JSONDecoder().decode(T.self, from: data) } catch { throw SyncFailure.unexpected }
+    }
+}
+
+/// Short-lived Connect requests never enter the sync journal or its retry queue.
+extension SyncClient {
+    struct Receiver: Decodable, Identifiable, Equatable, Sendable {
+        let device_id, device_name, platform: String
+        let playing: Bool
+        let volume: Double
+        let title, artist: String?
+        var id: String { device_id }
+    }
+
+    enum Control: String, Encodable, Sendable { case play, pause, previous, next, volume }
+
+    struct Order: Equatable, Sendable {
+        let id = UUID()
+        let target: String
+        let action: Control
+        let volume: Double?
+    }
+
+    private struct Roster: Decodable { let devices: [Receiver] }
+    private struct Confirmation: Decodable { let ok: Bool }
+    private struct Command: Encodable {
+        let command_id, source_id, target_id: String
+        let action: Control
+        let volume: Double?
+    }
+
+    func receivers() async throws -> [Receiver] {
+        let roster: Roster = try decode(await ask("v1/connect/devices", timeout: 7))
+        var seen = Set<String>()
+        return roster.devices.filter {
+            $0.platform == "windows" && !$0.id.isEmpty && $0.id != device &&
+            (0...1).contains($0.volume) && seen.insert($0.id).inserted
+        }
+    }
+
+    func control(_ order: Order) async throws {
+        guard !order.target.isEmpty, order.target != device,
+              (order.action == .volume) == (order.volume != nil),
+              (0...1).contains(order.volume ?? 0) else { throw SyncFailure.unexpected }
+        let command = Command(command_id: order.id.uuidString.lowercased(), source_id: device,
+                              target_id: order.target, action: order.action, volume: order.volume)
+        let answer: Confirmation = try decode(await ask("v1/connect/command", body: JSONEncoder().encode(command), timeout: 7))
+        guard answer.ok else { throw SyncFailure.unexpected }
     }
 }

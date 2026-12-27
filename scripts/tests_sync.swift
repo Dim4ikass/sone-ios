@@ -8,6 +8,7 @@ func testSync() async throws {
     testSyncHash()
     testSyncBatches()
     try await testSyncRefusals()
+    try await testConnectController()
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sone-database-tests-\(UUID().uuidString)", isDirectory: true)
     defer {
         try? FileManager.default.removeItem(at: folder)
@@ -101,6 +102,47 @@ private func testSyncRefusals() async throws {
         check(error as? SyncFailure == .unauthorized, "sync 401: ends")
     }
     check([1, 2, 3, 4, 9].map(SyncService.pause) == [5, 30, 120, 600, 600], "sync: pauses after failures")
+}
+
+private func testConnectController() async throws {
+    let remote = SyncClient(server: syncServer, device: "phone") { request in
+        guard request.value(forHTTPHeaderField: "Authorization") == "Bearer \(syncKey)" else { return (Data(), 401) }
+        switch request.url?.path {
+        case "/v1/connect/devices":
+            let row = #"{"device_id":"pc","device_name":"Test","platform":"windows","playing":true,"volume":0.4,"title":null}"#
+            let own = row.replacingOccurrences(of: #""pc""#, with: #""phone""#)
+            return (Data("{\"devices\":[\(row),\(row),\(own)]}".utf8), 200)
+        case "/v1/connect/command":
+            guard request.httpMethod == "POST", let data = request.httpBody,
+                  let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  body["source_id"] as? String == "phone", body["target_id"] as? String == "pc",
+                  let id = body["command_id"] as? String, UUID(uuidString: id) != nil,
+                  let action = body["action"] as? String else { return (Data(), 400) }
+            if action == "volume" {
+                guard body["volume"] as? Double == 0.3 else { return (Data(), 400) }
+            } else if body["volume"] != nil || !["play", "pause", "previous", "next"].contains(action) {
+                return (Data(), 400)
+            }
+            return (Data(#"{"ok":true,"expires_at":15100}"#.utf8), 200)
+        default: return (Data(), 404)
+        }
+    }
+    let devices = try await remote.receivers()
+    check(devices.map(\.id) == ["pc"] && devices.first?.volume == 0.4, "connect: unique remote receivers")
+    for action in [SyncClient.Control.play, .pause, .previous, .next, .volume] {
+        try await remote.control(.init(target: "pc", action: action, volume: action == .volume ? 0.3 : nil))
+    }
+    for value: Double? in [-0.1, 1.1, nil] {
+        do {
+            try await remote.control(.init(target: "pc", action: .volume, volume: value))
+            check(false, "connect: volume rejected")
+        } catch { check(error as? SyncFailure == .unexpected, "connect: reject malformed volume locally") }
+    }
+    let old = SyncClient(server: syncServer, device: "phone") { _ in (Data(), 404) }
+    do {
+        _ = try await old.receivers()
+        check(false, "connect: unsupported")
+    } catch { check(error as? SyncFailure == .status(404), "connect: unsupported server leaves sync available") }
 }
 
 // MARK: - Schedule

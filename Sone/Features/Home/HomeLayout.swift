@@ -108,3 +108,33 @@ struct HomeLayoutEditor: View {
         .onChange(of: layout) { _, value in value.save() }
     }
 }
+
+
+/// A pull can cross the threshold repeatedly, but should feel like a single gesture.
+struct HomePull {
+    static let threshold = 12
+    private(set) var stage = 0
+    private(set) var ticks = 0
+    private var tracking = false
+    private var signalled = false
+
+    mutating func begin() {
+        tracking = true
+        signalled = false
+        stage = 0
+    }
+
+    mutating func update(_ step: Int) {
+        guard tracking else { return }
+        stage = min(Self.threshold, max(0, step))
+        if stage == Self.threshold && !signalled {
+            signalled = true
+            ticks += 1
+        }
+    }
+
+    mutating func finish() -> Bool {
+        defer { tracking = false; stage = 0 }
+        return tracking && stage == Self.threshold
+    }
+}

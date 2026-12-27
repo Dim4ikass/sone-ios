@@ -109,6 +109,7 @@ private struct SyncProfile: View {
     let account: SyncAccount
 
     @State private var isQuestionPresented = false
+    @State private var showingRemote = false
 
     init(account: SyncAccount) { self.account = account }
 
@@ -136,6 +137,10 @@ private struct SyncProfile: View {
                     .monospacedDigit()
             }
             VStack(spacing: 0) {
+                if !account.isRevoked {
+                    Button { showingRemote = true } label: { row(.remoteTitle, symbolName: "desktopcomputer") }
+                    Divider()
+                }
                 Button { Task { await sync.syncNow() } } label: { row(.syncNow, symbolName: "arrow.triangle.2.circlepath") }
                     .disabled(sync.status == .syncing)
                 Divider()
@@ -146,6 +151,7 @@ private struct SyncProfile: View {
             .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
         }
         .animation(Motion.smooth, value: sync.status)
+        .sheet(isPresented: $showingRemote) { ConnectSheet(account: account) }
         .alert(localization[.syncDisconnectQuestion], isPresented: $isQuestionPresented) {
             Button(localization[.cancel], role: .cancel) {}
             Button(localization[.syncDisconnect], role: .destructive) { Task { await sync.disconnect() } }

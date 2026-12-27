@@ -48,41 +48,39 @@ struct HomeRefresh: ViewModifier {
     @Environment(\.isActiveTab) private var isActiveTab
 
     @Binding var refreshCount: Int
-    @State private var pulling = false
+    @State private var pull = HomePull()
     @State private var busy = false
-    @State private var stage = 0
-    @State private var ticks = 0
 
     func body(content: Content) -> some View {
         content
             .onScrollGeometryChange(for: Int.self) { geometry in
                 let distance = -(geometry.contentOffset.y + geometry.contentInsets.top)
-                return min(12, max(0, Int(distance / 6)))
+                return min(HomePull.threshold, max(0, Int(distance / 6)))
             } action: { _, progress in
-                guard pulling, !busy else { return }
-                if progress == 12 && stage < 12 { ticks += 1 }
-                stage = progress
+                pull.update(progress)
             }
             .onScrollPhaseChange { _, phase in
                 if phase == .interacting {
-                    pulling = isActiveTab && !busy
-                } else if pulling {
-                    pulling = false
-                    if stage == 12 && !busy && isActiveTab {
-                        busy = true
-                        Task { await refresh(); busy = false }
+                    if isActiveTab && !busy { pull.begin() }
+                } else if pull.finish() && !busy && isActiveTab {
+                    busy = true
+                    Task {
+                        await refresh()
+                        busy = false
                     }
-                    stage = 0
                 }
             }
+            .onChange(of: isActiveTab) { _, active in
+                if !active { _ = pull.finish() }
+            }
             .overlay(alignment: .top) {
-                if busy || stage > 3 {
+                if busy || pull.stage > 3 {
                     Group {
                         if busy { ProgressView() }
                         else {
                             Image(systemName: "arrow.clockwise")
-                                .rotationEffect(.degrees(Double(stage - 12) * 24))
-                                .foregroundStyle(stage == 12 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                                .rotationEffect(.degrees(Double(pull.stage - HomePull.threshold) * 24))
+                                .foregroundStyle(pull.stage == HomePull.threshold ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                         }
                     }
                     .frame(width: 38, height: 38)
@@ -92,7 +90,7 @@ struct HomeRefresh: ViewModifier {
                     .accessibilityLabel(localization[.refresh])
                 }
             }
-            .sensoryFeedback(.impact(weight: .light), trigger: ticks)
+            .sensoryFeedback(.impact(weight: .light), trigger: pull.ticks)
             .historyTask(id: isActiveTab) {
                 guard isActiveTab else { return }
                 await explore.loadMostPlayed()

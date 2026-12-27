@@ -29,6 +29,7 @@ struct WallpaperPreview: View {
             }
         } else {
             WallpaperTile(wallpaper: wallpaper, isDark: isDark)
+                .id(wallpaper.id + (isDark ? ".dark" : ".light"))
         }
     }
 }
@@ -57,9 +58,10 @@ private struct WallpaperTile: View {
                 }
             }
             .clipped()
-            .task(id: isDark) {
+            .task(id: wallpaper.id + (isDark ? ".dark" : ".light")) {
                 guard WallpaperThumbnails.cached(wallpaper, isDark: isDark) == nil else { return }
-                thumbnail = await WallpaperThumbnails.load(wallpaper, isDark: isDark)
+                let loaded = await WallpaperThumbnails.load(wallpaper, isDark: isDark)
+                if !Task.isCancelled { thumbnail = loaded }
             }
     }
 }
@@ -89,7 +91,8 @@ struct WallpaperPhotoPreview: View {
             }
             .task(id: photo.id) {
                 guard WallpaperThumbnails.cached(photo) == nil else { return }
-                thumbnail = await WallpaperThumbnails.load(photo)
+                let loaded = await WallpaperThumbnails.load(photo)
+                if !Task.isCancelled { thumbnail = loaded }
             }
     }
 }
