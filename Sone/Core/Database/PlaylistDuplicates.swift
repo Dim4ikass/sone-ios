@@ -10,17 +10,24 @@ struct PlaylistDuplicates: Equatable {
     var all: Set<String> { same.union(alike) }
 }
 
+struct PlaylistMatch: Identifiable, Hashable {
+    let kept: String
+    let id: String
+}
+
 extension LibraryDatabase {
     private struct Song {
         let id: String
         /// Nil without an artist or a title: there is nothing to compare then.
         let print: SongPrint?
+        let titleKey: String
 
         init?(_ row: SQLRow) {
             guard let id = row["id"] else { return nil }
             self.id = id
             let title = row["title"] ?? "", artist = row["artist"] ?? ""
-            let isNamed = !SongText.words(title).isEmpty && !SongText.words(artist).isEmpty
+            titleKey = SongText.bareTitle(title)
+            let isNamed = !titleKey.isEmpty && !SongText.words(title).isEmpty && !SongText.words(artist).isEmpty
             print = isNamed ? SongPrint(artist: artist, title: title, duration: Double(row["duration_sec"] ?? "") ?? 0) : nil
         }
 
@@ -49,15 +56,26 @@ extension LibraryDatabase {
         return result
     }
 
-    /// Of every recording, the first one stays. Returns how many entries have gone.
-    func removeDuplicates(inPlaylist id: String) throws -> Int {
-        var kept: [Song] = []
-        var extra: Set<String> = []
-        for song in try songs(inPlaylist: id) {
-            if kept.contains(where: song.isAlike) { extra.insert(song.id) } else { kept.append(song) }
+    /// Compare only equal normalized titles. Preserve the first occurrence in playlist order.
+    func playlistMatches(_ id: String) throws -> [PlaylistMatch] {
+        var kept: [String: [Song]] = [:]
+        var result: [PlaylistMatch] = []
+        for song in try songs(inPlaylist: id) where song.print != nil {
+            try Task.checkCancellation()
+            if let original = kept[song.titleKey]?.first(where: song.isAlike) {
+                result.append(PlaylistMatch(kept: original.id, id: song.id))
+            } else {
+                kept[song.titleKey, default: []].append(song)
+            }
         }
-        if !extra.isEmpty { try remove(extra, fromPlaylist: id) }
-        return extra.count
+        return result
+    }
+
+    /// Reject stale choices if sync or reordering changed the original between preview and confirmation.
+    func removeReviewed(_ selected: Set<PlaylistMatch>, fromPlaylist id: String) throws -> Bool {
+        guard !selected.isEmpty, selected.isSubset(of: Set(try playlistMatches(id))) else { return false }
+        try remove(Set(selected.map(\.id)), fromPlaylist: id)
+        return true
     }
 
     private func songs(inPlaylist id: String) throws -> [Song] {

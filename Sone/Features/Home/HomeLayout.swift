@@ -2,11 +2,12 @@ import SwiftUI
 
 struct HomeLayout: Equatable {
     enum Shelf: String, CaseIterable {
-        case pins, mixes, finds, releases, recent, charts
+        case pins, resume, mixes, finds, releases, recent, charts
 
         var title: L10nKey {
             switch self {
             case .pins: return .pinned
+            case .resume: return .resumeRowTitle
             case .mixes: return .mixes
             case .finds: return .newFinds
             case .releases: return .newReleases
@@ -25,6 +26,12 @@ struct HomeLayout: Equatable {
         var seen = Set<Shelf>()
         let saved = defaults.stringArray(forKey: "home.order") ?? []
         result.order = (saved.compactMap(Shelf.init(rawValue:)) + Shelf.allCases).filter { seen.insert($0).inserted }
+        // An order from before "continue listening" gets it below the pins and not at the very end.
+        if !saved.contains(Shelf.resume.rawValue) {
+            result.order.removeAll { $0 == .resume }
+            let pins = result.order.firstIndex(of: .pins) ?? -1
+            result.order.insert(.resume, at: pins + 1)
+        }
         result.hidden = Set((defaults.stringArray(forKey: "home.hidden") ?? []).compactMap(Shelf.init(rawValue:)))
         return result
     }
@@ -102,7 +109,7 @@ struct HomeLayoutEditor: View {
             .disabled(layout == HomeLayout())
         }
         .fontDesign(.default)
-        .presentationDetents([.height(500), .large])
+        .presentationDetents([.height(550), .large])
         .presentationDragIndicator(.visible)
         .glassSheet()
         .onChange(of: layout) { _, value in value.save() }

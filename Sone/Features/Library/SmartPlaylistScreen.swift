@@ -35,17 +35,13 @@ struct SmartPlaylistScreen: View {
     let list: SmartPlaylist
 
     var body: some View {
-        ScreenScaffold(title: localization[list.titleKey]) {
-            if let ids = library.smartPlaylists[list] {
-                if !ids.isEmpty { header(ids) }
-                SongList(
-                    ids: ids, symbolName: list.symbolName, orders: [.original, .title, .artist],
-                    emptyText: list.hintKey, allowsSwipes: true
-                )
-            } else {
-                LoadingRows()
-            }
-        }
+        let ids = library.smartPlaylists[list]
+        SongCollectionScreen(
+            title: localization[list.titleKey], ids: ids ?? [], isLoading: ids == nil, symbolName: list.symbolName,
+            orders: [.original, .title, .artist], emptyText: list.hintKey, allowsSwipes: true,
+            header: { if let ids, !ids.isEmpty { header(ids) } },
+            menuItems: { EmptyView() }
+        )
         .loadsSmartPlaylists()
     }
 

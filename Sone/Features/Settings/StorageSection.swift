@@ -21,6 +21,7 @@ struct StorageSection: View {
             }
             VStack(spacing: 0) {
                 row(.downloads, title: .storageDownloads, symbolName: "arrow.down.circle")
+                OfflineQuotaRow(used: usage?[.downloads])
                 Divider()
                 row(.audio, title: .storageAudio, symbolName: "waveform")
                 Divider()
@@ -54,7 +55,7 @@ struct StorageSection: View {
     }
 
     private func size(_ bytes: Int64?) -> some View {
-        Text(bytes.map(text) ?? "–")
+        Text(bytes.map(Self.text) ?? "–")
             .monospacedDigit()
             .contentTransition(.numericText())
     }
@@ -87,7 +88,8 @@ struct StorageSection: View {
         return formatter
     }()
 
-    private func text(_ bytes: Int64) -> String { Self.formatter.string(fromByteCount: bytes) }
+    /// Decimal units, the same that the limit of the downloads counts in.
+    static func text(_ bytes: Int64) -> String { formatter.string(fromByteCount: bytes) }
 
     private func measure() async {
         let measured = await StorageUsage.measure()
@@ -102,6 +104,7 @@ struct StorageSection: View {
         let after = await StorageUsage.measure()
         usage = after
         clearing = nil
-        toasts.show(String(format: localization[.storageCleared], text(max(0, before - after[kind]))), symbolName: "trash.fill")
+        let freed = Self.text(max(0, before - after[kind]))
+        toasts.show(String(format: localization[.storageCleared], freed), symbolName: "trash.fill")
     }
 }

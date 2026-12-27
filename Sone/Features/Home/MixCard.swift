@@ -64,7 +64,7 @@ struct MixPrint: View {
                 LinearGradient(colors: [ink.opacity(0.22), ink.opacity(0.68)],
                                startPoint: .top, endPoint: .bottom)
                 if let track {
-                    CoverView(track: track, cornerRadius: 0, size: .card)
+                    MixPortrait(track: track)
                         #if os(iOS)
                         .saturation(0)
                         #endif

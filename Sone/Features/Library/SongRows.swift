@@ -164,60 +164,6 @@ struct ArrangeKey: Equatable {
     var ids: [String] = []
 }
 
-/// A list of songs with its search, its order and a button that plays it.
-struct SongList: View {
-    @EnvironmentObject private var library: LibraryStore
-    @EnvironmentObject private var localization: LocalizationManager
-
-    private let ids: [String]
-    private let symbolName: String
-    private let orders: [ListOrder]
-    private let emptyText: L10nKey
-    private let allowsSwipes: Bool
-    private let onDelete: ((Track) -> Void)?
-
-    @State private var text = ""
-    @State private var order: ListOrder
-    @State private var memo = Memo<ArrangeKey, [String]>()
-
-    /// - Parameters:
-    ///   - ids: From new to old, unless `orders` begins with the original order.
-    ///   - orders: The first one is chosen at the beginning.
-    init(
-        ids: [String], symbolName: String, orders: [ListOrder] = [.newest, .oldest, .title, .artist],
-        emptyText: L10nKey = .categoryEmpty, allowsSwipes: Bool = false,
-        onDelete: ((Track) -> Void)? = nil
-    ) {
-        self.ids = ids
-        self.symbolName = symbolName
-        self.orders = orders
-        self.emptyText = emptyText
-        self.allowsSwipes = allowsSwipes
-        self.onDelete = onDelete
-        _order = State(initialValue: orders[0])
-    }
-
-    var body: some View {
-        if ids.isEmpty {
-            EmptyStateView(symbolName: symbolName, title: localization[.emptyList], text: localization[emptyText])
-        } else {
-            let shown = memo(ArrangeKey(revision: library.revision, order: order, text: text, ids: ids)) {
-                library.arrange(ids, by: order, matching: text)
-            }
-            VStack(alignment: .leading, spacing: Metrics.margin) {
-                ListPlaybackActions { library.queue(shown) }
-                    .disabled(shown.isEmpty)
-                ListTools(text: $text, order: $order, orders: orders)
-                if shown.isEmpty {
-                    NothingFound()
-                } else {
-                    SongRows(ids: shown, allowsSwipes: allowsSwipes, onDelete: onDelete)
-                }
-            }
-        }
-    }
-}
-
 /// The search inside of a list has no result.
 struct NothingFound: View {
     @EnvironmentObject private var localization: LocalizationManager

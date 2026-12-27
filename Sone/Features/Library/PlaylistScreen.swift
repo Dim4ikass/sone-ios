@@ -4,13 +4,15 @@ struct PlaylistScreen: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
-    @EnvironmentObject private var toasts: ToastCenter
+    @Environment(\.engine) private var audio
     @Environment(\.barHeight) private var barHeight
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
-    private enum Sheet: Identifiable {
-        case add, edit, reorder, copy
+    private enum Sheet: Identifiable, Hashable {
+        case add, edit, reorder, duplicates
+        /// The chosen songs, in the order of the screen.
+        case copy([String])
         var id: Self { self }
     }
 
@@ -21,6 +23,7 @@ struct PlaylistScreen: View {
     /// Nil unless songs are being chosen.
     @State private var selection: Set<String>?
     @State private var sheet: Sheet?
+    @State private var matchCount = 0
     @State private var dialogs = PlaylistDialogs()
     @State private var memo = Memo<ArrangeKey, [String]>()
 
@@ -37,20 +40,26 @@ struct PlaylistScreen: View {
             ToolbarItem(placement: .topBarTrailing) { corner(list) }
         }
         .overlay(alignment: .bottom) {
-            if let selection, let list {
-                SelectionBar(
-                    count: selection.count,
-                    isAll: selection.count == list.entries.count,
-                    onAll: { toggleAll(list) },
-                    onCopy: { sheet = .copy },
-                    onRemove: { remove(selection) }
-                )
-                .padding(.horizontal, Metrics.margin)
-                .padding(.bottom, barHeight + 8)
-                .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
+            if let selection, let list { bar(selection, of: list) }
         }
         .animation(Motion.smooth, value: selection == nil)
+        // A sync can take songs away while they are chosen.
+        .onChange(of: library.revision) { _, _ in
+            guard selection != nil, let list = library.playlist(id) else { return }
+            if list.entries.isEmpty {
+                selection = nil
+            } else {
+                selection?.formIntersection(list.entries.map(\.trackID))
+            }
+        }
+        .task(id: list?.entries) {
+            guard (list?.entries.count ?? 0) > 1 else { matchCount = 0; return }
+            // Let the page settle before scanning. Do not query on each search keystroke.
+            try? await Task.sleep(for: .milliseconds(260))
+            guard !Task.isCancelled else { return }
+            let matches = try? await library.db.playlistMatches(id)
+            if !Task.isCancelled { matchCount = matches?.count ?? 0 }
+        }
         .playlistDialogs($dialogs) { dismiss() }
         .sheet(item: $sheet) { sheet in
             page(sheet).tint(theme.accent(for: colorScheme))
@@ -61,6 +70,20 @@ struct PlaylistScreen: View {
     private func content(_ list: LibraryPlaylist) -> some View {
         let shown = arranged(list)
         PlaylistHeader(list: list, songs: shown) { sheet = .add }
+        if matchCount > 0 && selection == nil && text.isEmpty {
+            Button(action: removeDuplicates) {
+                HStack(spacing: Metrics.gap) {
+                    Label(localization[.reviewMatches], systemImage: "square.on.square.dashed")
+                    Spacer(minLength: 0)
+                    Text(String(matchCount)).monospacedDigit()
+                    Image(systemName: "chevron.right")
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: Metrics.touchTarget)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.pressable)
+        }
         if list.entries.isEmpty {
             EmptyStateView(
                 symbolName: "music.note.list",
@@ -108,7 +131,7 @@ struct PlaylistScreen: View {
                 }
                 .disabled(list.entries.isEmpty)
                 Button(action: removeDuplicates) {
-                    Label(localization[.removeDuplicates], systemImage: "square.on.square.dashed")
+                    Label(localization[.reviewMatches], systemImage: "square.on.square.dashed")
                 }
                 .disabled(list.entries.count < 2)
                 Button(role: .destructive) { dialogs.delete(list) } label: {
@@ -123,6 +146,26 @@ struct PlaylistScreen: View {
         }
     }
 
+    private func bar(_ selection: Set<String>, of list: LibraryPlaylist) -> some View {
+        let shown = arranged(list)
+        return SongSelectionBar(
+            count: selection.count,
+            isAll: SongChoice.isAll(selection, shown: shown),
+            isFiltered: shown.count < list.entries.count,
+            canChooseAll: !shown.isEmpty,
+            hiddenCount: SongChoice.hidden(selection, shown: shown),
+            canPlay: selection.contains { library.data.items[$0]?.playable != nil },
+            addTitle: .addToOtherPlaylist,
+            onAll: { self.selection = SongChoice.toggledAll(selection, shown: shown) },
+            onPlay: { playChosen(list) },
+            onAdd: { sheet = .copy(chosen(of: list)) },
+            onRemove: { remove(selection) }
+        )
+        .padding(.horizontal, Metrics.margin)
+        .padding(.bottom, barHeight + 8)
+        .transition(.move(edge: .bottom).combined(with: .opacity))
+    }
+
     @ViewBuilder
     private func page(_ sheet: Sheet) -> some View {
         switch sheet {
@@ -133,8 +176,10 @@ struct PlaylistScreen: View {
         case .reorder:
             // The new order is the original one, so it has to be seen.
             ReorderSheet(playlistID: id) { order = .original }
-        case .copy:
-            PlaylistPickerSheet(tracks: chosenInOrder, excluded: id) { selection = nil }
+        case .copy(let tracks):
+            PlaylistPickerSheet(tracks: tracks, excluded: id) { selection = nil }
+        case .duplicates:
+            DuplicateReview(playlistID: id)
         }
     }
 
@@ -142,14 +187,26 @@ struct PlaylistScreen: View {
 
     private func arranged(_ list: LibraryPlaylist) -> [String] {
         memo(ArrangeKey(revision: library.revision, order: order, text: text)) {
-            let added = Dictionary(list.entries.map { ($0.trackID, $0.addedAt) }) { first, _ in first }
-            return library.arrange(list.entries.map(\.trackID), by: order, matching: text) { -(added[$0] ?? 0) }
+            sorted(list.entries.map(\.trackID), of: list, matching: text)
         }
     }
 
-    private var chosenInOrder: [String] {
-        guard let selection, let list = library.playlist(id) else { return [] }
-        return list.entries.map(\.trackID).filter(selection.contains)
+    private func sorted(_ tracks: [String], of list: LibraryPlaylist, matching text: String) -> [String] {
+        let added = Dictionary(list.entries.map { ($0.trackID, $0.addedAt) }) { first, _ in first }
+        return library.arrange(tracks, by: order, matching: text) { -(added[$0] ?? 0) }
+    }
+
+    /// In the order of the screen, also those that the search hides at the moment.
+    private func chosen(of list: LibraryPlaylist) -> [String] {
+        guard let selection else { return [] }
+        return sorted(list.entries.map(\.trackID).filter(selection.contains), of: list, matching: "")
+    }
+
+    private func playChosen(_ list: LibraryPlaylist) {
+        let queue = library.queue(chosen(of: list), playlistID: id)
+        guard let audio, let first = queue.first else { return }
+        audio.play(first, in: queue)
+        selection = nil
     }
 
     private func select(_ track: String) {
@@ -158,19 +215,8 @@ struct PlaylistScreen: View {
         selection = chosen
     }
 
-    private func toggleAll(_ list: LibraryPlaylist) {
-        let all = Set(list.entries.map(\.trackID))
-        selection = selection == all ? [] : all
-    }
-
     private func removeDuplicates() {
-        Task {
-            guard let count = await library.removeDuplicates(fromPlaylist: id) else {
-                toasts.show(localization[.libraryFailure], symbolName: "exclamationmark.circle.fill")
-                return
-            }
-            toasts.show(count == 0 ? localization[.duplicatesNone] : String(format: localization[.duplicatesRemoved], count))
-        }
+        sheet = .duplicates
     }
 
     private func remove(_ tracks: Set<String>) {

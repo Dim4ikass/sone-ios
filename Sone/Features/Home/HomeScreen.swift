@@ -19,6 +19,7 @@ struct HomeScreen: View {
                 ForEach(layout.visible, id: \.self) { section in
                     switch section {
                     case .pins: StartGrid().id(refreshCount)
+                    case .resume: HomeResumeShelf(store: .shared)
                     case .mixes: HomeMixes()
                     case .finds: HomeFinds()
                     case .releases: HomeReleases()
@@ -93,6 +94,7 @@ struct HomeRefresh: ViewModifier {
             .sensoryFeedback(.impact(weight: .light), trigger: pull.ticks)
             .historyTask(id: isActiveTab) {
                 guard isActiveTab else { return }
+                await HomeResumeStore.shared.load()
                 await explore.loadMostPlayed()
                 await stats.loadRecent()
             }
@@ -101,6 +103,7 @@ struct HomeRefresh: ViewModifier {
     private func refresh() async {
         refreshCount += 1
         library?.retryCovers()
+        await HomeResumeStore.shared.load()
         async let charts: Void = explore.load(locale: localization.locale, force: true)
         async let recent: Void = stats.loadRecent()
         await recommendations.refresh(force: true)

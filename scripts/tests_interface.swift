@@ -2,6 +2,8 @@
 import Foundation
 
 func testInterface() {
+    testSongChoice()
+    testChosenOrder()
     testHeadphoneRoutes()
     testSearchHistory()
     testListSearch()
@@ -146,4 +148,46 @@ private func testRowSwipe() {
     check(song.chosen(at: 100, velocity: -900) == nil, "swipe: a movement back calls it off")
     check(onlyLeft.chosen(at: -40, velocity: -2000) == nil && onlyLeft.chosen(at: -70, velocity: -10) == .left,
           "swipe: removing needs a real pull")
+}
+
+// MARK: - Choosing several songs
+
+private func testSongChoice() {
+    let all = ["a", "b", "c", "d"]
+    check(SongChoice.toggledAll([], shown: all) == Set(all) && SongChoice.isAll(Set(all), shown: all),
+          "choice: all of an unfiltered list")
+    check(SongChoice.toggledAll(Set(all), shown: all).isEmpty, "choice: a second tap lets all go")
+    check(SongChoice.toggledAll(["a"], shown: all) == Set(all), "choice: a part becomes all")
+
+    let found = ["b", "c"]
+    check(SongChoice.toggledAll([], shown: found) == ["b", "c"], "choice: under a search only what was found")
+    check(SongChoice.toggledAll(["a"], shown: found) == ["a", "b", "c"], "choice: hidden songs stay chosen")
+    check(SongChoice.toggledAll(["a", "b", "c"], shown: found) == ["a"], "choice: hidden songs are not let go")
+    check(!SongChoice.isAll(["a", "d"], shown: found), "choice: as many chosen as found is not all")
+    check(SongChoice.hidden(["a", "b", "d"], shown: found) == 2 && SongChoice.hidden(["b"], shown: found) == 0,
+          "choice: counts what the search hides")
+
+    check(!SongChoice.isAll([], shown: []) && !SongChoice.isAll(["a"], shown: []), "choice: nothing found is never all")
+    check(SongChoice.toggledAll(["a"], shown: []) == ["a"], "choice: nothing found changes nothing")
+
+    let twice = ["a", "b", "a"]
+    check(SongChoice.isAll(["a", "b"], shown: twice) && SongChoice.toggledAll(["a", "b"], shown: twice).isEmpty,
+          "choice: a song that is in the list twice counts once")
+
+    let many = (0..<20_000).map(String.init)
+    check(SongChoice.isAll(SongChoice.toggledAll([], shown: many), shown: many), "choice: long list")
+}
+
+/// The screens sort only the chosen songs. That must give the order of the whole sorted list.
+private func testChosenOrder() {
+    let names = ["1": "Delta", "2": "alpha", "3": "Charlie", "4": "alpha", "5": "Bravo"]
+    let ids = ["1", "2", "3", "4", "5"]
+    let chosen: Set<String> = ["1", "2", "4", "5"]
+    let same = ListOrder.allCases.allSatisfy { order in
+        func arrange(_ list: [String]) -> [String] {
+            order.arrange(list, matching: "") { (title: names[$0] ?? "", artist: "") }
+        }
+        return arrange(ids.filter(chosen.contains)) == arrange(ids).filter(chosen.contains)
+    }
+    check(same, "choice: the same order as on the screen")
 }

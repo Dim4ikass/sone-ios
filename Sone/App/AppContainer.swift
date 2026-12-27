@@ -131,6 +131,7 @@ final class AppContainer: ObservableObject {
             .store(in: &cancellables)
         library.onCovers = { [audio] covers in audio.show(covers: covers) }
         downloads.onChange = { [library] in await library.reloadDownloads() }
+        downloads.onLimit = { [toasts, localization] in toasts.show(localization[.quotaReached]) }
         downloads.onFinish = { [toasts, localization] count in
             toasts.show(count == 1 ? localization[.downloadedOne] : String(format: localization[.downloadedMany], count))
         }

@@ -678,4 +678,23 @@ enum L10nKey: String, CaseIterable {
     case playlistSuggestionsEmpty
     case playlistSuggestionsError
     case addedToPlaylist
+    case quotaLimit
+    case quotaUnlimited
+    case quotaUsed
+    case quotaFull
+    case quotaRefused
+    case quotaReached
+    case multiPlaySelected
+    case multiClearSelection
+    case resumeRowTitle
+    case resumeRowPlaylist
+    case resumeRowAlbum
+    case reviewMatches
+    case reviewKeep
+    case reviewChanged
+    case reviewConfirm
+    case multiMoreSelectFound
+    case multiMoreDeselectFound
+    case multiMoreRemoveQuestion
+    case multiMoreHiddenCount
 }

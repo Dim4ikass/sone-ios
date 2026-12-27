@@ -167,6 +167,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `App/HeadphoneTransfer` — локальный выбор аудиовыхода для одного профиля и сервера. Только при новом подключении в открытом приложении, без режима авто и активного радио.
 - `Core/Sync/ConnectTransfer` — передача воспроизведения по идентификаторам доступных треков. `Features/Settings/ConnectQueue` — управление очередью Windows.
 - `Features/Settings/ConnectSheet` — пульт Windows из настроек синхронизации. Опрос раз в 4 с только в активном окне. Громкость отправляется при отпускании. Команды не сохраняются в журнале синхронизации.
+- `Features/Home/HomeResume` — объединение истории плейлистов (`HomeResumeQueries`) и локального журнала альбомов. `HomeResumeStore` обновляет список, `HomeResumeShelf` показывает карточки и отмечает воспроизведение альбома. `MixPortrait` берёт фото из подписок или каталога Deezer для его треков, оставляет обложку при ошибке.
 - `Features/Home/HomeLayout` — порядок и видимость разделов на устройстве. Строки перетаскиваются за ручку. `HomeRefresh` отмечает порог в 72 пт и запускает загрузку при отпускании. `ChartCountryMenu` общий для главной и поиска.
 - `Features/Search/ChartArchive` — локальные срезы по странам в Caches и рейтинг за 7, 30 или 365 дней с числом доступных дней.
 - `Features/Player/ArtistPortrait` и `ArtistDetails` — галерея исполнителя, биография с резервным запросом языковой ссылки и сворачиваемые списки релизов и библиотеки.
@@ -220,10 +221,10 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `SmartPlaylistScreen`
   - `PlaylistsScreen` — папки и плейлисты вне папок; `PlaylistFolderScreen` — папка, её строка и меню; `PlaylistRow` — строка плейлиста;
     `FolderDialogs` — вопросы о папках
-  - `SongRows` — строки песен: выбор, меню; `SongList` — они же с поиском и сортировкой; `TrackSwipes` — свайпы по треку для всех списков, с сообщением
+  - `SongRows` — строки песен: выбор, меню; `TrackSwipes` — свайпы по треку для всех списков, с сообщением
   - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistSuggestionsSection` (автоподборка 8 треков внизу плейлиста), `PlaylistDialogs` — переименование и удаление
   - `PlaylistEditSheet` — название, описание и обложка; `DuplicateAlert` — вопрос о дубликатах, `duplicateQuestions()` нужен каждой шторке, где добавляют треки
-  - `SelectionBar` — панель выбора и `PlaylistPickerSheet`; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
+  - `SongCollectionScreen` — общие списки песен с поиском и выбором. `SongSelection` — выбор нескольких треков, `SelectionBar` — `PlaylistPickerSheet`, `DuplicateReview` — проверка совпадений перед удалением из списка; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
   - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.sheet`; `PlayerSheet` — положение шторки, `SheetMotion` — её числа (скругление и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать
@@ -246,7 +247,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   или файлом TXT/M3U; `ImportStatus` — ход, отмена и итог импорта
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
   `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс),
-  `StorageSection` — «Хранилище» и `AutoCacheSettings`, `DiagnosticsSection` — копирование, экспорт и очистка лога;
+  `StorageSection` — «Хранилище» и `AutoCacheSettings`, `OfflineQuotaRow` — выбор лимита загрузок. `Core/Audio/OfflineQuota` — локальное ограничение в ГБ и резервирование места для параллельных загрузок, `DiagnosticsSection` — копирование, экспорт и очистка лога;
   `SyncSection` — подключение и состояние синхронизации, `SyncLinkQuestion` — вопрос перед подключением по ссылке `sone://sync`
 
 ## Точки расширения для тем/дизайнов

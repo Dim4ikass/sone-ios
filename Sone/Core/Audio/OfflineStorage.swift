@@ -15,6 +15,8 @@ actor OfflineStorage {
     private static let pieceSize: Int64 = 512 * 1024
 
     private var isPrepared = false
+    /// Room under the limit of the user that downloads have taken before their files are complete.
+    private var claims = OfflineClaims()
 
     private init() {}
 
@@ -46,28 +48,49 @@ actor OfflineStorage {
 
     static func key(of url: URL) -> String? { url.deletingPathExtension().lastPathComponent.removingPercentEncoding }
 
+    /// Bytes of the complete songs. Parts of running downloads are left out, `claims` covers them.
+    private static func storedSize() -> Int64 { files().reduce(0) { $0 + size(of: $1) } }
+
+    /// Without a limit the folder does not have to be read.
+    private static func taken(under quota: OfflineQuota) -> Int64 {
+        quota.byteLimit == nil ? 0 : storedSize()
+    }
+
+
     // MARK: - Writing
 
-    /// Returns when the song is on disk.
+    /// Returns when the song is on disk. Throws `OfflineQuotaExceeded` when the limit of the user leaves no room.
     /// - Parameter onProgress: Receives the share that has arrived, from 0 to 1.
     func save(_ track: Track, onProgress: @Sendable (Double) -> Void) async throws -> URL {
         try prepare()
         if let url = Self.file(for: track) { return url }
         guard let name = track.storageName else { throw OnlineFailure.unavailable }
-        let part = Self.folder.appendingPathComponent(UUID().uuidString + Self.partSuffix)
-        defer { try? FileManager.default.removeItem(at: part) }
+        let claim = UUID()
+        let part = Self.folder.appendingPathComponent(claim.uuidString + Self.partSuffix)
+        defer {
+            try? FileManager.default.removeItem(at: part)
+            claims.release(claim)
+        }
 
         let format: String
         if let cached = await AudioStreamCache.shared.bestFile(for: track) {
             // Played before in the best quality, so nothing has to be loaded again.
+            try reserve(Self.size(of: cached), of: name, for: claim)
             try FileManager.default.copyItem(at: cached, to: part)
             format = cached.pathExtension
         } else {
-            format = try await load(track, into: part, onProgress: onProgress)
+            format = try await load(track, into: part, name: name, claim: claim, onProgress: onProgress)
         }
         try Task.checkCancellation()
+        // Nothing suspends from here on. Another run for the same song may have finished in the meantime.
+        if let url = Self.file(for: track) { return url }
+        // The user may have lowered the limit while the song was loading.
+        let quota = OfflineQuota.stored()
+        let taken = Self.taken(under: quota)
+        guard quota.fits(Self.size(of: part), beside: taken) else {
+            throw OfflineQuotaExceeded(isFull: quota.isFull(beside: taken))
+        }
         let url = Self.folder.appendingPathComponent("\(name).\(format)")
-        try? FileManager.default.removeItem(at: url)
         try FileManager.default.moveItem(at: part, to: url)
         // Only a file that plays counts as downloaded.
         guard let audio = try? AVAudioFile(forReading: url), audio.length > 0 else {
@@ -77,9 +100,23 @@ actor OfflineStorage {
         return url
     }
 
+    private func reserve(_ bytes: Int64, of name: String, for claim: UUID) throws {
+        let quota = OfflineQuota.stored()
+        try claims.claim(bytes, of: name, for: claim, stored: Self.taken(under: quota), quota: quota)
+    }
+
     /// Returns the extension of the file.
-    private func load(_ track: Track, into part: URL, onProgress: @Sendable (Double) -> Void) async throws -> String {
+    private func load(
+        _ track: Track, into part: URL, name: String, claim: UUID, onProgress: @Sendable (Double) -> Void
+    ) async throws -> String {
+        // Skip resolution when no space remains. Use actual bytes once resolved.
+        let quota = OfflineQuota.stored()
+        try claims.check(1, of: name, stored: Self.taken(under: quota), quota: quota)
         var audio = try await SongResolver.audio(for: track, quality: .max)
+        // A download that was cancelled meanwhile must not take room from the others.
+        try Task.checkCancellation()
+        // The whole size is taken before the first byte is written.
+        try reserve(audio.size, of: name, for: claim)
         try Data().write(to: part)
         let handle = try FileHandle(forWritingTo: part)
         defer { try? handle.close() }

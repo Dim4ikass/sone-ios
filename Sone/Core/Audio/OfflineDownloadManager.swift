@@ -11,11 +11,17 @@ final class OfflineDownloadManager: ObservableObject {
     @Published private(set) var active: Set<Track.ID> = []
     let meter = DownloadMeter()
     @Published private(set) var failed: [Track.ID: Track] = [:]
+    /// The part of `failed` for which the limit of the user leaves no room.
+    @Published private(set) var overLimit: Set<Track.ID> = []
+    /// How much the downloads may take. `OfflineStorage` reads the saved value and enforces it.
+    @Published var quota = OfflineQuota.stored() { didSet { quota.save() } }
 
     /// Songs were added to the device or deleted from it.
     var onChange: (() async -> Void)?
     /// Nothing waits or loads anymore. Gets the number of songs that have arrived since the last time.
     var onFinish: ((Int) -> Void)?
+    /// Comes instead of `onFinish` when songs did not fit under the limit.
+    var onLimit: (() -> Void)?
 
     /// The mobile network is not allowed, so the songs wait for Wi-Fi.
     var mayLoad: () -> Bool = { true }
@@ -32,6 +38,7 @@ final class OfflineDownloadManager: ObservableObject {
     private var waiting: [Track] = []
     private var running: [Track.ID: Run] = [:]
     private var arrived = 0
+    private var hasHitLimit = false
     private let db = LibraryDatabase.shared
 
     // MARK: - Commands
@@ -39,7 +46,7 @@ final class OfflineDownloadManager: ObservableObject {
     /// Files of the user are on the device already and are left out.
     func download(_ tracks: [Track]) {
         for track in tracks where track.site != nil && !active.contains(track.id) {
-            if failed[track.id] != nil { failed[track.id] = nil }
+            forgetFailure(of: track.id)
             active.insert(track.id)
             meter.set(0, of: track.id)
             waiting.append(track)
@@ -67,10 +74,13 @@ final class OfflineDownloadManager: ObservableObject {
         for id in ids {
             running.removeValue(forKey: id)?.task.cancel()
             end(id)
-            if failed[id] != nil { failed[id] = nil }
+            forgetFailure(of: id)
         }
         // Whoever stops a download does not wait for a message.
-        if waiting.isEmpty, running.isEmpty { arrived = 0 }
+        if waiting.isEmpty, running.isEmpty {
+            arrived = 0
+            hasHitLimit = false
+        }
         startNext()
     }
 
@@ -95,6 +105,8 @@ final class OfflineDownloadManager: ObservableObject {
     func reset() async {
         cancel(active)
         failed = [:]
+        overLimit = []
+        quota = .unlimited
         await OfflineStorage.shared.clear()
     }
 
@@ -118,6 +130,8 @@ final class OfflineDownloadManager: ObservableObject {
         let url = try await OfflineStorage.shared.save(track) { [weak self] share in
             Task { @MainActor in self?.show(share, of: track.id, token: token) }
         }
+        // `delete` may have removed the file in the meantime. The library must not remember it then.
+        guard OfflineStorage.file(for: track) != nil else { return }
         try await db.saveDownload(url, of: track.id)
     }
 
@@ -142,21 +156,47 @@ final class OfflineDownloadManager: ObservableObject {
             failed[track.id] = track
             DiagnosticLog.shared.add(.warning, .cache, "download, \(track.storedKey ?? ""): \(DiagnosticLog.describe(error))")
             if (error as? URLError)?.code == .notConnectedToInternet { failWaiting() }
+            if let full = error as? OfflineQuotaExceeded { refuse(track, isFull: full.isFull) }
         } else {
             arrived += 1
         }
         startNext()
-        guard waiting.isEmpty, running.isEmpty, arrived > 0 else { return }
-        onFinish?(arrived)
+        guard waiting.isEmpty, running.isEmpty else { return }
+        // Only one message fits on the screen, and the missing room is the one that needs the user.
+        if hasHitLimit {
+            onLimit?()
+        } else if arrived > 0 {
+            onFinish?(arrived)
+        }
+        hasHitLimit = false
         arrived = 0
     }
 
-    /// Without a connection, the others would fail as well, only later.
-    private func failWaiting() {
-        for track in waiting {
+    /// Duration does not determine file size. Only stop the queue when the storage is full.
+    private func refuse(_ track: Track, isFull: Bool) {
+        overLimit.insert(track.id)
+        hasHitLimit = true
+        if isFull {
+            let lost = failWaiting()
+            overLimit.formUnion(lost)
+        }
+    }
+
+    private func forgetFailure(of id: Track.ID) {
+        guard failed[id] != nil else { return }
+        failed[id] = nil
+        overLimit.remove(id)
+    }
+
+    /// Without a connection or without room, these would fail as well, only later. Returns their IDs.
+    @discardableResult
+    private func failWaiting(where isLost: (Track) -> Bool = { _ in true }) -> [Track.ID] {
+        let lost = waiting.filter(isLost)
+        waiting.removeAll(where: isLost)
+        for track in lost {
             end(track.id)
             failed[track.id] = track
         }
-        waiting = []
+        return lost.map(\.id)
     }
 }

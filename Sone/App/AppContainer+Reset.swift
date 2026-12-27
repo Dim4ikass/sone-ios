@@ -36,6 +36,7 @@ extension AppContainer {
             BackupExporter.clear()
         }.value
         await library.reset()
+        HomeResumeStore.shared.clear()
 
         await sound.load()
         profile.reset()

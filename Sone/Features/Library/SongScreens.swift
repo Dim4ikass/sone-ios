@@ -6,22 +6,12 @@ struct FavoritesScreen: View {
     @EnvironmentObject private var sync: SyncService
 
     var body: some View {
-        ScreenScaffold(title: localization[.favorites]) {
-            SongList(ids: library.data.favorites, symbolName: "heart", allowsSwipes: true)
-        }
+        SongCollectionScreen(
+            title: localization[.favorites], ids: library.data.favorites, symbolName: "heart", allowsSwipes: true,
+            header: { EmptyView() },
+            menuItems: { StartPinButton(.favorites) }
+        )
         .onAppear { sync.pull() }
-        .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                Menu {
-                    StartPinButton(.favorites)
-                } label: {
-                    Image(systemName: "ellipsis")
-                        .frame(width: 32, height: Metrics.touchTarget)
-                        .contentShape(Rectangle())
-                }
-                .accessibilityLabel(localization[.more])
-            }
-        }
     }
 }
 
@@ -32,9 +22,12 @@ struct SongsScreen: View {
     @State private var fileToDelete: Track?
 
     var body: some View {
-        ScreenScaffold(title: localization[.categorySongs]) {
-            SongList(ids: library.tracks.map(\.id), symbolName: "music.note") { fileToDelete = $0 }
-        }
+        SongCollectionScreen(
+            title: localization[.categorySongs], ids: library.tracks.map(\.id), symbolName: "music.note",
+            onDelete: { fileToDelete = $0 },
+            header: { EmptyView() },
+            menuItems: { EmptyView() }
+        )
         .fileDeletion($fileToDelete)
     }
 }
@@ -48,13 +41,13 @@ struct DownloadedScreen: View {
 
     var body: some View {
         let files = library.tracks.filter { $0.site == nil }.map(\.id)
-        ScreenScaffold(title: localization[.categoryDownloaded]) {
-            DownloadNote()
-            SongList(
-                ids: library.data.downloads + files, symbolName: "arrow.down.circle",
-                emptyText: .downloadedHint, allowsSwipes: true
-            ) { fileToDelete = $0 }
-        }
+        SongCollectionScreen(
+            title: localization[.categoryDownloaded], ids: library.data.downloads + files,
+            symbolName: "arrow.down.circle", emptyText: .downloadedHint, allowsSwipes: true,
+            onDelete: { fileToDelete = $0 },
+            header: { DownloadNote() },
+            menuItems: { EmptyView() }
+        )
         .fileDeletion($fileToDelete)
     }
 }
@@ -68,25 +61,32 @@ struct AlbumScreen: View {
     let album: LibraryAlbum
 
     var body: some View {
-        ScreenScaffold(title: album.title) {
-            HStack(spacing: Metrics.margin) {
-                CoverView(track: library.cover(ofSongs: album.trackIDs), size: .covering(110)).frame(width: 110, height: 110)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(album.title).font(.title3.weight(.bold)).lineLimit(3)
-                    if !album.artist.isEmpty {
-                        NavigationLink(value: AppRoute.artist(ArtistLink(name: album.artist))) {
-                            Text(album.artist).foregroundStyle(.secondary).lineLimit(1).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.pressable)
+        SongCollectionScreen(
+            title: album.title, ids: album.trackIDs, symbolName: "square.stack",
+            orders: [.original, .title, .artist],
+            header: { header },
+            menuItems: { EmptyView() }
+        )
+        .recordsHomeResume(of: album)
+    }
+
+    private var header: some View {
+        HStack(spacing: Metrics.margin) {
+            CoverView(track: library.cover(ofSongs: album.trackIDs), size: .covering(110)).frame(width: 110, height: 110)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(album.title).font(.title3.weight(.bold)).lineLimit(3)
+                if !album.artist.isEmpty {
+                    NavigationLink(value: AppRoute.artist(ArtistLink(name: album.artist))) {
+                        Text(album.artist).foregroundStyle(.secondary).lineLimit(1).contentShape(Rectangle())
                     }
-                    Text(String(format: localization[.trackCount], album.trackIDs.count))
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                    .buttonStyle(.pressable)
                 }
-                Spacer(minLength: 0)
+                Text(String(format: localization[.trackCount], album.trackIDs.count))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
             }
-            SongList(ids: album.trackIDs, symbolName: "square.stack", orders: [.original, .title, .artist])
+            Spacer(minLength: 0)
         }
     }
 }

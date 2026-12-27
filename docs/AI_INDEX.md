@@ -2,10 +2,10 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (625 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (644 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
-AppContainer 249 {show}
+AppContainer 250 {show}
 +Background {connectRepairs connectAutoCache}
 +Launch {launch didBecomeActive}
 +Radio {connectRadio connectCar showRadio}
@@ -45,7 +45,7 @@ GrowingFile {.failure range read missingPiece write fail}
 ImportReport ImportTarget; ProfileImportResult
 LibraryStore 279 {.data .isBusy loadStored reload importFiles delete toggle …}
 +Covers {fillCovers retryCovers}
-+Duplicates DuplicateQuestion; {offer answer removeDuplicates}
++Duplicates DuplicateQuestion; {offer answer removeReviewed}
 +Folders {folder playlists createFolder renameFolder deleteFolder …}
 +Import 230 {importPlaylist importList importProfile importSongs cancelImport}
 +Playlists {playlist createPlaylist renamePlaylist deletePlaylist …}
@@ -53,8 +53,9 @@ ListOrder {arrange} +LibraryStore {arrange}
 LiveRadioPlayer 219 {.station .state play restore togglePlayPause resume pause stop handle}
 LoudnessMeter {gain storedGain}
 NowPlayingController 162 {.onCommand .onBroadcastCommand update endBroadcast clear}
-OfflineDownloadManager 162 {.active .failed download networkDidChange cancel delete …}
-OfflineStorage 171 actor {file contains size files storedKeys key save remove clear} +DB {downloads saveDownload removeDownload synchronizeDownloads}
+OfflineDownloadManager 202 {.active .failed download networkDidChange cancel delete …}
+OfflineQuota {fits isFull stored save} OfflineQuotaExceeded; OfflineClaims {check claim release}
+OfflineStorage 208 actor {file contains size files storedKeys key save remove clear} +DB {downloads saveDownload removeDownload synchronizeDownloads}
 PlayableSource {.duration .fileURL} AudioSourceLoader {load}
 PlaybackFocus {.trackID .isPlaying} PlayHistory {.revision didChange} ImportMeter {.progress} DownloadMeter {.shares set advance} +EnvironmentValues {.engine .libraryActions} +View {historyTask}
 PlaybackMemory {place save savedAt queue} +PlaybackQueue {.memory}
@@ -82,7 +83,7 @@ LocalLibraryScanner 174 CoverCache {image save clear} ScannedAudio; {url scan} +
 OnlineLibrary 179 +DB {.trackColumns track tracks store insert removeUnusedPreviews …}
 PlaylistCoverStore {has image save delete clear}
 PlaylistDetails +DB {.notePrefix .noteLimit playlistNotes saveNote saveCover}
-PlaylistDuplicates +DB {duplicates removeDuplicates}
+PlaylistDuplicates PlaylistMatch; +DB {duplicates playlistMatches removeReviewed}
 PlaylistFolders PlaylistFolder; +DB {folders createFolder renameFolder deleteFolder movePlaylist}
 PlaylistRepository 159 PlaylistImportResult; +DB {createPlaylist add renamePlaylist deletePlaylist remove reorder …}
 SQLite 164 LibraryFailure; {script rows transaction version check migrate} actor LibraryDatabase {open sync reset}
@@ -236,8 +237,13 @@ CarModeSettings
 ## Features/Home
 BlockFlow HomeFlow; FlowRibbon
 HomeLayout HomeLayoutEditor; HomePull
-HomeScreen 270 HomeRefresh
+HomeResume HomeResumeItem; HomeResumePlay; HomeResumeLog
+HomeResumeQueries +DB {recentlyPlayedPlaylists}
+HomeResumeShelf +View {recordsHomeResume}
+HomeResumeStore {.items}
+HomeScreen 273 HomeRefresh
 MixCard 170 MixPrint
+MixPortrait
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -246,6 +252,7 @@ AddTracksSheet
 CatalogScreens ArtistsScreen; AlbumsScreen; CatalogRow; SongAges; +LibraryStore {.ages}
 CategoryScreen
 DuplicateAlert +View {duplicateQuestions}
+DuplicateReview
 FolderDialogs +View {folderDialogs}
 LibraryLayoutStore LibraryCategory; {.entries}
 LibraryScreen 277
@@ -256,14 +263,16 @@ PlaylistEditSheet 176
 PlaylistFolderScreen FolderActions; FolderRow
 PlaylistHeader 229 ListPlaybackActions; DownloadButton; DownloadNote
 PlaylistRow
-PlaylistScreen 182
+PlaylistScreen 228
 PlaylistSuggestionsSection 245
 PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
 SmartPlaylistScreen +SmartPlaylist {.hintKey} +View {loadsSmartPlaylists}
-SongRows 232 ArrangeKey; SongList; NothingFound
+SongCollectionScreen 179
+SongRows 178 ArrangeKey; NothingFound
 SongScreens FavoritesScreen; SongsScreen; DownloadedScreen; AlbumScreen
+SongSelection SongChoice; SongSelectionBar
 TrackSwipes +RowAction {playNext like}
 
 ## Features/Player
@@ -357,6 +366,7 @@ ConnectSheet 224
 DesignPicker 206
 DesignSample 231
 DiagnosticsSection
+OfflineQuotaRow
 PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition
 PlaybackSettings
 SettingsAccordion

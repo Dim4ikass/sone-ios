@@ -40,10 +40,9 @@ extension LibraryStore {
         if isDone { question.onDone() }
     }
 
-    /// Returns how many entries have gone, or nil when that failed.
-    func removeDuplicates(fromPlaylist id: String) async -> Int? {
-        var count = 0
-        let isDone = await change { count = try await $0.removeDuplicates(inPlaylist: id) }
-        return isDone ? count : nil
+    func removeReviewed(_ selected: Set<PlaylistMatch>, fromPlaylist id: String) async -> Bool {
+        var applied = false
+        let success = await change { applied = try await $0.removeReviewed(selected, fromPlaylist: id) }
+        return success && applied
     }
 }
