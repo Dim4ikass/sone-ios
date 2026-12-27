@@ -159,8 +159,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 ### Core/Theme — вид
 - `AppDesignStyle.allCases` — семь вариантов (Liquid Glass, Scrapbook, Blockwelt, Silk, Neon, Frutiger Aero, Milchglas). `ActiveDesign` задаёт текущий стиль, `ControlShape` — форму кнопок. Для импорта сохранены прежние идентификаторы. При выборе и запуске `AppearanceStore` заменяет Aura на Silk, Swiss на Neon, сохраняя пользовательское фото.
 - `Features/Settings/DesignPicker` открывает галерею с большой прокручиваемой по горизонтали сценой и прямым выбором по миниатюрам. `Features/Settings/DesignSample` рисует локальные примеры главной, плеера и библиотеки без сетевых запросов. Галерея ограничена от Liquid Glass до Neon Glass (объединяет Neon и Milk с ключом neon). Применяется только выбранный дизайн, светлый и тёмный режимы служат для сравнения.
-- `Features/Player/PlayerArtwork` — обложки, анимация и транспорт. `Features/Player/PlayerMeters` — шкалы, цифры LED и геометрия диска Silk с дугой перемотки. `EqualizerScreen` показывает семь групп или десять полос одного `EqualizerCurve`.
-- `Features/Home/AeroMixFace` — обложка Aero. `MixPrint` использует `MixArt` — 10 локальных JPEG на стиль (My Flow, день, неделя, новинки и шесть номерных миксов). Имена с расширением задаёт `MixLook.filename`, наличие и уникальность проверяет `scripts/typecheck.ps1`. [Все 60 обложек](docs/MixArt-preview.jpg).
+- `Features/Player/PlayerArtwork` — обложки, анимация и транспорт. `Features/Player/PlayerMeters` — шкалы, цифры LED и геометрия диска Silk с дугой перемотки. `EqualizerScreen` показывает семь групп из десяти полос одного `EqualizerCurve`.
+- `Features/Home/AeroMixFace` — обложка Aero. `MixPrint` использует `MixArt` — 10 локальных JPEG на стиль (My Flow, день, неделя, новинки и шесть номерных миксов). Имена с расширением задаёт `MixLook.filename`, наличие и уникальность проверяет `scripts/typecheck.ps1`. `MixSleeve` читает файл из корня пакета вне основного потока и хранит изображение в `ImageMemory`. Перед публикацией `verify_mix_art` сверяет содержимое IPA с исходными JPEG. [Все 60 обложек](docs/MixArt-preview.jpg).
 - `Wallpaper.presets` — три варианта на стиль и отдельно своё фото. `SharedUI/WallpaperView` рисует анимацию среднего варианта с учётом энергосбережения и настроек движения. В Scrapbook с декабря по февраль вместо листьев падает снег. `RootView` через `visualsPaused` останавливает таймеры анимаций и анализ сигнала в плеере под режимом вождения.
 - `Wallpapers/Studio` — silkIce, aeroMeadow, aeroOcean, milkPetal, milkPearl. Для Neon и золотого варианта Silk используются сцены из `Wallpaper`.
 - `SharedUI/BlockTitle` — пиксельные заголовки с переходом на системный шрифт при нехватке места или отсутствии символов.
@@ -198,7 +198,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `SectionCard` — `listCard()` для списков. Сетки и карусели не получают общей рамки.
 - `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
-- `EdgeFade` — `BarFade` под нижними панелями, `fadesAtSides` по краям каруселей. `TopEdgeBlur` размывает верхний край при прокрутке без повторного наложения обоев.
+- `EdgeFade` — `BarFade` под нижними панелями, `fadesAtSides` по краям каруселей. `TopEdgeBlur` размывает верхний край при прокрутке без повторного наложения обоев. Вкладки и настройки используют один `floatingTopBar`. [Перенос на Android и ПК](docs/UI_PARITY.md).
 - `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
 - `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
@@ -234,7 +234,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.sheet`; `PlayerSheet` — положение шторки, `SheetMotion` — её числа (скругление и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать
   - `PlayerScreen`, `MiniPlayer`, `PlayerHeader`, `ResumeOffer` — продолжение с другого устройства в мини-плеере при паузе или пустой очереди
-  - `PlayerLayer` перемещает плеер целиком, без копии обложки. `InteractiveCover` — листание очереди с передачей результата в `TrackTurn`.
+  - `MovingPlayer` и `SheetDim` следят за положением шторки. `PlayerLayer` возобновляет фон после закрытия. `SeekHandle` разрешает перемотку только с текущей позиции. `InteractiveCover` — листание очереди с передачей результата в `TrackTurn`.
   - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackTurn` (смена обложки и текста, не больше двух слоёв), `SleepTimerMenu`,
     `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера
@@ -249,7 +249,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `WhatsNewSheet` — «Что нового»: сам открывается один раз (`lastSeenWhatsNewVersion`), кнопка — в обновлениях и настройках.
     Новый список новинок — новое значение `WhatsNew.edition`: номер версии в CI не меняется, меняется только номер сборки
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
-- `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»; `QuickAddImport` — ссылка, CSV и ZIP; `SongListImport` — список текстом
+- `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»; `QuickAddImport` — ссылка, CSV, ZIP и XML. Ссылка на профиль Spotify открывает меню Exportify; `SongListImport` — список текстом
   или файлом TXT/M3U; `ImportStatus` — ход, отмена и итог импорта
 - `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
   `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс),

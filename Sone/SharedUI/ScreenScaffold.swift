@@ -30,7 +30,7 @@ struct ScreenScaffold<Content: View>: View {
     }
 }
 
-/// The greeting uses a taller fade than the standard tab titles.
+/// Tab titles use the same pinned edge as Settings.
 struct TabScaffold<Actions: View, Content: View>: View {
     let tab: AppTab
     let homeRefresh: Binding<Int>?
@@ -61,7 +61,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
                 tabScroll
             }
         }
-        .floatingTopBar(protectsHeading: tab == .home) { header }
+        .floatingTopBar { header }
         .clearsBars()
         .tabEntrance()
         .background {

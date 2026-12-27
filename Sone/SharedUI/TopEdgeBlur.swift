@@ -129,57 +129,6 @@ private struct TopEdgeOverlay: View {
     }
 }
 
-/// Anchor the fade to the actual greeting. A safe-area bar can include its own scroll edge,
-/// which otherwise stacks with the material and cuts through the last line of the heading.
-private struct GreetingEdge: View {
-    @ObservedObject var state: TopEdgeState
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.appDesign) private var design
-    @Environment(\.colorScheme) private var scheme
-
-    var body: some View {
-        GeometryReader { proxy in
-            let top = max(0, proxy.frame(in: .global).minY)
-            let height = top + proxy.size.height + 30
-            let fade = min(1, 50 / height)
-            if state.strength > 0 {
-                Rectangle()
-                    .fill(reduceTransparency
-                          ? AnyShapeStyle(design.tokens.palette(isDark: scheme == .dark).surface.color)
-                          : AnyShapeStyle(.regularMaterial))
-                    .frame(height: height)
-                    .mask {
-                        LinearGradient(stops: [
-                            .init(color: .black.opacity(state.strength), location: 1 - fade),
-                            .init(color: .black.opacity(state.strength * 0.84), location: 1 - fade * 0.72),
-                            .init(color: .black.opacity(state.strength * 0.20), location: 1 - fade * 0.30),
-                            .init(color: .clear, location: 1)
-                        ], startPoint: .top, endPoint: .bottom)
-                    }
-                    .offset(y: -top)
-            }
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
-    }
-}
-
-private struct GreetingBar<Bar: View>: ViewModifier {
-    let height: CGFloat
-    let title: Bar
-    @State private var edgeState = TopEdgeState()
-
-    func body(content: Content) -> some View {
-        content
-            .modifier(EdgeStrength(state: edgeState))
-            .safeAreaPadding(.top, height)
-            .overlay(alignment: .top) {
-                title.frame(height: height)
-                    .background { GreetingEdge(state: edgeState) }
-            }
-    }
-}
-
 /// A system navigation bar already contributes its height to the safe area.
 private struct ScrollingTopEdge: ViewModifier {
     let extraHeight: CGFloat
@@ -219,21 +168,17 @@ extension View {
     /// For a scroll view: a bar without a surface floats above the content, which scrolls through below it up to the edge
     /// of the display and goes out of focus there. Used by screens that draw their own title.
     @ViewBuilder
-    func floatingTopBar<Bar: View>(height: CGFloat = 52, protectsHeading: Bool = false, @ViewBuilder _ bar: () -> Bar) -> some View {
-        if protectsHeading {
-            modifier(GreetingBar(height: height, title: bar()))
+    func floatingTopBar<Bar: View>(height: CGFloat = 52, @ViewBuilder _ bar: () -> Bar) -> some View {
+        let edge = ScrollingTopEdge(extraHeight: height, gap: Metrics.gap)
+        let title = bar().frame(height: height)
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            modifier(edge).safeAreaBar(edge: .top, spacing: 0) { title }
         } else {
-            let edge = ScrollingTopEdge(extraHeight: height, gap: Metrics.gap)
-            let title = bar().frame(height: height)
-            #if compiler(>=6.2)
-            if #available(iOS 26, *) {
-                modifier(edge).safeAreaBar(edge: .top, spacing: 0) { title }
-            } else {
-                modifier(edge).overlay(alignment: .top) { title }
-            }
-            #else
             modifier(edge).overlay(alignment: .top) { title }
-            #endif
         }
+        #else
+        modifier(edge).overlay(alignment: .top) { title }
+        #endif
     }
 }

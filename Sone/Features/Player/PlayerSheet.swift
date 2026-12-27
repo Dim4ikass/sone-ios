@@ -41,17 +41,31 @@ enum SheetMotion {
     }
 }
 
+/// Only this modifier and the dimming overlay observe the pan. In particular the gesture
+/// recognizer and the view that hosts the player don't need updating with every drag sample.
+struct MovingPlayer: ViewModifier {
+    @ObservedObject var sheet: PlayerSheet
+    let height: CGFloat
+    let fades: Bool
+
+    func body(content: Content) -> some View {
+        content.modifier(SheetPlace(closure: sheet.closure, height: height, fades: fades, live: sheet.live))
+    }
+}
+
 /// Moves the player. Offset and mask are all that changes, its layout is made once.
 struct SheetPlace: ViewModifier, Animatable {
     private var closure: CGFloat
     private let height: CGFloat
     private let fades: Bool
+    private let live: LiveValue
 
     /// - Parameter fades: For Reduce Motion the player stays where it is.
-    init(closure: CGFloat, height: CGFloat, fades: Bool) {
+    init(closure: CGFloat, height: CGFloat, fades: Bool, live: LiveValue) {
         self.closure = closure
         self.height = height
         self.fades = fades
+        self.live = live
     }
 
     var animatableData: CGFloat {
@@ -60,6 +74,8 @@ struct SheetPlace: ViewModifier, Animatable {
     }
 
     func body(content: Content) -> some View {
+        // Record the actual interpolated position without a second animatable modifier.
+        let _ = live.value = closure
         // The spring runs a little past its end, which must not leave a gap below the player.
         let offset = fades ? 0 : max(0, closure) * height
         let corner = SheetMotion.corner(at: offset)
@@ -72,19 +88,20 @@ struct SheetPlace: ViewModifier, Animatable {
 
 /// Dims the app behind the player while the sheet is open or moving, keeping the base layer full-bleed.
 struct BehindPlayer: ViewModifier {
-    @ObservedObject private var sheet: PlayerSheet
-
-    init(sheet: PlayerSheet) {
-        self.sheet = sheet
-    }
+    let sheet: PlayerSheet
 
     func body(content: Content) -> some View {
-        content
-            .overlay {
-                Color.black
-                    .opacity(SheetMotion.dim(at: sheet.closure))
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-            }
+        content.overlay { SheetDim(sheet: sheet) }
+    }
+}
+
+private struct SheetDim: View {
+    @ObservedObject var sheet: PlayerSheet
+
+    var body: some View {
+        Color.black
+            .opacity(SheetMotion.dim(at: sheet.closure))
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
     }
 }

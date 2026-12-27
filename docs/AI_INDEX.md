@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (671 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (673 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 250 {show}
@@ -123,7 +123,7 @@ NetworkStatus {.isCellular .isUnmeteredWiFi setQualities onChange}
 OnlineSearch {tracks search}
 OnlineTrack OnlineSite
 PlaylistImporter 215 ImportedPlaylist; ImportSource; PlaylistImportFailure; ImportedProfile; {isCSV isZip load profile read playlist} Spotify {playlist}
-PlaylistLink 165 {isLink resolve isSpotifyID}
+PlaylistLink 174 {isLink resolve isSpotifyID isSpotifyProfile}
 RadioBrowserService RadioStation; {stations}
 ReleaseDates actor {date}
 RemoteAudio {bytes load renewed}
@@ -222,7 +222,7 @@ SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 239 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TopEdgeBlur 184 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
 TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
@@ -292,7 +292,7 @@ ArtistScroll {.distance} ArtistParallax; ArtistStretch
 BlockJukebox 245 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
-EqualizerScreen 207 SoundChoice
+EqualizerScreen 203 SoundChoice
 InteractiveCover 257 CoverSwipe
 LocalSoundProfiles
 LyricsCard 208 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
@@ -301,15 +301,15 @@ MiniPlayer 252
 PlaybackControls 220 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerArtwork 259 PlayerTransport
 PlayerFocus
-PlayerHeader 171 PlayerFrame; PlayerScrollEdge; PlayerSpacing
+PlayerHeader 182 +EnvironmentValues {.closePlayer} PlayerFrame; PlayerScrollEdge; PlayerSpacing
 PlayerLayer
 PlayerMeters 279 SilkVinylGeometry; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; …
 PlayerScreen 278
-PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
+PlayerSheet {.closure} SheetMotion; MovingPlayer; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
 RoutePicker OutputPill
-SeekBar 225 +TimeInterval {.playbackText}
+SeekBar 240 SeekHandle; +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet
@@ -336,7 +336,7 @@ WhatsNewSheet 203 WhatsNew; WhatsNewPresentation; WhatsNewButton
 
 ## Features/QuickAdd
 ImportStatus ImportOutcome; +LibraryStore {outcome} CancelImportButton; ImportText
-QuickAddImport 213
+QuickAddImport 251
 QuickAddOption
 QuickAddSheet
 SongListImport 167

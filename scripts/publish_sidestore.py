@@ -380,11 +380,25 @@ class GitHubClient:
         return chosen_tag
 
 
+def verify_mix_art(ipa: Path) -> None:
+    """Check the actual SideStore payload before any release files are uploaded."""
+    root = Path(__file__).resolve().parent.parent / "Sone" / "MixArt"
+    with zipfile.ZipFile(ipa) as archive:
+        entries = set(archive.namelist())
+        for style in ("liquidGlass", "aero", "neon", "scrapbook", "silk", "blockworld"):
+            for slot in range(10):
+                name = f"Mix-{style}-{slot}.jpg"
+                entry = f"Payload/Sone.app/{name}"
+                if entry not in entries or archive.read(entry) != (root / name).read_bytes():
+                    raise ValueError(f"Missing or changed mix artwork in IPA: {name}")
+
+
 def publish(args: argparse.Namespace) -> dict[str, Any]:
     token = os.environ.get("GITHUB_RELEASES_TOKEN", "").strip()
     if not token:
         raise SystemExit("Missing GITHUB_RELEASES_TOKEN environment variable.")
 
+    verify_mix_art(args.ipa)
     meta = read_ipa_metadata(args.ipa, args.entitlements)
     notes = args.notes if args.notes is not None else get_recent_commit_notes()
     if not notes.strip():

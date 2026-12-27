@@ -198,6 +198,10 @@ private final class Log {
 }
 
 private func testTransfer() throws {
+    check(PlaylistLink.isSpotifyProfile("https://open.spotify.com/intl-de/user/example?si=1"), "profile menu")
+    check(PlaylistLink.isSpotifyProfile("spotify:user:example"), "profile URI")
+    check(!PlaylistLink.isSpotifyProfile("https://example.com/user/example"), "unknown profile host")
+    check(!PlaylistLink.isSpotifyProfile("https://open.spotify.com/playlist/example"), "playlist stays a link")
     check(OnlineSearch.sites == [.youtube, .soundcloud, .deezer], "three catalog sources")
     let tracks: [String: Any] = [
         "1": ["Track ID": 1, "Name": "A", "Artist": "One", "Loved": true, "Total Time": 91000],

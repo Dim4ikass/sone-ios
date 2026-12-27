@@ -14,6 +14,7 @@ struct QuickAddImport: View {
     @State private var preview: MusicTransfer?
     @State private var selected = Set<Int>()
     @State private var reading = false
+    @State private var spotifyExpanded = false
     @State private var link = ""
     @State private var fileKind = FileKind.audio
     @State private var isPickerPresented = false
@@ -36,21 +37,7 @@ struct QuickAddImport: View {
             } else if let preview {
                 selection(preview).disabled(isBusy)
             } else if !library.isImporting {
-                VStack(alignment: .leading, spacing: Metrics.gap) {
-                    QuickAddOption(.importCSV, hint: .importCSVHint, symbolName: "doc.zipper") { pick(.exportify) }
-                    if let url = URL(string: "https://exportify.app/") {
-                        Link(destination: url) {
-                            Label(localization[.openExportify], systemImage: "arrow.up.right.square")
-                                .font(.subheadline.weight(.semibold))
-                                .frame(minHeight: Metrics.touchTarget)
-                        }
-                    }
-                    QuickAddOption(.importApple, hint: .importAppleHint, symbolName: "music.note.list") { pick(.apple) }
-                    linkCard
-                    QuickAddOption(.songList, hint: .songListHint, symbolName: "text.badge.plus", action: onNames)
-                    QuickAddOption(.importAudio, hint: .importAudioHint, symbolName: "waveform") { pick(.audio) }
-                }
-                .disabled(isBusy)
+                menu.disabled(isBusy)
             }
         }
         .animation(Motion.smooth, value: outcome)
@@ -71,23 +58,65 @@ struct QuickAddImport: View {
         }
     }
 
-    private var linkCard: some View {
-        VStack(alignment: .leading, spacing: Metrics.gap) {
-            HStack(spacing: Metrics.margin) {
-                Image(systemName: "link")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .frame(width: 32)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(localization[.importPlaylist]).font(.headline)
-                    Text(localization[.importPlaylistHint])
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+    private var menu: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            linkCard
+            VStack(spacing: 0) {
+                row(.importCSV, "music.note.list", detail: .importCSVHint, expanded: spotifyExpanded) {
+                    spotifyExpanded.toggle()
+                }
+                if spotifyExpanded { spotifyOptions }
+                Divider()
+                row(.importApple, "music.note", detail: .importAppleHint) { pick(.apple) }
+                Divider()
+                row(.songList, "text.badge.plus", detail: .songListHint, action: onNames)
+                Divider()
+                row(.importAudio, "waveform", detail: .importAudioHint) { pick(.audio) }
+            }
+            .padding(.horizontal, Metrics.margin)
+            .insetSurface(in: QuickAddOption.cardShape)
+        }
+        .onChange(of: link) { _, value in
+            if PlaylistLink.isSpotifyProfile(value) { spotifyExpanded = true }
+        }
+        .animation(Motion.smooth, value: spotifyExpanded)
+    }
+
+    private func row(_ key: L10nKey, _ icon: String, detail: L10nKey, expanded: Bool = false,
+                     action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).foregroundStyle(.tint).frame(width: 24)
+                Text(localization[key]).font(.subheadline.weight(.semibold))
+                Spacer(minLength: 0)
+                Text(localization[detail]).font(.caption).foregroundStyle(.secondary)
+                Image(systemName: expanded ? "chevron.down" : "chevron.right").font(.caption).foregroundStyle(.secondary)
+            }
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private var spotifyOptions: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(localization[.spotifyGuide]).font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let url = URL(string: "https://exportify.app/") {
+                Link(destination: url) {
+                    Label(localization[.openExportify], systemImage: "arrow.up.right.square")
+                        .frame(minHeight: Metrics.touchTarget)
                 }
             }
+            AccentButton(title: localization[.chooseExport], symbolName: "doc.zipper") { pick(.exportify) }
+        }
+        .padding(.bottom, Metrics.gap)
+    }
+
+    private var linkCard: some View {
+        VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 8) {
-                TextField(localization[.playlistLink], text: $link)
+                TextField(localization[.importPlaylist], text: $link)
                     .keyboardType(.URL)
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
@@ -107,9 +136,10 @@ struct QuickAddImport: View {
                 .disabled(link.allSatisfy(\.isWhitespace))
                 .accessibilityLabel(localization[.importAction])
             }
+            if case .spotify(.playlist, _) = PlaylistLink(link) {
+                Text(localization[.importPlaylistHint]).font(.footnote).foregroundStyle(.secondary)
+            }
         }
-        .padding(Metrics.margin)
-        .insetSurface(in: QuickAddOption.cardShape)
     }
 
     private func pick(_ kind: FileKind) {
@@ -120,6 +150,11 @@ struct QuickAddImport: View {
 
     private func importLink() {
         guard !link.allSatisfy(\.isWhitespace), !isBusy else { return }
+        if PlaylistLink.isSpotifyProfile(link) {
+            spotifyExpanded = true
+            UIApplication.shared.endEditing()
+            return
+        }
         let address = link
         outcome = nil
         Task {
@@ -154,7 +189,6 @@ struct QuickAddImport: View {
         let all = selected.count == input.lists.count
         let count = selected.reduce(0) { $0 + input.lists[$1].count }
         return VStack(spacing: Metrics.gap) {
-            Text(input.name).font(.headline).lineLimit(1)
             HStack {
                 Button(localization[.cancel]) { preview = nil }
                 Spacer()
@@ -171,27 +205,31 @@ struct QuickAddImport: View {
                 }
             }
             .disabled(count == 0)
-            if input.skipped > 0 {
-                Text(String(format: localization[.importSkipped], input.skipped)).font(.footnote)
-            }
-            ForEach(Array(input.lists.indices), id: \.self) { index in
-                let list = input.lists[index]
-                let checked = selected.contains(index)
-                Button {
-                    if checked { selected.remove(index) } else { selected.insert(index) }
-                } label: {
-                    HStack(spacing: Metrics.gap) {
-                        Image(systemName: checked ? "checkmark.circle.fill" : "circle").foregroundStyle(.tint)
-                        Text(list.key == nil ? localization[.favorites] : list.title).lineLimit(2)
-                        Spacer(minLength: 0)
-                        Text(String(list.count)).monospacedDigit().foregroundStyle(.secondary)
+            LazyVStack(spacing: 0) {
+                ForEach(Array(input.lists.indices), id: \.self) { index in
+                    let list = input.lists[index]
+                    let checked = selected.contains(index)
+                    Button {
+                        if checked { selected.remove(index) } else { selected.insert(index) }
+                    } label: {
+                        HStack(spacing: Metrics.gap) {
+                            Image(systemName: checked ? "checkmark.circle.fill" : "circle").foregroundStyle(.tint)
+                            Text(list.key == nil ? localization[.favorites] : list.title).lineLimit(2)
+                            Spacer(minLength: 0)
+                            Text(String(list.count)).monospacedDigit().foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, Metrics.margin)
+                        .frame(minHeight: Metrics.touchTarget)
+                        .contentShape(Rectangle())
                     }
-                    .padding(.horizontal, Metrics.margin)
-                    .frame(minHeight: Metrics.touchTarget)
-                    .insetSurface(in: QuickAddOption.cardShape)
+                    .buttonStyle(.pressable)
+                    .accessibilityAddTraits(checked ? .isSelected : [])
+                    if index + 1 < input.lists.count { Divider() }
                 }
-                .buttonStyle(.pressable)
-                .accessibilityAddTraits(checked ? .isSelected : [])
+            }
+            .insetSurface(in: QuickAddOption.cardShape)
+            if input.skipped > 0 {
+                Text(String(format: localization[.importSkipped], input.skipped)).font(.caption).foregroundStyle(.secondary)
             }
         }
     }

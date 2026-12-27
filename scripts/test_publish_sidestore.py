@@ -339,6 +339,11 @@ class PublishSideStoreTests(unittest.TestCase):
         self.assertEqual(latest["size"], 12345678)
         self.assertEqual(latest["minOSVersion"], "18.0")
 
+    def test_incomplete_mix_bundle_is_rejected(self) -> None:
+        ipa = make_mock_ipa(self.tmp_path / "incomplete.ipa", {})
+        with self.assertRaisesRegex(ValueError, "Mix-liquidGlass-0"):
+            ps.verify_mix_art(ipa)
+
     def test_publish_end_to_end_with_mocked_github_api(self) -> None:
         ipa = make_mock_ipa(
             self.tmp_path / "Sone.ipa",
@@ -351,6 +356,9 @@ class PublishSideStoreTests(unittest.TestCase):
                 "NSPhotoLibraryUsageDescription": "Photos for wallpapers.",
             },
         )
+        with zipfile.ZipFile(ipa, "a") as archive:
+            for image in (ROOT / "Sone" / "MixArt").glob("*.jpg"):
+                archive.write(image, f"Payload/Sone.app/{image.name}")
         icon_dir = self.tmp_path / "AppIcon.appiconset"
         icon_dir.mkdir()
         icon_bytes = make_png(1024, 1024)

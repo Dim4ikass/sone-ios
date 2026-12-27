@@ -146,6 +146,15 @@ enum PlaylistLink: Equatable {
     }
 
     /// The first web address in the text. Without a port or a name, always https.
+    /// A profile is a prompt for the export menu. It never grants access to a user's library.
+    static func isSpotifyProfile(_ text: String) -> Bool {
+        guard let url = address(in: text), let host = url.host?.lowercased(),
+              ["open.spotify.com", "play.spotify.com"].contains(host) else { return false }
+        var path = url.path.split(separator: "/")
+        if path.first?.hasPrefix("intl-") == true { path.removeFirst() }
+        return path.count == 2 && path[0] == "user"
+    }
+
     private static func address(in text: String) -> URLComponents? {
         guard text.utf8.count <= lengthLimit else { return nil }
         let words = text.split(whereSeparator: \.isWhitespace).map(String.init)

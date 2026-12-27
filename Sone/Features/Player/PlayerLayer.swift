@@ -6,7 +6,7 @@ struct PlayerLayer: View {
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ObservedObject private var sheet: PlayerSheet
+    private let sheet: PlayerSheet
 
     /// Where the running animation ends.
     @State private var isOpen = false
@@ -26,13 +26,12 @@ struct PlayerLayer: View {
                 // It moves by itself, which would cost power behind a closed player.
                 if isMounted {
                     PlayerSurface(station: radio.station, insets: insets)
-                        .environmentObject(sheet)
+                        .environment(\.closePlayer, close)
                         .transition(.identity)
                 }
             }
             .frame(width: geometry.size.width + insets.leading + insets.trailing, height: height)
-            .modifier(SheetPlace(closure: sheet.closure, height: height, fades: reduceMotion))
-            .reports(sheet.closure, to: sheet.live)
+            .modifier(MovingPlayer(sheet: sheet, height: height, fades: reduceMotion))
             .ignoresSafeArea()
             .gesture(DirectionalPan(
                 axis: .vertical,
@@ -47,13 +46,18 @@ struct PlayerLayer: View {
         .allowsHitTesting(isMounted)
         .accessibilityHidden(!router.isPlayerPresented)
         .accessibilityAddTraits(.isModal)
-        .accessibilityAction(.escape) { router.isPlayerPresented = false }
+        .accessibilityAction(.escape) { close() }
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             if isPresented != isOpen { settle(isOpen: isPresented, Motion.sheet) }
         }
     }
 
     // MARK: - Movement
+
+    private func close() {
+        guard isOpen, !isGrabbed else { return }
+        settle(isOpen: false, Motion.sheet)
+    }
 
     private func drag(_ value: PanValue, height: CGFloat) {
         if !isGrabbed {
@@ -63,7 +67,8 @@ struct PlayerLayer: View {
             sheet.live.grab()
         }
         // The upper edge of the player stays at the finger.
-        sheet.closure = min(1, max(0, sheet.live.grabbed + value.translation.y / height))
+        let next = min(1, max(0, sheet.live.grabbed + value.translation.y / height))
+        if sheet.closure != next { sheet.closure = next }
     }
 
     private func release(_ value: PanValue?, height: CGFloat) {
@@ -86,8 +91,10 @@ struct PlayerLayer: View {
         } completion: {
             guard generation == current, !isOpen else { return }
             isMounted = false
+            // Resume the tabs, wallpaper and mini-player only once this sheet is out of sight.
+            if router.isPlayerPresented { router.isPlayerPresented = false }
         }
-        if router.isPlayerPresented != isOpen { router.isPlayerPresented = isOpen }
+        if isOpen && !router.isPlayerPresented { router.isPlayerPresented = true }
     }
 }
 

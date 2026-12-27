@@ -256,6 +256,8 @@ enum L10nKey: String, CaseIterable {
     case importCSV
     case importCSVHint
     case importApple
+    case spotifyGuide
+    case chooseExport
     case openExportify
     case importAppleHint
     case unpickLists

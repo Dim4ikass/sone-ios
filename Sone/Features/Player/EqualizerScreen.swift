@@ -10,7 +10,6 @@ struct EqualizerScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var profiles = LocalSoundProfiles.load()
-    @State private var precise = false
 
     private let isSheet: Bool
 
@@ -117,72 +116,69 @@ struct EqualizerScreen: View {
     private var curvePanel: some View {
         let curve = sound.equalizer.curve
 
-        return VStack(spacing: 3) {
-            Toggle(localization[.eqPrecision], isOn: $precise)
-                .font(.subheadline.weight(.semibold))
-                .padding(.bottom, 6)
-            let groups = EqualizerCurve.groups(precise: precise)
-            ForEach(groups, id: \.lowerBound) { group in
-                let gain = curve.gain(in: group)
-                let label = frequencyLabel(group)
-                HStack(spacing: 8) {
-                    Text(label)
-                        .frame(width: 76, alignment: .leading)
-                        .accessibilityHidden(true)
-                    Slider(value: $sound[gain: group], in: EqualizerCurve.bandRange, step: 0.5) {
-                        Text(label + " " + localization[.hertz])
-                    }
-                    #if os(iOS)
-                    .controlSize(.small)
-                    #endif
-                    .frame(minHeight: Metrics.touchTarget)
-                    .accessibilityValue(localization.decibels(gain))
-                    .sensoryFeedback(.selection, trigger: gain == 0)
-                    Text(localization.signedNumber(gain))
-                        .frame(width: 52, alignment: .trailing)
-                        .accessibilityHidden(true)
-                }
-                .font(.caption.weight(.semibold))
-                .monospacedDigit()
-                .minimumScaleFactor(0.7)
-                .frame(minHeight: Metrics.touchTarget)
-            }
-
-            ValueSlider(
-                title: localization[.preamp],
-                valueText: localization.decibels(curve.preamp),
-                value: $sound.preamp,
-                range: EqualizerCurve.preampRange
-            )
-            #if os(iOS)
-            .controlSize(.small)
-            #endif
-
-            HStack(spacing: Metrics.gap) {
-                if sound.equalizer.preset == .bassBoosted {
-                    Text(String(format: localization[.preampNote], localization.decibels(curve.preamp)))
-                        .font(.footnote)
-                        .monospacedDigit()
-                        .foregroundStyle(.secondary)
-                }
+        return VStack(spacing: 0) {
+            HStack {
                 Spacer(minLength: 0)
-                Button {
-                    sound.resetCurve()
-                } label: {
+                Button(role: .destructive) { sound.resetCurve() } label: {
                     Text(localization[.reset])
-                        .font(.footnote.weight(.semibold))
-                        .padding(.horizontal, 16)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.red)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 6)
+                        .background(Color.red.opacity(0.1), in: ControlShape())
                         .frame(minHeight: Metrics.touchTarget)
-                        .insetSurface(in: ControlShape())
-                        .contentShape(ControlShape())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
             }
+            ForEach(EqualizerCurve.groups(precise: false), id: \.lowerBound) { group in
+                gainRow(frequencyLabel(group), value: $sound[gain: group])
+            }
+            Divider()
+            gainRow(localization[.preamp], value: $sound.preamp, preamp: true)
+            if sound.equalizer.preset == .bassBoosted {
+                Text(String(format: localization[.preampNote], localization.decibels(curve.preamp)))
+                    .font(.footnote)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
         }
-        .padding(Metrics.margin)
+        .padding(.horizontal, Metrics.margin)
+        .padding(.vertical, 8)
         .opacity(sound.equalizer.isEnabled ? 1 : 0.72)
         .glassPanel()
     }
+
+    private func gainRow(_ label: String, value: Binding<Double>, preamp: Bool = false) -> some View {
+        let gain = value.wrappedValue
+        let range = preamp ? EqualizerCurve.preampRange : EqualizerCurve.bandRange
+        let scale: CGFloat = 0.75
+        return HStack(spacing: 6) {
+            Text(label)
+                .frame(width: 76, alignment: .leading)
+                .accessibilityHidden(true)
+            Slider(value: value, in: range, step: 0.5) {
+                Text(preamp ? label : label + " " + localization[.hertz])
+            }
+            #if os(iOS)
+            .controlSize(.small)
+            #endif
+            // Thin the native control while keeping its full 44-point interaction area.
+            .frame(height: Metrics.touchTarget / scale)
+            .contentShape(Rectangle())
+            .scaleEffect(x: 1, y: scale)
+            .frame(height: Metrics.touchTarget)
+            .accessibilityValue(localization.decibels(gain))
+            .sensoryFeedback(.selection, trigger: gain == 0)
+            Text(preamp ? localization.decibels(gain) : localization.signedNumber(gain))
+                .frame(width: 52, alignment: .trailing)
+                .accessibilityHidden(true)
+        }
+        .font(.caption.weight(.semibold))
+        .monospacedDigit()
+        .minimumScaleFactor(0.7)
+    }
+
     private func frequencyLabel(_ group: Range<Int>) -> String {
         func label(_ index: Int) -> String {
             let hz = Int(EqualizerCurve.frequencies[index])

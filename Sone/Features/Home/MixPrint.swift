@@ -47,8 +47,7 @@ struct MixPrint: View {
             let radius = style == .aero ? side * 0.07 : design.tokens.coverRadius
             ZStack {
                 LinearGradient(colors: [look.top.color, look.bottom.color], startPoint: .top, endPoint: .bottom)
-                Image(MixLook.filename(style, place: place), bundle: .main)
-                    .resizable().scaledToFill()
+                MixSleeve(filename: MixLook.filename(style, place: place))
                     .frame(width: side, height: side)
                 if style == .aero {
                     AeroMixFace(look: look, side: side, symbol: symbol,
@@ -100,5 +99,36 @@ struct MixPrint: View {
         .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(rim, lineWidth: 0.8) }
         .padding(side * 0.055)
         .frame(width: side, height: side, alignment: .bottomLeading)
+    }
+}
+
+/// Loose JPEGs beside the executable, independent of asset catalog lookup and environment tint.
+private struct MixSleeve: View {
+    let filename: String
+    @State private var loaded: (name: String, image: UIImage)?
+
+    var body: some View {
+        let key = "mix-art/" + filename
+        let image = loaded?.name == filename ? loaded?.image : ImageMemory.image(key, .card)
+        Color.clear
+            .overlay {
+                if let image { Image(uiImage: image).resizable().scaledToFill() }
+            }
+            .onDisappear { loaded = nil }
+            .task(id: filename) {
+                if let cached = ImageMemory.image(key, .card) {
+                    loaded = (filename, cached)
+                    return
+                }
+                let name = filename
+                let decoded = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+                    guard let path = Bundle.main.resourceURL?.appendingPathComponent(name).path,
+                          let picture = UIImage(contentsOfFile: path) else { return nil }
+                    let ready = CoverImageCache.decoded(picture)
+                    ImageMemory.keep(ready, key, .card)
+                    return ready
+                }.value
+                if !Task.isCancelled, let decoded { loaded = (name, decoded) }
+            }
     }
 }

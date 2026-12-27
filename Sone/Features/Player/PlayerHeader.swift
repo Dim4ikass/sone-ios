@@ -1,11 +1,22 @@
 import SwiftUI
 
+private struct ClosePlayerKey: EnvironmentKey {
+    static let defaultValue: (@MainActor () -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var closePlayer: (@MainActor () -> Void)? {
+        get { self[ClosePlayerKey.self] }
+        set { self[ClosePlayerKey.self] = newValue }
+    }
+}
+
 /// The player closes with a swipe down. The bar is a button as well, for everybody who cannot swipe.
 /// The driving mode begins here, because both players have this bar.
 struct PlayerHeader: View {
     @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var localization: LocalizationManager
-    @EnvironmentObject private var router: AppRouter
+    @Environment(\.closePlayer) private var closePlayer
 
     /// The room that a floating header takes, without the safe area. Both headings fit into it, so the page does not
     /// move when a radio stream begins.
@@ -24,7 +35,7 @@ struct PlayerHeader: View {
 
     var body: some View {
         VStack(spacing: radioTitle == nil ? 8 : 5) {
-            Button { router.isPlayerPresented = false } label: {
+            Button { closePlayer?() } label: {
                 VStack(spacing: 10) {
                     Capsule()
                         .fill(Color.primary.opacity(0.35))

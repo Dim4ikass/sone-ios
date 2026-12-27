@@ -2,6 +2,7 @@ import Foundation
 
 func testPlayerPhases() {
     testSilkVinyl()
+    testSeekHandle()
     for height: CGFloat in [568, 667, 844, 874, 932] {
         check(PlayerSpacing.neonTitle(height: height) == height * 0.56, "Neon title below midpoint")
     }
@@ -25,6 +26,26 @@ func testPlayerPhases() {
     meter.publish(.init(repeating: 1), at: 1)
     check(meter.read(at: 1.025)[0] > 0 && meter.read(at: 1.025)[0] < 1, "meter attack")
     check(meter.read(at: 1.1)[0] == 1 && meter.read(at: 1.5) == .zero, "meter release")
+}
+
+private func testSeekHandle() {
+    let rail = CGRect(x: 0, y: 0, width: 320, height: 32)
+    let handle = SeekHandle(fraction: 0.75, isCurved: false)
+    let hit = handle.target(in: rail)
+    check(hit.contains(CGPoint(x: 240, y: 16)) && !hit.contains(CGPoint(x: 160, y: 16)), "seek only at playhead")
+    check(handle.position(CGSize(width: 6, height: 15), width: 320) == 0.75, "vertical motion does not seek")
+    check(handle.position(CGSize(width: 3, height: 0), width: 320) == 0.75, "tap jitter does not seek")
+    check(handle.position(CGSize(width: -80, height: 0), width: 320) == 0.5, "seek backwards from pickup")
+    check(handle.position(CGSize(width: 140, height: 0), width: 320) == 1, "seek clamps to end")
+    check(handle.position(CGSize(width: -280, height: 0), width: 320) == 0, "seek clamps to start")
+
+    let silk = SeekHandle(fraction: 0.25, isCurved: true)
+    let square = CGRect(x: 0, y: 0, width: 320, height: 320)
+    let start = SilkVinylGeometry.point(at: 0.25, side: 320)
+    let end = SilkVinylGeometry.point(at: 0.65, side: 320)
+    let shift = CGSize(width: end.x - start.x, height: end.y - start.y)
+    check(silk.target(in: square).contains(start) && !silk.target(in: square).contains(end), "Silk playhead hit area")
+    check(abs(silk.position(shift, width: 320) - 0.65) < 0.0001, "Silk drag follows arc")
 }
 
 private func testFadeCurves() {

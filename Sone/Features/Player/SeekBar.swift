@@ -10,9 +10,9 @@ struct SeekBar: View {
     @Environment(\.scenePhase) private var scenePhase
 
     /// Resets itself when the system cancels the gesture.
-    @GestureState private var scrubFraction: Double? = nil
+    @GestureState private var scrub: SeekDrag? = nil
 
-    private var isScrubbing: Bool { scrubFraction != nil }
+    private var isScrubbing: Bool { scrub != nil }
     /// Edge of the cover slot for the curved rail of Silk portrait, which lies over the whole slot. Nil for a
     /// straight bar.
     let diameter: CGFloat?
@@ -24,7 +24,7 @@ struct SeekBar: View {
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
             let duration = audio.duration
-            let time = scrubFraction.map { $0 * duration } ?? audio.currentTime
+            let time = scrub.map { $0.fraction * duration } ?? audio.currentTime
 
             // The rail covers the artwork, so VoiceOver gets the row of clocks there and can still reach the cover.
             let spoken = SeekAccessibility(label: localization[.playbackPosition],
@@ -65,6 +65,8 @@ struct SeekBar: View {
         let tokens = ActiveDesign.tokens
         return GeometryReader { geometry in
             let width = geometry.size.width
+            let bounds = CGRect(origin: .zero, size: geometry.size)
+            let handle = SeekHandle(fraction: fraction, isCurved: diameter != nil)
             Group {
                 if diameter != nil {
                     SilkMeter(fraction: fraction, isHeld: isScrubbing)
@@ -86,52 +88,65 @@ struct SeekBar: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            // Beside the curved rail the touch goes through to the cover.
-            .contentShape(SeekTouchArea(isCurved: diameter != nil))
+            // Only the playhead can start a seek. The rest of the rail stays available to scrolling.
+            .contentShape(handle)
             .gesture(
-                DragGesture(minimumDistance: 0)
-                    .updating($scrubFraction) { value, state, _ in
-                        state = position(value.location, width: width)
+                DragGesture(minimumDistance: SeekHandle.threshold)
+                    .updating($scrub) { value, state, _ in
+                        let initial = state?.initial ?? handle
+                        guard initial.target(in: bounds).contains(value.startLocation) else { return }
+                        state = SeekDrag(initial: initial, fraction: initial.position(value.translation, width: width))
                     }
                     .onEnded { value in
-                        audio.seek(to: position(value.location, width: width) * audio.duration)
+                        guard audio.duration > 0 else { return }
+                        let initial = scrub?.initial ?? handle
+                        guard initial.target(in: bounds).contains(value.startLocation) else { return }
+                        let target = initial.position(value.translation, width: width)
+                        guard target != initial.fraction else { return }
+                        audio.seek(to: target * audio.duration)
                     }
             )
         }
         .frame(width: diameter, height: diameter ?? (design.isStudio ? 44 : 32))
         .animation(reduceMotion ? nil : Motion.snappy, value: isScrubbing)
     }
-
-    private func position(_ point: CGPoint, width: CGFloat) -> Double {
-        guard width > 0 else { return 0 }
-        if diameter != nil { return SilkVinylGeometry.fraction(at: point, side: width) }
-        return Double(min(1, max(0, point.x / width)))
-    }
 }
 
-/// The whole bar, or only a band along the curved rail of Silk.
-private struct SeekTouchArea: Shape {
+private struct SeekDrag: Equatable {
+    let initial: SeekHandle
+    let fraction: Double
+}
+
+/// Keep the initial finger offset instead of jumping to the edge of the hit target.
+struct SeekHandle: Shape, Equatable {
+    nonisolated static let threshold: CGFloat = 4
+    let fraction: Double
     let isCurved: Bool
 
     nonisolated func path(in rect: CGRect) -> Path {
         var path = Path()
-        guard isCurved else {
-            path.addRect(rect)
-            return path
-        }
-        let side = rect.width
-        let radius = SilkVinylGeometry.railRadius(side: side)
-        let half = SilkVinylGeometry.touchWidth / 2
-        // Out along the outer edge and back along the inner one.
-        path.move(to: SilkVinylGeometry.point(at: 0, side: side, radius: radius + half))
-        for i in 1...32 {
-            path.addLine(to: SilkVinylGeometry.point(at: Double(i) / 32, side: side, radius: radius + half))
-        }
-        for i in 0...32 {
-            path.addLine(to: SilkVinylGeometry.point(at: 1 - Double(i) / 32, side: side, radius: radius - half))
-        }
-        path.closeSubpath()
+        path.addRect(target(in: rect))
         return path
+    }
+
+    nonisolated func target(in rect: CGRect) -> CGRect {
+        let center = isCurved ? SilkVinylGeometry.point(at: fraction, side: rect.width)
+                              : CGPoint(x: rect.width * fraction, y: rect.height / 2)
+        let size = SilkVinylGeometry.touchWidth
+        return CGRect(x: rect.minX + center.x - size / 2, y: rect.minY + center.y - size / 2,
+                      width: size, height: size)
+    }
+
+    nonisolated func position(_ translation: CGSize, width: CGFloat) -> Double {
+        guard width > 0 else { return fraction }
+        if isCurved {
+            guard hypot(translation.width, translation.height) >= Self.threshold else { return fraction }
+            let origin = SilkVinylGeometry.point(at: fraction, side: width)
+            let point = CGPoint(x: origin.x + translation.width, y: origin.y + translation.height)
+            return SilkVinylGeometry.fraction(at: point, side: width)
+        }
+        guard abs(translation.width) >= Self.threshold, abs(translation.width) >= abs(translation.height) else { return fraction }
+        return min(1, max(0, fraction + Double(translation.width / width)))
     }
 }
 
