@@ -39,7 +39,7 @@ final class ThemeManager: ObservableObject {
     func applyAppearance() {
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
             for window in scene.windows {
-                window.overrideUserInterfaceStyle = appearance.interfaceStyle
+                window.overrideUserInterfaceStyle = ActiveDesign.shared.style == .blockworld ? .dark : appearance.interfaceStyle
             }
         }
     }
@@ -106,6 +106,7 @@ final class ThemeManager: ObservableObject {
     }
 
     private var baseAccent: RGB {
-        cover?.accent ?? wallpaperAccent
+        if ActiveDesign.shared.style == .blockworld { return wallpaperAccent }
+        return cover?.accent ?? wallpaperAccent
     }
 }

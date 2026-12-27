@@ -35,6 +35,8 @@ struct SurfaceFill<S: InsettableShape>: View {
                 glowing(isDark: isDark).frame(maxHeight: Self.glowHeight)
             }
             .clipShape(shape)
+        case .blockworld:
+            BlockPanel().clipShape(shape)
         case .swiss:
             shape.fill(tone)
         case .scrapbook:
@@ -95,7 +97,7 @@ struct SurfaceEdge<S: InsettableShape>: View {
             switch design {
             case .liquidGlass:
                 shape.strokeBorder(light(isDark: isDark), lineWidth: isDense ? 1 : tokens.lineWidth)
-            case .aura, .swiss, .scrapbook:
+            case .aura, .swiss, .scrapbook, .blockworld:
                 shape.strokeBorder(tokens.palette(isDark: isDark).edge, lineWidth: tokens.lineWidth)
             }
         }
@@ -160,7 +162,7 @@ struct SheetBackdrop: View {
                         center: .top, startRadiusFraction: 0, endRadiusFraction: 0.6
                     )
                 }
-        case .swiss, .scrapbook:
+        case .swiss, .scrapbook, .blockworld:
             surface
         }
     }

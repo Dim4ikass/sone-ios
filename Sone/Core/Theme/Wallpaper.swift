@@ -12,6 +12,8 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     case swissGrid, swissMono, swissWaves
     // Scrapbook: a drawing and two photos.
     case scrapbookPaper, scrapbookPine, scrapbookCity
+    // Blockworld: automatic follows local time, the other five stay fixed.
+    case blockAuto, blockValley, blockCave, blockCherry, blockSnow, blockLava
     /// The user's own picture, see `WallpaperPhotoStore`.
     case photo
 
@@ -26,6 +28,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .auraAmber, .auraSilver, .auraSunset, .auraCover: return .aura
         case .swissGrid, .swissMono, .swissWaves: return .swiss
         case .scrapbookPaper, .scrapbookPine, .scrapbookCity: return .scrapbook
+        case .blockAuto, .blockValley, .blockCave, .blockCherry, .blockSnow, .blockLava: return .blockworld
         case .photo: return nil
         }
     }
@@ -50,6 +53,12 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .scrapbookPaper: return .wallpaperScrapbookPaper
         case .scrapbookPine: return .wallpaperScrapbookPine
         case .scrapbookCity: return .wallpaperScrapbookCity
+        case .blockAuto: return .wallpaperBlockAuto
+        case .blockValley: return .wallpaperBlockValley
+        case .blockCave: return .wallpaperBlockCave
+        case .blockCherry: return .wallpaperBlockCherry
+        case .blockSnow: return .wallpaperBlockSnow
+        case .blockLava: return .wallpaperBlockLava
         case .photo: return .wallpaperPhoto
         }
     }
@@ -65,13 +74,24 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .swissGrid, .swissMono, .swissWaves: return RGB(0xE4392E)
         case .scrapbookPaper, .scrapbookCity: return RGB(0xC98A58)
         case .scrapbookPine: return RGB(0x93A878)
+        case .blockAuto: return resolvedBlock().accent
+        case .blockValley: return RGB(0x99F340)
+        case .blockCave: return RGB(0x76F6FF)
+        case .blockCherry: return RGB(0xFFABD7)
+        case .blockSnow: return RGB(0xA3D7FF)
+        case .blockLava: return RGB(0xFF9244)
         default: return RGB(0xA7B3C4)
         }
     }
 
     var followsCover: Bool { self == .auraCover }
-    /// Black and white, whatever the cover looks like.
-    var keepsColors: Bool { self == .swissMono }
+    /// Keep monochrome and block scenes recognizable even with adaptive colors on.
+    var keepsColors: Bool { self == .swissMono || design == .blockworld }
+
+    func resolvedBlock(at date: Date = Date(), calendar: Calendar = .current) -> Wallpaper {
+        guard self == .blockAuto else { return self }
+        return (6..<20).contains(calendar.component(.hour, from: date)) ? .blockValley : .blockCave
+    }
 
     /// One photo for both themes. It is made darker or brighter, so that text stays readable.
     var needsTone: Bool {
@@ -93,6 +113,12 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .swissWaves: name = "swiss-waves"
         case .scrapbookPine: name = "scrapbook-pine"
         case .scrapbookCity: name = "scrapbook-city"
+        case .blockAuto: return resolvedBlock().picture(isDark: isDark)
+        case .blockValley: name = "blockValley"
+        case .blockCave: name = "blockCave"
+        case .blockCherry: name = "blockCherry"
+        case .blockSnow: name = "blockSnow"
+        case .blockLava: name = "blockLava"
         case .auraAmber, .auraSilver, .auraSunset, .auraCover, .swissGrid, .swissMono, .scrapbookPaper, .photo: return nil
         }
         return Bundle.main.url(forResource: name, withExtension: "jpg")

@@ -41,13 +41,15 @@ struct WallpaperPicker: View {
                 columnCount = count
             }
 
-            HintedToggle(
-                title: localization[.wallpaperAdaptive],
-                hint: localization[.wallpaperAdaptiveHint],
-                isOn: $appearance.isAdaptive
-            )
-            // A drawing has no grain.
-            if !appearance.wallpaper.isDrawn { smoothing }
+            // Block landscapes keep their own colors and crisp pixels. User photos retain both controls.
+            if appearance.wallpaper.design != .blockworld {
+                HintedToggle(
+                    title: localization[.wallpaperAdaptive],
+                    hint: localization[.wallpaperAdaptiveHint],
+                    isOn: $appearance.isAdaptive
+                )
+                if !appearance.wallpaper.isDrawn { smoothing }
+            }
             WallpaperPhotoBar { isPickerPresented = true }
         }
         .photosPicker(isPresented: $isPickerPresented, selection: $pickedItem, matching: .images)

@@ -4,11 +4,16 @@ import SwiftUI
 struct AppearanceSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.appDesign) private var design
 
     var body: some View {
         VStack(alignment: .leading, spacing: 20) {
             DesignPicker()
-            choice(.theme, selection: $theme.appearance, items: Array(Appearance.allCases)) { localization[$0.titleKey] }
+            if design == .blockworld {
+                BlockClickSetting()
+            } else {
+                choice(.theme, selection: $theme.appearance, items: Array(Appearance.allCases)) { localization[$0.titleKey] }
+            }
             choice(.language, selection: $localization.language, items: Array(AppLanguage.allCases)) { $0.nativeName }
             WallpaperPicker()
         }

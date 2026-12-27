@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The four designs as small screens. A tap changes the whole app at once.
+/// The designs as small screens. A tap changes the whole app at once.
 struct DesignPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
@@ -13,7 +13,7 @@ struct DesignPicker: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             Text(localization[.design]).font(.subheadline.weight(.semibold))
-            // Only four fixed cards: an eager grid keeps their flattened previews alive while scrolling.
+            // An eager grid keeps their flattened previews alive while scrolling.
             VStack(spacing: Metrics.margin) {
                 ForEach(0..<Self.rows.count, id: \.self) { index in
                     let row = Self.rows[index]

@@ -532,6 +532,20 @@ enum L10nKey: String, CaseIterable {
     case designAuraHint
     case designSwiss
     case designSwissHint
+    case designBlockworld
+    case designBlockworldHint
+    case wallpaperBlockAuto
+    case wallpaperBlockValley
+    case wallpaperBlockCave
+    case wallpaperBlockCherry
+    case wallpaperBlockSnow
+    case wallpaperBlockLava
+    case myFlow
+    case blockClicks
+    case blockMorning
+    case blockDay
+    case blockEvening
+    case blockNight
     case designScrapbook
     case designScrapbookHint
     case wallpaperAuraAmber

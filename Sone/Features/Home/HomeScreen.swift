@@ -2,6 +2,7 @@ import SwiftUI
 
 struct HomeScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.appDesign) private var design
 
     fileprivate static let shelfLimit = 12
 
@@ -12,8 +13,15 @@ struct HomeScreen: View {
         TabScaffold(.home, title: localization[.home]) {
             ProfileButton()
         } content: {
-            StartGrid().id(refreshCount)
-            LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
+            if design == .blockworld {
+                VStack(spacing: 14) {
+                    StartGrid().id(refreshCount)
+                    BlockFlow()
+                }
+            } else {
+                StartGrid().id(refreshCount)
+            }
+            LazyVStack(alignment: .leading, spacing: design == .blockworld ? 18 : Metrics.sectionSpacing) {
                 HomeMixes()
                 HomeReleases()
                 HomeRecents()

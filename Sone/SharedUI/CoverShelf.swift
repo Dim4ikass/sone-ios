@@ -51,16 +51,23 @@ struct CoverCard: View {
         let radius = design == .scrapbook ? Paper.pictureRadius : Metrics.coverRadius
         VStack(alignment: isRound ? .center : .leading, spacing: 2) {
             ArtCover(art: art, cornerRadius: isRound ? 400 : radius, size: .card)
+                .overlay {
+                    if design == .blockworld && !isRound {
+                        Rectangle().strokeBorder(.black.opacity(0.85), lineWidth: 3)
+                    }
+                }
                 .padding(.bottom, 6)
             HStack(spacing: 5) {
                 if isNew { Circle().fill(.tint).frame(width: 7, height: 7) }
                 Text(title).font(.subheadline.weight(.medium))
+                    .shadow(color: .black.opacity(design == .blockworld ? 1 : 0), radius: 1, y: 1)
             }
             if !subtitle.isEmpty {
                 Text(subtitle)
                     .font(.caption)
                     .monospacedDigit()
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(design == .blockworld ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    .shadow(color: .black.opacity(design == .blockworld ? 1 : 0), radius: 1, y: 1)
             }
         }
         .lineLimit(1)
@@ -110,6 +117,8 @@ struct CompactCard<Picture: View>: View {
         if design == .scrapbook {
             // The paper is the surface here.
             card.paperCard().contentShape(Rectangle())
+        } else if design == .blockworld {
+            card.background { BlockPanel() }
         } else if isGlass {
             card.glassSurface(in: Self.shape)
         } else {
@@ -118,9 +127,13 @@ struct CompactCard<Picture: View>: View {
     }
 
     private var card: some View {
-        HStack(spacing: 10) {
-            picture.frame(width: Self.height, height: Self.height)
+        let edge: CGFloat = design == .blockworld ? 42 : Self.height
+        return HStack(spacing: design == .blockworld ? 7 : 10) {
+            picture.frame(width: edge, height: edge)
                 .clipShape(RoundedRectangle(cornerRadius: design == .scrapbook ? Paper.pictureRadius : 0))
+                .overlay {
+                    if design == .blockworld { Rectangle().strokeBorder(.black.opacity(0.8), lineWidth: 2) }
+                }
             Text(title)
                 .font(.footnote.weight(.semibold))
                 .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
@@ -129,7 +142,8 @@ struct CompactCard<Picture: View>: View {
                 .minimumScaleFactor(0.85)
             Spacer(minLength: 0)
         }
-        .frame(height: Self.height)
+        .frame(height: design == .blockworld ? 56 : Self.height)
+        .padding(.leading, design == .blockworld ? 7 : 0)
         .padding(.trailing, 6)
         .clipShape(RoundedRectangle(
             cornerRadius: design == .scrapbook ? Paper.pictureRadius : min(12, Metrics.cardRadius), style: .continuous

@@ -51,10 +51,14 @@ final class AppearanceStore: ObservableObject {
         didSet {
             guard wallpaper != oldValue else { return }
             defaults.set(wallpaper.rawValue, forKey: StorageKey.wallpaper)
+            resolvedWallpaper = wallpaper.resolvedBlock()
             updateAccent()
             if !isSwitching { render() }
         }
     }
+
+    /// The current scene, without replacing an automatic choice in preferences.
+    @Published private(set) var resolvedWallpaper: Wallpaper
 
     /// Repaints the wallpaper in the colors of the cover while a track with one is loaded.
     @Published var isAdaptive: Bool {
@@ -100,11 +104,13 @@ final class AppearanceStore: ObservableObject {
         let stored = defaults.string(forKey: StorageKey.wallpaper).flatMap(Wallpaper.init(rawValue:))
         let wallpaper = stored.flatMap { $0.suits(design) ? $0 : nil } ?? design.defaultWallpaper
         self.wallpaper = wallpaper
+        let resolved = wallpaper.resolvedBlock()
+        resolvedWallpaper = resolved
         isAdaptive = defaults.object(forKey: StorageKey.isAdaptive) as? Bool ?? true
         smoothing = defaults.string(forKey: StorageKey.smoothing).flatMap(WallpaperSmoothing.init(rawValue:)) ?? .light
         crop = defaults.data(forKey: StorageKey.crop)
             .flatMap { try? JSONDecoder().decode(WallpaperCrop.self, from: $0) } ?? WallpaperCrop()
-        accent = wallpaper.accent
+        accent = resolved.accent
         look = WallpaperLook(id: 0, content: .color(Wallpaper.plainColor(isDark: true)))
     }
 
@@ -135,6 +141,25 @@ final class AppearanceStore: ObservableObject {
     }
 
     // MARK: - Input
+
+    /// Runs once at the design root while active. Recalculate after a foreground change or local clock boundary.
+    func followBlockClock() async {
+        while !Task.isCancelled && wallpaper == .blockAuto {
+            let now = Date()
+            let calendar = Calendar.current
+            let world = wallpaper.resolvedBlock(at: now, calendar: calendar)
+            if world != resolvedWallpaper {
+                resolvedWallpaper = world
+                updateAccent()
+                render()
+            }
+            let target = DateComponents(hour: world == .blockValley ? 20 : 6, minute: 0)
+            let next = calendar.nextDate(after: now, matching: target, matchingPolicy: .nextTime)
+            // Handle a clock or time-zone change while the app stays open too.
+            let delay = min(900, max(1, next?.timeIntervalSince(now) ?? 900))
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+        }
+    }
 
     /// The first call paints the first wallpaper.
     func show(_ scheme: ColorScheme) {
@@ -201,7 +226,7 @@ final class AppearanceStore: ObservableObject {
 
     private func updateAccent() {
         let own = wallpaper == .photo ? photo?.accent : nil
-        accent = own ?? wallpaper.accent
+        accent = own ?? resolvedWallpaper.accent
     }
 
     // MARK: - Painting
@@ -213,11 +238,12 @@ final class AppearanceStore: ObservableObject {
     }
 
     private func paint(_ wallpaper: Wallpaper) async -> WallpaperLook.Content {
-        await painter.paint(WallpaperPainter.Request(
-            wallpaper: wallpaper,
+        let scene = wallpaper == self.wallpaper ? resolvedWallpaper : wallpaper.resolvedBlock()
+        return await painter.paint(WallpaperPainter.Request(
+            wallpaper: scene,
             photo: photo,
             isDark: isDark,
-            smoothing: smoothing,
+            smoothing: scene.design == .blockworld ? .off : smoothing,
             tones: paintsCover(on: wallpaper) ? tones : nil
         ))
     }

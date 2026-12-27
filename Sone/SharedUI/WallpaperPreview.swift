@@ -5,8 +5,6 @@ struct WallpaperPreview: View {
     let wallpaper: Wallpaper
     let isDark: Bool
 
-    @State private var thumbnail: WallpaperThumbnails.Thumbnail?
-
     // Design previews already flatten the whole card, including its wallpaper.
     private let flattenScene: Bool
 
@@ -17,7 +15,12 @@ struct WallpaperPreview: View {
     }
 
     var body: some View {
-        if let scene = wallpaper.scene(isDark: isDark) {
+        if wallpaper == .blockAuto {
+            HStack(spacing: 0) {
+                WallpaperTile(wallpaper: .blockValley, isDark: true)
+                WallpaperTile(wallpaper: .blockCave, isDark: true)
+            }
+        } else if let scene = wallpaper.scene(isDark: isDark) {
             let drawing = WallpaperSceneView(scene: scene).clipped()
             if flattenScene {
                 drawing.drawingGroup()
@@ -25,24 +28,39 @@ struct WallpaperPreview: View {
                 drawing
             }
         } else {
-            let shown = WallpaperThumbnails.cached(wallpaper, isDark: isDark) ?? thumbnail
-            Wallpaper.plainColor(isDark: isDark).color
-                .overlay {
-                    if let shown {
-                        let image = Image(uiImage: shown.image).resizable().scaledToFill()
-                        if let shift = shown.shift {
-                            image.contrast(WallpaperPhoto.Tone.contrast).brightness(shift)
-                        } else {
-                            image
-                        }
+            WallpaperTile(wallpaper: wallpaper, isDark: isDark)
+        }
+    }
+}
+
+private struct WallpaperTile: View {
+    let wallpaper: Wallpaper
+    let isDark: Bool
+    @State private var thumbnail: WallpaperThumbnails.Thumbnail?
+
+    init(wallpaper: Wallpaper, isDark: Bool) {
+        self.wallpaper = wallpaper
+        self.isDark = isDark
+    }
+
+    var body: some View {
+        let shown = WallpaperThumbnails.cached(wallpaper, isDark: isDark) ?? thumbnail
+        Wallpaper.plainColor(isDark: isDark).color
+            .overlay {
+                if let shown {
+                    let image = Image(uiImage: shown.image).resizable().scaledToFill()
+                    if let shift = shown.shift {
+                        image.contrast(WallpaperPhoto.Tone.contrast).brightness(shift)
+                    } else {
+                        image
                     }
                 }
-                .clipped()
-                .task(id: isDark) {
-                    guard WallpaperThumbnails.cached(wallpaper, isDark: isDark) == nil else { return }
-                    thumbnail = await WallpaperThumbnails.load(wallpaper, isDark: isDark)
-                }
-        }
+            }
+            .clipped()
+            .task(id: isDark) {
+                guard WallpaperThumbnails.cached(wallpaper, isDark: isDark) == nil else { return }
+                thumbnail = await WallpaperThumbnails.load(wallpaper, isDark: isDark)
+            }
     }
 }
 

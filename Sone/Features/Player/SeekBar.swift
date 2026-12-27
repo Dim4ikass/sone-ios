@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Progress bar that follows the finger. The engine seeks once, when the finger lifts.
 struct SeekBar: View {
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -47,7 +48,9 @@ struct SeekBar: View {
         return GeometryReader { geometry in
             let width = geometry.size.width
             Group {
-                if tokens.hasScales {
+                if design == .blockworld {
+                    BlockMeter(fraction: fraction)
+                } else if tokens.hasScales {
                     ScaleBar(fraction: fraction, steps: 60, longEvery: 10, isHeld: isScrubbing)
                 } else {
                     ZStack(alignment: .leading) {

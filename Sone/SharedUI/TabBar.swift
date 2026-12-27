@@ -22,6 +22,7 @@ extension AppTab {
 /// goes along with a swipe between the pages and follows a finger that moves over the bar.
 struct TabBar: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var router: AppRouter
     @ObservedObject private var pager: TabPager
 
@@ -63,6 +64,27 @@ struct TabBar: View {
 
     @ViewBuilder
     private func cell(_ item: Item, isMarked: Bool) -> some View {
+        if design == .blockworld {
+            contents(item, isMarked: isMarked)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background {
+                    if !isMarked { Color.white.opacity(0.24) }
+                }
+                .overlay(alignment: .top) { Color.white.opacity(0.3).frame(height: 2) }
+                .overlay(alignment: .bottom) { Color.black.opacity(0.4).frame(height: 3) }
+                .padding(1)
+        } else {
+            contents(item, isMarked: isMarked)
+        }
+    }
+
+    private func ink(_ isMarked: Bool) -> AnyShapeStyle {
+        if design == .blockworld { return AnyShapeStyle(Color.white) }
+        return isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.74))
+    }
+
+    @ViewBuilder
+    private func contents(_ item: Item, isMarked: Bool) -> some View {
         switch item {
         case .tab(let tab):
             VStack(spacing: 3) {
@@ -74,11 +96,11 @@ struct TabBar: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
-            .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.74)))
+            .foregroundStyle(ink(isMarked))
         case .add:
             Image(systemName: "plus")
                 .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.74)))
+                .foregroundStyle(ink(isMarked))
                 .accessibilityLabel(localization[.quickAdd])
         }
     }

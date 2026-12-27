@@ -72,6 +72,7 @@ struct SkipButton: View {
 
 /// Heart that adds a track to the favorites and takes it out again. It beats once when the track was added, also by a swipe.
 struct LikeButton: View {
+    @Environment(\.appDesign) private var design
     @Environment(\.libraryActions) private var library
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -95,10 +96,16 @@ struct LikeButton: View {
             tapCount += 1
             Task { await library.toggle(trackID) }
         } label: {
-            Image(systemName: isLiked ? "heart.fill" : "heart")
-                .font(.system(size: iconSize, weight: .medium))
-                .contentTransition(.symbolEffect(.replace))
-                .foregroundStyle(isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            Group {
+                if design == .blockworld {
+                    BlockHeart(liked: isLiked, size: iconSize)
+                } else {
+                    Image(systemName: isLiked ? "heart.fill" : "heart")
+                        .font(.system(size: iconSize, weight: .medium))
+                        .contentTransition(.symbolEffect(.replace))
+                        .foregroundStyle(isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                }
+            }
                 .phaseAnimator([false, true], trigger: beatCount) { heart, isBeating in
                     heart
                         .scaleEffect(isBeating && !reduceMotion ? 1.3 : 1)

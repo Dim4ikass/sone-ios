@@ -1,9 +1,9 @@
 import Observation
 import SwiftUI
 
-/// The four looks of the app. The screens are the same in all of them: shapes, colors and type come from `DesignTokens`.
+/// The looks of the app. The screens are the same in all of them: shapes, colors and type come from `DesignTokens`.
 enum AppDesignStyle: String, CaseIterable, Identifiable {
-    case liquidGlass, aura, swiss, scrapbook
+    case liquidGlass, aura, swiss, scrapbook, blockworld
 
     static let standard = AppDesignStyle.liquidGlass
 
@@ -19,6 +19,7 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
         case "neumorphism", "aura": self = .aura
         case "liquidglass", "liquid-glass", "liquid_glass": self = .liquidGlass
         case "swiss": self = .swiss
+        case "blockworld": self = .blockworld
         case "scrapbook": self = .scrapbook
         default: return nil
         }
@@ -31,6 +32,7 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
         case .liquidGlass: return .designLiquidGlass
         case .aura: return .designAura
         case .swiss: return .designSwiss
+        case .blockworld: return .designBlockworld
         case .scrapbook: return .designScrapbook
         }
     }
@@ -40,6 +42,7 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
         case .liquidGlass: return .designLiquidGlassHint
         case .aura: return .designAuraHint
         case .swiss: return .designSwissHint
+        case .blockworld: return .designBlockworldHint
         case .scrapbook: return .designScrapbookHint
         }
     }
@@ -50,6 +53,7 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
         case .liquidGlass: return .standard
         case .aura: return .auraAmber
         case .swiss: return .swissGrid
+        case .blockworld: return .blockAuto
         case .scrapbook: return .scrapbookPaper
         }
     }
@@ -59,6 +63,7 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
         case .liquidGlass: return .liquidGlass
         case .aura: return .aura
         case .swiss: return .swiss
+        case .blockworld: return .blockworld
         case .scrapbook: return .scrapbook
         }
     }
@@ -103,9 +108,16 @@ struct DesignRoot: ViewModifier {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var colorScheme
 
+    @Environment(\.scenePhase) private var phase
+
     func body(content: Content) -> some View {
         content
             .environment(\.appDesign, appearance.design)
+            .environment(\.blockNightPalette, appearance.resolvedWallpaper == .blockCave || appearance.resolvedWallpaper == .blockSnow)
+            .onChange(of: appearance.design, initial: true) { _, _ in theme.applyAppearance() }
+            .task(id: appearance.wallpaper == .blockAuto && phase == .active) {
+                if phase == .active && appearance.wallpaper == .blockAuto { await appearance.followBlockClock() }
+            }
             .environment(\.designGlow, theme.accent(for: colorScheme))
             .fontDesign(appearance.design.tokens.fontDesign)
     }

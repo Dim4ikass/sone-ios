@@ -45,6 +45,7 @@ struct MiniPlayer: View {
 
 /// A tap or a swipe up opens the player, a swipe to the side changes the track.
 private struct MiniPlayerBar: View {
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
@@ -129,10 +130,14 @@ private struct MiniPlayerBar: View {
     private var progressLine: some View {
         TimelineView(.animation(minimumInterval: 0.5, paused: !audio.isPlaying || !isSeen)) { _ in
             let fraction = audio.duration > 0 ? min(1, audio.currentTime / audio.duration) : 0
-            Capsule()
-                .fill(.tint)
-                .frame(height: 2)
-                .scaleEffect(x: fraction, anchor: .leading)
+            if design == .blockworld {
+                BlockMeter(fraction: fraction, compact: true)
+            } else {
+                Capsule()
+                    .fill(.tint)
+                    .frame(height: 2)
+                    .scaleEffect(x: fraction, anchor: .leading)
+            }
         }
         .padding(.horizontal, Metrics.panelRadius)
         .accessibilityHidden(true)

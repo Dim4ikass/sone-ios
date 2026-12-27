@@ -59,6 +59,7 @@ struct StartGrid: View {
 /// Changes to charts and genres do not affect the playlist grid.
 private struct StartTiles: View {
     let played: [String]
+    @Environment(\.appDesign) private var design
 
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
@@ -82,7 +83,7 @@ private struct StartTiles: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 GlassGroup(spacing: 0) {
-                    LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
+                    LazyVGrid(columns: CardGrid.columns, spacing: design == .blockworld ? 7 : Metrics.gap) {
                         PaperForEach(tiles) { tile in
                             card(tile)
                                 .buttonStyle(.pressable)

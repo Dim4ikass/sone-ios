@@ -4,6 +4,7 @@ import SwiftUI
 struct PressableButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.appDesign) private var design
 
     /// A light tap in the hand. Not for rows of a list, where every start of scrolling would be felt.
     var isHaptic = false
@@ -15,6 +16,11 @@ struct PressableButtonStyle: ButtonStyle {
             .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
             .animation(spring, value: configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, down in
+                if down && isEnabled && isHaptic && design == .blockworld && UserDefaults.standard.bool(forKey: BlockTap.key) {
+                    Task { await BlockTap.shared.play() }
+                }
+            }
             .sensoryFeedback(.impact(weight: .light), trigger: configuration.isPressed) { _, isPressed in
                 isHaptic && isPressed
             }

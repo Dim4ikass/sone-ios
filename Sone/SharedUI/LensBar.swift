@@ -141,6 +141,9 @@ private struct Lens: View {
             shape
                 .fill(Color.primary.opacity(isHeld ? 0.2 : 0.12))
                 .overlay { shape.strokeBorder(Color.primary.opacity(0.7), lineWidth: 1) }
+        case .blockworld:
+            shape.fill(glow.opacity(isHeld ? 0.5 : 0.3))
+                .overlay { shape.strokeBorder(glow, lineWidth: 2) }
         case .scrapbook:
             shape
                 .fill(isDark ? RGB(0x4A3C30).color : RGB(0xFFFDF8).color)

@@ -99,6 +99,20 @@ struct DesignTokens {
         )
     )
 
+    private static let blockPalette = Palette(
+        surface: RGB(0x30251F), opacity: 0.94, denseOpacity: 0.98, edge: .black.opacity(0.9),
+        inset: .white.opacity(0.14), insetEdge: .black.opacity(0.7)
+    )
+
+    static let blockworld = DesignTokens(
+        panelRadius: 1, cardRadius: 1, coverRadius: 1, rowRadius: 1, controlRadius: 1,
+        barHeight: 10, hasSquareBars: true, lineWidth: 2,
+        hasScales: false, hasRules: false, hasPrintFrame: false, hasSectionCards: false,
+        fontDesign: .default, titleWeight: .bold, titleTracking: 0,
+        clockFont: .caption.weight(.bold), valueFont: .body.weight(.bold),
+        dark: blockPalette, light: blockPalette
+    )
+
     static let scrapbook = DesignTokens(
         panelRadius: 14, cardRadius: 10, coverRadius: 6, rowRadius: 5, controlRadius: 12,
         barHeight: 6, hasSquareBars: false, lineWidth: 1,

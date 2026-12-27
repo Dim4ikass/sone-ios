@@ -15,20 +15,33 @@ struct AppBackground: View {
 /// Without a cover the wallpaper is shown.
 struct PlayerBackdrop: View {
     @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let isDark = colorScheme == .dark
-        Crossfade(theme.coverTones) { tones in
-            if let tones {
-                BackdropMesh(
-                    colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark),
-                    isMoving: scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
-                )
-            } else {
+        Group {
+            if design == .blockworld {
                 WallpaperView()
+                    .overlay {
+                        LinearGradient(
+                            colors: [.clear, .clear, Color.black.opacity(0.73), Color.black.opacity(0.55)],
+                            startPoint: .top, endPoint: .bottom
+                        )
+                    }
+            } else {
+                Crossfade(theme.coverTones) { tones in
+                    if let tones {
+                        BackdropMesh(
+                            colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark),
+                            isMoving: scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                        )
+                    } else {
+                        WallpaperView()
+                    }
+                }
             }
         }
         .ignoresSafeArea()

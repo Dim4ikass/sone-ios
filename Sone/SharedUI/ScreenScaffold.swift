@@ -62,19 +62,40 @@ struct TabScaffold<Actions: View, Content: View>: View {
         .clearsBars()
         .tabEntrance()
         .fadesAtTop(of: tab)
-        .background { AppBackground().modifier(StillBackground(tab: tab)) }
+        .background {
+            AppBackground()
+                .overlay { if tab == .home && design == .blockworld { BlockWeather() } }
+                .modifier(StillBackground(tab: tab))
+        }
         .navigationTitle(title)
         .toolbar(.hidden, for: .navigationBar)
     }
 
+    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.appDesign) private var design
+
+    private var greeting: L10nKey {
+        switch Calendar.current.component(.hour, from: Date()) {
+        case 5..<12: return .blockMorning
+        case 12..<18: return .blockDay
+        case 18..<23: return .blockEvening
+        default: return .blockNight
+        }
+    }
+
     private var header: some View {
         HStack(spacing: Metrics.gap) {
-            Text(title)
+            if design == .blockworld {
+                BlockTitle(text: tab == .home ? localization[greeting] : title, size: 21)
+                    .accessibilityAddTraits(.isHeader)
+            } else {
+                Text(title)
                 .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
                 .tracking(ActiveDesign.tokens.titleTracking)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
                 .accessibilityAddTraits(.isHeader)
+            }
             Spacer(minLength: 0)
             actions
         }
@@ -116,10 +137,14 @@ struct SectionView<Accessory: View, Content: View>: View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             if ActiveDesign.tokens.hasRules { Rectangle().fill(Color.primary.opacity(0.5)).frame(height: 1) }
             HStack(spacing: Metrics.gap) {
-                Text(title)
+                if ActiveDesign.shared.style == .blockworld {
+                    BlockTitle(text: title, size: 15).accessibilityAddTraits(.isHeader)
+                } else {
+                    Text(title)
                     .tracking(ActiveDesign.tokens.titleTracking / 2)
                     .sectionLabel()
                     .accessibilityAddTraits(.isHeader)
+                }
                 Spacer(minLength: 0)
                 // A long title breaks into two lines, the button stays as it is.
                 accessory.fixedSize()

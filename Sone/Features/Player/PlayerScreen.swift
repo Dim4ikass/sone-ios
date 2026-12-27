@@ -3,6 +3,7 @@ import SwiftUI
 /// Full-screen player, moved by `PlayerLayer`. The controls fill the first page, lyrics, technical details and the
 /// artist follow below.
 struct PlayerScreen: View {
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var router: AppRouter
@@ -45,7 +46,7 @@ struct PlayerScreen: View {
             )
             GeometryReader { geometry in
                 ScrollView {
-                    VStack(spacing: 22) {
+                    VStack(spacing: design == .blockworld ? 16 : 22) {
                         cover(side: coverSide(in: geometry.size))
                         titles
                         SeekBar()
@@ -114,7 +115,12 @@ struct PlayerScreen: View {
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat) -> some View {
         TrackTurn(track: audio.currentTrack, style: .page) { track in
-            CoverView(track: track, cornerRadius: Metrics.panelRadius, showsProgress: true)
+            if design == .blockworld {
+                CoverView(track: track, cornerRadius: 0, showsProgress: true)
+                    .modifier(BlockJukebox(side: side))
+            } else {
+                CoverView(track: track, cornerRadius: Metrics.panelRadius, showsProgress: true)
+            }
         }
         .frame(width: side, height: side)
         // One shadow for both covers of a change.
@@ -137,8 +143,12 @@ struct PlayerScreen: View {
             // The titles change where they stand. The buttons beside them begin where the text is cut off.
             TrackTurn(track: audio.currentTrack, style: .text(duration: Self.titleChange)) { track in
                 VStack(alignment: .leading, spacing: 4) {
-                    MarqueeText(track.map { localization.title(of: $0) } ?? localization[.nothingPlaying])
-                        .font(.title2.weight(.bold))
+                    let text = track.map { localization.title(of: $0) } ?? localization[.nothingPlaying]
+                    if design == .blockworld && text.count <= 14 {
+                        BlockTitle(text: text, size: 20)
+                    } else {
+                        MarqueeText(text).font(.title2.weight(.bold))
+                    }
                     artistName(of: track)
                 }
             }
@@ -166,7 +176,28 @@ struct PlayerScreen: View {
         }
     }
 
+    @ViewBuilder
     private var transport: some View {
+        if design == .blockworld {
+            HStack(spacing: 6) {
+                ShuffleButton()
+                    .background { BlockSlot() }
+                SkipButton(direction: .back, iconSize: 22, targetSize: 44)
+                    .background { BlockSlot() }
+                PlayPauseButton(iconSize: 26, targetSize: 54)
+                    .foregroundStyle(theme.onAccent(for: colorScheme))
+                    .background { BlockSlot(selected: true) }
+                SkipButton(direction: .forward, iconSize: 22, targetSize: 44)
+                    .background { BlockSlot() }
+                RepeatButton()
+                    .background { BlockSlot() }
+            }
+        } else {
+            standardTransport
+        }
+    }
+
+    private var standardTransport: some View {
         HStack(spacing: 0) {
             ShuffleButton()
             Spacer(minLength: 0)

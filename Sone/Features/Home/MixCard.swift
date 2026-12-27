@@ -31,7 +31,9 @@ struct MixCard: View {
     var body: some View {
         let title = localization[mix.kind.titleKey]
         let count = String(format: localization[.trackCount], mix.tracks.count)
-        if let mark = GenreMark(mix.kind) {
+        if design == .blockworld {
+            blockCard(title: title, count: count)
+        } else if let mark = GenreMark(mix.kind) {
             VStack(alignment: .leading, spacing: 2) {
                 cover(mark).padding(.bottom, 6)
                 Text(title).font(.subheadline.weight(.medium))
@@ -46,6 +48,41 @@ struct MixCard: View {
         } else {
             CoverCard(track: mix.tracks.first, title: title, subtitle: count, width: Self.width)
         }
+    }
+
+    private var blockArtwork: String? {
+        switch mix.kind {
+        case .daily: return "blockCottage"
+        case .weekly: return "blockBlossom"
+        case .releases: return "blockIsland"
+        default: return nil
+        }
+    }
+
+    private func blockCard(title: String, count: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            ZStack(alignment: .bottomLeading) {
+                if let blockArtwork {
+                    Image(blockArtwork).resizable().scaledToFill()
+                } else {
+                    ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: 0, size: .row)
+                }
+                LinearGradient(colors: [.clear, .black.opacity(0.82)], startPoint: .center, endPoint: .bottom)
+                BlockTitle(text: title, size: title.count > 10 ? 10 : 13).padding(10)
+            }
+            .frame(width: 138, height: 138)
+            .clipped()
+            .overlay { Rectangle().strokeBorder(.black.opacity(0.85), lineWidth: 3) }
+            .accessibilityHidden(true)
+            .padding(.bottom, 4)
+            Text(title).font(.footnote.weight(.bold)).lineLimit(2)
+                .shadow(color: .black, radius: 1, y: 1)
+            Text(count).font(.caption).monospacedDigit()
+                .shadow(color: .black, radius: 1, y: 1)
+        }
+        .multilineTextAlignment(.leading)
+        .frame(width: 138, alignment: .leading)
+        .contentShape(Rectangle())
     }
 
     private func cover(_ mark: GenreMark) -> some View {

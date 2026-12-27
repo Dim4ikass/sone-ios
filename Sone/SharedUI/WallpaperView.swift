@@ -1,12 +1,25 @@
 import SwiftUI
 
-/// The chosen wallpaper as `AppearanceStore` has painted it. Nothing is blurred or laid over it here.
+/// The same contrast treatment also applies to the wallpaper copies behind the floating bars.
 struct WallpaperView: View {
     @EnvironmentObject private var appearance: AppearanceStore
 
     var body: some View {
         Crossfade(appearance.look, animation: { $0.isOfDesign ? Motion.design : Motion.backdrop }) { look in
             WallpaperContentView(content: look.content, crop: appearance.crop)
+        }
+        .overlay {
+            if appearance.resolvedWallpaper.design == .blockworld {
+                let dark = appearance.resolvedWallpaper == .blockCave || appearance.resolvedWallpaper == .blockLava
+                LinearGradient(
+                    colors: [
+                        Color.black.opacity(dark ? 0.30 : 0.46),
+                        Color.black.opacity(dark ? 0.18 : 0.28),
+                        Color.black.opacity(dark ? 0.40 : 0.54)
+                    ],
+                    startPoint: .top, endPoint: .bottom
+                )
+            }
         }
     }
 }

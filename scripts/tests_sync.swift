@@ -291,6 +291,19 @@ private func testSyncPolling(_ folder: URL) async throws {
 
 @MainActor
 private func testThemeMigration(_ folder: URL) async throws {
+    check(AppDesignStyle(stored: "blockworld") == .blockworld && AppDesignStyle.blockworld.defaultWallpaper == .blockAuto,
+          "Blockworld: restore style with automatic background")
+    let worlds = Wallpaper.presets(for: .blockworld)
+    check(worlds.count == 6 && worlds.allSatisfy { $0.keepsColors && !$0.suits(.scrapbook) }
+          && Wallpaper.photo.suits(.blockworld), "Blockworld: isolated landscapes, custom photo supported")
+    var utc = Calendar(identifier: .gregorian)
+    utc.timeZone = TimeZone(secondsFromGMT: 0)!
+    for (minute, expected) in [(359, Wallpaper.blockCave), (360, .blockValley), (1199, .blockValley), (1200, .blockCave)] {
+        let date = Date(timeIntervalSince1970: Double(minute * 60))
+        check(Wallpaper.blockAuto.resolvedBlock(at: date, calendar: utc) == expected, "Blockworld: clock boundary at minute \(minute)")
+        check(worlds.dropFirst().allSatisfy { $0.resolvedBlock(at: date, calendar: utc) == $0 },
+              "Blockworld: manual background stays fixed")
+    }
     check(!AppDesignStyle.allCases.map(\.rawValue).contains("neumorphism"), "theme: no neumorphism in UI styles")
     check(AppDesignStyle(stored: "neumorphism") == .aura && AppDesignStyle(stored: " \"Neumorphism\" ") == .aura
         && AppDesignStyle(stored: "liquidGlass") == .liquidGlass && AppDesignStyle(stored: "unknown") == nil,

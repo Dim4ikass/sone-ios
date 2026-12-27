@@ -155,7 +155,14 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - Новое поле библиотеки синхронизируется, если добавить его в `SyncJournal.observe` и в `+Link`, а сначала — в контракт
 
 ### Core/Theme — вид
-- `AppDesignStyle` — 4 дизайна (Liquid Glass, Aura, Swiss, Scrapbook); `ActiveDesign` — текущий; `ControlShape` — форма кнопок
+- `AppDesignStyle` — 5 дизайнов (Liquid Glass, Aura, Swiss, Scrapbook, Blockwelt). `ActiveDesign` задаёт текущий стиль, `ControlShape` — форму кнопок.
+- `SharedUI/BlockTitle` — пиксельные заголовки с переходом на системный шрифт при нехватке места или отсутствии символов.
+- `SharedUI/BlockPanel` — рамки и объёмные панели Blockwelt.
+- `SharedUI/BlockWeather` — декоративное движение на главной с учётом видимости экрана и энергосбережения.
+- `SharedUI/BlockTap` — короткий звук `Sone/BlockTap.wav`, по умолчанию выключен.
+- `Features/Home/BlockFlow` — My Flow на основе миксов и радио трека. Иллюстрации в Assets.xcassets (blockFlow, blockBlossom, blockCottage, blockIsland).
+- `Features/Player/BlockJukebox` — обложка, пластинка, ноты, сердце, прогресс и оформление эквалайзера.
+- `Wallpapers/Blockwelt` — долина, пещера, сакура, снег и лава. Автоматический режим выбирает долину с 06:00 до 20:00, в остальное время — пещеру.
   (капсула или прямоугольник); `DesignRoot` передаёт дизайн экранам и шторкам; `DesignTokens` — размеры, шрифты и цвета каждого
 - `ThemeManager`, `Appearance` — тема и акцент; `AppearanceStore` — выбранный дизайн и обои; `WallpaperPhotoStore` — своё фото
 - `Wallpaper` — обои по дизайнам (`presets(for:)`), `WallpaperScene` — рисованные без картинок, их рисует `SharedUI/WallpaperScenes`

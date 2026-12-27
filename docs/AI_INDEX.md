@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (558 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (572 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 247 {show}
@@ -159,12 +159,12 @@ SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJS
 SyncService 275 {.account .status pause wake setActive pull networkDidChange …}
 
 ## Core/Theme
-AppDesignStyle ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
+AppDesignStyle 154 ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
 Appearance
-AppearanceStore 237 WallpaperLook; {.chosenDesign .design choose show loadPhoto setPhoto setCrop …}
+AppearanceStore 263 WallpaperLook; {.chosenDesign .design choose followBlockClock show loadPhoto …}
 ColorSampler {sample}
 CoverTones ToneCurve {color}
-DesignSurface 167 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
+DesignSurface 169 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
 DesignTokens {palette}
 GlassSurface 194 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel …}
 LCH {turn}
@@ -173,7 +173,7 @@ PlaceholderArtwork {clear image}
 RGB {contrast mixed readable}
 ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover …}
 UIImage+Downscale {downscaled squared}
-Wallpaper 186 {presets suits picture plainColor scene} WallpaperScene {repainted}
+Wallpaper 212 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
 WallpaperCrop {frame} WallpaperSmoothing
 WallpaperPainter 210 actor {paint}
 WallpaperPhotoStore WallpaperPhoto {Tone {apply} tone} {open save load delete}
@@ -183,14 +183,18 @@ WallpaperThumbnails {cached load clear}
 ## SharedUI
 AppBackground PlayerBackdrop
 AvatarView
+BlockPanel +EnvironmentValues {.blockNightPalette}
+BlockTap actor; BlockClickSetting
+BlockTitle
+BlockWeather
 CoverArt +Track {.coverKey}
-CoverShelf 153 CoverCard; CardGrid; CompactCard; +Track {picture}
+CoverShelf 167 CoverCard; CardGrid; CompactCard; +Track {picture}
 CoverView CoverSkeleton
 Crossfade
-DesignPreview 156
+DesignPreview 168
 DirectionalPan PanValue; +UIView {.usesSidewaysTouches .isScrolledToTop}
 EdgeFade WallpaperFade; BarFade; +View {fadesAtTop fadesAtSides}
-LensBar 205 LensPicker
+LensBar 208 LensPicker
 LiveValue +View {reports}
 MarqueeText
 Memo
@@ -204,7 +208,7 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 213 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 238 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {sectionCard listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
@@ -227,7 +231,8 @@ CarModeScreen 214 CarModeLayer
 CarModeSettings
 
 ## Features/Home
-HomeScreen
+BlockFlow
+HomeScreen 156
 MixCard
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
@@ -260,16 +265,17 @@ TrackSwipes +RowAction {playNext like}
 ## Features/Player
 AboutArtistCard 237
 ArtistScreen 233 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
+BlockJukebox 210 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
-EqualizerScreen 260
+EqualizerScreen 275
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 275
-MiniPlayer 186
-PlaybackControls 209 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
+MiniPlayer 191
+PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerHeader
 PlayerLayer
-PlayerScreen 235
+PlayerScreen 266
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
@@ -345,4 +351,4 @@ SoundSection
 StorageSection
 SyncSection 211 SyncLinkQuestion
 WallpaperPhotoBar
-WallpaperPicker 186
+WallpaperPicker 188

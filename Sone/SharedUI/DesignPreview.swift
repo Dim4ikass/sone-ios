@@ -12,7 +12,9 @@ struct DesignPreview: View {
     var body: some View {
         let tokens = design.tokens
         VStack(alignment: .leading, spacing: 0) {
-            if !isMini {
+            if design == .blockworld && !isMini {
+                BlockTitle(text: "Aa", size: 19)
+            } else if !isMini {
                 Text(verbatim: "Aa")
                     // A fixed size: a preview does not grow with the text of the system.
                     .font(.system(size: tokens.hasSectionCards ? 17 : 22, weight: tokens.titleWeight))
@@ -34,12 +36,14 @@ struct DesignPreview: View {
         .background { WallpaperPreview(wallpaper: design.defaultWallpaper, isDark: colorScheme == .dark) }
         .clipped()
         .environment(\.appDesign, design)
+        .environment(\.colorScheme, design == .blockworld ? .dark : colorScheme)
         .environment(\.designGlow, accent)
         .accessibilityHidden(true)
     }
 
     private var accent: Color {
-        design.defaultWallpaper.accent.readable(on: design.tokens.palette(isDark: colorScheme == .dark).surface).color
+        let isDark = design == .blockworld || colorScheme == .dark
+        return design.defaultWallpaper.accent.readable(on: design.tokens.palette(isDark: isDark).surface).color
     }
 
     private func card(_ tokens: DesignTokens) -> some View {
@@ -117,7 +121,15 @@ struct DesignPreview: View {
 
     @ViewBuilder
     private func bar(_ tokens: DesignTokens) -> some View {
-        if tokens.hasScales {
+        if design == .blockworld {
+            HStack(spacing: 1) {
+                ForEach(0..<12, id: \.self) { index in
+                    Rectangle().fill(index < 5 ? accent : Color.primary.opacity(0.25))
+                }
+            }
+            .frame(height: isMini ? 4 : 6)
+            .background { Color.black }
+        } else if tokens.hasScales {
             ScaleTicks(steps: isMini ? 12 : 24, longEvery: 6)
                 .fill(accent)
                 .frame(height: isMini ? 5 : 8)

@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Equalizer and everything else that shapes the sound. Changes are audible at once.
 struct EqualizerScreen: View {
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var sound: SoundStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
@@ -57,19 +58,27 @@ struct EqualizerScreen: View {
 
     private var presets: some View {
         SectionView(localization[.presets]) {
-            ScrollView(.horizontal) {
-                HStack(spacing: 8) {
-                    ForEach(EqualizerPreset.allCases) { preset in
-                        chip(for: preset)
-                    }
+            if design == .blockworld {
+                BlockInventory()
+            } else {
+                standardPresets
+            }
+        }
+    }
+
+    private var standardPresets: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 8) {
+                ForEach(EqualizerPreset.allCases) { preset in
+                    chip(for: preset)
                 }
             }
-            .scrollIndicators(.hidden)
-            .scrollClipDisabled()
-            .fadesAtSides()
-            .animation(Motion.snappy, value: sound.equalizer.preset)
-            .sensoryFeedback(.selection, trigger: sound.equalizer.preset)
         }
+        .scrollIndicators(.hidden)
+        .scrollClipDisabled()
+        .fadesAtSides()
+        .animation(Motion.snappy, value: sound.equalizer.preset)
+        .sensoryFeedback(.selection, trigger: sound.equalizer.preset)
     }
 
     private func chip(for preset: EqualizerPreset) -> some View {
@@ -150,6 +159,7 @@ struct EqualizerScreen: View {
 /// Vertical slider of one band. The knob moves along with the finger from where it stands, so a
 /// touch never makes the sound jump. A double tap returns to 0 dB.
 private struct BandFader: View {
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -209,7 +219,12 @@ private struct BandFader: View {
         let thickness: CGFloat = tokens.hasScales ? 1.5 : tokens.hasSquareBars ? 2 : 4
 
         return ZStack {
-            if tokens.hasScales {
+            if design == .blockworld {
+                Rectangle().fill(Color.black.opacity(0.35)).padding(.horizontal, 1)
+                ScaleTicks(.vertical, steps: 12, longEvery: 1)
+                    .fill(Color.gray.opacity(0.45))
+                    .frame(width: 14, height: travel)
+            } else if tokens.hasScales {
                 // One mark for each decibel, long ones at 0, 6 and 12.
                 ScaleTicks(.vertical, steps: Int(range.upperBound - range.lowerBound), longEvery: 6)
                     .fill(Color.primary.opacity(0.3))
