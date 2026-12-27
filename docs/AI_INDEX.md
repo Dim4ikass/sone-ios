@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (594 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (606 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 247 {show}
@@ -16,6 +16,7 @@ AppRouter AppTab; AppRoute; QuickAddPage; {.tab .isPlayerPresented select open o
 DataResetService {.isRunning run}
 DrawerLayer DrawerPull {.progress .isMoving begin move release}
 MenuLayer
+PlayerOrientation PlayerRotationPolicy; {application update}
 RootView
 RouteView
 SoneApp
@@ -64,7 +65,7 @@ SkipCoalescer {tap} +AudioEngineManager {.isSkipping skip waitForSkips}
 SleepTimer {.mode .end set trackDidEnd}
 SmartShuffle {order weight arrange primaryArtist}
 SoundSettings EqualizerCurve {groups gain setGain} EqualizerPreset; EqualizerSettings; PlaybackEnhancements {crossfade}
-SoundStore 172 {.equalizer .enhancements load stopSaving show resetDevices …} +Comparable {clamped}
+SoundStore 178 {.equalizer .enhancements load stopSaving show resetDevices …} +Comparable {clamped}
 StorageUsage {measure clear}
 StreamDecoder 206 {.progress .failure open prime start halt}
 Track OnlineReference; {cachedArtwork hasCachedArtwork loadArtwork}
@@ -137,11 +138,11 @@ YouTube 207 actor {search published playlist single isID seconds post}
 ## Core/Recommendations
 ArtistLink
 AutoplayService {similar} +DB {recentSongs}
-CatalogLoader ArtistPage; {artist tracks}
+CatalogLoader ArtistPage; {playlists artist tracks}
 Dislikes Dislike; +DB {dislike removeDislike removeDislikes dislikes}
 GenreMixes 178 GenreRecipe; +MixKind {.recipe} {load blend} +Deezer {genres songs} +DB {save}
-MixProfile MixText {artistKey artistKeys key} HiddenMusic {covers} {allows} +DB {hiddenMusic mixProfile store save}
-Mixes 205 MixKind; Mix; MixPicks {select} +MixPicks {load} MixCalendar; +DB {calendar mixes dueMixes mixRevision save}
+MixProfile 150 MixText {artistKey artistKeys key} HiddenMusic {covers} {allows} +DB {hiddenMusic mixProfile store save}
+Mixes 215 MixKind {number} Mix; MixPicks {select} +MixPicks {load} MixCalendar; +DB {calendar mixes dueMixes mixRevision save}
 PlaylistSuggestions 170 {load} +DB {playlistTaste finishPlaylistSuggestions}
 RadioService 218 {trackRadio artistRadio} +DB {finishRadio songKeys}
 RecommendationStore 256 {.mixes .releases isDisliked isFollowed loadStored refresh reset …}
@@ -166,7 +167,7 @@ ColorSampler {sample}
 CoverTones ToneCurve {color}
 DesignSurface 188 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
 DesignTokens 179 {palette}
-GlassSurface 194 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel …}
+GlassSurface 177 SurfaceTone {rgb} GlassGroup; +View {glassSheet glassSurface glassPanel insetSurface}
 LCH {turn}
 Metrics {innerRadius playShift} Motion {release sheetRelease projected}
 PlaceholderArtwork {clear image}
@@ -183,7 +184,7 @@ WallpaperThumbnails {cached load clear}
 ## SharedUI
 AppBackground PlayerBackdrop
 AvatarView
-BlockPanel +EnvironmentValues {.blockNightPalette}
+BlockPanel +EnvironmentValues {.blockNightPalette} BlockBevel; BlockCube
 BlockTap actor; BlockClickSetting
 BlockTitle
 BlockWeather
@@ -193,7 +194,7 @@ CoverView CoverSkeleton
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue; +UIView {.usesSidewaysTouches .isScrolledToTop}
-EdgeFade WallpaperFade; BarFade; +View {fadesAtTop fadesAtSides}
+EdgeFade WallpaperFade; BarFade; +View {fadesAtSides}
 LensBar 221 LensPicker
 LiveValue +View {reports}
 MarqueeText
@@ -208,15 +209,15 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 250 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 243 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
-SectionCard +EnvironmentValues {.isInCard} +View {sectionCard listCard}
+SectionCard +EnvironmentValues {.isInCard} +View {listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 184 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
-TrackMenu 173 TrackMenuExtras; DislikeButton
+TopEdgeBlur 185 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes 173 WallpaperSceneView
@@ -227,13 +228,14 @@ WindowSafeArea
 CarControls CarStyle; CarButton; CarTab; CarRow
 CarLists CarList; CarListView; +RadioStore {.carStations loadForCar}
 CarModeController {.isPresented .connected}
-CarModeScreen 214 CarModeLayer
+CarModeScreen 226 CarModeLayer
 CarModeSettings
 
 ## Features/Home
-BlockFlow 150 HomeFlow; FlowRibbon
-HomeScreen 222
-MixCard 158
+BlockFlow HomeFlow; FlowRibbon
+HomeLayout HomeLayoutEditor
+HomeScreen 237
+MixCard MixPrint
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -264,20 +266,24 @@ TrackSwipes +RowAction {playNext like}
 
 ## Features/Player
 AboutArtistCard 237
-ArtistScreen 233 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
-BlockJukebox 210 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
+ArtistDetails ArtistBiography; ArtistPlaylists
+ArtistPortrait
+ArtistScreen 259 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
+BlockJukebox 243 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
-EqualizerScreen 175
+EqualizerScreen 172
+LocalSoundProfiles
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
-LyricsScreen 275
+LyricsScreen 280
 MiniPlayer 191
 PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerArtwork 200 PlayerTransport
+PlayerFocus
 PlayerHeader
 PlayerLayer
 PlayerMeters SilkMeter; NeonMeter; LEDClock; StudioMeter
-PlayerScreen 263
+PlayerScreen 276
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
@@ -295,7 +301,7 @@ FeedScreens ReleaseFeedScreen; FollowedReleaseRow; FollowedReleaseLink; Dislikes
 HoursChart +LocalizationManager {hour}
 ListeningStats 161 StatsPeriod
 ListeningStatsService 163 {.period .stats} +DB {recentTracks listeningStats}
-MixScreen
+MixScreen +MixKind {displayName}
 ProfileAvatar ProfileButton
 ProfileDrawerView
 ProfileEditSheet
@@ -322,9 +328,10 @@ RadioStore RadioSection; {.section .query}
 StationViews 160 StationLogo; LiveBadge; RadioPlayButton; StationStar; RadioTile; +LiveRadioPlayer.State {.messageKey}
 
 ## Features/Search
+ChartArchive actor ChartHistory
 Deezer+Explore {chartCountries genres trendingSongs trendingArtists …}
 ExploreModels ChartCountry; DeezerGenre; DeezerPlaylist; ExploreTopic; GenreTrends; …
-ExploreService 151 {.countries .country} +DB {mostPlayedPlaylists}
+ExploreService 193 {.countries .country} +DB {mostPlayedPlaylists}
 LinkImportCard
 SearchFilter FoundArtist; SearchIndex; SearchFilterChips
 SearchHistory SearchHistoryList
@@ -335,7 +342,7 @@ SearchStore {.query .library}
 ## Features/Search/Explore
 ExploreOverview
 ExploreParts PlaylistShelf; ExploreProblem; PlayableList
-ExploreTopicScreen
+ExploreTopicScreen ChartFilters
 GenreScreen
 OnlinePlaylistScreen
 

@@ -13,6 +13,12 @@ final class ExploreService: ObservableObject {
     @Published private(set) var countries: [ChartCountry] = []
     @Published private(set) var country: ChartCountry?
     @Published private(set) var chart: [Track] = []
+    @Published private(set) var chartDays = 0
+    @Published var period = ChartArchive.Period.current {
+        didSet { if oldValue != period { Task { await selectPeriod() } } }
+    }
+    private var selectionRun = 0
+    private var currentChart: [Track] = []
     @Published private(set) var genres: [DeezerGenre] = []
     /// Popular over all genres.
     @Published private(set) var trends = GenreTrends()
@@ -65,6 +71,10 @@ final class ExploreService: ObservableObject {
     func reset() {
         defaults.removeObject(forKey: StorageKey.country)
         chartRun += 1
+        selectionRun += 1
+        chartDays = 0
+        currentChart = []
+        period = .current
         (country, loadedAt, problem) = (nil, nil, nil)
         (chart, mostPlayed, trends) = ([], [], GenreTrends())
     }
@@ -73,6 +83,9 @@ final class ExploreService: ObservableObject {
         self.country = country
         defaults.set(country.code, forKey: StorageKey.country)
         chart = []
+        currentChart = []
+        chartDays = 0
+        selectionRun += 1
         await attempt { try await self.loadChart() }
     }
 
@@ -104,8 +117,37 @@ final class ExploreService: ObservableObject {
         guard let country else { return }
         chartRun += 1
         let run = chartRun
-        let tracks = try await tracks(of: country.playlist)
-        if run == chartRun { chart = tracks }
+        let songs = try await Deezer.songs(inPlaylist: country.playlist.id, limit: 100)
+        guard run == chartRun, !songs.isEmpty else { return }
+        let tracks = try await CatalogLoader.tracks(songs)
+        guard run == chartRun else { return }
+        _ = await ChartHistory.shared.ranking(country: country, period: .current, update: songs)
+        guard run == chartRun else { return }
+        currentChart = tracks
+        await selectPeriod()
+    }
+
+    private func selectPeriod() async {
+        selectionRun += 1
+        let run = selectionRun
+        guard let country else { return }
+        if period == .current {
+            chart = currentChart
+            chartDays = currentChart.isEmpty ? 0 : 1
+            return
+        }
+        chart = []
+        chartDays = 0
+        let result = await ChartHistory.shared.ranking(country: country, period: period)
+        guard run == selectionRun else { return }
+        do {
+            let tracks = try await CatalogLoader.tracks(result.songs)
+            guard run == selectionRun else { return }
+            chartDays = result.count
+            chart = tracks
+        } catch {
+            if run == selectionRun && !Task.isCancelled { problem = Self.message(for: error) }
+        }
     }
 
     private func attempt(_ work: () async throws -> Void) async {

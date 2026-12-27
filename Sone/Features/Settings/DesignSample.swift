@@ -74,8 +74,8 @@ struct DesignSample: View {
             }
             heading(.mixes, size: 14)
             HStack(spacing: 8) {
-                mix(.mixDaily, index: 0)
-                mix(.mixWeekly, index: 1)
+                mix(.myFlow, index: 0)
+                mix(.mixDaily, index: 1)
             }
         }
     }
@@ -92,14 +92,14 @@ struct DesignSample: View {
 
     private func mix(_ key: L10nKey, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            art(index, side: 90)
+            MixPrint(kind: index == 0 ? nil : .daily, number: nil, track: nil)
+                .frame(width: 90, height: 90)
             Text(localization[key]).font(.system(size: 10, weight: .semibold))
         }
         .frame(width: 90, alignment: .leading)
         .padding(6)
-        .modifier(SamplePanel(radius: tokens.cardRadius / 2))
         .overlay(alignment: .top) {
-            if design == .scrapbook || design == .blockworld {
+            if design == .scrapbook {
                 Rectangle().fill(accent.opacity(0.85)).frame(width: 42, height: 9).offset(y: -4)
             }
         }

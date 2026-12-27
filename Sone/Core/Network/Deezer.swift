@@ -20,7 +20,7 @@ struct DeezerRelease: Hashable {
     let type: String
 }
 
-struct DeezerSong: Equatable {
+struct DeezerSong: Equatable, Codable {
     let id: Int64
     let artist: String
     let title: String

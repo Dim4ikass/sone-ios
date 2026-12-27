@@ -46,7 +46,6 @@ struct PinnedSection: View {
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
                     PaperForEach(shown) { pin in card(pin) }
                 }
-                .sectionCard()
                 .accessibilityElement(children: .contain)
                 .accessibilityLabel(localization[.pinned])
                 .transition(.opacity)

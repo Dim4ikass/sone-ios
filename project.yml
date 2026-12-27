@@ -40,7 +40,7 @@ targets:
         LSRequiresIPhoneOS: true
         # Without a launch screen iOS letterboxes the app on newer iPhones.
         UILaunchScreen: {}
-        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UIBackgroundModes: [audio]
         # Every third radio station still sends without TLS. Everything except audio and video stays on HTTPS.
         NSAppTransportSecurity:

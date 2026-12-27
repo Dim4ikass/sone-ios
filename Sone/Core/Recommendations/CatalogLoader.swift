@@ -14,6 +14,13 @@ struct ArtistPage {
 }
 
 enum CatalogLoader {
+    static func playlists(in lists: [LibraryPlaylist], containing tracks: [Track]) async -> [LibraryPlaylist] {
+        let ids = Set(tracks.map(\.id))
+        return lists.filter { list in
+            !Task.isCancelled && list.entries.contains { ids.contains($0.trackID) }
+        }
+    }
+
     static func artist(_ link: ArtistLink) async throws -> ArtistPage {
         let db = LibraryDatabase.shared
         guard let name = Credits.primary(link.name) else { return ArtistPage() }

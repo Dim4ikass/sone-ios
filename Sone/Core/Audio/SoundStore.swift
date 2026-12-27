@@ -110,6 +110,12 @@ final class SoundStore: ObservableObject {
         set { editCurve { $0.setGain(newValue, in: group) } }
     }
 
+    // Use the shared custom format. A local preset must not introduce a new sync ID.
+    func applyProfile(_ profile: EqualizerCurve) {
+        guard profile.isValidProfile else { return }
+        editCurve { $0 = profile }
+    }
+
     func resetCurve() {
         editCurve { $0 = .flat }
     }

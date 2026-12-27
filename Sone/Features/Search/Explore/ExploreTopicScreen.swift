@@ -12,7 +12,8 @@ struct ExploreTopicScreen: View {
             switch topic {
             case .charts:
                 countryMenu
-                songs(explore.chart)
+                ChartFilters()
+                songs(Array(explore.chart.prefix(100)))
             case .trends:
                 if !explore.trends.playlists.isEmpty { PlaylistShelf(playlists: explore.trends.playlists) }
                 songs(explore.trends.songs)
@@ -71,7 +72,7 @@ struct ExploreTopicScreen: View {
     }
 
     private func name(of country: ChartCountry) -> String {
-        country.name(in: localization.locale) ?? country.code
+        country.flag + " " + (country.name(in: localization.locale) ?? country.code)
     }
 
     @ViewBuilder
@@ -108,6 +109,26 @@ private struct ArtistGrid: View {
                     )
                 }
                 .buttonStyle(.pressable)
+            }
+        }
+    }
+}
+
+struct ChartFilters: View {
+    @EnvironmentObject private var explore: ExploreService
+    @EnvironmentObject private var localization: LocalizationManager
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker(localization[.statsPeriod], selection: $explore.period) {
+                ForEach(ChartArchive.Period.allCases, id: \.self) { period in
+                    Text(localization[period.title]).tag(period)
+                }
+            }
+            .pickerStyle(.segmented)
+            if explore.period != .current {
+                Text(String(format: localization[.chartSample], explore.chartDays, explore.period.rawValue))
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
     }

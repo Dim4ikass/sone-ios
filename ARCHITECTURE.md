@@ -163,7 +163,12 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `SharedUI/BlockPanel` — рамки и объёмные панели Blockwelt.
 - `SharedUI/BlockWeather` — декоративное движение на главной с учётом видимости экрана и энергосбережения.
 - `SharedUI/BlockTap` — короткий звук `Sone/BlockTap.wav`, по умолчанию выключен.
-- `Features/Home/BlockFlow` — общий HomeFlow на основе миксов и радио трека. Иллюстрации в Assets.xcassets (blockFlow, blockBlossom, blockCottage, blockIsland, aeroFlow, milkFlow).
+- `Features/Home/BlockFlow` — My Flow на основе миксов и радио трека. `MixCard` рисует обложки по общей сетке, номера зависят от порядка миксов.
+- `Features/Home/HomeLayout` — порядок и видимость разделов на устройстве.
+- `Features/Search/ChartArchive` — локальные срезы по странам в Caches и рейтинг за 7, 30 или 365 дней с числом доступных дней.
+- `Features/Player/ArtistPortrait` и `ArtistDetails` — галерея исполнителя, биография и связанные разделы.
+- `App/PlayerOrientation` и `Features/Player/PlayerFocus` — поворот только в музыкальном плеере, обложки очереди и текст.
+- `Features/Player/LocalSoundProfiles` — именованные профили на устройстве. В общий формат передаётся только выбранная кривая custom.
 - `Features/Player/BlockJukebox` — обложка, пластинка, ноты, сердце, прогресс и оформление эквалайзера.
 - `Wallpapers/Blockwelt` — долина, пещера, сакура, снег и лава. Автоматический режим выбирает долину с 06:00 до 20:00, в остальное время — пещеру.
   (капсула или прямоугольник); `DesignRoot` передаёт дизайн экранам и шторкам; `DesignTokens` — размеры, шрифты и цвета каждого
@@ -181,11 +186,10 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   `TopEdgeBlur` — размытие под такой шапкой (`floatingTopBar`): на iOS 26 системное, на iOS 18 слои материала с маской; `BarBackdrop` — подложка панели во всю ширину
 - `WindowSafeArea` — отступы окна и строки состояния из `UIWindowScene`. В `fullScreenCover` на отступ SwiftUI не полагаться: он бывает 0
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
-- `SectionCard` — `sectionCard()` и `listCard()`: карточка вокруг раздела или списка там, где дизайн её хочет (`hasSectionCards`, сейчас Aura)
+- `SectionCard` — `listCard()` для списков. Сетки и карусели не получают общей рамки.
 - `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
-- `EdgeFade` — растворение контента в обоях: `fadesAtTop` под статус-баром и шапкой, `BarFade` под нижними панелями,
-  `fadesAtSides` по краям каруселей. Маска поверх стекла отключает его размытие, поэтому сверху и снизу лежат сами обои
+- `EdgeFade` — `BarFade` под нижними панелями, `fadesAtSides` по краям каруселей. `TopEdgeBlur` размывает верхний край при прокрутке без повторного наложения обоев.
 - `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
 - `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси

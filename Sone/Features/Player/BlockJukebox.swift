@@ -27,12 +27,22 @@ struct BlockHeart: View {
         let rim = [0x318, 0x4a4, 0x802, 0x802, 0x404, 0x208, 0x110, 0x0a0, 0x040]
         BlockSprite(rows: liked ? solid : rim, columns: 12)
             .fill(liked ? Color(red: 1, green: 0.26, blue: 0.29) : .primary)
+            .overlay {
+                if liked {
+                    BlockSprite(rows: [0, 0x300, 0x400, 0x400, 0, 0, 0, 0, 0], columns: 12)
+                        .fill(Color.white.opacity(0.82))
+                    BlockSprite(rows: [0, 0, 0x002, 0x006, 0x00c, 0x018, 0x030, 0x060, 0x040], columns: 12)
+                        .fill(RGB(0xAA142E).color)
+                }
+            }
             .frame(width: size, height: size * 0.82)
+            .shadow(color: .black.opacity(0.8), radius: 0, y: 2)
     }
 }
 
 /// Beveled inventory slot. Its contents retain their original gestures and accessibility.
 struct BlockSlot: View {
+    @Environment(\.blockNightPalette) private var night
     var selected = false
 
     var body: some View {
@@ -40,11 +50,9 @@ struct BlockSlot: View {
             if selected {
                 Rectangle().fill(.tint)
             } else {
-                Rectangle().fill(Color.white.opacity(0.18))
+                Rectangle().fill(RGB(night ? 0x45495F : 0x535553).color)
             }
-            Rectangle().fill(Color.white.opacity(0.32)).frame(height: 3).frame(maxHeight: .infinity, alignment: .top)
-            Rectangle().fill(Color.black.opacity(0.35)).frame(height: 4).frame(maxHeight: .infinity, alignment: .bottom)
-            Rectangle().strokeBorder(Color.black.opacity(0.84), lineWidth: 2)
+            BlockBevel(depth: 5)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
@@ -69,15 +77,16 @@ struct BlockJukebox: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay { Rectangle().strokeBorder(Color.black.opacity(0.9), lineWidth: 2) }
-            .padding(10)
+            .padding(13)
             .background {
                 ZStack {
                     Rectangle().fill(wood)
-                    PlankLines().fill(Color.black.opacity(0.38))
-                    Rectangle().strokeBorder(Color.white.opacity(0.25), lineWidth: 4)
-                    Rectangle().strokeBorder(Color.black.opacity(0.88), lineWidth: 2)
+                    PlankLines().fill(Color.black.opacity(0.31))
+                    BlockBevel(depth: 6)
+                    CornerBolts().fill(RGB(0xD4D5C9).color)
+                        .shadow(color: .black.opacity(0.72), radius: 0, y: 2)
                 }
-                .shadow(color: .black.opacity(0.65), radius: 0, y: 5)
+                .background { Rectangle().fill(.black).offset(y: 4) }
             }
             .overlay(alignment: .bottomTrailing) {
                 BlockDisc()
@@ -89,13 +98,30 @@ struct BlockJukebox: ViewModifier {
     }
 }
 
+private struct CornerBolts: Shape {
+    nonisolated func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for x in [CGFloat(6), rect.width - 11] {
+            for y in [CGFloat(6), rect.height - 11] {
+                path.addRect(CGRect(x: x, y: y, width: 5, height: 5))
+            }
+        }
+        return path
+    }
+}
+
 private struct PlankLines: Shape {
     nonisolated func path(in rect: CGRect) -> Path {
         var path = Path()
-        for row in 1..<18 {
-            let y = CGFloat(row) * rect.height / 18
-            path.addRect(CGRect(x: 0, y: y, width: rect.width, height: 2))
-            path.addRect(CGRect(x: 0, y: y - 6, width: rect.width, height: 0.75))
+        for row in 1..<10 {
+            let y = CGFloat(row) * rect.height / 10
+            let x = CGFloat(row) * rect.width / 10
+            for edge in [CGFloat(0), rect.width - 13] {
+                path.addRect(CGRect(x: edge, y: y, width: 13, height: 2))
+            }
+            for edge in [CGFloat(0), rect.height - 13] {
+                path.addRect(CGRect(x: x, y: edge, width: 2, height: 13))
+            }
         }
         return path
     }
@@ -149,8 +175,12 @@ struct BlockMeter: View {
             let width = proxy.size.width
             let amount = min(max(CGFloat(fraction), 0), 1)
             ZStack(alignment: .leading) {
-                Rectangle().fill(Color.gray.opacity(0.66))
+                Rectangle().fill(RGB(0x1A211E).color)
                 Rectangle().fill(.tint).frame(width: width * amount)
+                if !compact {
+                    Rectangle().fill(Color.white.opacity(0.33)).frame(height: 2).offset(y: -4)
+                    Rectangle().fill(Color.black.opacity(0.34)).frame(height: 2).offset(y: 4)
+                }
                 Dividers().fill(Color.black.opacity(0.94))
                 if !compact {
                     Rectangle().fill(Color.white).frame(width: 5)
@@ -188,7 +218,10 @@ struct BlockInventory: View {
                     sound.select(preset)
                 } label: {
                     HStack(spacing: 4) {
-                        if selected { Image(systemName: "checkmark") }
+                        if selected {
+                            BlockCube().frame(width: 20, height: 20)
+                                .shadow(color: .black.opacity(0.55), radius: 0, y: 1)
+                        }
                         Text(localization[preset.titleKey])
                             .font(.subheadline.weight(.semibold))
                             .multilineTextAlignment(.center)

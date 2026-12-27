@@ -10,6 +10,7 @@ struct LyricsScreen: View {
 
     /// Loaded by the player, which shows a part of the text itself.
     @ObservedObject var model: LyricsModel
+    var inline = false
 
     @State private var copyCount = 0
     @State private var isCopied = false
@@ -17,6 +18,10 @@ struct LyricsScreen: View {
     private let sideMargin: CGFloat = 28
 
     var body: some View {
+        if inline { page } else { standalone }
+    }
+
+    private var standalone: some View {
         VStack(spacing: 0) {
             header
                 .padding(.horizontal, 20)

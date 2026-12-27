@@ -2,29 +2,24 @@ import SwiftUI
 
 /// Common frame of all screens that open on top of a tab: background, title and scrolling content.
 struct ScreenScaffold<Content: View>: View {
-    let blursAtTop: Bool
     let title: String
     let content: Content
 
-    init(title: String, blursAtTop: Bool = false, @ViewBuilder content: () -> Content) {
-        self.blursAtTop = blursAtTop
+    init(title: String, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
 
     var body: some View {
-        Group {
-            if blursAtTop {
-                scroll.navigationTopEdge().clearsBars().tabEntrance()
-            } else {
-                scroll.withoutTopEdgeEffect().clearsBars().tabEntrance().fadesAtTop()
-            }
-        }
-        .background { AppBackground() }
-        .navigationTitle(title)
-        .navigationBarTitleDisplayMode(.inline)
-        // Keep the system buttons and title above the custom edge.
-        .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
+        scroll
+            .navigationTopEdge()
+            .clearsBars()
+            .tabEntrance()
+            .background { AppBackground() }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            // Keep the system buttons and title above the custom edge.
+            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     }
 
     private var scroll: some View {
@@ -58,10 +53,9 @@ struct TabScaffold<Actions: View, Content: View>: View {
             }
         }
         .dismissesKeyboard()
-        .withoutTopEdgeEffect()
+        .navigationTopEdge(statusOnly: true)
         .clearsBars()
         .tabEntrance()
-        .fadesAtTop(of: tab)
         .background {
             AppBackground()
                 .overlay { if tab == .home && design == .blockworld { BlockWeather() } }
@@ -96,9 +90,9 @@ struct TabScaffold<Actions: View, Content: View>: View {
             actions
         }
         .padding(.horizontal, Metrics.margin)
-        .padding(.top, tab == .home ? -6 : 6)
-        .padding(.bottom, tab == .home ? 12 : 6)
-        .frame(minHeight: tab == .home ? 50 : 56)
+        .padding(.top, -6)
+        .padding(.bottom, 12)
+        .frame(minHeight: 50)
     }
 
     @Environment(\.isActiveTab) private var isActiveTab
@@ -164,7 +158,6 @@ struct SectionView<Accessory: View, Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .sectionCard()
     }
 }
 

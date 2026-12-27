@@ -3,7 +3,6 @@ import SwiftUI
 /// Start with a cross-section of the listener's mixes. Track radio then replenishes
 /// the queue using the currently playing song and the usual dislike filters.
 struct HomeFlow: View {
-    @Environment(\.appDesign) private var design
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var audio: AudioEngineManager
@@ -20,62 +19,13 @@ struct HomeFlow: View {
         let playing = isCurrent && audio.isActive
         if isCurrent || recommendations.mixes.contains(where: { !$0.tracks.isEmpty }) {
             Button(action: play) {
-                let block = design == .blockworld
-                let border = RoundedRectangle(cornerRadius: block ? 0 : Metrics.panelRadius, style: .continuous)
-                HStack(spacing: 10) {
-                    if block {
-                        BlockTitle(text: localization[.myFlow], size: 20)
-                    } else {
-                        Text(localization[.myFlow]).font(.title.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                MixCard(mix: nil, number: nil, playing: playing)
+                    .overlay(alignment: .topTrailing) {
+                        if playing { FlowBars(playing: audio.isPlaying).padding(8) }
                     }
-                    Spacer(minLength: 0)
-                    FlowBars(playing: isCurrent && audio.isPlaying)
-                    Image(systemName: playing ? "pause.fill" : "play.fill")
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(.black)
-                        .frame(width: 44, height: 44)
-                        .background {
-                            if block {
-                                Rectangle().fill(.tint).overlay { Rectangle().strokeBorder(.black, lineWidth: 2) }
-                            } else {
-                                Circle().fill(Color.white.opacity(0.95))
-                            }
-                        }
-                }
-                .foregroundStyle(.white)
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, minHeight: block ? 92 : 104)
-                .background { backdrop.accessibilityHidden(true) }
-                .clipShape(border)
-                .overlay { border.strokeBorder(.white.opacity(design == .aero ? 0.72 : 0.32), lineWidth: block ? 4 : 1).padding(block ? 2 : 0) }
-                .overlay { if block { Rectangle().strokeBorder(.black, lineWidth: 2) } }
-                .contentShape(border)
             }
             .buttonStyle(.pressable(haptic: true))
             .accessibilityLabel(localization[.myFlow] + ", " + localization[playing ? .pause : .play])
-        }
-    }
-
-    @ViewBuilder
-    private var backdrop: some View {
-        switch design {
-        case .blockworld, .aero, .milk:
-            let name = design == .blockworld ? "blockFlow" : (design == .aero ? "aeroFlow" : "milkFlow")
-            Image(name).resizable().scaledToFill()
-                .overlay {
-                    LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.15)],
-                                   startPoint: .leading, endPoint: .trailing)
-                }
-        case .neon:
-            RadialGradient(
-                colors: [RGB(0x0A010A).color, RGB(0x300315).color, RGB(0x990C2C).color, RGB(0xFF4635).color],
-                center: .center, startRadius: 14, endRadius: 209
-            )
-        default:
-            let tone = design == .scrapbook ? RGB(0xA45B2C).color : RGB(0x566D99).color
-            LinearGradient(colors: [.black, tone, .black],
-                           startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1))
-                .overlay { FlowRibbon().stroke(Color.white.opacity(0.22), style: StrokeStyle(lineWidth: 1)) }
         }
     }
 

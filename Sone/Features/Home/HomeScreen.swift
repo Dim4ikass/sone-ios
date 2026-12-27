@@ -8,23 +8,33 @@ struct HomeScreen: View {
 
     /// Grows with every pull, so that covers that have failed are tried again.
     @State private var refreshCount = 0
+    @State private var layout = HomeLayout.load()
+    @State private var editing = false
 
     var body: some View {
         TabScaffold(.home, title: localization[.home]) {
             ProfileButton()
         } content: {
-            VStack(spacing: design == .blockworld ? 14 : 18) {
-                StartGrid().id(refreshCount)
-                HomeFlow()
-            }
             LazyVStack(alignment: .leading, spacing: design == .blockworld ? 18 : Metrics.sectionSpacing) {
-                HomeMixes()
-                HomeFinds()
-                HomeReleases()
-                HomeRecents()
-                HomeTrends()
+                ForEach(layout.visible, id: \.self) { section in
+                    switch section {
+                    case .pins: StartGrid().id(refreshCount)
+                    case .mixes: HomeMixes()
+                    case .finds: HomeFinds()
+                    case .releases: HomeReleases()
+                    case .recent: HomeRecents()
+                    case .charts: HomeTrends()
+                    }
+                }
+                Button { editing = true } label: {
+                    Label(localization[.editHome], systemImage: "slider.horizontal.3")
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
+                }
+                .buttonStyle(.pressable)
             }
         }
+        .sheet(isPresented: $editing) { HomeLayoutEditor(layout: $layout) }
         .modifier(HomeRefresh(refreshCount: $refreshCount))
     }
 }
@@ -83,16 +93,20 @@ private struct HomeMixes: View {
                 .buttonStyle(.pressable)
             }
         } content: {
-            if visible.isEmpty {
-                HomeHint(key: .mixHint)
-            } else {
-                CoverShelf(items: visible) { mix in
-                    NavigationLink(value: AppRoute.mix(mix.kind)) {
-                        MixCard(mix: mix)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: Metrics.gap) {
+                    HomeFlow()
+                    PaperForEach(visible) { mix in
+                        NavigationLink(value: AppRoute.mix(mix.kind)) {
+                            MixCard(mix: mix, number: mix.kind.number(in: mixes))
+                        }
+                        .buttonStyle(.pressable)
                     }
-                    .buttonStyle(.pressable)
                 }
             }
+            .scrollClipDisabled()
+            .fadesAtSides(margin: Metrics.margin)
+            if visible.isEmpty { HomeHint(key: .mixHint) }
             if let problem = recommendations.problem {
                 Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)
             }
@@ -129,7 +143,7 @@ private struct HomeReleases: View {
                         CoverCard(
                             track: .picture(item.release.cover, seed: item.release.title),
                             title: item.release.title,
-                            subtitle: item.artist,
+                            subtitle: [item.artist, item.release.date.map(localization.day)].compactMap { $0 }.joined(separator: " · "),
                             isNew: item.isUnread,
                             width: 156
                         )
@@ -166,7 +180,7 @@ private struct HomeTrends: View {
         SectionView(localization[.trends]) {
             NavigationLink(value: AppRoute.explore(.charts)) {
                 HStack(spacing: 4) {
-                    Image(systemName: "globe")
+                    Text(explore.country?.flag ?? "🌐")
                     Text(explore.country?.name(in: localization.locale) ?? localization[.charts])
                         .lineLimit(1).frame(maxWidth: 130)
                 }
@@ -175,8 +189,9 @@ private struct HomeTrends: View {
             }
             .buttonStyle(.pressable)
         } content: {
+            ChartFilters()
             if !explore.chart.isEmpty {
-                HomeTracks(tracks: explore.chart)
+                HomeTracks(tracks: Array(explore.chart.prefix(10)))
             } else if let problem = explore.problem {
                 HomeHint(key: problem)
             } else if explore.isLoading {

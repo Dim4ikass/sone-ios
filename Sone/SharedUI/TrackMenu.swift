@@ -140,7 +140,10 @@ struct DislikeButton: View {
 
     @State private var tapCount = 0
 
-    init(track: Track, skips: Bool = false) {
+    var driving = false
+
+    init(track: Track, skips: Bool = false, driving: Bool = false) {
+        self.driving = driving
         self.track = track
         self.skips = skips
     }
@@ -160,11 +163,11 @@ struct DislikeButton: View {
             }
         } label: {
             Image(systemName: isDisliked ? "minus.circle.fill" : "minus.circle")
-                .font(.system(size: 20, weight: .medium))
+                .font(.system(size: driving ? 34 : 20, weight: .medium))
                 .contentTransition(.symbolEffect(.replace))
                 .foregroundStyle(isDisliked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
-                .contentShape(Circle())
+                .frame(maxWidth: driving ? .infinity : Metrics.touchTarget, minHeight: driving ? 64 : Metrics.touchTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .sensoryFeedback(.impact(weight: .light), trigger: tapCount)

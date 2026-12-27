@@ -20,6 +20,7 @@ struct PlayerScreen: View {
     @State private var isLyricsPresented = false
     @State private var isQueuePresented = false
     @State private var isSpeedPresented = false
+    @State private var coverFocus = false
     /// The page of the track on its site.
     @State private var page: URL?
     @StateObject private var lyrics = LyricsModel()
@@ -44,37 +45,48 @@ struct PlayerScreen: View {
                 radioTitle: radioTitle,
                 onRadioTap: radioArtist.map { link in { router.open(.artist(link)) } }
             )
+            .overlay(alignment: .leading) {
+                RoundGlassButton(symbolName: coverFocus ? "arrow.down.right.and.arrow.up.left" : "rectangle.stack",
+                                 title: localization[coverFocus ? .done : .coverFocus]) { coverFocus.toggle() }
+                    .padding(.leading, Metrics.margin)
+            }
             GeometryReader { geometry in
-                ScrollView {
-                    VStack(spacing: design == .blockworld || design.isStudio ? 16 : 22) {
-                        let side = coverSide(in: geometry.size)
-                        cover(side: side)
-                        if design == .silk {
-                            SeekBar(diameter: side)
-                                .padding(.top, -side * 0.25 - 16)
-                            titles
-                        } else {
-                            titles
-                            SeekBar()
-                        }
-                        transport
-                        services
-                        if audio.currentTrack != nil {
-                            LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
-                                isLyricsPresented = true
+                if geometry.size.width > geometry.size.height + 80 || coverFocus {
+                    PlayerFocus(model: lyrics, size: geometry.size, bottom: insets.bottom, coverOnly: coverFocus,
+                                artwork: { cover(side: $0) }, services: { services })
+                } else {
+                    ScrollView {
+                        VStack(spacing: design == .blockworld || design.isStudio ? 16 : 22) {
+                            let side = coverSide(in: geometry.size)
+                            cover(side: side)
+                            if design == .silk {
+                                SeekBar(diameter: side)
+                                    .padding(.top, -side * 0.25 - 16)
+                                titles
+                            } else {
+                                titles
+                                SeekBar()
                             }
+                            transport
+                            services
+                            if audio.currentTrack != nil {
+                                LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
+                                    isLyricsPresented = true
+                                }
+                                .padding(.top, 24)
+                            }
+                            statusPanel
+                            if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
                         }
-                        statusPanel
-                        if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
+                        .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * Self.sideMargin) : nil)
+                        .padding(.horizontal, Self.sideMargin)
+                        .padding(.top, 8)
+                        .padding(.bottom, 24 + insets.bottom)
+                        .frame(maxWidth: 560)
+                        .frame(maxWidth: .infinity)
                     }
-                    .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * Self.sideMargin) : nil)
-                    .padding(.horizontal, Self.sideMargin)
-                    .padding(.top, 8)
-                    .padding(.bottom, 24 + insets.bottom)
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
+                    .scrollIndicators(.hidden)
                 }
-                .scrollIndicators(.hidden)
             }
         }
         .padding(.top, insets.top)
@@ -83,6 +95,7 @@ struct PlayerScreen: View {
         .tint(theme.accent(for: colorScheme))
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             guard !isPresented else { return }
+            coverFocus = false
             isEqualizerPresented = false
             isLyricsPresented = false
             isQueuePresented = false

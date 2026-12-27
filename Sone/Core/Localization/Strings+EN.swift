@@ -173,6 +173,18 @@ extension Strings {
         .trackSkipped: "Skipped, not available: %@",
 
         // Recommendations
+        .numberedMix: "Mix %d",
+        .mixStamp: "Mix",
+        .coverFocus: "Cover view",
+        .editHome: "Customize Home",
+        .chartNow: "Now",
+        .chartYear: "Year",
+        .chartSample: "Local ranking from %d of %d days · Points by position",
+        .driveNight: "Night mode",
+        .underwater: "Underwater",
+        .eqLocal: "Sound profiles on this iPhone",
+        .eqName: "New profile name",
+        .eqPrevious: "Previous custom setting",
         .mixes: "Mixes for you",
         .mixDaily: "Daily Mix",
         .mixWeekly: "Weekly Mix",

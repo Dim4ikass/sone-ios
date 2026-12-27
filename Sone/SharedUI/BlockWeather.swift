@@ -17,6 +17,8 @@ struct BlockWeather: View {
                 let t = tick.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 120)
                 if world == .blockValley {
                     ZStack {
+                        CloudShelf(time: t, base: true).fill(RGB(0x9CCBDF).color.opacity(0.5))
+                        CloudShelf(time: t, base: false).fill(Color.white.opacity(0.55))
                         ValleyLight(time: t).fill(Color.white.opacity(0.35))
                         GrassTips(time: t).fill(Color(red: 0.73, green: 0.95, blue: 0.22).opacity(0.65))
                     }
@@ -32,19 +34,42 @@ struct BlockWeather: View {
     }
 }
 
-private struct ValleyLight: Shape {
+/// Long stepped banks seen from underneath. Their lower planes recede toward the horizon.
+private struct CloudShelf: Shape {
     let time: Double
+    let base: Bool
 
     nonisolated func path(in rect: CGRect) -> Path {
         var path = Path()
         let w = rect.width, h = rect.height
         let travel = CGFloat(time.truncatingRemainder(dividingBy: 60) / 60)
         for i in 0..<3 {
-            let x = (travel + CGFloat(i) / 3).truncatingRemainder(dividingBy: 1) * (w + 96) - 96
-            let y = h * (0.08 + CGFloat(i) * 0.046)
-            path.addRect(CGRect(x: x, y: y, width: 75, height: 6))
-            path.addRect(CGRect(x: x + 24, y: y - 5, width: 38, height: 5))
+            let x = (travel + CGFloat(i) / 3).truncatingRemainder(dividingBy: 1) * (w + 142) - 142
+            let y = h * (0.11 + CGFloat(i) * 0.06)
+            let span = CGFloat(116 - i * 19)
+            let height = CGFloat(7 - i)
+            if base {
+                path.move(to: CGPoint(x: x, y: y))
+                path.addLine(to: CGPoint(x: x + span, y: y))
+                path.addLine(to: CGPoint(x: x + span - 18, y: y + height))
+                path.addLine(to: CGPoint(x: x + 9, y: y + height))
+                path.addLine(to: CGPoint(x: x, y: y))
+            } else {
+                path.addRect(CGRect(x: x, y: y - height, width: span, height: height))
+                path.addRect(CGRect(x: x + 16, y: y - height * 2, width: span * 0.46, height: height))
+            }
         }
+        return path
+    }
+
+}
+
+private struct ValleyLight: Shape {
+    let time: Double
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width, h = rect.height
         for i in 0..<12 {
             let phase = CGFloat((time / 3 + Double(i) * 0.385).truncatingRemainder(dividingBy: 1))
             let x = w * (0.32 + CGFloat(i % 5) * 0.08)

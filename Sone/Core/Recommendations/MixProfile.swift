@@ -44,6 +44,7 @@ struct MixProfile {
     /// Artists that appear only in playlists without mixes.
     var excluded: Set<String> = []
     var blocked: Set<MixText.SongKey> = []
+    var heard: Set<MixText.SongKey> = []
     /// Songs of the library that can be played here.
     var known: [MixText.SongKey: String] = [:]
     /// Songs that play without the network.
@@ -80,7 +81,7 @@ extension LibraryDatabase {
          FROM play_history h LEFT JOIN playlists p ON p.id=h.source_playlist_id
          WHERE coalesce(p.exclude_from_mixes,0)=0 GROUP BY track_id
         ), rated AS (
-         SELECT \(Self.trackColumns),included,
+         SELECT \(Self.trackColumns),included,weight,
           (f.track_id IS NOT NULL)*8 + (s.id IS NOT NULL)*3 +
           coalesce(included,0) + min(20,coalesce(weight,0)) AS score,
           t.source||':'||t.external_id IN (SELECT value FROM json_each(?)) AS cached
@@ -102,6 +103,7 @@ extension LibraryDatabase {
             // A disliked track must neither return nor shape the taste.
             guard !profile.hidden.covers(artist: artist, title: title) else { continue }
             let key = MixText.key(artist, title)
+            if (Double(row["weight"] ?? "") ?? 0) > 0 { profile.heard.insert(key) }
             guard row["included"] != "0" else {
                 profile.excluded.formUnion(MixText.artistKeys(artist))
                 profile.blocked.insert(key)

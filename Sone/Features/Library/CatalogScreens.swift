@@ -85,7 +85,6 @@ struct AlbumsScreen: View {
                         .contextMenu { PinButton(pin: Pin(album)) }
                     }
                 }
-                .sectionCard(isShown: !shown.isEmpty)
             } else {
                 LoadingRows()
             }

@@ -95,7 +95,6 @@ private struct StartTiles: View {
                 }
             }
         }
-        .sectionCard()
     }
 
     @ViewBuilder

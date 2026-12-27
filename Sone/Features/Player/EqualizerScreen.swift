@@ -24,6 +24,7 @@ struct EqualizerScreen: View {
             DeviceEqualizerPanel()
             presets
             curvePanel
+            LocalSoundProfiles()
             TransitionControls()
                 .padding(Metrics.margin)
                 .glassPanel()
@@ -65,16 +66,11 @@ struct EqualizerScreen: View {
     }
 
     private var standardPresets: some View {
-        ScrollView(.horizontal) {
-            HStack(spacing: 8) {
-                ForEach(EqualizerPreset.allCases) { preset in
-                    chip(for: preset)
-                }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 6)], spacing: 6) {
+            ForEach(EqualizerPreset.allCases) { preset in
+                chip(for: preset)
             }
         }
-        .scrollIndicators(.hidden)
-        .scrollClipDisabled()
-        .fadesAtSides()
         .animation(Motion.snappy, value: sound.equalizer.preset)
         .sensoryFeedback(.selection, trigger: sound.equalizer.preset)
     }
@@ -83,7 +79,9 @@ struct EqualizerScreen: View {
         let isSelected = sound.equalizer.preset == preset
         let label = Text(localization[preset.titleKey])
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 16)
+            .lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, 6)
+            .frame(maxWidth: .infinity)
             .frame(minHeight: Metrics.touchTarget)
 
         return Button {
@@ -95,7 +93,6 @@ struct EqualizerScreen: View {
                     .background(theme.accent(for: colorScheme), in: ControlShape())
                     .opacity(sound.equalizer.isEnabled ? 1 : 0.5)
             } else {
-                // Glass would lose its blur below the soft edges of the row.
                 label.insetSurface(in: ControlShape()).contentShape(ControlShape())
             }
         }

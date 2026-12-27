@@ -313,6 +313,17 @@ private func testThemeMigration(_ folder: URL) async throws {
     let defaults = UserDefaults(suiteName: suite)!
     defaults.removePersistentDomain(forName: suite)
     defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(["unknown", "recent", "recent"], forKey: "home.order")
+    var layout = HomeLayout.load(defaults)
+    check(layout.order.first == .recent && layout.order.count == HomeLayout.Shelf.allCases.count,
+          "home: restore order without duplicates and append new sections")
+    layout.move(.recent, by: 1)
+    layout[shows: .mixes] = false
+    layout.save(defaults)
+    check(HomeLayout.load(defaults) == layout && !layout.visible.contains(.mixes) && layout.order[1] == .recent,
+          "home: persist reordering and visibility")
+    layout[shows: .mixes] = true
+    check(layout.visible.contains(.mixes), "home: restore hidden section")
     defaults.set("neumorphism", forKey: "settings.design")
     let store = AppearanceStore(defaults: defaults)
     check(store.design == .silk && defaults.string(forKey: "settings.design") == "silk",
@@ -334,6 +345,10 @@ private func testThemeMigration(_ folder: URL) async throws {
         check(groups.count == (precise ? 10 : 7) && groups.flatMap { Array($0) } == Array(0..<10),
               "EQ: every band covered once")
     }
+    check(EqualizerCurve.underwater.isValidProfile && EqualizerCurve.underwater.bands.last == -12,
+          "EQ: underwater profile attenuates high frequencies")
+    check(!EqualizerCurve(preamp: 0, bands: [1]).isValidProfile, "EQ: reject truncated profiles")
+    check(!EqualizerCurve(preamp: 8, bands: EqualizerCurve.flat.bands).isValidProfile, "EQ: reject unsafe gain")
     var curve = EqualizerCurve.flat
     curve.bands[1] = 4
     curve.setGain(6, in: 0..<2)

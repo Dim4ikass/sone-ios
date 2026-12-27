@@ -171,6 +171,18 @@ extension Strings {
         .trackSkipped: "Пропущено, трек недоступен: %@",
 
         // Recommendations
+        .numberedMix: "Микс %d",
+        .mixStamp: "Микс",
+        .coverFocus: "Обложка",
+        .editHome: "Настроить главную",
+        .chartNow: "Сейчас",
+        .chartYear: "Год",
+        .chartSample: "Местный рейтинг за %d из %d дней · Баллы по позиции",
+        .driveNight: "Ночной режим",
+        .underwater: "Под водой",
+        .eqLocal: "Звуковые профили на этом iPhone",
+        .eqName: "Имя нового профиля",
+        .eqPrevious: "Предыдущая настройка",
         .mixes: "Миксы для тебя",
         .mixDaily: "Микс дня",
         .mixWeekly: "Микс недели",

@@ -153,24 +153,7 @@ private struct GlassSheet: ViewModifier {
     }
 }
 
-/// iOS 26 blurs the content below the status bar, but not the glass in it. `fadesAtTop` hides both.
-private struct NoTopEdgeEffect: ViewModifier {
-    func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            content.scrollEdgeEffectHidden(true, for: .top)
-        } else {
-            content
-        }
-        #else
-        content
-        #endif
-    }
-}
-
 extension View {
-    func withoutTopEdgeEffect() -> some View { modifier(NoTopEdgeEffect()) }
-
     func glassSheet() -> some View { modifier(GlassSheet()) }
 
     /// - Parameter isDense: For bars that float above scrolling content.

@@ -30,11 +30,12 @@ struct CarModeScreen: View {
 
     /// Nil for the player.
     @State private var list: CarList?
+    @State private var night = UserDefaults.standard.bool(forKey: "car.night")
 
     init() {}
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             header
             Group {
                 if let list {
@@ -47,19 +48,20 @@ struct CarModeScreen: View {
             tabs
         }
         .padding(.horizontal, CarStyle.margin)
-        .padding(.top, 8)
+        .padding(.top, 2)
         .padding(.bottom, 10)
         .frame(maxWidth: 600)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
-            // The colors of the cover stay visible, but never compete with the text.
-            PlayerBackdrop()
-                .overlay { Color.black.opacity(0.62) }
-                .ignoresSafeArea()
+            if night {
+                Color.black.ignoresSafeArea()
+            } else {
+                PlayerBackdrop().overlay { Color.black.opacity(0.62) }.ignoresSafeArea()
+            }
         }
         .environment(\.colorScheme, .dark)
         .tint(theme.accent(for: .dark))
-        .statusBarHidden()
+        .onChange(of: night) { _, value in UserDefaults.standard.set(value, forKey: "car.night") }
         .animation(Motion.smooth, value: list)
         // The buttons go through the stations, so the list has to be there.
         .task(id: radio.station == nil) { if radio.station != nil { await stations.loadForCar() } }
@@ -81,17 +83,20 @@ struct CarModeScreen: View {
             }
             .buttonStyle(.pressable(haptic: true))
             Spacer(minLength: 0)
-            if let device = car.connected {
-                Label(device.name, systemImage: "car.fill")
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(CarStyle.secondary)
-                    .lineLimit(1)
+            Button { night.toggle() } label: {
+                Image(systemName: night ? "moon.fill" : "moon")
+                    .frame(width: 48, height: 48)
+                    .background(CarStyle.surface, in: ControlShape())
             }
+            .foregroundStyle(.white)
+            .accessibilityLabel(localization[.driveNight])
+            .accessibilityAddTraits(night ? .isSelected : [])
+            OutputPill()
         }
     }
 
     private var player: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             cover
             titles
             transport
@@ -118,10 +123,10 @@ struct CarModeScreen: View {
     private var titles: some View {
         VStack(alignment: .leading, spacing: 4) {
             MarqueeText(title)
-                .font(.system(size: 38, weight: .heavy))
+                .font(.system(size: 29, weight: .heavy))
                 .foregroundStyle(.white)
             MarqueeText(subtitle)
-                .font(.system(size: 26, weight: .semibold))
+                .font(.system(size: 19, weight: .semibold))
                 .foregroundStyle(CarStyle.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -156,14 +161,21 @@ struct CarModeScreen: View {
                     symbolName: "forward.fill", title: localization[.nextTrack], isEnabled: canSkip(1)
                 ) { skip(1) }
             }
-            likeButton
+            HStack(spacing: 12) {
+                if radio.station == nil, let track = audio.currentTrack {
+                    DislikeButton(track: track, skips: true, driving: true)
+                        .frame(maxWidth: .infinity, minHeight: 64)
+                        .background(CarStyle.surface, in: ControlShape())
+                }
+                likeButton
+            }
         }
     }
 
     private var likeButton: some View {
         CarButton(
             symbolName: isLiked ? "heart.fill" : "heart", title: localization[isLiked ? .unlike : .like],
-            iconSize: 34, height: 72, tint: isLiked ? theme.accent(for: .dark) : nil,
+            iconSize: 34, height: 64, tint: isLiked ? theme.accent(for: .dark) : nil,
             isEnabled: radio.station != nil || audio.currentTrack != nil
         ) {
             if let station = radio.station {

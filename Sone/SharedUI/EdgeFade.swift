@@ -59,37 +59,7 @@ struct BarFade: View {
     }
 }
 
-/// Keeps scrolling content away from the status bar and, on screens with one, from the title bar.
-private struct TopFade: ViewModifier {
-    /// The first screen of a tab moves with the finger while its wallpaper stands still.
-    let tab: AppTab?
-
-    @State private var top: CGFloat = 0
-
-    func body(content: Content) -> some View {
-        content
-            .onGeometryChange(for: CGFloat.self) { geometry in
-                geometry.safeAreaInsets.top
-            } action: { inset in
-                top = inset
-            }
-            .overlay {
-                if top > 0 {
-                    if let tab {
-                        // The large title begins right below the status bar.
-                        WallpaperFade(side: .top, solid: top * 0.62, soft: top * 0.38 + 4).modifier(StillBackground(tab: tab))
-                    } else {
-                        WallpaperFade(side: .top, solid: top - 8, soft: 18)
-                    }
-                }
-            }
-    }
-}
-
 extension View {
-    /// Between the content and its bars. Apply it outside of `clearsBars`, next to the background.
-    func fadesAtTop(of tab: AppTab? = nil) -> some View { modifier(TopFade(tab: tab)) }
-
     /// For carousels that run to the edges of the display: their cards fade out within the margin. Not for glass,
     /// which loses its blur below a mask.
     func fadesAtSides(margin: CGFloat = Metrics.margin) -> some View {

@@ -168,6 +168,25 @@ private func testPlaylistSuggestionsDatabase(_ folder: URL) async throws {
         && !taste.profile.allows(artist: "Core Artist", title: "Hidden Song"),
           "playlist suggestions: taste derives playlist artists and blocks members and dislikes")
 
+    let a = deezerSong(205, title: "Known", artist: "Core Artist")
+    let b = deezerSong(206, title: "Unheard", artist: "Core Artist")
+    var discovery = MixProfile()
+    discovery.heard.insert(MixText.key(a.artist, a.title))
+    check(MixPicks(releases: [a, b]).select(.releases, for: discovery) == [b], "New Finds skips heard songs")
+    var charts = ChartArchive()
+    charts.record([b, a], day: 1)
+    charts.record([a], day: 8)
+    charts.record([b, b, a], day: 8)
+    check(charts.ranking(.week, day: 8).songs == [b, a] && charts.ranking(.week, day: 8).count == 1,
+          "chart: one vote per song and day, weekly boundary")
+    charts.record([a], day: 9)
+    check(charts.ranking(.month, day: 9).songs == [a, b] && charts.ranking(.month, day: 9).count == 3,
+          "chart: rank by points across observed days")
+    charts.record([b], day: 374)
+    check(charts.ranking(.year, day: 374).songs == [b], "chart: drop expired entries")
+    let mixes = [Mix(kind: .daily, tracks: []), Mix(kind: .pop, tracks: []), Mix(kind: .rock, tracks: [])]
+    check(MixKind.pop.number(in: mixes) == 1 && MixKind.rock.number(in: mixes) == 2
+          && MixKind.daily.number(in: mixes) == nil, "mix: numbered by personal order")
     // Online picks: playlist members and dislikes filtered out; exclude_ids deferred behind fresh picks.
     let picks = MixPicks(
         familiar: [

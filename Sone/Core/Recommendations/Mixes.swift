@@ -11,6 +11,11 @@ enum MixKind: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    func number(in mixes: [Mix]) -> Int? {
+        guard Self.genres.contains(self) else { return nil }
+        return mixes.filter { Self.genres.contains($0.kind) }.firstIndex { $0.kind == self }.map { $0 + 1 }
+    }
+
     /// Days until the next version, number of songs.
     fileprivate var days: Int { self == .weekly ? 7 : 1 }
     fileprivate var length: Int {
@@ -59,6 +64,7 @@ struct MixPicks {
                 song = related.popFirst() ?? familiar.popFirst()
             }
             guard let song else { break }
+            if kind == .releases && profile.heard.contains(MixText.key(song.artist, song.title)) { continue }
             if profile.allows(artist: song.artist, title: song.title),
                seen.insert(MixText.key(song.artist, song.title)).inserted {
                 result.append(song)
@@ -144,7 +150,11 @@ extension LibraryDatabase {
         var known: [String: Int] = [:]
         for row in try open().rows("""
         SELECT \(Self.trackColumns),m.kind,t.artist IN (SELECT artist FROM tracks WHERE preview=0) AS known
-        FROM mix_tracks m JOIN tracks t ON t.id=m.track_id ORDER BY m.kind,m.position
+        FROM mix_tracks m JOIN tracks t ON t.id=m.track_id
+        WHERE m.kind != 'releases' OR m.track_id NOT IN (
+            SELECT track_id FROM play_history WHERE listened_sec > 0 AND track_id IS NOT NULL
+        )
+        ORDER BY m.kind,m.position
         """) {
             guard let kind = row["kind"], let track = Self.track(row),
                   !hidden.covers(artist: track.artist ?? "", title: track.title) else { continue }

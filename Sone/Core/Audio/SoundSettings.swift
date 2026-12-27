@@ -8,6 +8,13 @@ struct EqualizerCurve: Equatable, Codable {
     static let preampRange: ClosedRange<Double> = -24...6
     static let flat = EqualizerCurve(preamp: 0, bands: Array(repeating: 0, count: frequencies.count))
 
+    static let underwater = EqualizerCurve(preamp: -3, bands: [1, 2, 2, 1, 0, -3, -6, -9, -11, -12])
+
+    var isValidProfile: Bool {
+        bands.count == Self.frequencies.count && bands.allSatisfy { Self.bandRange.contains($0) }
+            && Self.preampRange.contains(preamp)
+    }
+
     var preamp: Double
     var bands: [Double]
 

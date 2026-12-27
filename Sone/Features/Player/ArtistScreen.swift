@@ -14,6 +14,7 @@ struct ArtistScreen: View {
     @State private var hasFailed = false
     @State private var attempt = 0
     @State private var isStartingRadio = false
+    @State private var allPopular = false
 
     private struct Request: Equatable {
         let link: ArtistLink
@@ -28,47 +29,61 @@ struct ArtistScreen: View {
     private var deezerID: Int64? { page?.artist?.id ?? link.deezerID }
 
     var body: some View {
-        ScreenScaffold(title: name) {
-            header
-            if let page {
-                content(page)
-            } else if hasFailed {
-                EmptyStateView(
-                    symbolName: "exclamationmark.triangle",
-                    title: localization[.artistFailed],
-                    text: localization[.checkConnection],
-                    retry: { attempt += 1 }
-                )
-            } else {
-                LoadingRows()
+        GeometryReader { frame in
+            ScreenScaffold(title: name) {
+                ArtistPortrait(name: name, page: page, height: max(230, min(520, frame.size.height * 0.53)))
+                    .padding(.horizontal, -Metrics.margin)
+                    .padding(.top, -Metrics.gap)
+                actions
+                sections
             }
         }
         .task(id: Request(link: link, attempt: attempt)) {
             guard page == nil else { return }
             hasFailed = false
-            do { page = try await CatalogLoader.artist(link) } catch { hasFailed = !Task.isCancelled }
+            do {
+                let result = try await CatalogLoader.artist(link)
+                if !Task.isCancelled { page = result }
+            } catch { hasFailed = !Task.isCancelled }
         }
     }
 
-    private var header: some View {
+    @ViewBuilder
+    private var sections: some View {
+        if let page {
+            content(page)
+        } else if hasFailed {
+            EmptyStateView(
+                symbolName: "exclamationmark.triangle",
+                title: localization[.artistFailed],
+                text: localization[.checkConnection],
+                retry: { attempt += 1 }
+            )
+        } else {
+            LoadingRows()
+        }
+    }
+
+    private var actions: some View {
         let isFollowed = recommendations.isFollowed(name, id: deezerID)
-        return HStack(spacing: Metrics.margin) {
-            CoverView(track: .picture(page?.artist?.cover, seed: name), cornerRadius: 48, size: .covering(96))
-                .frame(width: 96, height: 96)
-            VStack(alignment: .leading, spacing: 10) {
-                Text(name).font(.title2.weight(.bold)).lineLimit(2)
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) {
-                        followButton(isFollowed: isFollowed)
-                        radioButton
-                    }
-                    VStack(alignment: .leading, spacing: 8) {
-                        followButton(isFollowed: isFollowed)
-                        radioButton
+        let queue = page?.popular.isEmpty == false ? page?.popular : page?.library
+        return ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) {
+                if let queue, let first = queue.first {
+                    RoundGlassButton(symbolName: "play.fill", title: localization[.play]) {
+                        audio?.play(first, in: queue)
                     }
                 }
+                followButton(isFollowed: isFollowed)
+                radioButton
             }
-            Spacer(minLength: 0)
+            VStack(alignment: .leading, spacing: 8) {
+                if let queue, let first = queue.first {
+                    AccentButton(title: localization[.play], symbolName: "play.fill") { audio?.play(first, in: queue) }
+                }
+                followButton(isFollowed: isFollowed)
+                radioButton
+            }
         }
     }
 
@@ -122,7 +137,14 @@ struct ArtistScreen: View {
         }
         if !page.popular.isEmpty {
             SectionView(localization[.popular]) {
-                TrackList(tracks: Array(page.popular.prefix(8)), queue: page.popular, linksArtist: false)
+                if page.popular.count > 5 {
+                    Button(localization[allPopular ? .showLess : .showAll]) { allPopular.toggle() }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: Metrics.touchTarget)
+                }
+            } content: {
+                TrackList(tracks: allPopular ? page.popular : Array(page.popular.prefix(5)),
+                          queue: page.popular, linksArtist: false)
             }
         }
         if !page.releases.isEmpty {
@@ -141,6 +163,7 @@ struct ArtistScreen: View {
             SectionView(localization[.library]) {
                 TrackList(tracks: page.library, queue: page.library, linksArtist: false)
             }
+            ArtistPlaylists(tracks: page.library)
         }
         if !page.related.isEmpty {
             SectionView(localization[.relatedArtists]) {
@@ -151,6 +174,9 @@ struct ArtistScreen: View {
         }
         if page.artist == nil, !page.isOffline, page.library.isEmpty {
             EmptyStateView(symbolName: "music.mic", title: localization[.artistUnknown], text: localization[.artistUnknownText])
+        }
+        if let artist = page.artist, !page.isOffline {
+            ArtistBiography(artist: artist)
         }
     }
 }

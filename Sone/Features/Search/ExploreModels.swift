@@ -9,6 +9,11 @@ struct ChartCountry: Identifiable, Equatable {
 
     static let world = "001"
 
+    var flag: String {
+        guard code.count == 2, code.utf8.allSatisfy({ (65...90).contains($0) }) else { return "🌐" }
+        return code.utf8.compactMap { UnicodeScalar(Int($0) + 127397).map(String.init) }.joined()
+    }
+
     func name(in locale: Locale) -> String? { locale.localizedString(forRegionCode: code) }
 }
 

@@ -171,6 +171,18 @@ enum L10nKey: String, CaseIterable {
     case trackSkipped
 
     // Recommendations
+    case numberedMix
+    case mixStamp
+    case coverFocus
+    case editHome
+    case chartNow
+    case chartYear
+    case chartSample
+    case driveNight
+    case underwater
+    case eqLocal
+    case eqName
+    case eqPrevious
     case mixes
     case mixDaily
     case mixWeekly

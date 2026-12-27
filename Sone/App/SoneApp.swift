@@ -2,12 +2,16 @@ import SwiftUI
 
 @main
 struct SoneApp: App {
+    #if os(iOS)
+    @UIApplicationDelegateAdaptor(PlayerOrientation.self) private var orientation
+    #endif
     @StateObject private var container = AppContainer()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView(container: container)
+                .modifier(PlayerRotationPolicy())
                 .environment(\.engine, container.audio)
                 .environment(\.libraryActions, container.library)
                 .environmentObject(container.focus)

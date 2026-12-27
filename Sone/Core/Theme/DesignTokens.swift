@@ -54,7 +54,7 @@ struct DesignTokens {
         panelRadius: 26, cardRadius: 18, coverRadius: 14, rowRadius: 9, controlRadius: nil,
         barHeight: 5, hasSquareBars: false, lineWidth: 0.65,
         hasScales: false, hasRules: false, hasPrintFrame: false, hasSectionCards: false,
-        fontDesign: nil, titleWeight: .semibold, titleTracking: -0.65,
+        fontDesign: .serif, titleWeight: .semibold, titleTracking: -0.45,
         clockFont: .caption.weight(.semibold), valueFont: .body.weight(.medium),
         dark: Palette(surface: RGB(0x161B2B), opacity: 0.71, denseOpacity: 0.88, edge: .white.opacity(0.23),
                       inset: .white.opacity(0.1), insetEdge: .white.opacity(0.16)),

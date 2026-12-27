@@ -1,6 +1,14 @@
 import SwiftUI
 
 extension MixKind {
+    @MainActor func displayName(_ localization: LocalizationManager, in mixes: [Mix]) -> String {
+        if self == .releases { return localization[.newFinds] }
+        if let number = number(in: mixes) {
+            return String(format: localization[.numberedMix], number)
+        }
+        return localization[titleKey]
+    }
+
     var titleKey: L10nKey {
         switch self {
         case .daily: return .mixDaily
@@ -26,7 +34,7 @@ struct MixScreen: View {
 
     var body: some View {
         let tracks = recommendations.mixes.first { $0.kind == kind }?.tracks ?? []
-        ScreenScaffold(title: localization[kind.titleKey]) {
+        ScreenScaffold(title: kind.displayName(localization, in: recommendations.mixes)) {
             if let first = tracks.first {
                 AccentButton(title: localization[.play], symbolName: "play.fill") { audio?.play(first, in: tracks) }
                 LazyVStack(spacing: 0) {
