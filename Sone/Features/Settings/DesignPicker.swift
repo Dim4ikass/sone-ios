@@ -164,16 +164,18 @@ private struct GalleryCarousel: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let stride = max(20, proxy.size.width)
-            let scale = max(0.1, min(1.22, (stride - 36) / 244))
+            let scale = max(0.1, min(1.22, proxy.size.width * 0.74 / 244))
+            let stride = scale * 244 + 12
             ZStack {
                 ForEach(designs.indices, id: \.self) { item in
-                    if item == index || (drag != 0 && abs(item - index) == 1) {
-                        let shift = CGFloat(item - index) * stride + drag
+                    let delta = (item - index + designs.count) % designs.count
+                    let step = delta == designs.count - 1 ? -1 : delta
+                    if abs(step) <= 1 {
+                        let shift = CGFloat(step) * stride + drag
                         let distance = min(1, abs(shift) / max(1, stride))
                         DesignSample(design: designs[item], page: page, dark: dark)
-                            .scaleEffect(scale * (reduced ? 1 : 1 - distance * 0.08))
-                            .opacity(1 - Double(distance) * 0.6)
+                            .scaleEffect(scale * (reduced ? 1 : 1 - distance * 0.065))
+                            .opacity(1 - Double(distance) * 0.45)
                             .offset(x: shift)
                     }
                 }
@@ -184,8 +186,7 @@ private struct GalleryCarousel: View {
             .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: { value in
                 guard !reduced else { return }
                 let x = value.translation.x
-                let edge = !designs.indices.contains(index + (x < 0 ? 1 : -1))
-                drag = min(stride, max(-stride, x)) * (edge ? 0.2 : 1)
+                drag = min(stride, max(-stride, x))
             }, onEnd: { value in
                 guard let value else { move(0); return }
                 let projected = value.translation.x + value.velocity.x * 0.12
@@ -199,7 +200,7 @@ private struct GalleryCarousel: View {
     private func move(_ step: Int) {
         withAnimation(reduced ? nil : Motion.smooth) {
             drag = 0
-            if designs.indices.contains(index + step) { index += step }
+            index = (index + step + designs.count) % designs.count
         }
     }
 }

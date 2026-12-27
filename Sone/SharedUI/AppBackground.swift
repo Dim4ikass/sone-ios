@@ -31,6 +31,8 @@ struct PlayerBackdrop: View {
                             startPoint: .top, endPoint: .bottom
                         )
                     }
+            } else if design == .milk {
+                MilkCoverGradient()
             } else if design.isStudio {
                 WallpaperView()
                     .overlay {
@@ -102,5 +104,28 @@ private struct BackdropMesh: View {
             SIMD2(0, left), SIMD2(centerX, centerY), SIMD2(1, right),
             SIMD2(0, 1), SIMD2(bottom, 1), SIMD2(1, 1)
         ]
+    }
+}
+
+/// Both player sizes use the same contrast-limited palette, even with adaptive wallpapers off.
+struct MilkCoverGradient: View {
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        let dark = scheme == .dark
+        Crossfade(theme.coverTones) { tones in
+            if let tones {
+                let curve = ToneCurve(tones, isDark: dark)
+                LinearGradient(colors: [
+                    curve.color(at: dark ? 0.45 : 0.87).rgb.color,
+                    curve.color(at: dark ? 0.32 : 0.72).rgb.color,
+                    curve.color(at: dark ? 0.11 : 0.92).rgb.color
+                ], startPoint: UnitPoint(x: 0.2, y: 0), endPoint: UnitPoint(x: 0.8, y: 1))
+            } else {
+                (dark ? RGB(0x242631) : RGB(0xECECF2)).color
+            }
+        }
+        .allowsHitTesting(false)
     }
 }

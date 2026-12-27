@@ -105,6 +105,11 @@ private struct MiniPlayerBar: View {
         .padding(padding)
         .overlay(alignment: .bottom) { progressLine }
         .glassPanel(isDense: true)
+        .background {
+            if design == .milk {
+                MilkCoverGradient().clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
+            }
+        }
         .highPriorityGesture(swipe)
         .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
     }

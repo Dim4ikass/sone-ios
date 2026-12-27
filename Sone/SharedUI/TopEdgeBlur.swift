@@ -168,8 +168,7 @@ extension View {
     /// For a scroll view: a bar without a surface floats above the content, which scrolls through below it up to the edge
     /// of the display and goes out of focus there. Used by screens that draw their own title.
     @ViewBuilder
-    func floatingTopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        let height: CGFloat = 52
+    func floatingTopBar<Bar: View>(height: CGFloat = 52, @ViewBuilder _ bar: () -> Bar) -> some View {
         let edge = ScrollingTopEdge(extraHeight: height, gap: Metrics.gap)
         let title = bar().frame(height: height)
         #if compiler(>=6.2)

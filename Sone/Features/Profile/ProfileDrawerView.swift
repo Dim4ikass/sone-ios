@@ -9,6 +9,7 @@ struct ProfileDrawerView: View {
     @EnvironmentObject private var updates: UpdatesService
     @Environment(\.colorScheme) private var colorScheme
 
+    @EnvironmentObject private var appearance: AppearanceStore
     @State private var isEditing = false
 
     var body: some View {
@@ -29,7 +30,10 @@ struct ProfileDrawerView: View {
             .padding(Metrics.margin)
         }
         .scrollBounceBehavior(.basedOnSize)
-        .background { AppBackground() }
+        .background {
+            // The offscreen drawer can miss animation completions while Settings is open.
+            AppBackground().id(appearance.look.id)
+        }
         .sheet(isPresented: $isEditing) {
             ProfileEditSheet()
                 .tint(theme.accent(for: colorScheme))

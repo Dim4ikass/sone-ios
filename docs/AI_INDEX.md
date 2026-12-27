@@ -184,7 +184,7 @@ WallpaperPixels 221 PixelPlane {soften} BrightnessLevels; ToneTable {middle} Dit
 WallpaperThumbnails {cached load clear}
 
 ## SharedUI
-AppBackground PlayerBackdrop
+AppBackground PlayerBackdrop; MilkCoverGradient
 AvatarView
 BlockPanel +EnvironmentValues {.blockNightPalette} BlockBevel; BlockCube
 BlockTap actor; BlockClickSetting
@@ -218,7 +218,7 @@ SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 185 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TopEdgeBlur 184 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
 TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
@@ -278,14 +278,14 @@ EqualizerScreen 206 SoundChoice
 LocalSoundProfiles
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
-MiniPlayer 191
+MiniPlayer 196
 PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerArtwork 236 PlayerTransport
 PlayerFocus
-PlayerHeader PlayerFrame
+PlayerHeader PlayerFrame; PlayerScrollEdge
 PlayerLayer
 PlayerMeters SilkMeter; NeonMeter; LEDClock; StudioMeter
-PlayerScreen 275
+PlayerScreen 279
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
@@ -354,7 +354,7 @@ AutoCacheSettings
 BackupSection
 ConnectQueue
 ConnectSheet 224
-DesignPicker 205
+DesignPicker 206
 DesignSample 231
 DiagnosticsSection
 PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition

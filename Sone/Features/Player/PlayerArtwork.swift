@@ -49,18 +49,18 @@ struct PlayerArtwork: View {
                         Rectangle().fill(.ultraThinMaterial)
                             .mask {
                                 LinearGradient(stops: [
-                                    .init(color: .clear, location: 0.48),
-                                    .init(color: .white.opacity(0.18), location: 0.61),
-                                    .init(color: .white, location: 0.76)
+                                    .init(color: .clear, location: 0.33),
+                                    .init(color: .white.opacity(0.38), location: 0.50),
+                                    .init(color: .white, location: 0.64)
                                 ], startPoint: .top, endPoint: .bottom)
                             }
                             .allowsHitTesting(false)
                     }
                     .mask {
                         LinearGradient(stops: [
-                            .init(color: .white, location: 0.43),
-                            .init(color: .white.opacity(0.93), location: 0.54),
-                            .init(color: .white.opacity(0.50), location: 0.70),
+                            .init(color: .white, location: 0.36),
+                            .init(color: .white.opacity(0.93), location: 0.47),
+                            .init(color: .white.opacity(0.50), location: 0.62),
                             .init(color: .white.opacity(0.09), location: 0.88),
                             .init(color: .clear, location: 1)
                         ], startPoint: .top, endPoint: .bottom)

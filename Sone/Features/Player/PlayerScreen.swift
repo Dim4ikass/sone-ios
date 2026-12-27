@@ -39,18 +39,9 @@ struct PlayerScreen: View {
     private static var controlsHeight: CGFloat { ActiveDesign.tokens.hasScales ? 398 : 388 }
 
     var body: some View {
-        PlayerFrame(insets: insets, coverFocus: coverFocus) {
-            PlayerHeader(
-                title: localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying],
-                radioTitle: radioTitle,
-                onRadioTap: radioArtist.map { link in { router.open(.artist(link)) } }
-            )
-            .overlay(alignment: .leading) {
-                RoundGlassButton(symbolName: coverFocus ? "arrow.down.right.and.arrow.up.left" : "rectangle.stack",
-                                 title: localization[coverFocus ? .done : .coverFocus]) { coverFocus.toggle() }
-                    .padding(.leading, Metrics.margin)
-            }
-        } content: { floats in
+        PlayerFrame(insets: insets, coverFocus: coverFocus, hasRadioTitle: radioTitle != nil) {
+            playerHeader
+        } content: { floats, usesScrollHeader in
             GeometryReader { geometry in
                 if geometry.size.width > geometry.size.height + 80 || coverFocus {
                     PlayerFocus(model: lyrics, size: geometry.size, bottom: insets.bottom, coverOnly: coverFocus,
@@ -58,7 +49,7 @@ struct PlayerScreen: View {
                 } else {
                     ScrollView {
                         VStack(spacing: design == .blockworld || design.isStudio ? 16 : 22) {
-                            let side = coverSide(in: geometry.size)
+                            let side = coverSide(in: CGSize(width: geometry.size.width, height: geometry.size.height - (usesScrollHeader ? insets.top + 52 : 0)))
                             cover(side: side)
                             if design == .silk {
                                 SeekBar(diameter: side)
@@ -87,6 +78,7 @@ struct PlayerScreen: View {
                         .frame(maxWidth: .infinity)
                     }
                     .scrollIndicators(.hidden)
+                    .modifier(PlayerScrollEdge(enabled: usesScrollHeader, top: insets.top, header: playerHeader))
                 }
             }
         }
@@ -129,7 +121,19 @@ struct PlayerScreen: View {
         }
     }
 
-    // MARK: - Parts
+    private var playerHeader: some View {
+        PlayerHeader(
+            title: localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying],
+            radioTitle: radioTitle,
+            onRadioTap: radioArtist.map { link in { router.open(.artist(link)) } }
+        )
+        .overlay(alignment: .leading) {
+            RoundGlassButton(symbolName: coverFocus ? "arrow.down.right.and.arrow.up.left" : "rectangle.stack",
+                             title: localization[coverFocus ? .done : .coverFocus]) { coverFocus.toggle() }
+                .padding(.leading, Metrics.margin)
+        }
+    }
+
 
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat) -> some View {

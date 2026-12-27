@@ -81,15 +81,17 @@ struct PlayerFrame<Header: View, Content: View>: View {
     @Environment(\.colorScheme) private var scheme
     let insets: EdgeInsets
     let coverFocus: Bool
+    let hasRadioTitle: Bool
     @ViewBuilder let header: () -> Header
-    @ViewBuilder let content: (Bool) -> Content
+    @ViewBuilder let content: (Bool, Bool) -> Content
 
     var body: some View {
         GeometryReader { geometry in
+            let usesScrollHeader = design == .aero && !coverFocus && !hasRadioTitle && geometry.size.height > geometry.size.width
             let floats = design == .milk && !coverFocus && geometry.size.height > geometry.size.width
             VStack(spacing: 0) {
-                if !floats { header().padding(.top, insets.top) }
-                content(floats)
+                if !floats && !usesScrollHeader { header().padding(.top, insets.top) }
+                content(floats, usesScrollHeader)
             }
             .overlay(alignment: .top) {
                 if floats {
@@ -111,5 +113,19 @@ struct PlayerFrame<Header: View, Content: View>: View {
         }
         .padding(.leading, insets.leading)
         .padding(.trailing, insets.trailing)
+    }
+}
+
+struct PlayerScrollEdge<Header: View>: ViewModifier {
+    let enabled: Bool
+    let top: CGFloat
+    let header: Header
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.floatingTopBar(height: top + 52) { header.padding(.top, top) }
+        } else {
+            content
+        }
     }
 }
