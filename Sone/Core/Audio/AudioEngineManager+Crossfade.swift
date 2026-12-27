@@ -64,7 +64,7 @@ extension AudioEngineManager {
             return isGliding
         }
         let progress = outgoing.fade > 0 ? voice.position / outgoing.fade : 1
-        let (rise, fall) = TransitionTiming.levels(at: progress)
+        let (rise, fall) = TransitionTiming.levels(at: progress, curve: outgoing.curve)
         voice.deck.volume = voice.level * rise
         outgoing.voice.deck.volume = outgoing.voice.level * fall
         guard progress >= 1 else { return true }
@@ -167,7 +167,7 @@ extension AudioEngineManager {
         if transition.startsByHand { transition.voice.deck.play() }
         voice = transition.voice
         if previous.deck !== transition.voice.deck {
-            outgoing = (previous, transition.fade)
+            outgoing = (previous, transition.fade, CrossfadeCurve.saved())
         }
         queue.move(to: transition.place)
         show(transition.voice.item)

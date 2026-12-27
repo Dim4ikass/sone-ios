@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (644 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (662 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 250 {show}
@@ -33,13 +33,14 @@ AudioEngineManager 268 {.state .currentTrack play restore togglePlayPause resume
 +Playback 184 {start schedule suspend haltVoices didFinish endQueue show fail …}
 +Queue {jump playNext enqueue moveInQueue removeFromQueue clearQueue …}
 +Recovery {recover}
-AudioGraph 213 PlaybackDeck {.volume .elapsed play halt} {.isRunning rebuild start pause deck connect apply}
+AudioGraph 235 PlaybackDeck {.volume .elapsed play halt} {.isRunning observeSignal rebuild start pause deck connect apply}
 AudioImporter {copyIntoSandbox}
 AudioSessionController BluetoothDevice; {.onEvent .outputInfo activate}
 AudioStreamCache 242 actor {open file loadedFile keep storedKeys bestFile clear …}
 +Ahead {cacheAhead usedBytes}
 AutoCachePlan {size next}
 AutoCacheService 168 {.isOn .source wake networkDidChange refreshSoon refresh reset} +DB {favoriteOnlineSongs recentOnlineSongs}
+CrossfadeCurve {saved save}
 DeviceEqualizers {key save clear}
 GrowingFile {.failure range read missingPiece write fail}
 ImportReport ImportTarget; ProfileImportResult
@@ -63,11 +64,12 @@ PlaybackModels PlaybackState; PlaybackError; AudioPlatform; SourceInfo; OutputIn
 PlaybackPreferences PlaybackSpeed {rate} StreamQuality; {.autoplays .speed reset}
 PlaybackQueue 215 ShuffleMode; RepeatMode; {start move select setShuffle apply remove removeOthers …}
 ScreenAwake {set}
+SignalEnvelope {measure attach publish read}
 SkipCoalescer {tap} +AudioEngineManager {.isSkipping skip waitForSkips}
 SleepTimer {.mode .end set trackDidEnd}
 SmartShuffle {order weight arrange primaryArtist}
 SoundSettings EqualizerCurve {groups gain setGain} EqualizerPreset; EqualizerSettings; PlaybackEnhancements {crossfade}
-SoundStore 178 {.equalizer .enhancements load stopSaving show resetDevices …} +Comparable {clamped}
+SoundStore 184 {.equalizer .enhancements load stopSaving show resetDevices …} +Comparable {clamped}
 StorageUsage {measure clear}
 StreamDecoder 206 {.progress .failure open prime start halt}
 Track OnlineReference; {cachedArtwork hasCachedArtwork loadArtwork}
@@ -278,32 +280,39 @@ TrackSwipes +RowAction {playNext like}
 ## Features/Player
 AboutArtistCard 237
 ArtistDetails ArtistDisclosure; ArtistBiography; ArtistPlaylists
+ArtistListening ArtistPlay; +DB {artistListening} ArtistListeningSection
 ArtistPortrait
-ArtistScreen 272 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
+ArtistReleases ArtistReleaseKind; ArtistReleaseGroup; ArtistReleaseSection; ReleaseRow; +LocalizationManager {details day releaseDate}
+ArtistScreen 233 ArtistCard; ArtistCardLink
+ArtistScroll {.distance} ArtistParallax
 BlockJukebox 244 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
-EqualizerScreen 206 SoundChoice
+EqualizerScreen 207 SoundChoice
+InteractiveCover 243 CoverSwipe
 LocalSoundProfiles
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
-MiniPlayer 196
+MiniPlayer 197
 PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerArtwork 236 PlayerTransport
 PlayerFocus
 PlayerHeader PlayerFrame; PlayerScrollEdge
+PlayerHero {.source .target}
+PlayerHeroPath
+PlayerHeroViews 189 +View {playerHeroSource playerHeroArtwork} PlayerHeroFlight
 PlayerLayer
 PlayerMeters SilkMeter; NeonMeter; LEDClock; StudioMeter
-PlayerScreen 279
+PlayerScreen 280
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
 RoutePicker OutputPill
-SeekBar +TimeInterval {.playbackText}
+SeekBar 167 +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet
-TrackTurn
+TrackTurn 153 TrackHandover
 
 ## Features/Profile
 ActivityChart 185 ActivityCurve
@@ -363,6 +372,7 @@ AutoCacheSettings
 BackupSection
 ConnectQueue
 ConnectSheet 224
+CrossfadeCurvePicker
 DesignPicker 206
 DesignSample 231
 DiagnosticsSection

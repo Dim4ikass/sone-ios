@@ -93,7 +93,7 @@ final class AudioEngineManager: ObservableObject {
     var next: NextTrack?
     var transition: Transition?
     /// The previous track during a crossfade.
-    var outgoing: (voice: Voice, fade: TimeInterval)?
+    var outgoing: (voice: Voice, fade: TimeInterval, curve: CrossfadeCurve)?
 
     var listening: ListeningSession?
     var audibleSince: TimeInterval?

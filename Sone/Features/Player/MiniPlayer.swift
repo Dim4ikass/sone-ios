@@ -81,6 +81,7 @@ private struct MiniPlayerBar: View {
                         CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
                     }
                     .frame(width: coverSide, height: coverSide)
+                    .playerHeroSource(isCovered: isCovered)
                     TrackTurn(track: track, style: .text(duration: Self.titleChange)) { title($0 ?? track) }
                         .animation(pull == 0 ? Motion.snappy : nil) { $0.opacity(titleOpacity) }
                         .frame(maxWidth: .infinity, alignment: .leading)

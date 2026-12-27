@@ -27,6 +27,7 @@ struct EqualizerScreen: View {
             curvePanel
             LocalSoundProfiles(profiles: $profiles)
             TransitionControls()
+            CrossfadeCurvePicker()
                 .padding(Metrics.margin)
                 .glassPanel()
             if sound.hasSaveFailed {

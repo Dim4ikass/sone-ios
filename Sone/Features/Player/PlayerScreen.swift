@@ -85,7 +85,7 @@ struct PlayerScreen: View {
         .tint(theme.accent(for: colorScheme))
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             guard !isPresented else { return }
-            coverFocus = false
+            // Focus is discarded with the sheet after the closing animation.
             isEqualizerPresented = false
             isLyricsPresented = false
             isQueuePresented = false
@@ -137,7 +137,7 @@ struct PlayerScreen: View {
 
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat) -> some View {
-        TrackTurn(track: audio.currentTrack, style: .page) { track in
+        InteractiveCover(side: side, peeks: coverFocus) { track in
             if design.isStudio {
                 PlayerArtwork(track: track, design: design, side: side)
             } else if design == .blockworld {
@@ -152,6 +152,7 @@ struct PlayerScreen: View {
         .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: 18, y: 10)
         .scaleEffect(audio.isActive || design.isStudio ? 1 : Self.pausedScale)
         .animation(Motion.smooth, value: audio.isActive)
+        .playerHeroArtwork(scale: audio.isActive || design.isStudio ? 1 : Self.pausedScale)
     }
 
     /// The dark theme separates by lighter edges, a heavy shadow would only make the colors around the cover dirty.

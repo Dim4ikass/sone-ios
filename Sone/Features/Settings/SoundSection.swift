@@ -32,6 +32,7 @@ struct SoundSection: View {
             )
             Divider()
             TransitionControls()
+            CrossfadeCurvePicker()
             Divider()
             PlaybackSettings()
             Divider()

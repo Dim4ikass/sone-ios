@@ -28,6 +28,8 @@ struct SeekBar: View {
                 HStack {
                     clock(time.playbackText)
                     Spacer()
+                    LiveEnvelope()
+                    Spacer()
                     clock("-" + max(0, duration - time).playbackText)
                 }
                 .font(ActiveDesign.tokens.clockFont)
@@ -120,5 +122,46 @@ extension TimeInterval {
             return "\(hours):" + String(format: "%02d", minutes) + ":" + seconds
         }
         return "\(minutes):" + seconds
+    }
+}
+
+private struct LiveEnvelope: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var listener = UUID()
+
+    var body: some View {
+        let enabled = router.isPlayerPresented && audio.isPlaying && phase == .active && !reduced
+            && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        Group {
+            if enabled {
+                TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+                    let levels = audio.graph.signal?.read(at: ProcessInfo.processInfo.systemUptime) ?? .zero
+                    SignalBars(levels: levels).fill(.tint)
+                }
+                .onAppear { audio.graph.observeSignal(listener, active: true) }
+                .onDisappear { audio.graph.observeSignal(listener, active: false) }
+            }
+        }
+        .frame(maxWidth: 96)
+        .frame(height: 14)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private struct SignalBars: Shape {
+        let levels: SignalEnvelope.Levels
+        nonisolated func path(in rect: CGRect) -> Path {
+            var path = Path()
+            let step = rect.width / CGFloat(SignalEnvelope.Levels.scalarCount)
+            for i in 0..<SignalEnvelope.Levels.scalarCount {
+                let height = max(1, CGFloat(levels[i]) * rect.height)
+                path.addRect(CGRect(x: CGFloat(i) * step, y: (rect.height - height) / 2,
+                                    width: step * 0.62, height: height))
+            }
+            return path
+        }
     }
 }

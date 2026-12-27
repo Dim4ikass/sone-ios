@@ -88,6 +88,26 @@ final class AudioGraph {
     private var limiter = AudioGraph.makeLimiter()
     private var curve = EqualizerCurve.flat
     private var speed = PlaybackSpeed()
+    private var listeners = Set<UUID>()
+    private(set) var signal: SignalEnvelope?
+
+    func observeSignal(_ id: UUID, active: Bool) {
+        if active { listeners.insert(id) } else { listeners.remove(id) }
+        updateSignalTap()
+    }
+
+    private func updateSignalTap() {
+        let needed = isWired && !listeners.isEmpty
+        if needed && signal == nil {
+            let meter = SignalEnvelope()
+            meter.attach(to: limiter)
+            signal = meter
+        } else if !needed && signal != nil {
+            limiter.removeTap(onBus: 0)
+            signal = nil
+        }
+    }
+
     private var isWired = false
 
     init() {
@@ -99,6 +119,8 @@ final class AudioGraph {
     /// Needed when the audio hardware changes. All decks are new afterwards.
     func rebuild() {
         decks.forEach { $0.halt() }
+        isWired = false
+        updateSignalTap()
         engine.stop()
         engine = AVAudioEngine()
         mixer = AVAudioMixerNode()
@@ -106,7 +128,6 @@ final class AudioGraph {
         varispeed = AVAudioUnitVarispeed()
         equalizer = AVAudioUnitEQ(numberOfBands: EqualizerCurve.frequencies.count)
         limiter = AudioGraph.makeLimiter()
-        isWired = false
         attachNodes()
     }
 
@@ -192,6 +213,7 @@ final class AudioGraph {
         apply(curve)
         apply(speed)
         isWired = true
+        updateSignalTap()
     }
 
     /// Apple's look-ahead limiter. Below full scale it changes nothing.

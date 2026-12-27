@@ -1,5 +1,12 @@
 import SwiftUI
 
+/// A change that has been shown already, by a cover that came in below the finger.
+struct TrackHandover {
+    /// Grows with every change, so that each one is taken over only once.
+    let number: Int
+    let track: Track?
+}
+
 /// Changes what is shown of the current track in its place: the old one goes while the new one comes.
 ///
 /// There are never more than these two. A tap in the middle of a change drops the older one at once and begins again
@@ -30,18 +37,27 @@ struct TrackTurn<Content: View>: View {
         let track: Track?
     }
 
+    private struct Change: Equatable {
+        let track: Track.ID?
+        let handover: Int?
+    }
+
     private let track: Track?
+    private let handover: TrackHandover?
     private let style: Style
     private let content: (Track?) -> Content
 
+    /// Number of the last handover that the pages have taken over.
+    @State private var taken = 0
     /// The current page is the last one. Behind it there is at most one that is on its way out.
     @State private var pages: [Page]
     /// Follows the number of the current page with an animation. The way between two numbers is the change.
     @State private var place: CGFloat = 0
     @State private var side: CGFloat = 1
 
-    init(track: Track?, style: Style, @ViewBuilder content: @escaping (Track?) -> Content) {
+    init(track: Track?, handover: TrackHandover? = nil, style: Style, @ViewBuilder content: @escaping (Track?) -> Content) {
         self.track = track
+        self.handover = handover
         self.style = style
         self.content = content
         _pages = State(initialValue: [Page(id: 0, track: track)])
@@ -50,8 +66,7 @@ struct TrackTurn<Content: View>: View {
     var body: some View {
         ZStack(alignment: .leading) {
             ForEach(pages) { page in
-                // The current track may get a better title or cover while it is shown.
-                content(page.track?.id == track?.id ? track : page.track)
+                content(shownTrack(on: page))
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .modifier(PageTurn(place: place, page: page.id, last: pages.last?.id ?? 0, side: side, look: look))
                     .transition(.identity)
@@ -59,7 +74,15 @@ struct TrackTurn<Content: View>: View {
                     .allowsHitTesting(page.id == pages.last?.id)
             }
         }
-        .onChange(of: track?.id) { _, _ in turn() }
+        .onChange(of: Change(track: track?.id, handover: handover?.number)) { _, _ in turn() }
+    }
+
+    private func shownTrack(on page: Page) -> Track? {
+        var shown = page.track
+        // Already in the first frame after a handover, before `turn` has stored it.
+        if let handover, handover.number != taken, page.id == pages.last?.id { shown = handover.track }
+        // The current track may get a better title or cover while it is shown.
+        return shown?.id == track?.id ? track : shown
     }
 
     private var look: PageTurn.Look {
@@ -71,7 +94,14 @@ struct TrackTurn<Content: View>: View {
     }
 
     private func turn() {
-        guard let last = pages.last else { return }
+        guard var last = pages.last else { return }
+        if let handover, handover.number != taken {
+            // The same page with another track, without animation.
+            taken = handover.number
+            last = Page(id: last.id, track: handover.track)
+            pages = [last]
+        }
+        guard last.track?.id != track?.id else { return }
         let next = Page(id: last.id + 1, track: track)
         pages = [last, next]
         side = audio?.queue.isSteppingBack == true ? -1 : 1

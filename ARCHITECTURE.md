@@ -47,7 +47,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `+Autoplay` — похожие треки в конец очереди (`findSimilar`), ожидание поиска на последнем треке
   - `+Loading` — открытие трека, буферизация и нехватка данных потока
   - `+Playback` — запуск и остановка голосов, конец трека, ошибки, громкость
-  - `+Crossfade` — таймер, подготовка следующего трека на второй деке, стык без паузы и кроссфейд; `TransitionTiming` — его расчёты.
+  - `+Crossfade` — таймер, подготовка следующего трека на второй деке, стык без паузы и кроссфейд; `TransitionTiming` — его расчёты. `CrossfadeCurve` и `Features/Settings/CrossfadeCurvePicker` — локальный выбор кривой в начале перехода.
+  - `SignalEnvelope` — RMS обоих каналов после лимитера, один общий tap для видимых `SeekBar`.
     Стык после потока возможен, когда декодер дошёл до конца. Пауза, перемотка, пропуск и ошибка очищают обе деки (`haltVoices`)
   - `+Recovery` — трек не открылся или оборвался: `recover` ищет замену (`LinkRepairer`), потом идёт дальше по очереди, не больше 3 пропусков подряд.
     Без интернета ничего не чинит и не пропускает
@@ -170,6 +171,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `Features/Home/HomeResume` — объединение истории плейлистов (`HomeResumeQueries`) и локального журнала альбомов. `HomeResumeStore` обновляет список, `HomeResumeShelf` показывает карточки и отмечает воспроизведение альбома. `MixPortrait` берёт фото из подписок или каталога Deezer для его треков, оставляет обложку при ошибке.
 - `Features/Home/HomeLayout` — порядок и видимость разделов на устройстве. Строки перетаскиваются за ручку. `HomeRefresh` отмечает порог в 72 пт и запускает загрузку при отпускании. `ChartCountryMenu` общий для главной и поиска.
 - `Features/Search/ChartArchive` — локальные срезы по странам в Caches и рейтинг за 7, 30 или 365 дней с числом доступных дней.
+- `Features/Player/ArtistScroll` — параллакс и заголовок. `ArtistListening` — статистика и избранное, `ArtistReleases` — группы релизов.
 - `Features/Player/ArtistPortrait` и `ArtistDetails` — галерея исполнителя, биография с резервным запросом языковой ссылки и сворачиваемые списки релизов и библиотеки.
 - `App/PlayerOrientation` и `Features/Player/PlayerFocus` — поворот только в музыкальном плеере, обложки очереди и текст.
 - `Features/Player/LocalSoundProfiles` — именованные профили на устройстве. В общий формат передаётся только выбранная кривая custom.
@@ -229,6 +231,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.sheet`; `PlayerSheet` — положение шторки, `SheetMotion` — её числа (скругление и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать
   - `PlayerScreen`, `MiniPlayer`, `PlayerHeader`, `ResumeOffer` — продолжение с другого устройства в мини-плеере при паузе или пустой очереди
+  - `PlayerHero`, `PlayerHeroPath`, `PlayerHeroViews` — геометрия и анимация обложки между плеерами. `InteractiveCover` — листание очереди с передачей результата в `TrackTurn`.
   - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackTurn` (смена обложки и текста, не больше двух слоёв), `SleepTimerMenu`,
     `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера

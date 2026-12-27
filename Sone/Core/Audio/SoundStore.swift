@@ -8,6 +8,10 @@ final class SoundStore: ObservableObject {
     @Published private(set) var equalizer = EqualizerSettings()
     @Published private(set) var enhancements = PlaybackEnhancements()
     @Published private(set) var hasSaveFailed = false
+    /// Kept on this device only. The running engine reads it by itself, the prepared track stays as it is.
+    @Published var crossfadeCurve = CrossfadeCurve.saved() {
+        didSet { crossfadeCurve.save() }
+    }
     @Published private var devices = DeviceEqualizers()
 
     var onChange: ((EqualizerSettings, PlaybackEnhancements) -> Void)?
@@ -49,8 +53,10 @@ final class SoundStore: ObservableObject {
         showEqualizer()
     }
 
+    /// For a reset of the app: forgets what only this device knows about the sound.
     func resetDevices() {
         devices.clear()
+        crossfadeCurve = .equalPower
     }
 
     private func showEqualizer() {

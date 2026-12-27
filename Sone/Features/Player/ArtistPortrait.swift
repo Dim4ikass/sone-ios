@@ -11,12 +11,14 @@ struct ArtistPortrait: View {
     let slides: [Track]
     let fans: Int64
     let height: CGFloat
+    let scroll: ArtistScroll
 
-    init(name: String, page: ArtistPage?, height: CGFloat) {
+    init(name: String, page: ArtistPage?, height: CGFloat, scroll: ArtistScroll) {
         self.name = name
         self.slides = Self.images(page: page, name: name)
         self.fans = page?.artist?.fans ?? 0
         self.height = height
+        self.scroll = scroll
     }
 
     private static func images(page: ArtistPage?, name: String) -> [Track] {
@@ -55,6 +57,8 @@ struct ArtistPortrait: View {
                         }
                     }
                 }
+                // Only the pictures move, the shade and the fade stay with the text.
+                .modifier(ArtistParallax(scroll: scroll))
                 .frame(width: width, height: height)
                 .clipped()
                 .overlay {

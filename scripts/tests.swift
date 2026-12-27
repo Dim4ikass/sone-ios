@@ -384,6 +384,7 @@ enum Tests {
     static func main() async throws {
         // After a crash the last line has to be there.
         setvbuf(stdout, nil, _IONBF, 0)
+        testPlayerPhases()
         testCollages()
         try testLikedSongs()
         try testExportify()

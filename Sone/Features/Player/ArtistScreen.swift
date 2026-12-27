@@ -7,6 +7,7 @@ struct ArtistScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var toasts: ToastCenter
+    @EnvironmentObject private var library: LibraryStore
 
     let link: ArtistLink
 
@@ -15,8 +16,13 @@ struct ArtistScreen: View {
     @State private var attempt = 0
     @State private var isStartingRadio = false
     @State private var allPopular = false
-    @State private var allReleases = false
     @State private var allLocal = false
+    @State private var releaseGroups: [ArtistReleaseGroup] = []
+    @State private var listening: ArtistListening?
+    /// The large name is out of sight, the navigation bar shows it instead.
+    @State private var isCompact = false
+    /// Kept, not observed here, see `ArtistScroll`.
+    @State private var scroll = ArtistScroll()
 
     private struct Request: Equatable {
         let link: ArtistLink
@@ -32,14 +38,22 @@ struct ArtistScreen: View {
 
     var body: some View {
         GeometryReader { frame in
-            ScreenScaffold(title: name) {
-                let screen = frame.size.height + frame.safeAreaInsets.top + frame.safeAreaInsets.bottom
-                ArtistPortrait(name: name, page: page, height: max(230, min(520, screen * 0.52)))
+            let screen = frame.size.height + frame.safeAreaInsets.top + frame.safeAreaInsets.bottom
+            let height = max(230, min(520, screen * 0.52))
+            // At rest the name stands on the portrait and only there.
+            ScreenScaffold(title: isCompact ? name : "") {
+                ArtistPortrait(name: name, page: page, height: height, scroll: scroll)
                     .padding(.horizontal, -Metrics.margin)
                     .padding(.top, -Metrics.gap)
                     .padding(.bottom, -Metrics.gap)
                 actions
                 sections
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                // Beyond the portrait nothing changes any more.
+                min(height, max(0, (geometry.contentOffset.y + geometry.contentInsets.top).rounded()))
+            } action: { _, distance in
+                follow(distance, height: height)
             }
         }
         .task(id: Request(link: link, attempt: attempt)) {
@@ -47,9 +61,24 @@ struct ArtistScreen: View {
             hasFailed = false
             do {
                 let result = try await CatalogLoader.artist(link)
-                if !Task.isCancelled { page = result }
+                if !Task.isCancelled {
+                    releaseGroups = ArtistReleaseGroup.grouped(result.releases)
+                    page = result
+                }
             } catch { hasFailed = !Task.isCancelled }
         }
+        // The revision of the library changes with likes, the history with every play.
+        .historyTask(id: library.revision) {
+            // The same name as for the songs of the library, so it works without the network too.
+            let result = try? await LibraryDatabase.shared.artistListening(of: Credits.primary(link.name) ?? link.name)
+            if !Task.isCancelled, let result { listening = result }
+        }
+    }
+
+    private func follow(_ distance: CGFloat, height: CGFloat) {
+        scroll.show(distance)
+        let passed = ArtistScroll.passesName(distance, height: height)
+        if isCompact != passed { isCompact = passed }
     }
 
     @ViewBuilder
@@ -151,21 +180,11 @@ struct ArtistScreen: View {
                           queue: page.popular, linksArtist: false)
             }
         }
-        if !page.releases.isEmpty {
-            SectionView(localization[.releases]) {
-                if page.releases.count > 3 {
-                    ArtistDisclosure(count: page.releases.count, expanded: $allReleases)
-                }
-            } content: {
-                LazyVStack(spacing: 0) {
-                    ForEach(allReleases ? page.releases : Array(page.releases.prefix(3)), id: \.id) { release in
-                        NavigationLink(value: AppRoute.release(release, artist: name)) {
-                            ReleaseRow(release: release)
-                        }
-                        .buttonStyle(.pressable)
-                    }
-                }
-            }
+        if let listening, !listening.isEmpty {
+            ArtistListeningSection(listening: listening)
+        }
+        ForEach(releaseGroups) { group in
+            ArtistReleaseSection(group: group, artist: name)
         }
         if let artist = page.artist, !page.isOffline {
             ArtistBiography(artist: artist)
@@ -210,63 +229,5 @@ struct ArtistCardLink: View {
             CoverCard(track: .picture(artist.cover, seed: artist.name), title: artist.name, subtitle: "", isRound: true)
         }
         .buttonStyle(.pressable)
-    }
-}
-
-struct ReleaseRow: View {
-    @EnvironmentObject private var localization: LocalizationManager
-    let release: DeezerRelease
-
-    var body: some View {
-        HStack(spacing: Metrics.gap) {
-            CoverView(track: .picture(release.cover, seed: release.title), cornerRadius: Metrics.rowRadius, size: .row)
-                .frame(width: 50, height: 50)
-            VStack(alignment: .leading, spacing: 2) {
-                Text(release.title).font(.body.weight(.medium))
-                Text(localization.details(of: release)).font(.subheadline).foregroundStyle(.secondary)
-            }
-            .lineLimit(1)
-            Spacer(minLength: Metrics.gap)
-            Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
-        }
-        .padding(.vertical, 6)
-        .contentShape(Rectangle())
-    }
-}
-
-extension LocalizationManager {
-    /// "Single · 4 Dec 2026".
-    func details(of release: DeezerRelease) -> String {
-        let type: L10nKey
-        switch release.type {
-        case "single": type = .typeSingle
-        case "ep": type = .typeEP
-        case "compile": type = .typeCompilation
-        default: type = .typeAlbum
-        }
-        return [self[type], release.date.map { day($0) }].compactMap { $0 }.joined(separator: " · ")
-    }
-
-    /// From YYYY-MM-DD.
-    func day(_ text: String) -> String {
-        day(text, Date.FormatStyle(date: .abbreviated, time: .omitted))
-    }
-
-    /// "6 August 2015", or "2015" when only the year is known.
-    func releaseDate(_ text: String) -> String {
-        text.count == 4 ? text : day(text, Date.FormatStyle(date: .long, time: .omitted))
-    }
-
-    /// - Parameter style: What to show of the date. Language and time zone are set here.
-    func day(_ text: String, _ style: Date.FormatStyle) -> String {
-        let parts = text.split(separator: "-").compactMap { Int($0) }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .gmt
-        guard parts.count == 3, let date = calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
-        else { return text }
-        var style = style.locale(locale)
-        style.calendar = calendar
-        style.timeZone = .gmt
-        return date.formatted(style)
     }
 }

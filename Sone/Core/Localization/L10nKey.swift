@@ -697,4 +697,22 @@ enum L10nKey: String, CaseIterable {
     case multiMoreDeselectFound
     case multiMoreRemoveQuestion
     case multiMoreHiddenCount
+    case fadeCurveTitle
+    case fadeCurveEqualPower
+    case fadeCurveLinear
+    case fadeCurveSmooth
+    case fadeCurveEqualPowerHint
+    case fadeCurveLinearHint
+    case fadeCurveSmoothHint
+    case fadeCurveOffHint
+    case swipeArtCover
+    case artistPhaseAlbums
+    case artistPhaseSingles
+    case artistPhaseEPs
+    case artistPhaseCompilations
+    case artistPhaseStats
+    case artistPhasePlays
+    case artistPhaseTime
+    case artistPhaseSongs
+    case artistPhaseFavorites
 }

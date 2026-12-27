@@ -11,11 +11,23 @@ enum TransitionTiming {
         isSameTrack || length <= 0 ? 0 : min(length, current / 2, next / 2, max(left, 0.05))
     }
 
-    /// Volumes of the next and of the previous track. Equal power: the sum of both stays equally loud.
+    /// Volumes of the next and of the previous track.
     /// - Parameter progress: From 0 to 1.
-    static func levels(at progress: Double) -> (rise: Double, fall: Double) {
-        let angle = progress.clamped(to: 0...1) * .pi / 2
-        return (sin(angle), cos(angle))
+    static func levels(at progress: Double, curve: CrossfadeCurve = .equalPower) -> (rise: Double, fall: Double) {
+        let position = progress.clamped(to: 0...1)
+        // Exact at both ends for every curve: the cosine of a right angle is not quite zero.
+        if position <= 0 { return (0, 1) }
+        if position >= 1 { return (1, 0) }
+        switch curve {
+        case .equalPower:
+            let angle = position * .pi / 2
+            return (sin(angle), cos(angle))
+        case .linear:
+            return (position, 1 - position)
+        case .smooth:
+            let rise = position * position * (3 - 2 * position)
+            return (rise, 1 - rise)
+        }
     }
 
     /// A download needs more time than a file that is already here.
