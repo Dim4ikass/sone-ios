@@ -154,7 +154,7 @@ SyncClient {profile pull push failure}
 SyncCycle {capture exchange confirm} +SyncJournal {stores confirm resume}
 SyncJournal 261 {capture observe compare receive outgoing finish retryRejected clear}
 +Link 278 {link}
-SyncLocal 195 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {playbackQueue keys} SyncHash {hex}
+SyncLocal 197 SyncResume; +RadioStation {syncValue} +SyncLocal.Resume {.maxTracks syncValue} +SyncResume {playbackQueue keys} SyncHash {hex}
 SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJSON; SyncFailure; SyncServer; SyncBatch {split}
 SyncService 275 {.account .status pause wake setActive pull networkDidChange …}
 
@@ -204,7 +204,7 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 212 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 213 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {sectionCard listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
@@ -227,9 +227,8 @@ CarModeScreen 214 CarModeLayer
 CarModeSettings
 
 ## Features/Home
-HomeScreen 159
+HomeScreen 158
 MixCard
-ResumeOffer
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -266,13 +265,14 @@ EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
 EqualizerScreen 260
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 275
-MiniPlayer 177
+MiniPlayer 186
 PlaybackControls 209 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerHeader
 PlayerLayer
 PlayerScreen 235
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
+ResumeOffer
 RoutePicker OutputPill
 SeekBar +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote

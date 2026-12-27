@@ -5,52 +5,39 @@ struct ResumeOffer: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var sync: SyncService
 
-    @State private var track: Track?
+    let resume: SyncResume
+    let padding: CGFloat
+    let coverSide: CGFloat
 
-    init() {}
+    private var title: String {
+        resume.station?.name ?? resume.track.map { localization.title(of: $0) } ?? ""
+    }
 
     var body: some View {
-        Group {
-            if let resume = sync.resume, let title = title(of: resume) {
-                card(resume, title: title).transition(.opacity)
-            }
-        }
-        .animation(Motion.smooth, value: sync.resume?.updatedAt)
-        .animation(Motion.smooth, value: track?.id)
-        .task(id: sync.resume) {
-            guard let id = sync.resume?.trackID else { return track = nil }
-            track = try? await LibraryDatabase.shared.tracks([id]).first
-        }
-    }
-
-    private func title(of resume: SyncResume) -> String? {
-        if let station = resume.station { return station.name }
-        guard let track, track.id == resume.trackID else { return nil }
-        return localization.title(of: track)
-    }
-
-    private func card(_ resume: SyncResume, title: String) -> some View {
-        HStack(spacing: Metrics.gap) {
+        HStack(spacing: 0) {
             Button(action: sync.takeResume) {
                 HStack(spacing: Metrics.gap) {
                     Group {
                         if let station = resume.station {
-                            StationLogo(station: station, size: .row)
+                            StationLogo(station: station, cornerRadius: MiniPlayer.coverRadius, size: .row)
                         } else {
-                            CoverView(track: track, size: .row)
+                            CoverView(track: resume.track, cornerRadius: MiniPlayer.coverRadius, size: .row)
                         }
                     }
-                    .frame(width: 48, height: 48)
+                    .frame(width: coverSide, height: coverSide)
                     VStack(alignment: .leading, spacing: 3) {
-                        Text(localization[.resumeOffer]).font(.footnote).foregroundStyle(.secondary)
+                        Text(localization[.resumeOffer]).font(.caption).foregroundStyle(.secondary)
+                            .lineLimit(2).minimumScaleFactor(0.9)
                         Text(verbatim: title).font(.subheadline.weight(.semibold)).lineLimit(1)
                     }
                     Spacer(minLength: 0)
                     Image(systemName: "play.fill").font(.system(size: 17, weight: .semibold)).foregroundStyle(.tint)
+                        .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable(haptic: true))
+            .accessibilityHint(localization[.play])
             Button(action: sync.dismissResume) {
                 Image(systemName: "xmark")
                     .font(.system(size: 13, weight: .bold))
@@ -61,6 +48,7 @@ struct ResumeOffer: View {
             .buttonStyle(.pressable)
             .accessibilityLabel(localization[.resumeHide])
         }
-        .sectionCard()
+        .padding(padding)
+        .glassPanel(isDense: true)
     }
 }

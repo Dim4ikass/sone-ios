@@ -189,7 +189,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `PressableButtonStyle` — нажатие кнопок: `.pressable`, а для кнопок плеера `.control` (сжатие до 0,92, пружина и haptic сразу при касании); `RoundGlassButton`, `SettingControls` — кнопки, слайдер, переключатель и переходы между треками
 
 ## Features — экраны и их сервисы
-- `Home/` — `HomeScreen` (потянуть вниз — обновить); `ResumeOffer` — «Продолжить с другого устройства»; `StartGrid` — плитки быстрого доступа и `StartPinButton` для меню; `StartPinStore` — что закреплено:
+- `Home/` — `HomeScreen` (потянуть вниз — обновить); `StartGrid` — плитки быстрого доступа и `StartPinButton` для меню; `StartPinStore` — что закреплено:
   плейлисты, станции, «Избранное» (`UserDefaults`, в бэкап не входит), свободные места занимают самые прослушиваемые; `MixCard` — карточка микса, у жанровых коллаж 2×2 с цветом и значком
 - `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `SearchResults` — выдача; `LinkImportCard` — импорт по вставленной ссылке
   - `SearchFilter` — чипы и `SearchIndex`: артисты, альбомы и плейлисты из библиотеки и артисты найденных треков, без запросов к сети
@@ -210,7 +210,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `Player/`
   - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.sheet`; `PlayerSheet` — положение шторки, `SheetMotion` — её числа (скругление и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать
-  - `PlayerScreen`, `MiniPlayer`, `PlayerHeader`
+  - `PlayerScreen`, `MiniPlayer`, `PlayerHeader`, `ResumeOffer` — продолжение с другого устройства в мини-плеере при паузе или пустой очереди
   - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackTurn` (смена обложки и текста, не больше двух слоёв), `SleepTimerMenu`,
     `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера

@@ -4,6 +4,7 @@ import SwiftUI
 struct MiniPlayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var radio: LiveRadioPlayer
+    @EnvironmentObject private var sync: SyncService
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// Another layer lies over it, so nothing in it has to move.
@@ -15,7 +16,10 @@ struct MiniPlayer: View {
 
     var body: some View {
         ZStack {
-            if let station = radio.station {
+            if let resume = sync.resume, Self.canOffer(audio: audio.state, radio: radio.state) {
+                ResumeOffer(resume: resume, padding: Self.padding, coverSide: Self.coverSide)
+                    .transition(.opacity)
+            } else if let station = radio.station {
                 RadioMiniBar(station: station, padding: Self.padding, coverSide: Self.coverSide, isCovered: isCovered)
                     .transition(entrance)
             } else if let track = audio.currentTrack {
@@ -26,6 +30,11 @@ struct MiniPlayer: View {
         .frame(maxWidth: .infinity)
         .animation(Motion.smooth, value: audio.currentTrack == nil)
         .animation(Motion.smooth, value: radio.station == nil)
+        .animation(Motion.smooth, value: sync.resume == nil)
+    }
+
+    static func canOffer(audio: PlaybackState, radio: LiveRadioPlayer.State) -> Bool {
+        (audio == .idle || audio == .paused) && (radio == .idle || radio == .paused)
     }
 
     private var entrance: AnyTransition {

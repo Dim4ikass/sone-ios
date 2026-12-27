@@ -195,6 +195,38 @@ private func testSyncService(_ folder: URL) async throws {
           "sync service: continuous playback keeps 30 s resume spacing (\(String(describing: duringPlayback)) -> \(String(describing: after30s)))")
     sync.read = { SyncLocal() }
 
+    let remoteTime = SyncJournal.now + 1_000
+    let pc = SyncValue(text: """
+    {"track":"youtube:v1","position_sec":42.0,"queue":{"list":[{"track":"youtube:v0"},
+     {"track":"youtube:v1","playlist_id":"uuid"},{"track":"youtube:v2"}],"order":[2,1,0],
+     "index":1,"shuffle":"smart","repeat":"all"}}
+    """)!
+    cloud.put(SyncItem(type: "playback_resume", id: "current", payload: pc, updatedAt: remoteTime, origin: "pc"))
+    await sync.syncNow()
+    await rest()
+    var accepted: SyncResume?
+    sync.onResume = { accepted = $0 }
+    check(sync.resume?.track?.storedKey == "youtube:v1" && sync.resume?.position == 42 && sync.resume?.memory.shuffle == .smart,
+          "sync: PC playback offers a resolved title before any view loads")
+    check(MiniPlayer.canOffer(audio: .idle, radio: .idle) && MiniPlayer.canOffer(audio: .paused, radio: .paused)
+        && !MiniPlayer.canOffer(audio: .playing, radio: .idle) && !MiniPlayer.canOffer(audio: .preparing, radio: .idle)
+        && !MiniPlayer.canOffer(audio: .interrupted, radio: .idle) && !MiniPlayer.canOffer(audio: .idle, radio: .connecting)
+        && !MiniPlayer.canOffer(audio: .idle, radio: .playing), "sync: only replace empty or paused controls")
+    sync.dismissResume()
+    await sync.syncNow()
+    await rest()
+    check(sync.resume == nil && accepted == nil, "sync: dismissing keeps the player silent across pulls")
+    let android = SyncValue(text: """
+    {"track":"youtube:v2","position_sec":17.4,"station":null,"queue":null}
+    """)!
+    cloud.put(SyncItem(type: "playback_resume", id: "current", payload: android, updatedAt: remoteTime + 1, origin: "android"))
+    await sync.syncNow()
+    await rest()
+    check(sync.resume?.track?.title == "Song 2" && accepted == nil, "sync: Android playback is offered without autoplay")
+    sync.takeResume()
+    check(accepted?.track?.storedKey == "youtube:v2" && accepted?.position == 17.4 && sync.resume == nil,
+          "sync: tapping the offer passes the Android track and timestamp to the player")
+
     cloud.status = 401
     await sync.syncNow()
     await rest()

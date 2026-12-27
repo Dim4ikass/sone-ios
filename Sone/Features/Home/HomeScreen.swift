@@ -12,7 +12,6 @@ struct HomeScreen: View {
         TabScaffold(.home, title: localization[.home]) {
             ProfileButton()
         } content: {
-            ResumeOffer()
             StartGrid().id(refreshCount)
             LazyVStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                 HomeMixes()

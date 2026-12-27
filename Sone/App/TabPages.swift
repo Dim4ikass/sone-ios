@@ -17,7 +17,6 @@ struct TabPages: View {
     @State private var barHeight: CGFloat = 0
     @State private var drag: Drag?
 
-    private static let barMargin: CGFloat = 4
     /// Belongs to the menu, whatever lies there.
     private static let edge: CGFloat = 30
 
@@ -78,7 +77,6 @@ struct TabPages: View {
             TabBar(pager: pager)
         }
         .padding(.horizontal, TabBar.margin)
-        .padding(.bottom, Self.barMargin)
         .frame(maxWidth: TabBar.maxWidth)
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.size.height

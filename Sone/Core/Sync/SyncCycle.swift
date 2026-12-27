@@ -120,6 +120,14 @@ extension SyncJournal {
         let known = try db.rows("""
         SELECT key,track FROM temp.sync_keys WHERE key IN(SELECT value FROM json_each(?))
         """, [keys])
-        return SyncResume(value, updatedAt: time, ids: Dictionary(known.map { ($0["key"] ?? "", $0["track"] ?? "") }) { a, _ in a })
+        let ids = Dictionary(known.map { ($0["key"] ?? "", $0["track"] ?? "") }) { a, _ in a }
+        guard var resume = SyncResume(value, updatedAt: time, ids: ids) else { return nil }
+        if resume.station == nil {
+            guard let id = resume.trackID, let row = try db.rows("""
+            SELECT \(LibraryDatabase.trackColumns) FROM tracks t WHERE t.id=?
+            """, [id]).first, let track = LibraryDatabase.track(row) else { return nil }
+            resume.track = track
+        }
+        return resume
     }
 }

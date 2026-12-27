@@ -79,7 +79,8 @@ struct TabScaffold<Actions: View, Content: View>: View {
             actions
         }
         .padding(.horizontal, Metrics.margin)
-        .padding(.vertical, 6)
+        .padding(.top, tab == .home ? 2 : 6)
+        .padding(.bottom, tab == .home ? 10 : 6)
         .frame(minHeight: 56)
     }
 }

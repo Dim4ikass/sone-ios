@@ -30,6 +30,8 @@ struct SyncResume: Equatable, Sendable {
     var trackID: String?
     var position: TimeInterval
     var station: RadioStation?
+    /// Resolved by the database before the offer is published, even if the player is still empty.
+    var track: Track?
 }
 
 extension RadioStation {
