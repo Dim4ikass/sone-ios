@@ -2,54 +2,85 @@ import SwiftUI
 
 /// Start with a cross-section of the listener's mixes. Track radio then replenishes
 /// the queue using the currently playing song and the usual dislike filters.
-struct BlockFlow: View {
+struct HomeFlow: View {
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var toasts: ToastCenter
 
-    private var source: RadioSource {
-        .track(id: "sone:my-flow", title: localization[.myFlow], artist: nil)
+    private static let flowID = "sone:my-flow"
+
+    private var isCurrent: Bool {
+        guard case let .track(id, _, _)? = audio.radioSource else { return false }
+        return id == Self.flowID
     }
 
     var body: some View {
-        let isCurrent = audio.radioSource == source
         let playing = isCurrent && audio.isActive
         if isCurrent || recommendations.mixes.contains(where: { !$0.tracks.isEmpty }) {
             Button(action: play) {
+                let block = design == .blockworld
+                let border = RoundedRectangle(cornerRadius: block ? 0 : Metrics.panelRadius, style: .continuous)
                 HStack(spacing: 10) {
-                    BlockTitle(text: localization[.myFlow], size: 20)
+                    if block {
+                        BlockTitle(text: localization[.myFlow], size: 20)
+                    } else {
+                        Text(localization[.myFlow]).font(.title.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    }
                     Spacer(minLength: 0)
                     FlowBars(playing: isCurrent && audio.isPlaying)
                     Image(systemName: playing ? "pause.fill" : "play.fill")
                         .font(.system(size: 20, weight: .bold))
                         .foregroundStyle(.black)
                         .frame(width: 44, height: 44)
-                        .background { Rectangle().fill(.tint) }
-                        .overlay { Rectangle().strokeBorder(.black, lineWidth: 2) }
-                }
-                .padding(.horizontal, 16)
-                .frame(maxWidth: .infinity, minHeight: 92)
-                .background {
-                    Image("blockFlow").resizable().scaledToFill()
-                        .overlay {
-                            LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.15)],
-                                           startPoint: .leading, endPoint: .trailing)
+                        .background {
+                            if block {
+                                Rectangle().fill(.tint).overlay { Rectangle().strokeBorder(.black, lineWidth: 2) }
+                            } else {
+                                Circle().fill(Color.white.opacity(0.95))
+                            }
                         }
-                        .accessibilityHidden(true)
                 }
-                .clipped()
-                .overlay { Rectangle().strokeBorder(.white.opacity(0.32), lineWidth: 4).padding(2) }
-                .overlay { Rectangle().strokeBorder(.black, lineWidth: 2) }
-                .contentShape(Rectangle())
+                .foregroundStyle(.white)
+                .padding(.horizontal, 16)
+                .frame(maxWidth: .infinity, minHeight: block ? 92 : 104)
+                .background { backdrop.accessibilityHidden(true) }
+                .clipShape(border)
+                .overlay { border.strokeBorder(.white.opacity(design == .aero ? 0.72 : 0.32), lineWidth: block ? 4 : 1).padding(block ? 2 : 0) }
+                .overlay { if block { Rectangle().strokeBorder(.black, lineWidth: 2) } }
+                .contentShape(border)
             }
             .buttonStyle(.pressable(haptic: true))
             .accessibilityLabel(localization[.myFlow] + ", " + localization[playing ? .pause : .play])
         }
     }
 
+    @ViewBuilder
+    private var backdrop: some View {
+        switch design {
+        case .blockworld, .aero, .milk:
+            let name = design == .blockworld ? "blockFlow" : (design == .aero ? "aeroFlow" : "milkFlow")
+            Image(name).resizable().scaledToFill()
+                .overlay {
+                    LinearGradient(colors: [.black.opacity(0.7), .black.opacity(0.15)],
+                                   startPoint: .leading, endPoint: .trailing)
+                }
+        case .neon:
+            RadialGradient(
+                colors: [RGB(0x0A010A).color, RGB(0x300315).color, RGB(0x990C2C).color, RGB(0xFF4635).color],
+                center: .center, startRadius: 14, endRadius: 209
+            )
+        default:
+            let tone = design == .scrapbook ? RGB(0xA45B2C).color : RGB(0x566D99).color
+            LinearGradient(colors: [.black, tone, .black],
+                           startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1))
+                .overlay { FlowRibbon().stroke(Color.white.opacity(0.22), style: StrokeStyle(lineWidth: 1)) }
+        }
+    }
+
     private func play() {
-        if audio.radioSource == source {
+        if isCurrent {
             audio.togglePlayPause()
             return
         }
@@ -73,7 +104,22 @@ struct BlockFlow: View {
             toasts.show(localization[.emptyList], symbolName: "music.note.list")
             return
         }
-        audio.playRadio(queue, source: source)
+        audio.playRadio(queue, source: .track(id: Self.flowID, title: localization[.myFlow], artist: nil))
+    }
+}
+
+struct FlowRibbon: Shape {
+    nonisolated func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let w = rect.width, h = rect.height
+        for i in 0..<18 {
+            let t = CGFloat(i) / 18
+            path.move(to: CGPoint(x: 0, y: h * (0.8 + t * 0.4)))
+            path.addCurve(to: CGPoint(x: w, y: h * (t - 0.45)),
+                          control1: CGPoint(x: w * 0.38, y: h * (1.4 - t)),
+                          control2: CGPoint(x: w * 0.67, y: h * (t - 0.23)))
+        }
+        return path
     }
 }
 
@@ -87,6 +133,7 @@ private struct FlowBars: View {
 
     var body: some View {
         let animate = playing && active && !router.isPlayerPresented && scenePhase == .active
+            && !router.isDrawerOpen && router.menuRoot == nil
             && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
         TimelineView(.animation(minimumInterval: 0.125, paused: !animate)) { tick in
             let phase = animate ? tick.date.timeIntervalSinceReferenceDate * 5 : 0

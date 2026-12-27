@@ -132,7 +132,20 @@ private struct Lens: View {
         switch design {
         case .liquidGlass:
             GlassLens(isHeld: isHeld)
-        case .aura:
+        case .neon:
+            shape.fill(Color.primary.opacity(isHeld ? 0.22 : 0.1))
+                .overlay { shape.strokeBorder(glow.opacity(0.78), lineWidth: 1) }
+        case .aero:
+            shape.fill(LinearGradient(
+                colors: [.white.opacity(isHeld ? 0.6 : 0.4), glow.opacity(0.16), glow.opacity(0.38)],
+                startPoint: .top, endPoint: .bottom
+            ))
+            .overlay { shape.strokeBorder(Color.white.opacity(0.78), lineWidth: 1) }
+        case .milk:
+            shape.fill(Color.white.opacity(isDark ? 0.22 : 0.68))
+                .overlay { shape.strokeBorder(Color.white.opacity(0.7), lineWidth: 1) }
+                .shadow(color: .black.opacity(isHeld ? 0.17 : 0.08), radius: 5, y: 2)
+        case .silk, .aura:
             shape
                 .fill(Color.white.opacity(isDark ? 0.1 : 0.72))
                 .overlay { shape.fill(glow.opacity(isHeld ? 0.34 : 0.24)) }

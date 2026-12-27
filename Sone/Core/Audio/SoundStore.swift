@@ -105,8 +105,9 @@ final class SoundStore: ObservableObject {
         editCurve { $0.preamp = value.clamped(to: EqualizerCurve.preampRange) }
     }
 
-    func setBand(_ index: Int, to value: Double) {
-        editCurve { $0.bands[index] = value.clamped(to: EqualizerCurve.bandRange) }
+    subscript(gain group: Range<Int>) -> Double {
+        get { equalizer.curve.gain(in: group) }
+        set { editCurve { $0.setGain(newValue, in: group) } }
     }
 
     func resetCurve() {

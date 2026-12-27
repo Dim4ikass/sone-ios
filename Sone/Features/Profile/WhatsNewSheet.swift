@@ -106,7 +106,7 @@ struct WhatsNewSheet: View {
     /// The new look, no matter which design is on.
     private var preview: some View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
-        return DesignPreview(design: .aura)
+        return DesignPreview(design: .silk)
             .frame(width: 150, height: 150)
             .drawingGroup()
             .clipShape(shape)

@@ -532,6 +532,28 @@ enum L10nKey: String, CaseIterable {
     case designAuraHint
     case designSwiss
     case designSwissHint
+    case designSilk
+    case designNeon
+    case designAero
+    case designMilk
+    case designSilkHint
+    case designNeonHint
+    case designAeroHint
+    case designMilkHint
+    case designApply
+    case designPlayer
+    case designNext
+    case designPrevious
+    case newFinds
+    case wallpaperSilkIce
+    case wallpaperSilkGold
+    case wallpaperNeonMono
+    case wallpaperNeonRuby
+    case wallpaperAeroMeadow
+    case wallpaperAeroOcean
+    case wallpaperMilkPetal
+    case wallpaperMilkPearl
+    case eqPrecision
     case designBlockworld
     case designBlockworldHint
     case wallpaperBlockAuto

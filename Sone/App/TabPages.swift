@@ -30,7 +30,7 @@ struct TabPages: View {
         .environment(\.barHeight, barHeight)
         .onGeometryChange(for: CGFloat.self) { geometry in
             // Leave room for the home indicator and keep the original position on flat screens.
-            min(12, max(0, geometry.safeAreaInsets.bottom - 22))
+            min(15, max(0, geometry.safeAreaInsets.bottom - 19))
         } action: { drop in
             barDrop = drop
         }

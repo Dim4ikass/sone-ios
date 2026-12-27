@@ -3,7 +3,20 @@ import SwiftUI
 
 /// The looks of the app. The screens are the same in all of them: shapes, colors and type come from `DesignTokens`.
 enum AppDesignStyle: String, CaseIterable, Identifiable {
-    case liquidGlass, aura, swiss, scrapbook, blockworld
+    case liquidGlass, aura, swiss, scrapbook, blockworld, silk, neon, aero, milk
+
+    // Legacy identifiers remain valid in shared backups and settings.
+    static let allCases: [Self] = [.liquidGlass, .scrapbook, .blockworld, .silk, .neon, .aero, .milk]
+
+    var available: Self {
+        switch self {
+        case .aura: return .silk
+        case .swiss: return .neon
+        default: return self
+        }
+    }
+
+    var isStudio: Bool { self == .silk || self == .neon || self == .aero || self == .milk }
 
     static let standard = AppDesignStyle.liquidGlass
 
@@ -30,6 +43,10 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
     var titleKey: L10nKey {
         switch self {
         case .liquidGlass: return .designLiquidGlass
+        case .silk: return .designSilk
+        case .neon: return .designNeon
+        case .aero: return .designAero
+        case .milk: return .designMilk
         case .aura: return .designAura
         case .swiss: return .designSwiss
         case .blockworld: return .designBlockworld
@@ -40,6 +57,10 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
     var hintKey: L10nKey {
         switch self {
         case .liquidGlass: return .designLiquidGlassHint
+        case .silk: return .designSilkHint
+        case .neon: return .designNeonHint
+        case .aero: return .designAeroHint
+        case .milk: return .designMilkHint
         case .aura: return .designAuraHint
         case .swiss: return .designSwissHint
         case .blockworld: return .designBlockworldHint
@@ -51,6 +72,10 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
     var defaultWallpaper: Wallpaper {
         switch self {
         case .liquidGlass: return .standard
+        case .silk: return .silkIce
+        case .neon: return .neonMono
+        case .aero: return .aeroMeadow
+        case .milk: return .milkPetal
         case .aura: return .auraAmber
         case .swiss: return .swissGrid
         case .blockworld: return .blockAuto
@@ -61,6 +86,10 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
     var tokens: DesignTokens {
         switch self {
         case .liquidGlass: return .liquidGlass
+        case .silk: return .silk
+        case .neon: return .neon
+        case .aero: return .aero
+        case .milk: return .milk
         case .aura: return .aura
         case .swiss: return .swiss
         case .blockworld: return .blockworld

@@ -281,6 +281,7 @@ function Test-Wallpapers {
     }
     $code = [IO.File]::ReadAllText("$root\Sone\Core\Theme\Wallpaper.swift")
     $names = @([regex]::Matches($code, '"((?:wallpaper|swiss|scrapbook)-[a-z\-]+|block[A-Z][a-z]+)"') | ForEach-Object { $_.Groups[1].Value })
+    $names += "aeroMeadow", "aeroOcean", "milkPearl", "milkPetal", "silkIce"
     foreach ($name in 'standard', 'waves', 'geometry', 'aurora', 'silk') {
         $names += "wallpaper-$name-dark", "wallpaper-$name-light"
     }

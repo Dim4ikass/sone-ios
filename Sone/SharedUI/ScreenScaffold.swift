@@ -74,8 +74,8 @@ struct TabScaffold<Actions: View, Content: View>: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.appDesign) private var design
 
-    private var greeting: L10nKey {
-        switch Calendar.current.component(.hour, from: Date()) {
+    private func greeting(at date: Date) -> L10nKey {
+        switch Calendar.current.component(.hour, from: date) {
         case 5..<12: return .blockMorning
         case 12..<18: return .blockDay
         case 18..<23: return .blockEvening
@@ -85,24 +85,36 @@ struct TabScaffold<Actions: View, Content: View>: View {
 
     private var header: some View {
         HStack(spacing: Metrics.gap) {
-            if design == .blockworld {
-                BlockTitle(text: tab == .home ? localization[greeting] : title, size: 21)
-                    .accessibilityAddTraits(.isHeader)
+            if tab == .home {
+                TimelineView(.animation(minimumInterval: 60, paused: !isActiveTab)) { context in
+                    headline(localization[greeting(at: context.date)])
+                }
             } else {
-                Text(title)
-                .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
-                .tracking(ActiveDesign.tokens.titleTracking)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-                .accessibilityAddTraits(.isHeader)
+                headline(title)
             }
             Spacer(minLength: 0)
             actions
         }
         .padding(.horizontal, Metrics.margin)
-        .padding(.top, tab == .home ? -4 : 6)
-        .padding(.bottom, tab == .home ? 10 : 6)
+        .padding(.top, tab == .home ? -6 : 6)
+        .padding(.bottom, tab == .home ? 12 : 6)
         .frame(minHeight: tab == .home ? 50 : 56)
+    }
+
+    @Environment(\.isActiveTab) private var isActiveTab
+
+    @ViewBuilder
+    private func headline(_ text: String) -> some View {
+        if design == .blockworld {
+            BlockTitle(text: text, size: 21).accessibilityAddTraits(.isHeader)
+        } else {
+            Text(text)
+                .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
+                .tracking(ActiveDesign.tokens.titleTracking)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
+        }
     }
 }
 

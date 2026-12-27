@@ -13,18 +13,16 @@ struct HomeScreen: View {
         TabScaffold(.home, title: localization[.home]) {
             ProfileButton()
         } content: {
-            if design == .blockworld {
-                VStack(spacing: 14) {
-                    StartGrid().id(refreshCount)
-                    BlockFlow()
-                }
-            } else {
+            VStack(spacing: design == .blockworld ? 14 : 18) {
                 StartGrid().id(refreshCount)
+                HomeFlow()
             }
             LazyVStack(alignment: .leading, spacing: design == .blockworld ? 18 : Metrics.sectionSpacing) {
                 HomeMixes()
+                HomeFinds()
                 HomeReleases()
                 HomeRecents()
+                HomeTrends()
             }
         }
         .modifier(HomeRefresh(refreshCount: $refreshCount))
@@ -33,6 +31,7 @@ struct HomeScreen: View {
 
 /// Service updates should not rebuild the tab scaffold.
 private struct HomeRefresh: ViewModifier {
+    @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var explore: ExploreService
     @Environment(\.libraryActions) private var library
     @EnvironmentObject private var recommendations: RecommendationStore
@@ -44,6 +43,7 @@ private struct HomeRefresh: ViewModifier {
     func body(content: Content) -> some View {
         content
             .refreshable { await refresh() }
+            .sensoryFeedback(.impact(weight: .light), trigger: refreshCount)
             .historyTask(id: isActiveTab) {
                 guard isActiveTab else { return }
                 await explore.loadMostPlayed()
@@ -55,9 +55,10 @@ private struct HomeRefresh: ViewModifier {
     private func refresh() async {
         refreshCount += 1
         library?.retryCovers()
-        await explore.loadMostPlayed()
-        await stats.loadRecent()
+        async let charts: Void = explore.load(locale: localization.locale, force: true)
+        async let recent: Void = stats.loadRecent()
         await recommendations.refresh(force: true)
+        _ = await (charts, recent)
     }
 }
 
@@ -65,12 +66,27 @@ private struct HomeMixes: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
 
+    @State private var expanded = false
+
     var body: some View {
+        let mixes = recommendations.mixes
+        let personal = mixes.filter { $0.kind == .daily || $0.kind == .weekly }
+        let genres = mixes.filter { MixKind.genres.contains($0.kind) }
+        let visible = personal + Array(genres.prefix(expanded ? genres.count : 4))
         SectionView(localization[.mixes]) {
-            if recommendations.mixes.isEmpty {
+            if genres.count > 4 {
+                Button { expanded.toggle() } label: {
+                    Text(localization[expanded ? .showLess : .showAll])
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minHeight: Metrics.touchTarget)
+                }
+                .buttonStyle(.pressable)
+            }
+        } content: {
+            if visible.isEmpty {
                 HomeHint(key: .mixHint)
             } else {
-                CoverShelf(items: recommendations.mixes) { mix in
+                CoverShelf(items: visible) { mix in
                     NavigationLink(value: AppRoute.mix(mix.kind)) {
                         MixCard(mix: mix)
                     }
@@ -84,17 +100,27 @@ private struct HomeMixes: View {
     }
 }
 
+private struct HomeFinds: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
+
+    var body: some View {
+        if let mix = recommendations.mixes.first(where: { $0.kind == .releases }), !mix.tracks.isEmpty {
+            SectionView(localization[.newFinds]) {
+                SectionLink(title: localization[.showAll], route: .mix(.releases))
+            } content: {
+                HomeTracks(tracks: mix.tracks)
+            }
+        }
+    }
+}
+
 private struct HomeReleases: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
 
     var body: some View {
         SectionView(localization[.newReleases]) {
-            // A refresh of the mixes looks for releases as well.
-            RefreshButton(isRunning: recommendations.isCheckingReleases || recommendations.isRefreshing) {
-                Task { await recommendations.checkReleases() }
-            }
-        } content: {
             if recommendations.releases.isEmpty {
                 HomeHint(key: .newReleasesHint)
             } else {
@@ -115,7 +141,6 @@ private struct HomeReleases: View {
 }
 
 private struct HomeRecents: View {
-    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var stats: ListeningStatsService
 
@@ -126,19 +151,60 @@ private struct HomeRecents: View {
             if stats.recent.isEmpty {
                 HomeHint(key: .recentsEmpty)
             } else {
-                CoverShelf(items: Array(stats.recent.prefix(HomeScreen.shelfLimit))) { track in
-                    Button { audio?.play(track, in: stats.recent) } label: {
-                        CoverCard(
-                            track: track,
-                            title: localization.title(of: track),
-                            subtitle: localization.artist(of: track),
-                            width: 116
-                        )
-                    }
-                    .buttonStyle(.pressable(haptic: true))
-                    .contextMenu { TrackMenu(track: track) }
-                }
+                HomeTracks(tracks: stats.recent, width: 116)
             }
+        }
+    }
+}
+
+private struct HomeTrends: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var explore: ExploreService
+    @Environment(\.isActiveTab) private var active
+
+    var body: some View {
+        SectionView(localization[.trends]) {
+            NavigationLink(value: AppRoute.explore(.charts)) {
+                HStack(spacing: 4) {
+                    Image(systemName: "globe")
+                    Text(explore.country?.name(in: localization.locale) ?? localization[.charts])
+                        .lineLimit(1).frame(maxWidth: 130)
+                }
+                .font(.subheadline.weight(.semibold))
+                .frame(minHeight: Metrics.touchTarget)
+            }
+            .buttonStyle(.pressable)
+        } content: {
+            if !explore.chart.isEmpty {
+                HomeTracks(tracks: explore.chart)
+            } else if let problem = explore.problem {
+                HomeHint(key: problem)
+            } else if explore.isLoading {
+                ProgressView()
+            } else {
+                HomeHint(key: .emptyList)
+            }
+        }
+        .task(id: active ? localization.locale.identifier : "") {
+            if active { await explore.load(locale: localization.locale) }
+        }
+    }
+}
+
+private struct HomeTracks: View {
+    @Environment(\.engine) private var audio
+    @EnvironmentObject private var localization: LocalizationManager
+    let tracks: [Track]
+    var width: CGFloat = 138
+
+    var body: some View {
+        CoverShelf(items: Array(tracks.prefix(HomeScreen.shelfLimit))) { track in
+            Button { audio?.play(track, in: tracks) } label: {
+                CoverCard(track: track, title: localization.title(of: track),
+                          subtitle: localization.artist(of: track), width: width)
+            }
+            .buttonStyle(.pressable(haptic: true))
+            .contextMenu { TrackMenu(track: track) }
         }
     }
 }

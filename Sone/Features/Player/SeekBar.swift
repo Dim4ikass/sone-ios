@@ -12,6 +12,11 @@ struct SeekBar: View {
     @GestureState private var scrubFraction: Double? = nil
 
     private var isScrubbing: Bool { scrubFraction != nil }
+    let diameter: CGFloat?
+
+    init(diameter: CGFloat? = nil) {
+        self.diameter = diameter
+    }
 
     var body: some View {
         TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || scenePhase != .active)) { _ in
@@ -21,13 +26,14 @@ struct SeekBar: View {
             VStack(spacing: 2) {
                 bar(fraction: duration > 0 ? min(1, time / duration) : 0)
                 HStack {
-                    Text(time.playbackText)
+                    clock(time.playbackText)
                     Spacer()
-                    Text("-" + max(0, duration - time).playbackText)
+                    clock("-" + max(0, duration - time).playbackText)
                 }
                 .font(ActiveDesign.tokens.clockFont)
                 .monospacedDigit()
                 .foregroundStyle(isScrubbing ? .primary : .secondary)
+                .padding(.horizontal, diameter == nil ? 0 : 24)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(localization[.playbackPosition])
@@ -43,12 +49,27 @@ struct SeekBar: View {
         .sensoryFeedback(.selection, trigger: audio.seekCount)
     }
 
+    @ViewBuilder
+    private func clock(_ text: String) -> some View {
+        if design == .neon {
+            LEDClock(text: text)
+        } else {
+            Text(text)
+        }
+    }
+
     private func bar(fraction: Double) -> some View {
         let tokens = ActiveDesign.tokens
         return GeometryReader { geometry in
             let width = geometry.size.width
             Group {
-                if design == .blockworld {
+                if diameter != nil {
+                    SilkMeter(fraction: fraction)
+                } else if design == .neon {
+                    NeonMeter(fraction: fraction)
+                } else if design == .aero || design == .milk {
+                    StudioMeter(fraction: fraction, isAero: design == .aero)
+                } else if design == .blockworld {
                     BlockMeter(fraction: fraction)
                 } else if tokens.hasScales {
                     ScaleBar(fraction: fraction, steps: 60, longEvery: 10, isHeld: isScrubbing)
@@ -66,19 +87,23 @@ struct SeekBar: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .updating($scrubFraction) { value, state, _ in
-                        state = Self.fraction(at: value.location.x, width: width)
+                        state = position(value.location.x, width: width)
                     }
                     .onEnded { value in
-                        audio.seek(to: Self.fraction(at: value.location.x, width: width) * audio.duration)
+                        audio.seek(to: position(value.location.x, width: width) * audio.duration)
                     }
             )
         }
-        .frame(height: 32)
+        .frame(width: diameter, height: diameter.map { $0 * 0.25 } ?? (design.isStudio ? 44 : 32))
         .animation(reduceMotion ? nil : Motion.snappy, value: isScrubbing)
     }
 
-    private static func fraction(at x: CGFloat, width: CGFloat) -> Double {
+    private func position(_ x: CGFloat, width: CGFloat) -> Double {
         guard width > 0 else { return 0 }
+        if diameter != nil {
+            let sine = min(1, max(-1, 2 * Double(x / width) - 1))
+            return min(1, max(0, 0.5 + asin(sine) * 1.5 / .pi))
+        }
         return Double(min(1, max(0, x / width)))
     }
 }

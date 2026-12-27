@@ -27,6 +27,25 @@ struct SurfaceFill<S: InsettableShape>: View {
                 // A card is only a touch lighter than the wallpaper, a bar has a color of its own.
                 shape.fill(isDense ? tone : Color.white.opacity(palette.opacity))
             }
+        case .neon:
+            shape.fill(tone)
+        case .silk, .milk, .aero:
+            ZStack {
+                if isDense && isFrosted && !isLong { shape.fill(Material.ultraThin) }
+                shape.fill(tone)
+                if design == .aero {
+                    shape.fill(LinearGradient(stops: [
+                        Gradient.Stop(color: .white.opacity(0.44), location: 0),
+                        Gradient.Stop(color: .white.opacity(0.14), location: 0.46),
+                        Gradient.Stop(color: .clear, location: 0.49),
+                        Gradient.Stop(color: glow.opacity(0.24), location: 1)
+                    ], startPoint: .top, endPoint: .bottom))
+                } else {
+                    shape.fill(LinearGradient(colors: [.white.opacity(design == .milk ? 0.19 : 0.09),
+                                                        .clear, glow.opacity(0.09)],
+                                              startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)))
+                }
+            }
         case .aura:
             ZStack(alignment: .top) {
                 // Only the few bars above scrolling content blur it. A card is matt enough without, and cheap to scroll.
@@ -95,9 +114,9 @@ struct SurfaceEdge<S: InsettableShape>: View {
         let tokens = design.tokens
         Group {
             switch design {
-            case .liquidGlass:
+            case .liquidGlass, .milk, .silk, .aero:
                 shape.strokeBorder(light(isDark: isDark), lineWidth: isDense ? 1 : tokens.lineWidth)
-            case .aura, .swiss, .scrapbook, .blockworld:
+            case .neon, .aura, .swiss, .scrapbook, .blockworld:
                 shape.strokeBorder(tokens.palette(isDark: isDark).edge, lineWidth: tokens.lineWidth)
             }
         }
@@ -152,7 +171,7 @@ struct SheetBackdrop: View {
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .overlay { surface.opacity(isDark ? 0.4 : 0.35) }
-        case .aura:
+        case .aura, .silk, .milk, .aero:
             Rectangle()
                 .fill(.ultraThinMaterial)
                 .overlay { surface.opacity(isDark ? 0.6 : 0.5) }
@@ -162,7 +181,7 @@ struct SheetBackdrop: View {
                         center: .top, startRadiusFraction: 0, endRadiusFraction: 0.6
                     )
                 }
-        case .swiss, .scrapbook, .blockworld:
+        case .neon, .swiss, .scrapbook, .blockworld:
             surface
         }
     }

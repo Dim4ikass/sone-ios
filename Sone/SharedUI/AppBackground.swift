@@ -31,6 +31,13 @@ struct PlayerBackdrop: View {
                             startPoint: .top, endPoint: .bottom
                         )
                     }
+            } else if design.isStudio {
+                WallpaperView()
+                    .overlay {
+                        let shade = isDark ? Color.black : Color.white
+                        LinearGradient(colors: [shade.opacity(0.08), shade.opacity(0.2), shade.opacity(0.55)],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
             } else {
                 Crossfade(theme.coverTones) { tones in
                     if let tones {

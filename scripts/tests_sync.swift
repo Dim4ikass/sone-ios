@@ -315,8 +315,33 @@ private func testThemeMigration(_ folder: URL) async throws {
     defer { defaults.removePersistentDomain(forName: suite) }
     defaults.set("neumorphism", forKey: "settings.design")
     let store = AppearanceStore(defaults: defaults)
-    check(store.design == .aura && defaults.string(forKey: "settings.design") == "aura",
-          "theme: AppearanceStore migrates stored neumorphism to aura")
+    check(store.design == .silk && defaults.string(forKey: "settings.design") == "silk",
+          "theme: stored neumorphism opens Silk on iOS")
+    let choices = AppDesignStyle.allCases
+    check(choices.count == 7 && Set(choices).count == 7 && !choices.contains(.swiss) && !choices.contains(.aura),
+          "gallery: exactly seven current designs")
+    for choice in choices {
+        check(AppDesignStyle(stored: choice.rawValue) == choice && choice.defaultWallpaper.design == choice
+              && Wallpaper.presets(for: choice).contains(choice.defaultWallpaper) && Wallpaper.photo.suits(choice),
+              "gallery: default wallpaper and custom photo for \(choice)")
+    }
+    defaults.set("swiss", forKey: "settings.design")
+    defaults.set("photo", forKey: "settings.wallpaper")
+    let migrated = AppearanceStore(defaults: defaults)
+    check(migrated.design == .neon && migrated.wallpaper == .photo, "theme: Swiss to Neon keeps photo")
+    for precise in [false, true] {
+        let groups = EqualizerCurve.groups(precise: precise)
+        check(groups.count == (precise ? 10 : 7) && groups.flatMap { Array($0) } == Array(0..<10),
+              "EQ: every band covered once")
+    }
+    var curve = EqualizerCurve.flat
+    curve.bands[1] = 4
+    curve.setGain(6, in: 0..<2)
+    check(curve.bands == [4,8,0,0,0,0,0,0,0,0], "EQ: retain pair offset")
+    curve.setGain(11, in: 0..<2)
+    check(curve.bands[1] == 12 && curve.gain(in: 0..<2) == 11, "EQ: clip at ceiling")
+    curve.setGain(-20, in: 0..<2)
+    check(curve.gain(in: 0..<2) == -12, "EQ: clip at floor")
 
     // Cloud setting with neumorphism maps safely to aura in SQLite.
     let cloud = SyncCloud()

@@ -94,7 +94,7 @@ final class AppearanceStore: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let storedDesign = defaults.string(forKey: StorageKey.design)
-        let design = storedDesign.flatMap(AppDesignStyle.init(stored:)) ?? .standard
+        let design = storedDesign.flatMap(AppDesignStyle.init(stored:))?.available ?? .standard
         if storedDesign != nil, storedDesign != design.rawValue {
             defaults.set(design.rawValue, forKey: StorageKey.design)
         }
@@ -118,7 +118,8 @@ final class AppearanceStore: ObservableObject {
 
     /// Paints the wallpaper of the design first. Then surfaces, type and background change in one short step. Of several
     /// quick taps only the last one counts.
-    func choose(_ style: AppDesignStyle) {
+    func choose(_ selection: AppDesignStyle) {
+        let style = selection.available
         guard style != chosenDesign else { return }
         chosenDesign = style
         switchTask?.cancel()

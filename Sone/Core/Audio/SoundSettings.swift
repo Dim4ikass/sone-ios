@@ -10,6 +10,26 @@ struct EqualizerCurve: Equatable, Codable {
 
     var preamp: Double
     var bands: [Double]
+
+    static func groups(precise: Bool) -> [Range<Int>] {
+        if precise { return frequencies.indices.map { $0..<($0 + 1) } }
+        return [0..<2, 2..<3, 3..<5, 5..<6, 6..<7, 7..<8, 8..<10]
+    }
+
+    func gain(in group: Range<Int>) -> Double {
+        bands[group].reduce(0, +) / Double(group.count)
+    }
+
+    // Move adjacent bands together, retaining their relative gains until a limit is reached.
+    mutating func setGain(_ value: Double, in group: Range<Int>) {
+        let target = value.clamped(to: Self.bandRange)
+        let midpoint = gain(in: group)
+        let headroom = min(target - Self.bandRange.lowerBound, Self.bandRange.upperBound - target)
+        for index in group {
+            let offset = (bands[index] - midpoint).clamped(to: -headroom...headroom)
+            bands[index] = target + offset
+        }
+    }
 }
 
 /// The presets of Sone for Windows 1.0.0 with the same IDs and values, see `audio/eq.rs` there.

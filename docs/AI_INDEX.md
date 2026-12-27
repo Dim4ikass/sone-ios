@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (572 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (594 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 247 {show}
@@ -63,8 +63,8 @@ ScreenAwake {set}
 SkipCoalescer {tap} +AudioEngineManager {.isSkipping skip waitForSkips}
 SleepTimer {.mode .end set trackDidEnd}
 SmartShuffle {order weight arrange primaryArtist}
-SoundSettings EqualizerCurve; EqualizerPreset; EqualizerSettings; PlaybackEnhancements {crossfade}
-SoundStore 171 {.equalizer .enhancements load stopSaving show resetDevices …} +Comparable {clamped}
+SoundSettings EqualizerCurve {groups gain setGain} EqualizerPreset; EqualizerSettings; PlaybackEnhancements {crossfade}
+SoundStore 172 {.equalizer .enhancements load stopSaving show resetDevices …} +Comparable {clamped}
 StorageUsage {measure clear}
 StreamDecoder 206 {.progress .failure open prime start halt}
 Track OnlineReference; {cachedArtwork hasCachedArtwork loadArtwork}
@@ -159,13 +159,13 @@ SyncProtocol 218 SyncEntity; SyncItem; SyncValue {encode number optional} SyncJS
 SyncService 275 {.account .status pause wake setActive pull networkDidChange …}
 
 ## Core/Theme
-AppDesignStyle 154 ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
+AppDesignStyle 183 ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
 Appearance
-AppearanceStore 263 WallpaperLook; {.chosenDesign .design choose followBlockClock show loadPhoto …}
+AppearanceStore 264 WallpaperLook; {.chosenDesign .design choose followBlockClock show loadPhoto …}
 ColorSampler {sample}
 CoverTones ToneCurve {color}
-DesignSurface 169 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
-DesignTokens {palette}
+DesignSurface 188 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
+DesignTokens 179 {palette}
 GlassSurface 194 SurfaceTone {rgb} GlassGroup; +View {withoutTopEdgeEffect glassSheet glassSurface glassPanel …}
 LCH {turn}
 Metrics {innerRadius playShift} Motion {release sheetRelease projected}
@@ -173,7 +173,7 @@ PlaceholderArtwork {clear image}
 RGB {contrast mixed readable}
 ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover …}
 UIImage+Downscale {downscaled squared}
-Wallpaper 212 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
+Wallpaper 247 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
 WallpaperCrop {frame} WallpaperSmoothing
 WallpaperPainter 210 actor {paint}
 WallpaperPhotoStore WallpaperPhoto {Tone {apply} tone} {open save load delete}
@@ -188,13 +188,13 @@ BlockTap actor; BlockClickSetting
 BlockTitle
 BlockWeather
 CoverArt +Track {.coverKey}
-CoverShelf 167 CoverCard; CardGrid; CompactCard; +Track {picture}
+CoverShelf 169 CoverCard; CardGrid; CompactCard; +Track {picture}
 CoverView CoverSkeleton
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue; +UIView {.usesSidewaysTouches .isScrolledToTop}
 EdgeFade WallpaperFade; BarFade; +View {fadesAtTop fadesAtSides}
-LensBar 208 LensPicker
+LensBar 221 LensPicker
 LiveValue +View {reports}
 MarqueeText
 Memo
@@ -208,7 +208,7 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 238 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 250 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {sectionCard listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
@@ -231,9 +231,9 @@ CarModeScreen 214 CarModeLayer
 CarModeSettings
 
 ## Features/Home
-BlockFlow
-HomeScreen 156
-MixCard
+BlockFlow 150 HomeFlow; FlowRibbon
+HomeScreen 222
+MixCard 158
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -268,14 +268,16 @@ ArtistScreen 233 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {d
 BlockJukebox 210 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
-EqualizerScreen 275
+EqualizerScreen 175
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 275
 MiniPlayer 191
 PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
+PlayerArtwork 200 PlayerTransport
 PlayerHeader
 PlayerLayer
-PlayerScreen 266
+PlayerMeters SilkMeter; NeonMeter; LEDClock; StudioMeter
+PlayerScreen 263
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
@@ -341,7 +343,8 @@ OnlinePlaylistScreen
 AppearanceSection
 AutoCacheSettings
 BackupSection
-DesignPicker
+DesignPicker 187
+DesignSample 231
 DiagnosticsSection
 PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition
 PlaybackSettings

@@ -50,6 +50,54 @@ struct DesignTokens {
 
     // MARK: - Designs
 
+    static let silk = DesignTokens(
+        panelRadius: 26, cardRadius: 18, coverRadius: 14, rowRadius: 9, controlRadius: nil,
+        barHeight: 5, hasSquareBars: false, lineWidth: 0.65,
+        hasScales: false, hasRules: false, hasPrintFrame: false, hasSectionCards: false,
+        fontDesign: nil, titleWeight: .semibold, titleTracking: -0.65,
+        clockFont: .caption.weight(.semibold), valueFont: .body.weight(.medium),
+        dark: Palette(surface: RGB(0x161B2B), opacity: 0.71, denseOpacity: 0.88, edge: .white.opacity(0.23),
+                      inset: .white.opacity(0.1), insetEdge: .white.opacity(0.16)),
+        light: Palette(surface: RGB(0xEFF3FE), opacity: 0.71, denseOpacity: 0.89, edge: .black.opacity(0.12),
+                       inset: .black.opacity(0.05), insetEdge: .white.opacity(0.6))
+    )
+
+    static let neon = DesignTokens(
+        panelRadius: 15, cardRadius: 12, coverRadius: 8, rowRadius: 6, controlRadius: 9,
+        barHeight: 4, hasSquareBars: true, lineWidth: 0.65,
+        hasScales: true, hasRules: false, hasPrintFrame: false, hasSectionCards: true,
+        fontDesign: .monospaced, titleWeight: .heavy, titleTracking: -1,
+        clockFont: .caption.weight(.semibold), valueFont: .body.weight(.medium),
+        dark: Palette(surface: RGB(0x101012), opacity: 0.9, denseOpacity: 0.88, edge: .white.opacity(0.23),
+                      inset: .white.opacity(0.1), insetEdge: .white.opacity(0.16)),
+        light: Palette(surface: RGB(0xF9F9FA), opacity: 0.9, denseOpacity: 0.89, edge: .black.opacity(0.12),
+                       inset: .black.opacity(0.05), insetEdge: .white.opacity(0.6))
+    )
+
+    static let aero = DesignTokens(
+        panelRadius: 28, cardRadius: 20, coverRadius: 16, rowRadius: 12, controlRadius: nil,
+        barHeight: 9, hasSquareBars: false, lineWidth: 1,
+        hasScales: false, hasRules: false, hasPrintFrame: false, hasSectionCards: true,
+        fontDesign: .rounded, titleWeight: .bold, titleTracking: -0.4,
+        clockFont: .caption.weight(.semibold), valueFont: .body.weight(.medium),
+        dark: Palette(surface: RGB(0x023856), opacity: 0.62, denseOpacity: 0.88, edge: .white.opacity(0.23),
+                      inset: .white.opacity(0.1), insetEdge: .white.opacity(0.16)),
+        light: Palette(surface: RGB(0xE1FAFF), opacity: 0.62, denseOpacity: 0.89, edge: .black.opacity(0.12),
+                       inset: .black.opacity(0.05), insetEdge: .white.opacity(0.6))
+    )
+
+    static let milk = DesignTokens(
+        panelRadius: 32, cardRadius: 24, coverRadius: 21, rowRadius: 14, controlRadius: nil,
+        barHeight: 7, hasSquareBars: false, lineWidth: 0.65,
+        hasScales: false, hasRules: false, hasPrintFrame: false, hasSectionCards: true,
+        fontDesign: .rounded, titleWeight: .medium, titleTracking: -0.2,
+        clockFont: .caption.weight(.semibold), valueFont: .body.weight(.medium),
+        dark: Palette(surface: RGB(0x302C43), opacity: 0.66, denseOpacity: 0.88, edge: .white.opacity(0.23),
+                      inset: .white.opacity(0.1), insetEdge: .white.opacity(0.16)),
+        light: Palette(surface: RGB(0xFFF8FE), opacity: 0.66, denseOpacity: 0.89, edge: .black.opacity(0.12),
+                       inset: .black.opacity(0.05), insetEdge: .white.opacity(0.6))
+    )
+
     static let liquidGlass = DesignTokens(
         panelRadius: 24, cardRadius: 16, coverRadius: 14, rowRadius: 10, controlRadius: nil,
         barHeight: 6, hasSquareBars: false, lineWidth: 0.5,

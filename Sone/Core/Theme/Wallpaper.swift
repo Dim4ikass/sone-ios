@@ -15,6 +15,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     // Blockworld: automatic follows local time, the other five stay fixed.
     case blockAuto, blockValley, blockCave, blockCherry, blockSnow, blockLava
     /// The user's own picture, see `WallpaperPhotoStore`.
+    case silkIce, silkGold, neonMono, neonRuby, aeroMeadow, aeroOcean, milkPetal, milkPearl
     case photo
 
     static func presets(for design: AppDesignStyle) -> [Wallpaper] { allCases.filter { $0.design == design } }
@@ -29,6 +30,10 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .swissGrid, .swissMono, .swissWaves: return .swiss
         case .scrapbookPaper, .scrapbookPine, .scrapbookCity: return .scrapbook
         case .blockAuto, .blockValley, .blockCave, .blockCherry, .blockSnow, .blockLava: return .blockworld
+        case .silkIce, .silkGold: return .silk
+        case .neonMono, .neonRuby: return .neon
+        case .aeroMeadow, .aeroOcean: return .aero
+        case .milkPetal, .milkPearl: return .milk
         case .photo: return nil
         }
     }
@@ -59,6 +64,14 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .blockCherry: return .wallpaperBlockCherry
         case .blockSnow: return .wallpaperBlockSnow
         case .blockLava: return .wallpaperBlockLava
+        case .silkIce: return .wallpaperSilkIce
+        case .silkGold: return .wallpaperSilkGold
+        case .neonMono: return .wallpaperNeonMono
+        case .neonRuby: return .wallpaperNeonRuby
+        case .aeroMeadow: return .wallpaperAeroMeadow
+        case .aeroOcean: return .wallpaperAeroOcean
+        case .milkPetal: return .wallpaperMilkPetal
+        case .milkPearl: return .wallpaperMilkPearl
         case .photo: return .wallpaperPhoto
         }
     }
@@ -66,6 +79,14 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     /// Hue of the preset. `ThemeManager` adapts the lightness to the theme.
     var accent: RGB {
         switch self {
+        case .silkIce: return RGB(0xAEC9FF)
+        case .silkGold: return RGB(0xF3CA81)
+        case .neonMono: return RGB(0xDFE1E5)
+        case .neonRuby: return RGB(0xFF425B)
+        case .aeroMeadow: return RGB(0x48CDF5)
+        case .aeroOcean: return RGB(0x2BECCE)
+        case .milkPetal: return RGB(0xB29ADC)
+        case .milkPearl: return RGB(0x8BB2CB)
         case .aurora: return RGB(0xA79BE0)
         case .auraAmber: return RGB(0xE59A45)
         case .auraSilver: return RGB(0xA9BACD)
@@ -86,7 +107,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
 
     var followsCover: Bool { self == .auraCover }
     /// Keep monochrome and block scenes recognizable even with adaptive colors on.
-    var keepsColors: Bool { self == .swissMono || design == .blockworld }
+    var keepsColors: Bool { self == .swissMono || design == .blockworld || design?.isStudio == true }
 
     func resolvedBlock(at date: Date = Date(), calendar: Calendar = .current) -> Wallpaper {
         guard self == .blockAuto else { return self }
@@ -96,7 +117,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     /// One photo for both themes. It is made darker or brighter, so that text stays readable.
     var needsTone: Bool {
         switch self {
-        case .swissWaves, .scrapbookPine, .scrapbookCity: return true
+        case .swissWaves, .scrapbookPine, .scrapbookCity, .silkIce, .aeroMeadow, .aeroOcean, .milkPetal, .milkPearl: return true
         default: return false
         }
     }
@@ -113,6 +134,8 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .swissWaves: name = "swiss-waves"
         case .scrapbookPine: name = "scrapbook-pine"
         case .scrapbookCity: name = "scrapbook-city"
+        case .silkIce, .aeroMeadow, .aeroOcean, .milkPetal, .milkPearl: name = rawValue
+        case .silkGold, .neonMono, .neonRuby: return nil
         case .blockAuto: return resolvedBlock().picture(isDark: isDark)
         case .blockValley: name = "blockValley"
         case .blockCave: name = "blockCave"
@@ -132,6 +155,18 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     /// Nil unless the app draws the wallpaper.
     func scene(isDark: Bool) -> WallpaperScene? {
         switch self {
+        case .neonMono:
+            return isDark
+                ? WallpaperScene(.gradient, base: 0x020204, tones: [0x23252B], isDark: true)
+                : WallpaperScene(.gradient, base: 0xC8CBD1, tones: [0xFAFAFA], isDark: false)
+        case .neonRuby:
+            return isDark
+                ? WallpaperScene(.aura, base: 0x050405, tones: [0x880921, 0x260612, 0xCA1C33], isDark: true)
+                : WallpaperScene(.aura, base: 0xFFEBEB, tones: [0xFF9A97, 0xEEBCD1, 0xFFFFFE], isDark: false)
+        case .silkGold:
+            return isDark
+                ? WallpaperScene(.aura, base: 0x170E08, tones: [0xA86529, 0x623319, 0xD4A755], isDark: true)
+                : WallpaperScene(.aura, base: 0xFFF9EE, tones: [0xF5C988, 0xF2CFBB, 0xFFFBDF], isDark: false)
         case .auraAmber:
             return isDark
                 ? WallpaperScene(.aura, base: 0x120B07, tones: [0xC4691F, 0x7E2F14, 0xE7A648], isDark: true)

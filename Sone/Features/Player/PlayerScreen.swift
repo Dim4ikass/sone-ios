@@ -46,10 +46,17 @@ struct PlayerScreen: View {
             )
             GeometryReader { geometry in
                 ScrollView {
-                    VStack(spacing: design == .blockworld ? 16 : 22) {
-                        cover(side: coverSide(in: geometry.size))
-                        titles
-                        SeekBar()
+                    VStack(spacing: design == .blockworld || design.isStudio ? 16 : 22) {
+                        let side = coverSide(in: geometry.size)
+                        cover(side: side)
+                        if design == .silk {
+                            SeekBar(diameter: side)
+                                .padding(.top, -side * 0.25 - 16)
+                            titles
+                        } else {
+                            titles
+                            SeekBar()
+                        }
                         transport
                         services
                         if audio.currentTrack != nil {
@@ -60,6 +67,7 @@ struct PlayerScreen: View {
                         statusPanel
                         if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
                     }
+                    .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * Self.sideMargin) : nil)
                     .padding(.horizontal, Self.sideMargin)
                     .padding(.top, 8)
                     .padding(.bottom, 24 + insets.bottom)
@@ -115,7 +123,9 @@ struct PlayerScreen: View {
     /// Steps back while paused, like a record that has been put down.
     private func cover(side: CGFloat) -> some View {
         TrackTurn(track: audio.currentTrack, style: .page) { track in
-            if design == .blockworld {
+            if design.isStudio {
+                PlayerArtwork(track: track, design: design, side: side)
+            } else if design == .blockworld {
                 CoverView(track: track, cornerRadius: 0, showsProgress: true)
                     .modifier(BlockJukebox(side: side))
             } else {
@@ -125,7 +135,7 @@ struct PlayerScreen: View {
         .frame(width: side, height: side)
         // One shadow for both covers of a change.
         .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: 18, y: 10)
-        .scaleEffect(audio.isActive ? 1 : Self.pausedScale)
+        .scaleEffect(audio.isActive || design.isStudio ? 1 : Self.pausedScale)
         .animation(Motion.smooth, value: audio.isActive)
     }
 
@@ -135,7 +145,11 @@ struct PlayerScreen: View {
     }
 
     private func coverSide(in size: CGSize) -> CGFloat {
-        max(200, min(size.width - Self.sideMargin * 2, 512, size.height - insets.bottom - Self.controlsHeight))
+        let height = size.height - insets.bottom
+        if design == .silk || design == .milk {
+            return max(200, min(size.width, 560, height - 326))
+        }
+        return max(200, min(size.width - Self.sideMargin * 2, 512, height - Self.controlsHeight))
     }
 
     private var titles: some View {
@@ -193,25 +207,8 @@ struct PlayerScreen: View {
                     .background { BlockSlot() }
             }
         } else {
-            standardTransport
+            PlayerTransport()
         }
-    }
-
-    private var standardTransport: some View {
-        HStack(spacing: 0) {
-            ShuffleButton()
-            Spacer(minLength: 0)
-            SkipButton(direction: .back, iconSize: 26, targetSize: 60)
-            Spacer(minLength: 0)
-            PlayPauseButton(iconSize: 32, targetSize: 78)
-                .glassSurface(in: ControlShape(), interactive: true)
-            Spacer(minLength: 0)
-            SkipButton(direction: .forward, iconSize: 26, targetSize: 60)
-            Spacer(minLength: 0)
-            RepeatButton()
-        }
-        .frame(maxWidth: 420)
-        .frame(maxWidth: .infinity)
     }
 
     private var services: some View {
