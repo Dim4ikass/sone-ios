@@ -58,6 +58,17 @@ final class AudioSessionController {
         }
     }
 
+    /// Bluetooth speakers and headphones share port types. Only a user-selected UID can trigger Connect.
+    var selectableOutput: BluetoothDevice? {
+        guard session.currentRoute.outputs.count == 1, let port = session.currentRoute.outputs.first,
+              !port.uid.isEmpty else { return nil }
+        if port.portType == .bluetoothA2DP || port.portType == .bluetoothLE { return bluetoothDevice }
+        #if os(iOS)
+        if port.portType == .headphones { return BluetoothDevice(id: port.uid, name: port.portName) }
+        #endif
+        return nil
+    }
+
     /// Nil without a Bluetooth output.
     var bluetoothDevice: BluetoothDevice? {
         let types: [AVAudioSession.Port] = [.bluetoothA2DP, .bluetoothLE, .bluetoothHFP]

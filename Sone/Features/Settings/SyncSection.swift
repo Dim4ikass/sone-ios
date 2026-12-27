@@ -139,6 +139,7 @@ private struct SyncProfile: View {
             VStack(spacing: 0) {
                 if !account.isRevoked {
                     Button { showingRemote = true } label: { row(.remoteTitle, symbolName: "desktopcomputer") }
+                    HeadphoneSettings()
                     Divider()
                 }
                 Button { Task { await sync.syncNow() } } label: { row(.syncNow, symbolName: "arrow.triangle.2.circlepath") }
@@ -213,5 +214,43 @@ struct SyncLinkQuestion: ViewModifier {
         } message: {
             Text(localization[.syncLinkText])
         }
+    }
+}
+
+private struct HeadphoneSettings: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var headphones: HeadphoneTransfer
+    @EnvironmentObject private var car: CarModeController
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            let device = headphones.current
+            let eligible = device != nil && device?.id != car.device?.id
+            if let selected = headphones.chosen {
+                HStack {
+                    Label(selected.name, systemImage: "headphones").lineLimit(1)
+                    Spacer(minLength: 4)
+                    Button { headphones.forget() } label: {
+                        Image(systemName: "xmark.circle.fill").frame(width: 44, height: 44)
+                    }
+                    .accessibilityLabel(localization[.remoteForget])
+                }
+            }
+            if headphones.chosen == nil || (eligible && headphones.chosen?.id != device?.id) {
+                Button { headphones.chooseCurrent() } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label(localization[.remoteHeadphones], systemImage: "headphones")
+                        if let device, eligible { Text(verbatim: device.name).foregroundStyle(.secondary) }
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+                }
+                .disabled(!eligible)
+                .opacity(eligible ? 1 : 0.6)
+            }
+            Text(localization[.remoteHeadphonesHint]).font(.footnote).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.subheadline)
+        .padding(.bottom, 12)
     }
 }

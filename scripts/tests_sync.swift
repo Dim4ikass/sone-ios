@@ -14,6 +14,7 @@ func testSync() async throws {
         try? FileManager.default.removeItem(at: folder)
         try? FileManager.default.removeItem(at: URL.applicationSupportDirectory)
     }
+    try await testConnectTransfer(folder)
     try await testSyncMerge(folder)
     try await testSyncDeletions(folder)
     try await testSyncConflicts(folder)
@@ -143,6 +144,54 @@ private func testConnectController() async throws {
         _ = try await old.receivers()
         check(false, "connect: unsupported")
     } catch { check(error as? SyncFailure == .status(404), "connect: unsupported server leaves sync available") }
+}
+
+private func testConnectTransfer(_ folder: URL) async throws {
+    let remote = SyncClient(server: syncServer, device: "phone") { request in
+        if let data = request.httpBody, let fields = try JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            let action = fields["action"] as? String
+            if action == "handoff" {
+                guard fields["track_id"] as? String == "deezer:22",
+                      fields["position_ms"] as? Int == 450 else { return (Data(), 400) }
+            } else {
+                guard fields["revision"] as? String == "rev-2", fields["index"] as? Int == 2,
+                      ["queue_move", "queue_remove", "queue_jump", "handoff_pause"].contains(action ?? ""),
+                      action != "queue_move" || fields["to"] as? Int == 3 else { return (Data(), 400) }
+            }
+            return (Data(#"{"ok":true}"#.utf8), 200)
+        }
+        let row = """
+        {"device_id":"pc","device_name":"Test","platform":"windows","playing":true,"volume":0.4,
+         "last_seen_at":19000,"supports_handoff":true,"queue":{"revision":"rev-2","position_ms":450,"index":3,
+         "items":[{"id":"deezer:22","title":"A"},{"id":"unavailable:1","title":"Local"},
+                  {"id":"deezer:45","title":"Absent"},{"id":"deezer:22","title":"B"}]}}
+        """
+        let stale = row.replacingOccurrences(of: "19000", with: "2000").replacingOccurrences(of: #""pc""#, with: #""old""#)
+        return (Data("{\"server_time\":20000,\"devices\":[\(row),\(stale)]}".utf8), 200)
+    }
+    let devices = try await remote.receivers(fresh: true)
+    check(devices.map(\.id) == ["pc"], "connect: stale devices cannot trigger automatic handoff")
+    guard let snapshot = devices.first?.queue else { check(false, "connect: queue snapshot"); return }
+    let db = LibraryDatabase(folder: folder.appendingPathComponent("connect", isDirectory: true))
+    _ = try await db.store([OnlineTrack(site: .deezer, id: "22", page: "https://example.org/song", title: "Known",
+                                        artist: "Performer", album: "", duration: 78, cover: nil)])
+    let queue = try await db.connectQueue(snapshot)
+    check(queue?.index == 1 && queue?.list.count == 2 && queue?.current?.title == "Known",
+          "connect: resolve known tracks with local metadata and preserve duplicate occurrence")
+    let missing = SyncClient.RemoteQueue(revision: "r", items: snapshot.items, index: 2, position_ms: 0)
+    let unmatched = try await db.connectQueue(missing)
+    check(unmatched == nil, "connect: no substitute on missing current song")
+    for action in [SyncClient.Control.move, .jump, .remove, .take] {
+        try await remote.control(.init(target: "pc", action: action, revision: "rev-2", index: 2,
+                                       to: action == .move ? 3 : nil))
+    }
+    try await remote.control(.init(target: "pc", action: .handoff, trackID: "deezer:22", position: 450))
+    check(!SyncClient.Order(target: "pc", action: .move, revision: "r", index: 1, to: 1).valid &&
+          !SyncClient.Order(target: "pc", action: .jump, revision: "r", index: 50).valid,
+          "connect: refuse invalid queue positions")
+    check(["file:///private", "local:secret", "deezer:https://bad", "spotify:", "youtube:../a"].allSatisfy {
+        !ConnectTrack.valid($0)
+    }, "connect: never transfer local paths or addresses")
 }
 
 // MARK: - Schedule

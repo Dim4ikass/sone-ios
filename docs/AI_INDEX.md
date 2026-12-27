@@ -2,10 +2,10 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (615 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (625 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
-AppContainer 247 {show}
+AppContainer 249 {show}
 +Background {connectRepairs connectAutoCache}
 +Launch {launch didBecomeActive}
 +Radio {connectRadio connectCar showRadio}
@@ -15,6 +15,7 @@ AppContainer 247 {show}
 AppRouter AppTab; AppRoute; QuickAddPage; {.tab .isPlayerPresented select open openPlaylist reset …}
 DataResetService {.isRunning run}
 DrawerLayer DrawerPull {.progress .isMoving begin move release}
+HeadphoneTransfer HeadphoneRoute {update} {.chosen .current accountChanged chooseCurrent forget setActive handle} +AppContainer {connectHeadphones}
 MenuLayer
 PlayerOrientation PlayerRotationPolicy; {application update}
 RootView
@@ -150,8 +151,9 @@ RecommendationStore 256 {.mixes .releases isDisliked isFollowed loadStored refre
 Subscriptions 208 Subscription; FollowedRelease; WatchedArtist; +DB {subscriptions subscription subscribe unsubscribe credits …}
 
 ## Core/Sync
+ConnectTransfer 162 ConnectTrack {valid key} +DB {connectQueue} {automatic take send confirm}
 SyncAccount {load save device} SyncKeychain {save}
-SyncClient 172 {profile pull push failure} +SyncClient {receivers control}
+SyncClient 224 {profile pull push failure} +SyncClient {receivers control}
 SyncCycle {capture exchange confirm} +SyncJournal {stores confirm resume}
 SyncJournal 261 {capture observe compare receive outgoing finish retryRejected clear}
 +Link 278 {link}
@@ -350,7 +352,8 @@ OnlinePlaylistScreen
 AppearanceSection
 AutoCacheSettings
 BackupSection
-ConnectSheet 192
+ConnectQueue
+ConnectSheet 224
 DesignPicker 205
 DesignSample 231
 DiagnosticsSection
@@ -360,6 +363,6 @@ SettingsAccordion
 SettingsScreen
 SoundSection
 StorageSection
-SyncSection 217 SyncLinkQuestion
+SyncSection 256 SyncLinkQuestion
 WallpaperPhotoBar
 WallpaperPicker 188

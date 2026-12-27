@@ -2,10 +2,25 @@
 import Foundation
 
 func testInterface() {
+    testHeadphoneRoutes()
     testSearchHistory()
     testListSearch()
     testSearchFilters()
     testRowSwipe()
+}
+
+private func testHeadphoneRoutes() {
+    var route = HeadphoneRoute()
+    let selected = BluetoothDevice(id: "A", name: "Test")
+    let other = BluetoothDevice(id: "B", name: "Test")
+    check(!route.update(selected, selected: nil, active: true), "connect: opt-in required")
+    check(!route.update(selected, selected: "A", active: true), "connect: selecting an active device never starts audio")
+    check(!route.update(other, selected: "A", active: true), "connect: same name is not same route")
+    check(route.update(selected, selected: "A", active: true), "connect: one matching route transition")
+    check(!route.update(selected, selected: "A", active: true), "connect: duplicate notification")
+    check(!route.update(nil, selected: "A", active: true), "connect: no speaker takeover")
+    check(!route.update(selected, selected: "A", active: false), "connect: ignore background connections")
+    check(!route.update(selected, selected: "A", active: true), "connect: no delayed autoplay on foreground")
 }
 
 // MARK: - Search history

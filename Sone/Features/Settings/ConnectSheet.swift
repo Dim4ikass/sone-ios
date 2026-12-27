@@ -4,6 +4,8 @@ import SwiftUI
 struct ConnectSheet: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var sync: SyncService
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var radio: LiveRadioPlayer
     @Environment(\.scenePhase) private var phase
     @Environment(\.dismiss) private var dismiss
     let account: SyncAccount
@@ -12,6 +14,7 @@ struct ConnectSheet: View {
     @State private var problem: L10nKey?
     @State private var order: SyncClient.Order?
     @State private var sending = false
+    @State private var transferring = false
     @State private var sent = false
     @State private var revision = 0
 
@@ -43,16 +46,16 @@ struct ConnectSheet: View {
                     } else if let devices {
                         if devices.isEmpty { message(.remoteEmpty) }
                         ForEach(devices) { device in
-                            RemoteControls(device: device) { action, volume in
-                                guard !sending, session.active else { return }
-                                sending = true
-                                order = SyncClient.Order(target: device.id, action: action, volume: volume)
-                                sent = false
-                                revision += 1
+                            VStack(spacing: Metrics.gap) {
+                                RemoteControls(device: device) { action, volume in
+                                    issue(.init(target: device.id, action: action, volume: volume))
+                                }
+                                ConnectQueue(device: device, issue: issue)
                             }
                             .disabled(sending || !session.active)
                         }
-                        if sent { message(.remotePending) }
+                        if transferring { message(.remoteBusy) }
+                        else if sent { message(.remotePending) }
                     } else {
                         ProgressView()
                     }
@@ -71,6 +74,15 @@ struct ConnectSheet: View {
         .task(id: session) { await observe(session) }
     }
 
+    private func issue(_ command: SyncClient.Order) {
+        guard !sending, session.active else { return }
+        sending = true
+        transferring = command.action == .take || command.action == .handoff
+        order = command
+        sent = false
+        revision += 1
+    }
+
     private func message(_ key: L10nKey) -> some View {
         Text(localization[key])
             .font(.subheadline)
@@ -83,6 +95,7 @@ struct ConnectSheet: View {
         guard run.active else {
             order = nil
             sending = false
+            transferring = false
             sent = false
             devices = nil
             return
@@ -98,30 +111,44 @@ struct ConnectSheet: View {
             try Task.checkCancellation()
             if let command = order {
                 order = nil
-                try await client.control(command)
+                switch command.action {
+                case .take:
+                    try await ConnectTransfer.take(client: client, target: command.target, audio: audio) {
+                        session == run && radio.station == nil
+                    }
+                case .handoff:
+                    try await ConnectTransfer.send(client: client, target: command.target, audio: audio) {
+                        session == run && radio.station == nil
+                    }
+                default:
+                    try await client.control(command)
+                    sent = true
+                    try await Task.sleep(for: .seconds(2))
+                }
                 guard !Task.isCancelled, session == run else { return }
-                sending = false
-                sent = true
-                // The relay accepted the order. The receiver publishes actual state on its own schedule.
-                try await Task.sleep(for: .seconds(2))
+                transferring = false
             }
             while !Task.isCancelled && session == run {
                 let roster = try await client.receivers()
                 guard !Task.isCancelled, session == run else { return }
                 devices = roster
+                sending = false
                 sent = false
                 try await Task.sleep(for: .seconds(4))
             }
         } catch {
             guard !Task.isCancelled, session == run else { return }
-            switch error as? SyncFailure {
-            case .unauthorized: problem = .syncTokenRefused
-            case .status(404), .status(405): problem = .remoteUnsupported
-            case .status(409): problem = .remoteLost
+            switch error {
+            case ConnectTransfer.Failure.unavailable: problem = .remoteMissing
+            case ConnectTransfer.Failure.interrupted: problem = .remoteInterrupted
+            case SyncFailure.unauthorized: problem = .syncTokenRefused
+            case SyncFailure.status(404), SyncFailure.status(405): problem = .remoteUnsupported
+            case SyncFailure.status(409): problem = sent || transferring ? .remoteLost : .remoteStale
             default: problem = sending ? .remoteFailed : .syncServerFailed
             }
             order = nil
             sending = false
+            transferring = false
             sent = false
             devices = nil
         }

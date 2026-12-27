@@ -131,41 +131,93 @@ extension SyncClient {
         let playing: Bool
         let volume: Double
         let title, artist: String?
+        let last_seen_at: Int64?
+        let queue: RemoteQueue?
+        let accepted_handoff: String?
+        let supports_handoff: Bool?
         var id: String { device_id }
     }
 
-    enum Control: String, Encodable, Sendable { case play, pause, previous, next, volume }
+    struct RemoteQueue: Decodable, Equatable, Sendable {
+        struct Item: Decodable, Equatable, Sendable {
+            let id, title: String
+            let artist: String?
+        }
+        let revision: String
+        let items: [Item]
+        let index, position_ms: Int
+
+        var valid: Bool {
+            !revision.isEmpty && revision.utf8.count <= 128 && items.count <= 50 &&
+                items.indices.contains(index) && (0...86_400_000).contains(position_ms)
+        }
+    }
+
+    enum Control: String, Encodable, Sendable {
+        case play, pause, previous, next, volume
+        case move = "queue_move", remove = "queue_remove", jump = "queue_jump"
+        case handoff, take = "handoff_pause"
+    }
 
     struct Order: Equatable, Sendable {
         let id = UUID()
         let target: String
         let action: Control
-        let volume: Double?
+        var volume: Double? = nil
+        var revision: String? = nil
+        var index: Int? = nil
+        var to: Int? = nil
+        var trackID: String? = nil
+        var position: Int? = nil
+
+        var valid: Bool {
+            if action == .volume { return (0...1).contains(volume ?? -1) }
+            guard volume == nil else { return false }
+            switch action {
+            case .handoff:
+                return ConnectTrack.valid(trackID ?? "") && (0...86_400_000).contains(position ?? -1)
+            case .jump, .remove, .move, .take:
+                guard let revision, !revision.isEmpty, revision.utf8.count <= 128,
+                      let index, (0..<50).contains(index) else { return false }
+                if action == .move { return (0..<50).contains(to ?? -1) && to != index }
+                return to == nil
+            default: return true
+            }
+        }
     }
 
-    private struct Roster: Decodable { let devices: [Receiver] }
+    private struct Roster: Decodable { let devices: [Receiver]; let server_time: Int64? }
     private struct Confirmation: Decodable { let ok: Bool }
     private struct Command: Encodable {
         let command_id, source_id, target_id: String
         let action: Control
         let volume: Double?
+        let revision: String?
+        let index, to: Int?
+        let track_id: String?
+        let position_ms: Int?
     }
 
-    func receivers() async throws -> [Receiver] {
+    func receivers(fresh: Bool = false) async throws -> [Receiver] {
         let roster: Roster = try decode(await ask("v1/connect/devices", timeout: 7))
         var seen = Set<String>()
+        let cutoff = max(0, roster.server_time ?? 0)
         return roster.devices.filter {
-            $0.platform == "windows" && !$0.id.isEmpty && $0.id != device &&
-            (0...1).contains($0.volume) && seen.insert($0.id).inserted
+            if fresh {
+                guard let seenAt = $0.last_seen_at, cutoff > 0, seenAt > 0, seenAt <= cutoff,
+                      cutoff - seenAt <= 12_000 else { return false }
+            }
+            return $0.platform == "windows" && !$0.id.isEmpty && $0.id != device &&
+            ($0.queue?.valid ?? true) && (0...1).contains($0.volume) && seen.insert($0.id).inserted
         }
     }
 
     func control(_ order: Order) async throws {
-        guard !order.target.isEmpty, order.target != device,
-              (order.action == .volume) == (order.volume != nil),
-              (0...1).contains(order.volume ?? 0) else { throw SyncFailure.unexpected }
+        guard !order.target.isEmpty, order.target != device, order.valid else { throw SyncFailure.unexpected }
         let command = Command(command_id: order.id.uuidString.lowercased(), source_id: device,
-                              target_id: order.target, action: order.action, volume: order.volume)
+                              target_id: order.target, action: order.action, volume: order.volume,
+                              revision: order.revision, index: order.index, to: order.to,
+                              track_id: order.trackID, position_ms: order.position)
         let answer: Confirmation = try decode(await ask("v1/connect/command", body: JSONEncoder().encode(command), timeout: 7))
         guard answer.ok else { throw SyncFailure.unexpected }
     }

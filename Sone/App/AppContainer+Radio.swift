@@ -8,9 +8,10 @@ extension AppContainer {
         // The queue stays where it is.
         radio.onWillPlay = { [audio] in audio.pause() }
         audio.onWillPlay = { [radio] in radio.stop() }
-        audio.onSessionEvent = { [radio, car] event in
+        audio.onSessionEvent = { [weak self, radio, car] event in
             radio.handle(event)
             car.outputDidChange()
+            self?.headphones.handle(event)
         }
         radio.onChange = { [weak self] in self?.showRadio() }
         audio.nowPlaying.onBroadcastCommand = { [radio] command in

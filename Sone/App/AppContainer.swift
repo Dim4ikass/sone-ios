@@ -14,6 +14,7 @@ final class AppContainer: ObservableObject {
     let stations = RadioStore()
     let playback = PlaybackPreferences()
     let car = CarModeController()
+    let headphones = HeadphoneTransfer()
     let library = LibraryStore()
     let recommendations = RecommendationStore()
     let search = SearchStore()
@@ -118,6 +119,7 @@ final class AppContainer: ObservableObject {
         connectAutoCache()
         connectRadio()
         connectCar()
+        connectHeadphones()
 
         // The first value is the empty library before it was read.
         library.$data.dropFirst()

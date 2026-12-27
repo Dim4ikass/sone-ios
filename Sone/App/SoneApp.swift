@@ -42,6 +42,10 @@ struct SoneApp: App {
                 .environmentObject(container.toasts)
                 .environmentObject(container.reset)
                 .environmentObject(container.sync)
+                .environmentObject(container.headphones)
+                .onChange(of: scenePhase, initial: true) { _, phase in
+                    container.headphones.setActive(phase == .active)
+                }
                 .onChange(of: scenePhase) { _, phase in
                     container.sync.setActive(phase == .active)
                     guard phase != .active else { return }
