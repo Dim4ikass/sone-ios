@@ -1,6 +1,10 @@
 import Foundation
 
 func testPlayerPhases() {
+    testSilkVinyl()
+    for height: CGFloat in [568, 667, 844, 874, 932] {
+        check(PlayerSpacing.neonTitle(height: height) == height / 2, "Neon title at midpoint")
+    }
     for design in AppDesignStyle.allCases {
         check(PlayerSpacing.extra(height: 620, header: 100, cover: 355, design: design) == 0, "compact player: \(design)")
         check(PlayerSpacing.extra(height: 950, header: 110, cover: 380, design: design) == 56, "tall player: \(design)")
@@ -140,13 +144,52 @@ private func testMixLook() {
             }
             // The picture window stays above the caption (tilted prints need no more room than this).
             check(look.photoSide == 1 || look.photoTop + look.photoSide <= 0.9, "photo bounds")
-            // Aero has no warm tones: red is never the strongest channel.
+            // Aero reserves orange for the daily mix.
             if design == .aero {
                 for color in [look.top, look.bottom] {
-                    check(color.red < max(color.green, color.blue), "warm aero \(place)")
+                    check(place == 1 ? (color.red > color.green && color.green > color.blue) : color.red < max(color.green, color.blue), "aero palette \(place)")
                 }
             }
         }
         check(covers.count == 10, "\(design) repeats a cover")
+    }
+}
+
+private func testSilkVinyl() {
+    for side: CGFloat in [200, 270, 390, 430, 560] {
+        let center = SilkVinylGeometry.center(side: side)
+        let disc = SilkVinylGeometry.discFrame(side: side)
+        let inset = SilkVinylGeometry.railInset
+        check(disc.minX < 0 && disc.minY < 0, "vinyl: record leaves the slot at the left and top")
+        check(disc.maxX < side && disc.maxY < side, "vinyl: lower right arc stays in the slot")
+        check(center.x < side / 2 && center.x > 0, "vinyl: center lies towards the upper left")
+
+        let start = SilkVinylGeometry.point(at: 0, side: side)
+        let end = SilkVinylGeometry.point(at: 1, side: side)
+        check(abs(start.x - inset) < 0.01 && abs(end.y - inset) < 0.01, "vinyl: rail ends keep the inset")
+        check(start.y > center.y && end.x > center.x, "vinyl: rail runs from lower left to upper right")
+
+        for step in 0...20 {
+            let fraction = Double(step) / 20
+            let point = SilkVinylGeometry.point(at: fraction, side: side)
+            check(point.x >= 0 && point.x <= side && point.y >= 0 && point.y <= side, "vinyl: rail in the slot")
+            check(abs(SilkVinylGeometry.fraction(at: point, side: side) - fraction) < 0.000_001,
+                  "vinyl: finger on the rail round trip")
+            // A finger beside the rail, on the same ray, means the same place.
+            let beside = SilkVinylGeometry.point(at: fraction, side: side,
+                                                 radius: SilkVinylGeometry.railRadius(side: side) - 20)
+            check(abs(SilkVinylGeometry.fraction(at: beside, side: side) - fraction) < 0.000_001,
+                  "vinyl: radial offset is ignored")
+        }
+
+        check(SilkVinylGeometry.fraction(at: CGPoint(x: -30, y: side), side: side) == 0,
+              "vinyl: beyond the start stays at 0")
+        check(SilkVinylGeometry.fraction(at: CGPoint(x: side, y: -30), side: side) == 1,
+              "vinyl: beyond the end stays at 1")
+
+        let far = SilkVinylGeometry.fadeLocation(slotY: -side * 0.42, side: side)
+        let middle = SilkVinylGeometry.fadeLocation(slotY: -side * 0.2, side: side)
+        let near = SilkVinylGeometry.fadeLocation(slotY: side * 0.04, side: side)
+        check(far >= 0 && far < middle && middle < near && near < 1, "vinyl: fade stops in order")
     }
 }

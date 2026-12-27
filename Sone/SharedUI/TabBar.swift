@@ -42,15 +42,22 @@ struct TabBar: View {
     }
 
     var body: some View {
-        LensBar(
+        let bar = LensBar(
             items: Self.items,
             selection: .tab(router.tab),
             height: Self.height,
             lean: -pager.shift / pager.width,
+            isNavigation: true,
             onSelect: select,
             cell: cell
         )
-        .glassSurface(in: ControlShape(), interactive: true, isDense: true)
+        Group {
+            if design == .aero {
+                bar.background { AeroChrome(shape: Capsule()) }
+            } else {
+                bar.glassSurface(in: ControlShape(), interactive: true, isDense: true)
+            }
+        }
         .sensoryFeedback(.selection, trigger: router.tab)
         .accessibilityAddTraits(.isTabBar)
     }
@@ -79,6 +86,7 @@ struct TabBar: View {
     }
 
     private func ink(_ isMarked: Bool) -> AnyShapeStyle {
+        if design == .aero { return AnyShapeStyle(isMarked ? Color.white : RGB(0x143464).color) }
         if design == .blockworld { return AnyShapeStyle(Color.white) }
         return isMarked ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.74))
     }
@@ -88,7 +96,7 @@ struct TabBar: View {
         switch item {
         case .tab(let tab):
             VStack(spacing: 3) {
-                Image(systemName: tab.symbolName)
+                Image(systemName: design == .aero ? tab.symbolName.replacingOccurrences(of: ".fill", with: "") : tab.symbolName)
                     .font(.system(size: 19, weight: .semibold))
                     .frame(height: 22)
                 Text(localization[tab.titleKey])
@@ -98,7 +106,7 @@ struct TabBar: View {
             }
             .foregroundStyle(ink(isMarked))
         case .add:
-            Image(systemName: "plus")
+            Image(systemName: design == .aero ? "plus.square" : "plus")
                 .font(.system(size: 22, weight: .semibold))
                 .foregroundStyle(ink(isMarked))
                 .accessibilityLabel(localization[.quickAdd])

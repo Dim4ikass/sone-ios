@@ -24,6 +24,17 @@ struct ArtistParallax: ViewModifier {
     @ObservedObject var scroll: ArtistScroll
 
     func body(content: Content) -> some View {
-        content.offset(y: reduced ? 0 : scroll.distance * 0.3)
+        content.offset(y: reduced ? 0 : max(0, scroll.distance) * 0.3)
+    }
+}
+
+/// While the page is pulled down, the portrait grows upwards, so that nothing shows above it. This fills a gap and
+/// follows the finger, so it stays with reduced motion too.
+struct ArtistStretch: ViewModifier {
+    @ObservedObject var scroll: ArtistScroll
+    let height: CGFloat
+
+    func body(content: Content) -> some View {
+        content.scaleEffect(1 + max(0, -scroll.distance) / max(1, height), anchor: .bottom)
     }
 }

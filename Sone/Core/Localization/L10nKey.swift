@@ -353,6 +353,11 @@ enum L10nKey: String, CaseIterable {
     case profileLocal
 
     // Wallpapers and library layout
+    case wallpaperScrapbookLive
+    case wallpaperVoxelLive
+    case wallpaperSilkLive
+    case wallpaperNeonLive
+    case wallpaperAeroLive
     case wallpaperStandard
     case wallpaperWaves
     case wallpaperLiquidSilk

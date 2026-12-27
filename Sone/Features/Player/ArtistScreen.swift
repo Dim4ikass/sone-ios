@@ -40,18 +40,21 @@ struct ArtistScreen: View {
         GeometryReader { frame in
             let screen = frame.size.height + frame.safeAreaInsets.top + frame.safeAreaInsets.bottom
             let height = max(230, min(520, screen * 0.52))
+            // What the status bar and the navigation bar take. The portrait reaches up behind both of them.
+            let top = max(0, frame.safeAreaInsets.top, frame.frame(in: .global).minY)
             // At rest the name stands on the portrait and only there.
             ScreenScaffold(title: isCompact ? name : "") {
-                ArtistPortrait(name: name, page: page, height: height, scroll: scroll)
+                ArtistPortrait(name: name, page: page, height: height, topInset: top, scroll: scroll)
                     .padding(.horizontal, -Metrics.margin)
-                    .padding(.top, -Metrics.gap)
+                    .padding(.top, -(Metrics.gap + top))
                     .padding(.bottom, -Metrics.gap)
                 actions
                 sections
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                // Beyond the portrait nothing changes any more.
-                min(height, max(0, (geometry.contentOffset.y + geometry.contentInsets.top).rounded()))
+                // Beyond the portrait nothing changes any more. Below zero the page is pulled down.
+                let distance = (geometry.contentOffset.y + geometry.contentInsets.top).rounded()
+                return max(-height, min(height + top, distance))
             } action: { _, distance in
                 follow(distance, height: height)
             }
@@ -100,39 +103,47 @@ struct ArtistScreen: View {
     private var actions: some View {
         let isFollowed = recommendations.isFollowed(name, id: deezerID)
         let queue = page?.popular.isEmpty == false ? page?.popular : page?.library
+        // Always one row. In a long language or with large text the buttons lose their words, not their place.
         return ViewThatFits(in: .horizontal) {
-            HStack(spacing: 8) {
-                if let queue, let first = queue.first {
-                    RoundGlassButton(symbolName: "play.fill", title: localization[.play]) {
-                        audio?.play(first, in: queue)
-                    }
-                }
-                followButton(isFollowed: isFollowed)
-                radioButton
-            }
-            VStack(alignment: .leading, spacing: 8) {
-                if let queue, let first = queue.first {
-                    AccentButton(title: localization[.play], symbolName: "play.fill") { audio?.play(first, in: queue) }
-                }
-                followButton(isFollowed: isFollowed)
-                radioButton
-            }
+            actionRow(queue: queue, isFollowed: isFollowed, namesFollow: true, namesRadio: true)
+            actionRow(queue: queue, isFollowed: isFollowed, namesFollow: true, namesRadio: false)
+            actionRow(queue: queue, isFollowed: isFollowed, namesFollow: false, namesRadio: false)
         }
     }
 
-    private func followButton(isFollowed: Bool) -> some View {
-        AccentButton(
-            title: localization[isFollowed ? .following : .follow],
-            symbolName: isFollowed ? "checkmark" : "plus"
-        ) {
-            Task {
-                await recommendations.toggleSubscription(name, id: deezerID, cover: page?.artist?.cover)
+    private func actionRow(queue: [Track]?, isFollowed: Bool, namesFollow: Bool, namesRadio: Bool) -> some View {
+        HStack(spacing: 8) {
+            if let queue, let first = queue.first {
+                RoundGlassButton(symbolName: "play.fill", title: localization[.play]) {
+                    audio?.play(first, in: queue)
+                }
             }
+            followButton(isFollowed: isFollowed, isNamed: namesFollow)
+            radioButton(isNamed: namesRadio)
         }
-        .accessibilityHint(localization[isFollowed ? .unfollowHint : .followHint])
     }
 
-    private var radioButton: some View {
+    @ViewBuilder
+    private func followButton(isFollowed: Bool, isNamed: Bool) -> some View {
+        let title = localization[isFollowed ? .following : .follow]
+        let symbolName = isFollowed ? "checkmark" : "plus"
+        let hint = localization[isFollowed ? .unfollowHint : .followHint]
+        if isNamed {
+            AccentButton(title: title, symbolName: symbolName) { toggleFollow() }
+                .accessibilityHint(hint)
+        } else {
+            RoundGlassButton(symbolName: symbolName, title: title) { toggleFollow() }
+                .accessibilityHint(hint)
+        }
+    }
+
+    private func toggleFollow() {
+        Task {
+            await recommendations.toggleSubscription(name, id: deezerID, cover: page?.artist?.cover)
+        }
+    }
+
+    private func radioButton(isNamed: Bool) -> some View {
         Button(action: startRadio) {
             HStack(spacing: 6) {
                 if isStartingRadio {
@@ -140,16 +151,18 @@ struct ArtistScreen: View {
                 } else {
                     Image(systemName: "dot.radiowaves.left.and.right")
                 }
-                Text(localization[.artistRadio]).lineLimit(1)
+                if isNamed { Text(localization[.artistRadio]).lineLimit(1) }
             }
             .font(.subheadline.weight(.semibold))
-            .padding(.horizontal, 16)
-            .frame(minHeight: Metrics.touchTarget)
+            .padding(.horizontal, isNamed ? 16 : 0)
+            .frame(minWidth: Metrics.touchTarget, minHeight: Metrics.touchTarget)
             .glassSurface(in: ControlShape(), interactive: true)
             .contentShape(ControlShape())
         }
         .buttonStyle(.pressable(haptic: true))
         .disabled(isStartingRadio)
+        .accessibilityLabel(localization[.artistRadio])
+        .accessibilityValue(isStartingRadio ? localization[.loading] : "")
     }
 
     private func startRadio() {

@@ -61,12 +61,11 @@ struct TabScaffold<Actions: View, Content: View>: View {
                 tabScroll
             }
         }
-        .floatingTopBar { header }
+        .floatingTopBar(protectsHeading: tab == .home) { header }
         .clearsBars()
         .tabEntrance()
         .background {
             AppBackground()
-                .overlay { if tab == .home && design == .blockworld { BlockWeather() } }
                 .modifier(StillBackground(tab: tab))
         }
         .navigationTitle(title)

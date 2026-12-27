@@ -20,15 +20,15 @@ struct MixLook {
         case .liquidGlass:
             return look(glass, place, plate: 0x12141C, 0.72, ink: 0xFFFFFF, photo: (1, 0, 0), corner: 0.095)
         case .scrapbook:
-            return look(scrapbook, place, plate: 0xFBF4E7, 1, ink: 0x3A2A1C, photo: (0.68, 0.06, 0.02), corner: 0.02)
+            return look(scrapbook, place, plate: 0xFBF4E7, 1, ink: 0x3A2A1C, photo: (1, 0, 0.02), corner: 0.02)
         case .blockworld:
             return look(blocks, place, plate: 0x30251F, 1, ink: 0xFFFFFF, photo: (0.82, 0.07, 0), corner: 0)
         case .silk, .aura:
-            return look(silk, place, plate: 0x121524, 0.84, ink: 0xF6F0E4, photo: (0.68, 0.05, 0.34), corner: 0.05)
+            return look(silk, place, plate: 0x121524, 0.84, ink: 0xF6F0E4, photo: (0.76, 0.03, 0.38), corner: 0.05)
         case .neon, .swiss, .milk:
             return look(neon, place, plate: 0x050507, 0.92, ink: 0xFFFFFF, photo: (1, 0, 0), corner: 0.04)
         case .aero:
-            return look(aero, place, plate: 0x034A78, 0.9, ink: 0xFFFFFF, photo: (0.7, 0.05, 0.14), corner: 0.095)
+            return look(aero, place, plate: 0x034A78, 0.9, ink: 0xFFFFFF, photo: (1, 0, 0), corner: 0.095)
         }
     }
 
@@ -81,9 +81,9 @@ struct MixLook {
         (0x00E5C0, 0x061815), (0xFF6A2B, 0x1C0D06)
     ]
 
-    /// Sky, ocean, aqua and meadow only: no warm tones.
+    /// Sea glass, sunrise and ocean blue for Flow, daily and weekly.
     private static let aero: [(UInt32, UInt32)] = [
-        (0x7FE8FF, 0x0077C8), (0x8BE3FF, 0x1496E0), (0x4FF0D6, 0x007F9E), (0xB9F56A, 0x0A9A72),
+        (0x70EFAC, 0x006988), (0xFFAB42, 0xAA3A08), (0x48D6FA, 0x014B8B), (0xB9F56A, 0x0A9A72),
         (0x66D9FF, 0x0561C4), (0x6CF2C2, 0x008A7A), (0xA8E84C, 0x188A3C), (0x5FC8FF, 0x2348B8),
         (0x45E6EA, 0x0A72A8), (0x8CF08A, 0x06808A)
     ]

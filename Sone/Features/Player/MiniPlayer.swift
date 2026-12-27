@@ -12,7 +12,9 @@ struct MiniPlayer: View {
 
     private static let padding: CGFloat = 8
     private static let coverSide: CGFloat = 44
-    static var coverRadius: CGFloat { Metrics.innerRadius(of: Metrics.panelRadius, padding: padding) }
+    static var coverRadius: CGFloat {
+        ActiveDesign.shared.style == .aero ? 6 : Metrics.innerRadius(of: Metrics.panelRadius, padding: padding)
+    }
 
     var body: some View {
         ZStack {
@@ -73,9 +75,30 @@ private struct MiniPlayerBar: View {
     }
 
     var body: some View {
+        Group {
+            if design == .aero {
+                row.padding(.horizontal, 6)
+                    .frame(minHeight: coverSide + 2 * padding)
+                    .background { AeroChrome(shape: RoundedRectangle(cornerRadius: 13, style: .continuous)) }
+            } else {
+                row.padding(padding)
+                    .overlay(alignment: .bottom) { progressLine }
+                    .glassPanel(isDense: true)
+                    .background {
+                        if design == .neon || design == .milk {
+                            MilkCoverGradient().clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
+                        }
+                    }
+            }
+        }
+        .highPriorityGesture(swipe)
+        .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
+    }
+
+    private var row: some View {
         HStack(spacing: 0) {
             Button(action: open) {
-                HStack(spacing: Metrics.gap) {
+                HStack(spacing: design == .aero ? 6 : Metrics.gap) {
                     // The slot of the cover never moves and is never empty.
                     TrackTurn(track: track, style: .thumbnail) { track in
                         CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
@@ -88,31 +111,47 @@ private struct MiniPlayerBar: View {
                         // The text ends at the buttons.
                         .clipped()
                 }
+                .padding(design == .aero ? 4 : 0)
+                .background {
+                    if design == .aero {
+                        AeroChrome(shape: RoundedRectangle(cornerRadius: 9, style: .continuous), selected: true)
+                    }
+                }
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityHint(localization[.openPlayer])
 
-            HStack(spacing: 0) {
-                SkipButton(direction: .back, iconSize: 16, targetWidth: Self.buttonWidth)
-                PlayPauseButton()
-                SkipButton(direction: .forward, iconSize: 16, targetWidth: Self.buttonWidth)
+            Group {
+                if design == .aero {
+                    aeroTransport
+                } else {
+                    HStack(spacing: 0) {
+                        SkipButton(direction: .back, iconSize: 16, targetWidth: Self.buttonWidth)
+                        PlayPauseButton()
+                        SkipButton(direction: .forward, iconSize: 16, targetWidth: Self.buttonWidth)
+                    }
+                }
             }
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.leading, 8)
+            .padding(.leading, design == .aero ? 4 : 8)
             .zIndex(1)
         }
-        .padding(padding)
-        .overlay(alignment: .bottom) { progressLine }
-        .glassPanel(isDense: true)
-        .background {
-            if design == .neon || design == .milk {
-                MilkCoverGradient().clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
-            }
+    }
+
+    private var aeroTransport: some View {
+        HStack(spacing: 0) {
+            SkipButton(direction: .back, iconSize: 14)
+                .background { AeroChrome(shape: Circle()).frame(width: 30, height: 30) }
+            PlayPauseButton(iconSize: 17)
+                .background { AeroChrome(shape: Circle()).frame(width: 38, height: 38) }
+            SkipButton(direction: .forward, iconSize: 14)
+                .background { AeroChrome(shape: Circle()).frame(width: 30, height: 30) }
         }
-        .highPriorityGesture(swipe)
-        .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
+        .foregroundStyle(RGB(0x143464).color)
+        .padding(.top, 9)
+        .overlay(alignment: .top) { progressLine }
     }
 
     private func title(_ track: Track) -> some View {
@@ -122,8 +161,9 @@ private struct MiniPlayerBar: View {
             MarqueeText(subtitle(of: track), isRunning: isSeen)
                 .font(.caption.weight(.medium))
                 // Lighter grays disappear on glass above a colorful cover.
-                .foregroundStyle(Color.primary.opacity(0.72))
+                .foregroundStyle(design == .aero ? RGB(0xDBF5FF).color : Color.primary.opacity(0.72))
         }
+        .foregroundStyle(design == .aero ? Color.white : Color.primary)
     }
 
     /// The title makes room for the next one while the finger goes to the side. It stays in its place.
@@ -136,7 +176,21 @@ private struct MiniPlayerBar: View {
     private var progressLine: some View {
         TimelineView(.animation(minimumInterval: 0.5, paused: !audio.isPlaying || !isSeen)) { _ in
             let fraction = audio.duration > 0 ? min(1, audio.currentTime / audio.duration) : 0
-            if design == .blockworld {
+            if design == .aero {
+                GeometryReader { proxy in
+                    let position = max(0, fraction)
+                    Capsule().fill(RGB(0x637FA3).color)
+                        .overlay {
+                            Capsule().fill(RGB(0x61C336).color).scaleEffect(x: position, anchor: .leading)
+                        }
+                        .overlay(alignment: .leading) {
+                            AeroChrome(shape: Capsule()).frame(width: 14, height: 8)
+                                .offset(x: (proxy.size.width - 14) * CGFloat(position))
+                        }
+                }
+                .frame(height: 5)
+                .padding(.top, 2)
+            } else if design == .blockworld {
                 BlockMeter(fraction: fraction, compact: true)
             } else {
                 Capsule()
@@ -145,7 +199,8 @@ private struct MiniPlayerBar: View {
                     .scaleEffect(x: fraction, anchor: .leading)
             }
         }
-        .padding(.horizontal, Metrics.panelRadius)
+        .padding(.horizontal, design == .aero ? 8 : Metrics.panelRadius)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 

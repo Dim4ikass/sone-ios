@@ -6,10 +6,16 @@ struct PlayerArtwork: View {
     let track: Track?
     let design: AppDesignStyle
     let side: CGFloat
+    /// Silk in portrait only: the oversized record that fits the curved `SeekBar`. Focus and landscape keep it whole.
+    var portraitVinyl = false
+    var titleY: CGFloat?
+    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
             switch design {
+            case .silk where portraitVinyl:
+                SilkPortraitVinyl(track: track, side: side)
             case .silk:
                 ZStack {
                     Circle().fill(LinearGradient(
@@ -43,28 +49,38 @@ struct PlayerArtwork: View {
                     .overlay { ArtworkLight(design: design) }
                     .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.8), lineWidth: 1) }
             case .neon, .milk:
-                CoverView(track: track, cornerRadius: 0, showsProgress: true)
-                    .overlay { ArtworkLight(design: design) }
-                    .overlay {
-                        Rectangle().fill(.ultraThinMaterial)
-                            .mask {
-                                LinearGradient(stops: [
-                                    .init(color: .clear, location: 0.78),
-                                    .init(color: .white.opacity(0.38), location: 0.90),
-                                    .init(color: .white, location: 1)
-                                ], startPoint: .top, endPoint: .bottom)
-                            }
-                            .allowsHitTesting(false)
-                    }
-                    .mask {
-                        LinearGradient(stops: [
-                            .init(color: .white, location: 0.77),
-                            .init(color: .white.opacity(0.93), location: 0.84),
-                            .init(color: .white.opacity(0.50), location: 0.92),
-                            .init(color: .white.opacity(0.09), location: 0.98),
-                            .init(color: .clear, location: 1)
-                        ], startPoint: .top, endPoint: .bottom)
-                    }
+                if let titleY {
+                    let height = titleY + 92
+                    let shade = scheme == .dark ? Color.black : Color.white
+                    CoverView(track: track, cornerRadius: 0, showsProgress: true)
+                        .frame(width: max(side, height), height: max(side, height))
+                        .frame(width: side, height: height)
+                        .clipped()
+                        .overlay {
+                            Rectangle().fill(.ultraThinMaterial)
+                                .mask {
+                                    LinearGradient(stops: [
+                                        .init(color: .clear, location: titleY / height),
+                                        .init(color: .white, location: (titleY + 40) / height)
+                                    ], startPoint: .top, endPoint: .bottom)
+                                }
+                        }
+                        .overlay {
+                            LinearGradient(stops: [
+                                .init(color: .clear, location: max(0, titleY - 64) / height),
+                                .init(color: shade.opacity(0.68), location: titleY / height)
+                            ], startPoint: .top, endPoint: .bottom)
+                        }
+                        .mask {
+                            LinearGradient(stops: [
+                                .init(color: .white, location: titleY / height),
+                                .init(color: .clear, location: 1)
+                            ], startPoint: .top, endPoint: .bottom)
+                        }
+                        .frame(width: side, height: side, alignment: .top)
+                } else {
+                    CoverView(track: track, cornerRadius: 0, showsProgress: true)
+                }
             default:
                 CoverView(track: track, cornerRadius: 27, showsProgress: true)
                     .overlay { ArtworkLight(design: design) }

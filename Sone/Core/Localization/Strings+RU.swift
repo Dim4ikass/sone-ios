@@ -353,6 +353,11 @@ extension Strings {
         .profileLocal: "Имя и фото хранятся только на этом устройстве.",
 
         // Wallpapers and library layout
+        .wallpaperScrapbookLive: "Листопад",
+        .wallpaperVoxelLive: "Снегопад",
+        .wallpaperSilkLive: "Блеск шёлка",
+        .wallpaperNeonLive: "Звездопад",
+        .wallpaperAeroLive: "Пузырьки",
         .wallpaperStandard: "Стандартные",
         .wallpaperWaves: "3D-волны",
         .wallpaperLiquidSilk: "Жидкий шёлк",

@@ -33,14 +33,7 @@ struct SurfaceFill<S: InsettableShape>: View {
             ZStack {
                 if isDense && isFrosted && !isLong { shape.fill(Material.ultraThin) }
                 shape.fill(tone)
-                if design == .aero {
-                    shape.fill(LinearGradient(stops: [
-                        Gradient.Stop(color: .white.opacity(0.44), location: 0),
-                        Gradient.Stop(color: .white.opacity(0.14), location: 0.46),
-                        Gradient.Stop(color: .clear, location: 0.49),
-                        Gradient.Stop(color: glow.opacity(0.24), location: 1)
-                    ], startPoint: .top, endPoint: .bottom))
-                } else {
+                if design != .aero {
                     shape.fill(LinearGradient(colors: [.white.opacity(design == .milk ? 0.19 : 0.09),
                                                         .clear, glow.opacity(0.09)],
                                               startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)))
@@ -75,6 +68,25 @@ struct SurfaceFill<S: InsettableShape>: View {
             colors: [glow.opacity(strength), glow.opacity(strength * 0.36), glow.opacity(0)],
             center: UnitPoint(x: 0, y: 0), startRadiusFraction: 0, endRadiusFraction: 1
         )
+    }
+}
+
+/// Brushed silver surround and blue inset shared by the Aero transport and navigation.
+struct AeroChrome<S: InsettableShape>: View {
+    let shape: S
+    var selected = false
+
+    var body: some View {
+        let colors = selected
+            ? [RGB(0x507BB7).color, RGB(0x143972).color, RGB(0x2875A8).color]
+            : [Color.white, RGB(0xDCEAFB).color, RGB(0xA6BFE4).color]
+        shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
+            .overlay {
+                shape.strokeBorder(RGB(0x244D86).color.opacity(0.64), lineWidth: 1)
+                shape.strokeBorder(Color.white.opacity(selected ? 0.38 : 0.78), lineWidth: 1).padding(1)
+            }
+            .shadow(color: RGB(0x092758).color.opacity(0.28), radius: 2, y: 1)
+            .allowsHitTesting(false)
     }
 }
 

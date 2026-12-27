@@ -14,39 +14,66 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     case scrapbookPaper, scrapbookPine, scrapbookCity
     // Blockworld: automatic follows local time, the other five stay fixed.
     case blockAuto, blockValley, blockCave, blockCherry, blockSnow, blockLava
-    /// The user's own picture, see `WallpaperPhotoStore`.
     case silkIce, silkGold, neonMono, neonRuby, aeroMeadow, aeroOcean, milkPetal, milkPearl
+    case glassLive, scrapbookLive, voxelLive, silkLive, neonLive, aeroLive
     case photo
 
-    static func presets(for design: AppDesignStyle) -> [Wallpaper] { allCases.filter { $0.design == design } }
+    static func presets(for design: AppDesignStyle) -> [Wallpaper] {
+        switch design {
+        case .liquidGlass: return [.standard, .glassLive, .paper]
+        case .scrapbook: return [.scrapbookPaper, .scrapbookLive, .scrapbookPine]
+        case .blockworld: return [.blockAuto, .voxelLive, .blockCherry]
+        case .silk: return [.silkIce, .silkLive, .silkGold]
+        case .neon: return [.neonMono, .neonLive, .neonRuby]
+        case .aero: return [.aeroMeadow, .aeroLive, .aeroOcean]
+        case .milk, .swiss, .aura: return allCases.filter { $0.design == design }
+        }
+    }
+
+    var liveBase: Wallpaper? {
+        switch self {
+        case .glassLive: return .aurora
+        case .scrapbookLive: return .scrapbookPaper
+        case .voxelLive: return .blockSnow
+        case .silkLive: return .silkIce
+        case .neonLive: return .neonMono
+        case .aeroLive: return .aeroMeadow
+        default: return nil
+        }
+    }
 
     var id: String { rawValue }
 
     /// Nil for the user's photo.
     var design: AppDesignStyle? {
         switch self {
-        case .standard, .waves, .liquidSilk, .geometry, .aurora, .paper: return .liquidGlass
+        case .standard, .waves, .liquidSilk, .geometry, .aurora, .paper, .glassLive: return .liquidGlass
         case .auraAmber, .auraSilver, .auraSunset, .auraCover: return .aura
         case .swissGrid, .swissMono, .swissWaves: return .swiss
-        case .scrapbookPaper, .scrapbookPine, .scrapbookCity: return .scrapbook
-        case .blockAuto, .blockValley, .blockCave, .blockCherry, .blockSnow, .blockLava: return .blockworld
-        case .silkIce, .silkGold: return .silk
-        case .neonMono, .neonRuby: return .neon
-        case .aeroMeadow, .aeroOcean: return .aero
+        case .scrapbookPaper, .scrapbookPine, .scrapbookCity, .scrapbookLive: return .scrapbook
+        case .blockAuto, .blockValley, .blockCave, .blockCherry, .blockSnow, .blockLava, .voxelLive: return .blockworld
+        case .silkIce, .silkGold, .silkLive: return .silk
+        case .neonMono, .neonRuby, .neonLive: return .neon
+        case .aeroMeadow, .aeroOcean, .aeroLive: return .aero
         case .milkPetal, .milkPearl: return .milk
         case .photo: return nil
         }
     }
 
-    func suits(_ design: AppDesignStyle) -> Bool { self.design == nil || self.design == design }
+    func suits(_ design: AppDesignStyle) -> Bool { self == .photo || Self.presets(for: design).contains(self) }
 
     var titleKey: L10nKey {
         switch self {
+        case .scrapbookLive: return .wallpaperScrapbookLive
+        case .voxelLive: return .wallpaperVoxelLive
+        case .silkLive: return .wallpaperSilkLive
+        case .neonLive: return .wallpaperNeonLive
+        case .aeroLive: return .wallpaperAeroLive
         case .standard: return .wallpaperStandard
         case .waves: return .wallpaperWaves
         case .liquidSilk: return .wallpaperLiquidSilk
         case .geometry: return .wallpaperGeometry
-        case .aurora: return .wallpaperAurora
+        case .aurora, .glassLive: return .wallpaperAurora
         case .paper: return .wallpaperPaper
         case .auraAmber: return .wallpaperAuraAmber
         case .auraSilver: return .wallpaperAuraSilver
@@ -78,6 +105,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
 
     /// Hue of the preset. `ThemeManager` adapts the lightness to the theme.
     var accent: RGB {
+        if let liveBase { return liveBase.accent }
         switch self {
         case .silkIce: return RGB(0xAEC9FF)
         case .silkGold: return RGB(0xF3CA81)
@@ -116,6 +144,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
 
     /// One photo for both themes. It is made darker or brighter, so that text stays readable.
     var needsTone: Bool {
+        if let liveBase { return liveBase.needsTone }
         switch self {
         case .swissWaves, .scrapbookPine, .scrapbookCity, .silkIce, .aeroMeadow, .aeroOcean, .milkPetal, .milkPearl: return true
         default: return false
@@ -127,6 +156,8 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         let theme = isDark ? "dark" : "light"
         let name: String
         switch self {
+        case .glassLive, .scrapbookLive, .voxelLive, .silkLive, .neonLive, .aeroLive:
+            return liveBase?.picture(isDark: isDark)
         case .standard, .waves, .geometry, .aurora: name = "wallpaper-\(rawValue)-\(theme)"
         case .liquidSilk: name = "wallpaper-silk-\(theme)"
         // Layers of paper exist only in black, the light theme gets the standard picture.
@@ -154,6 +185,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
 
     /// Nil unless the app draws the wallpaper.
     func scene(isDark: Bool) -> WallpaperScene? {
+        if let liveBase { return liveBase.scene(isDark: isDark) }
         switch self {
         case .neonMono:
             return isDark

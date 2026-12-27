@@ -4,16 +4,25 @@ import SwiftUI
 struct MixPortrait: View {
     @EnvironmentObject private var recommendations: RecommendationStore
     let track: Track
-    @State private var portrait: Track?
+    @State private var portrait: UIImage?
     @State private var loadedFor: String?
 
     var body: some View {
         let name = track.artist.flatMap(Credits.primary) ?? ""
         let key = Credits.key(name)
         let known = recommendations.subscriptions.first { $0.key == key }?.cover
-        let identity = [key, known ?? "", track.site?.rawValue ?? ""].joined(separator: "\n")
-        CoverView(track: loadedFor == identity ? portrait ?? track : track, cornerRadius: 0, size: .card)
+        let identity = [track.id, track.coverURL ?? "", track.coverName ?? "", key, known ?? "", track.site?.rawValue ?? ""].joined(separator: "\n")
+        let photo = loadedFor == identity ? portrait : track.cachedArtwork(.card)
+        Color.clear
+            .overlay {
+                if let photo { Image(uiImage: photo).resizable().scaledToFill() }
+            }
+            .animation(Motion.cover, value: photo == nil)
             .task(id: identity) {
+                if let artwork = await track.loadArtwork(.card, pause: .milliseconds(80)), !Task.isCancelled {
+                    portrait = artwork
+                    loadedFor = identity
+                }
                 guard !key.isEmpty else { return }
                 let address: String?
                 if let known {
@@ -27,8 +36,8 @@ struct MixPortrait: View {
                 }
                 guard let address, !Task.isCancelled else { return }
                 let image = Track.picture(address, seed: key)
-                guard await image.loadArtwork(.card) != nil, !Task.isCancelled else { return }
-                portrait = image
+                guard let artwork = await image.loadArtwork(.card), !Task.isCancelled else { return }
+                portrait = artwork
                 loadedFor = identity
             }
     }

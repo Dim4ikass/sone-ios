@@ -155,6 +155,8 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
 enum PlayerSpacing {
     static let sideMargin: CGFloat = 24
 
+    static func neonTitle(height: CGFloat) -> CGFloat { height * 0.5 }
+
     static func coverSide(width: CGFloat, height: CGFloat, design: AppDesignStyle) -> CGFloat {
         if design == .neon { return min(width, 560) }
         if design == .silk { return max(200, min(width, 560, height - 326)) }

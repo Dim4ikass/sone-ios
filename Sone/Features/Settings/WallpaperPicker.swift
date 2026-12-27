@@ -108,6 +108,16 @@ struct WallpaperPicker: View {
         } else {
             tile(for: wallpaper) {
                 WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark, flattenScene: true)
+                    .overlay(alignment: .topTrailing) {
+                        if wallpaper.liveBase != nil {
+                            WallpaperMotion(wallpaper: wallpaper)
+                            Image(systemName: "play.circle.fill")
+                                .foregroundStyle(Color.white)
+                                .background { Circle().fill(Color.black.opacity(0.56)) }
+                                .padding(9)
+                                .accessibilityHidden(true)
+                        }
+                    }
             }
         }
     }

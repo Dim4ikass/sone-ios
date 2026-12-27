@@ -10,16 +10,25 @@ struct ArtistPortrait: View {
     let name: String
     let slides: [Track]
     let fans: Int64
+    /// Height below the bars of the system.
     let height: CGFloat
+    /// The picture goes on by this much behind the status bar and the navigation bar.
+    let topInset: CGFloat
     let scroll: ArtistScroll
 
-    init(name: String, page: ArtistPage?, height: CGFloat, scroll: ArtistScroll) {
+    init(name: String, page: ArtistPage?, height: CGFloat, topInset: CGFloat, scroll: ArtistScroll) {
         self.name = name
         self.slides = Self.images(page: page, name: name)
         self.fans = page?.artist?.fans ?? 0
         self.height = height
+        self.topInset = topInset
         self.scroll = scroll
     }
+
+    private var fullHeight: CGFloat { height + topInset }
+
+    /// A place in the part below the bars, as a place in the whole picture.
+    private func stop(_ location: CGFloat) -> CGFloat { (topInset + location * height) / fullHeight }
 
     private static func images(page: ArtistPage?, name: String) -> [Track] {
         guard let page else { return [] }
@@ -44,14 +53,14 @@ struct ArtistPortrait: View {
         ZStack(alignment: .bottomLeading) {
             GeometryReader { geo in
                 let width = geo.size.width
-                let side = max(width, height)
+                let side = max(width, fullHeight)
                 ZStack {
                     if slides.isEmpty { CoverSkeleton() }
                     ForEach(slides.indices, id: \.self) { item in
                         if abs(item - index) <= 1 {
                             CoverView(track: slides[item], cornerRadius: 0)
                                 .frame(width: side, height: side)
-                                .frame(width: width, height: height)
+                                .frame(width: width, height: fullHeight)
                                 .clipped()
                                 .offset(x: CGFloat(item - index) * width + drag)
                         }
@@ -59,27 +68,31 @@ struct ArtistPortrait: View {
                 }
                 // Only the pictures move, the shade and the fade stay with the text.
                 .modifier(ArtistParallax(scroll: scroll))
-                .frame(width: width, height: height)
+                .frame(width: width, height: fullHeight)
                 .clipped()
                 .overlay {
                     LinearGradient(stops: [
-                        .init(color: .clear, location: 0.43),
-                        .init(color: .black.opacity(0.17), location: 0.60),
-                        .init(color: .black.opacity(0.68), location: 0.84),
+                        .init(color: .clear, location: stop(0.43)),
+                        .init(color: .black.opacity(0.17), location: stop(0.60)),
+                        .init(color: .black.opacity(0.68), location: stop(0.84)),
                         .init(color: .black.opacity(0.76), location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
+                // The clock and the back button stay readable on every picture.
+                .overlay(alignment: .top) {
+                    TopEdgeTint(strength: 1).frame(height: topInset + 24)
+                }
+                // Opaque up to the edge of the display, the picture only fades out below.
                 .mask {
                     LinearGradient(stops: [
-                        .init(color: .clear, location: 0),
-                        .init(color: .white.opacity(0.52), location: 0.06),
-                        .init(color: .white, location: 0.15),
-                        .init(color: .white, location: 0.59),
-                        .init(color: .white.opacity(0.86), location: 0.72),
-                        .init(color: .white.opacity(0.32), location: 0.89),
+                        .init(color: .white, location: 0),
+                        .init(color: .white, location: stop(0.59)),
+                        .init(color: .white.opacity(0.86), location: stop(0.72)),
+                        .init(color: .white.opacity(0.32), location: stop(0.89)),
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
+                .modifier(ArtistStretch(scroll: scroll, height: fullHeight))
                 .contentShape(Rectangle())
                 .gesture(paging(width: width, count: slides.count))
                 .accessibilityHidden(true)
@@ -87,7 +100,7 @@ struct ArtistPortrait: View {
             caption(count: slides.count)
                 .allowsHitTesting(false)
         }
-        .frame(height: height)
+        .frame(height: fullHeight)
     }
 
     private func caption(count: Int) -> some View {

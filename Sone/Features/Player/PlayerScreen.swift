@@ -49,15 +49,16 @@ struct PlayerScreen: View {
                             let side = PlayerSpacing.coverSide(width: geometry.size.width, height: geometry.size.height - header - insets.bottom, design: design)
                             let extra = PlayerSpacing.extra(height: geometry.size.height - insets.bottom,
                                                             header: floats ? 0 : header, cover: side, design: design)
-                            cover(side: side)
-                                .padding(.bottom, design == .neon ? -16 : 0)
+                            let titleY = floats ? PlayerSpacing.neonTitle(height: geometry.size.height) : nil
+                            cover(side: side, portrait: true, titleY: titleY)
+                                .padding(.bottom, titleY.map { $0 - side - 16 } ?? 0)
                             if design == .silk {
                                 SeekBar(diameter: side)
-                                    .padding(.top, -side * 0.25 - 16)
+                                    .padding(.top, -side - 16)
                                 titles.padding(.top, extra * 0.6)
                             } else {
                                 titles.padding(.top, floats ? 0 : extra * 0.6)
-                                SeekBar().padding(.top, floats ? extra * 0.6 : 0)
+                                SeekBar().padding(.top, floats ? 12 + extra * 0.6 : 0)
                             }
                             transport
                                 .padding(.top, extra * 0.4)
@@ -137,10 +138,10 @@ struct PlayerScreen: View {
 
 
     /// Steps back while paused, like a record that has been put down.
-    private func cover(side: CGFloat) -> some View {
+    private func cover(side: CGFloat, portrait: Bool = false, titleY: CGFloat? = nil) -> some View {
         InteractiveCover(side: side, peeks: coverFocus) { track in
             if design.isStudio {
-                PlayerArtwork(track: track, design: design, side: side)
+                PlayerArtwork(track: track, design: design, side: side, portraitVinyl: portrait, titleY: titleY)
             } else if design == .blockworld {
                 CoverView(track: track, cornerRadius: 0, showsProgress: true)
                     .modifier(BlockJukebox(side: side))
@@ -203,17 +204,21 @@ struct PlayerScreen: View {
     @ViewBuilder
     private var transport: some View {
         if design == .blockworld {
-            HStack(spacing: 6) {
-                ShuffleButton(iconSize: 20)
+            HStack(spacing: 0) {
+                ShuffleButton(iconSize: 22).frame(width: 48, height: 48)
                     .background { BlockSlot() }
-                SkipButton(direction: .back, iconSize: 22, targetSize: 44)
+                Spacer(minLength: 0)
+                SkipButton(direction: .back, iconSize: 24, targetSize: 48)
                     .background { BlockSlot() }
-                PlayPauseButton(iconSize: 24, targetSize: 58)
+                Spacer(minLength: 0)
+                PlayPauseButton(iconSize: 28, targetSize: 64)
                     .foregroundStyle(theme.onAccent(for: colorScheme))
                     .background { BlockSlot(selected: true) }
-                SkipButton(direction: .forward, iconSize: 22, targetSize: 44)
+                Spacer(minLength: 0)
+                SkipButton(direction: .forward, iconSize: 24, targetSize: 48)
                     .background { BlockSlot() }
-                RepeatButton(iconSize: 20)
+                Spacer(minLength: 0)
+                RepeatButton(iconSize: 22).frame(width: 48, height: 48)
                     .background { BlockSlot() }
             }
         } else {

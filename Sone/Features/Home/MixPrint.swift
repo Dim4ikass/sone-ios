@@ -42,24 +42,25 @@ struct MixPrint: View {
     var body: some View {
         let style = design.available
         let look = MixLook.of(style, place: place)
-        let radius = design.tokens.coverRadius
         GeometryReader { geometry in
             let side = geometry.size.width
+            let radius = style == .aero ? side * 0.07 : design.tokens.coverRadius
             ZStack {
                 MixBackdrop(design: style, look: look)
                 picture(style: style, look: look, side: side)
-                MixFinish(design: style, look: look, cornerRadius: radius, side: side)
-                if kind == nil || track == nil {
-                    emblem(style: style, look: look, side: side)
+                if style == .aero {
+                    AeroMixFace(look: look, side: side, symbol: symbol,
+                                title: localization[stamp].uppercased(), number: number,
+                                flow: kind == nil, playing: playing)
+                } else {
+                    MixFinish(design: style, look: look, cornerRadius: radius, side: side)
+                    if kind == nil {
+                        emblem(style: style, look: look, side: side)
+                    } else {
+                        badge(style: style, look: look, side: side)
+                    }
+                    caption(style: style, look: look, side: side)
                 }
-                if style == .blockworld, kind != nil {
-                    BlockCube()
-                        .frame(width: side * 0.22, height: side * 0.23)
-                        .padding(side * 0.06)
-                        .frame(width: side, height: side, alignment: .topTrailing)
-                }
-                badge(style: style, look: look, side: side)
-                caption(style: style, look: look, side: side)
             }
             .frame(width: side, height: side)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
@@ -70,31 +71,24 @@ struct MixPrint: View {
     private func picture(style: AppDesignStyle, look: MixLook, side: CGFloat) -> some View {
         let size = side * CGFloat(look.photoSide)
         let window = RoundedRectangle(cornerRadius: side * CGFloat(look.photoRadius), style: .continuous)
-        let isScrapbook = style == .scrapbook
-        return ZStack {
-            if let track, kind != nil {
-                // Aero stays free of warm tones and Neon is lit in one color, so both start from gray.
-                MixPortrait(track: track)
-                    .saturation(style == .aero || style == .neon ? 0 : 1)
-                    .contrast(style == .neon ? 1.25 : 1)
-                    .overlay { look.top.color.opacity(tint(style)) }
-            } else {
-                LinearGradient(colors: [look.bottom.color.opacity(0.35), look.top.color.opacity(0.55)],
-                               startPoint: .top, endPoint: .bottom)
+        return Image("MixPhoto\(place % 7)")
+            .resizable()
+            .scaledToFill()
+            .frame(width: size, height: size)
+            .overlay {
+                if let track, kind != nil { MixPortrait(track: track) }
             }
-        }
-        .frame(width: size, height: size)
-        .clipShape(window)
-        .overlay { window.strokeBorder(border(style, look: look), lineWidth: side * borderWidth(style)) }
-        .rotationEffect(.degrees(isScrapbook ? -2.5 : 0))
-        .frame(width: side, height: side, alignment: .top)
-        .offset(y: side * CGFloat(look.photoTop))
+            .saturation(style == .neon ? 0.5 : 1)
+            .overlay { look.top.color.opacity(tint(style)) }
+            .clipShape(window)
+            .overlay { window.strokeBorder(border(style, look: look), lineWidth: side * borderWidth(style)) }
+            .frame(width: side, height: side, alignment: .top)
+            .offset(y: side * CGFloat(look.photoTop))
     }
 
     private func tint(_ style: AppDesignStyle) -> Double {
         switch style {
-        case .aero: return 0.28
-        case .neon: return 0.38
+        case .neon: return 0.16
         case .silk, .scrapbook: return 0.1
         case .milk: return 0.14
         default: return 0
@@ -106,7 +100,7 @@ struct MixPrint: View {
         case .scrapbook: return RGB(0xFBF4E7).color
         case .silk: return look.top.color
         case .blockworld: return .black
-        case .aero, .milk: return .white
+        case .milk: return .white
         default: return .clear
         }
     }
@@ -115,7 +109,6 @@ struct MixPrint: View {
         switch style {
         case .scrapbook: return 0.035
         case .milk: return 0.03
-        case .aero: return 0.022
         case .blockworld: return 0.02
         case .silk: return 0.012
         default: return 0
@@ -127,9 +120,8 @@ struct MixPrint: View {
             .fill(look.plate.color.opacity(reduceTransparency ? 1 : look.plateOpacity))
     }
 
-    /// Play or pause for the flow, and the sign of a mix that has no picture yet.
     private func emblem(style: AppDesignStyle, look: MixLook, side: CGFloat) -> some View {
-        Image(systemName: kind == nil ? (playing ? "pause.fill" : "play.fill") : symbol)
+        Image(systemName: playing ? "pause.fill" : "play.fill")
             .font(.system(size: side * 0.17, weight: .heavy))
             .foregroundStyle(style == .neon ? look.top.color : look.ink.color)
             .frame(width: side * 0.36, height: side * 0.36)

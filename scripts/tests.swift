@@ -385,6 +385,7 @@ enum Tests {
         // After a crash the last line has to be there.
         setvbuf(stdout, nil, _IONBF, 0)
         testPlayerPhases()
+        testWallMotion()
         testCollages()
         try testLikedSongs()
         try testExportify()

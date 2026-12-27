@@ -9,6 +9,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
     private let selection: Item?
     private let height: CGFloat
     private let lean: CGFloat
+    private let isNavigation: Bool
     private let isEnabled: (Item) -> Bool
     private let onSelect: (Item) -> Void
     private let cell: (Item, Bool) -> Cell
@@ -28,6 +29,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
     ///   - cell: The content of a cell. The second value tells whether the lens lies over it.
     init(
         items: [Item], selection: Item?, height: CGFloat, lean: CGFloat = 0,
+        isNavigation: Bool = false,
         isEnabled: @escaping (Item) -> Bool = { _ in true }, onSelect: @escaping (Item) -> Void,
         @ViewBuilder cell: @escaping (Item, Bool) -> Cell
     ) {
@@ -35,6 +37,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
         self.selection = selection
         self.height = height
         self.lean = lean
+        self.isNavigation = isNavigation
         self.isEnabled = isEnabled
         self.onSelect = onSelect
         self.cell = cell
@@ -70,7 +73,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
 
     private var lens: some View {
         let isHeld = hold != nil
-        return Lens(isHeld: isHeld, padding: Self.padding)
+        return Lens(isHeld: isHeld, padding: Self.padding, isNavigation: isNavigation)
             .frame(width: cellWidth)
             .scaleEffect(isHeld && !reduceMotion ? 1.1 : 1)
             .offset(x: (hold ?? selectedPlace.map { $0 + lean } ?? lastPlace) * cellWidth)
@@ -125,6 +128,7 @@ private struct Lens: View {
     let isHeld: Bool
     /// Distance to the edge of the bar.
     let padding: CGFloat
+    let isNavigation: Bool
 
     var body: some View {
         let isDark = colorScheme == .dark
@@ -135,6 +139,8 @@ private struct Lens: View {
         case .neon:
             shape.fill(Color.primary.opacity(isHeld ? 0.22 : 0.1))
                 .overlay { shape.strokeBorder(glow.opacity(0.78), lineWidth: 1) }
+        case .aero where isNavigation:
+            AeroChrome(shape: shape, selected: true)
         case .aero:
             shape.fill(LinearGradient(
                 colors: [.white.opacity(isHeld ? 0.6 : 0.4), glow.opacity(0.16), glow.opacity(0.38)],

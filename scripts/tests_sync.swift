@@ -385,7 +385,7 @@ private func testThemeMigration(_ folder: URL) async throws {
     check(AppDesignStyle(stored: "blockworld") == .blockworld && AppDesignStyle.blockworld.defaultWallpaper == .blockAuto,
           "Blockworld: restore style with automatic background")
     let worlds = Wallpaper.presets(for: .blockworld)
-    check(worlds.count == 6 && worlds.allSatisfy { $0.keepsColors && !$0.suits(.scrapbook) }
+    check(worlds.count == 3 && worlds.allSatisfy { $0.keepsColors && !$0.suits(.scrapbook) }
           && Wallpaper.photo.suits(.blockworld), "Blockworld: isolated landscapes, custom photo supported")
     var utc = Calendar(identifier: .gregorian)
     utc.timeZone = TimeZone(secondsFromGMT: 0)!

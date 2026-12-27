@@ -355,6 +355,11 @@ extension Strings {
         .profileLocal: "Your name and picture stay on this device only.",
 
         // Wallpapers and library layout
+        .wallpaperScrapbookLive: "Falling leaves",
+        .wallpaperVoxelLive: "Snowfall",
+        .wallpaperSilkLive: "Silk sheen",
+        .wallpaperNeonLive: "Meteors",
+        .wallpaperAeroLive: "Bubbles",
         .wallpaperStandard: "Default",
         .wallpaperWaves: "3D waves",
         .wallpaperLiquidSilk: "Liquid silk",

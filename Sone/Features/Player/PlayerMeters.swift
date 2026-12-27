@@ -1,31 +1,163 @@
 import SwiftUI
 
-/// A 120° arc around the lower edge of the record. SeekBar inverts its horizontal coordinate.
-struct SilkMeter: View {
-    let fraction: Double
+/// Silk portrait: the record and its seek rail share one center. Everything is measured in the square slot of the
+/// cover, whose edge is `side`. Angles run clockwise from 3 o'clock, because y grows downwards.
+enum SilkVinylGeometry {
+    static let railGap: CGFloat = 16
+    static let railInset: CGFloat = 12
+    /// Width of the band around the rail that takes the finger.
+    static let touchWidth: CGFloat = 44
+    /// The middle of the rail points to the lower right corner.
+    private static let middle = Double.pi / 4
+
+    static func discRadius(side: CGFloat) -> CGFloat { side * 0.72 }
+
+    static func railRadius(side: CGFloat) -> CGFloat { discRadius(side: side) + railGap }
+
+    /// Towards the upper left, so that the record leaves the screen there.
+    static func center(side: CGFloat) -> CGPoint {
+        let value = side - railRadius(side: side) - railInset
+        return CGPoint(x: value, y: value)
+    }
+
+    static func discFrame(side: CGFloat) -> CGRect {
+        let center = center(side: side)
+        let radius = discRadius(side: side)
+        return CGRect(x: center.x - radius, y: center.y - radius, width: radius * 2, height: radius * 2)
+    }
+
+    /// Half of the angle of the rail. Both ends keep `railInset` to an edge of the slot.
+    static func halfSweep(side: CGFloat) -> Double {
+        let cosine = Double((railInset - center(side: side).x) / railRadius(side: side))
+        return max(0.1, acos(min(1, max(-1, cosine))) - middle)
+    }
+
+    /// 0 is at the lower left, 1 at the upper right.
+    static func point(at fraction: Double, side: CGFloat, radius: CGFloat? = nil) -> CGPoint {
+        let part = min(1, max(0, fraction))
+        let angle = middle + halfSweep(side: side) * (1 - 2 * part)
+        let center = center(side: side)
+        let length = radius ?? railRadius(side: side)
+        return CGPoint(x: center.x + length * CGFloat(cos(angle)), y: center.y + length * CGFloat(sin(angle)))
+    }
+
+    /// The place on the rail that lies on the ray from the center to the finger. Beyond an end it stays at that end.
+    static func fraction(at point: CGPoint, side: CGFloat) -> Double {
+        let center = center(side: side)
+        let angle = atan2(Double(point.y - center.y), Double(point.x - center.x))
+        let turn = atan2(sin(angle - middle), cos(angle - middle))
+        return min(1, max(0, 0.5 - turn / (2 * halfSweep(side: side))))
+    }
+
+    /// Where a height of the slot lies within the record, from 0 at its top to 1 at its bottom.
+    static func fadeLocation(slotY: CGFloat, side: CGFloat) -> CGFloat {
+        let frame = discFrame(side: side)
+        guard frame.height > 0 else { return 0 }
+        return min(1, max(0, (slotY - frame.minY) / frame.height))
+    }
+}
+
+/// An oversized picture record, cut off by the left and upper edge of the display. It takes the room of a normal cover.
+struct SilkPortraitVinyl: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.scenePhase) private var phase
+    let track: Track?
+    let side: CGFloat
 
     var body: some View {
-        GeometryReader { geo in
-            let end = Rim.point(at: fraction, width: geo.size.width)
-            ZStack {
-                Rim().stroke(Color.primary.opacity(0.3), style: StrokeStyle(lineWidth: 3))
-                Rim().trim(to: fraction).stroke(.tint, style: StrokeStyle(lineWidth: 4))
-                Circle().fill(.primary).frame(width: 12, height: 12).position(x: end.x, y: end.y)
+        let frame = SilkVinylGeometry.discFrame(side: side)
+        Color.clear
+            .frame(width: side, height: side)
+            .overlay(alignment: .topLeading) {
+                record(diameter: frame.width)
+                    .offset(x: frame.minX, y: frame.minY)
+                    // Only the slot of the cover is touched, not what reaches below the header.
+                    .allowsHitTesting(false)
             }
+    }
+
+    private func record(diameter: CGFloat) -> some View {
+        ZStack {
+            Circle().fill(.black)
+            picture.padding(7)
+            Rings().stroke(Color.white.opacity(0.09), style: StrokeStyle(lineWidth: 0.6))
+            // The light stands still while the record turns below it.
+            Circle().fill(LinearGradient(stops: [
+                .init(color: .clear, location: 0.3),
+                .init(color: .white.opacity(0.14), location: 0.5),
+                .init(color: .clear, location: 0.7)
+            ], startPoint: UnitPoint(x: 0, y: 1), endPoint: UnitPoint(x: 1, y: 0)))
+            Circle().strokeBorder(.black, lineWidth: 4)
+            Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+            Circle().fill(Color.black.opacity(0.78))
+                .frame(width: diameter * 0.12, height: diameter * 0.12)
+                .overlay { Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1) }
+            Circle().fill(.black).frame(width: 16, height: 16)
+                .overlay { Circle().strokeBorder(Color.white.opacity(0.65), lineWidth: 1) }
+        }
+        .frame(width: diameter, height: diameter)
+        // Softens the part behind the header, so that its title stays readable.
+        .mask {
+            LinearGradient(stops: [
+                .init(color: .white.opacity(0.12), location: SilkVinylGeometry.fadeLocation(slotY: -side * 0.42, side: side)),
+                .init(color: .white.opacity(0.45), location: SilkVinylGeometry.fadeLocation(slotY: -side * 0.2, side: side)),
+                .init(color: .white, location: SilkVinylGeometry.fadeLocation(slotY: side * 0.04, side: side))
+            ], startPoint: .top, endPoint: .bottom)
         }
     }
 
-    private struct Rim: Shape {
-        nonisolated static func point(at fraction: Double, width: CGFloat) -> CGPoint {
-            let angle = (fraction - 0.5) * 2 * Double.pi / 3
-            return CGPoint(x: width * (1 + sin(angle)) / 2, y: width * (cos(angle) - 0.5) / 2)
+    private var picture: some View {
+        // The neighbors of a swipe lie upright, so that the next record does not jump when it takes over.
+        let isCurrent = track?.id == audio.currentTrack?.id
+        let moving = isCurrent && audio.isPlaying && phase == .active && !reduced
+            && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        let cover = CoverView(track: track, cornerRadius: 0, showsProgress: true).clipShape(Circle())
+        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { _ in
+            cover.rotationEffect(.degrees(reduced || !isCurrent ? 0 : audio.currentTime * 15))
         }
+    }
 
+    private struct Rings: Shape {
         nonisolated func path(in rect: CGRect) -> Path {
             var path = Path()
-            path.move(to: Self.point(at: 0, width: rect.width))
+            for i in 0..<9 {
+                let inset = 10 + CGFloat(i) * 5
+                path.addEllipse(in: rect.insetBy(dx: inset, dy: inset))
+            }
+            return path
+        }
+    }
+}
+
+/// The curved seek rail around the lower right of the record. Drawn in the slot of the cover.
+struct SilkMeter: View {
+    let fraction: Double
+    var isHeld = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let end = SilkVinylGeometry.point(at: fraction, side: geo.size.width)
+            let thumb: CGFloat = isHeld ? 20 : 14
+            ZStack {
+                Rail().stroke(Color.primary.opacity(0.3), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Rail().trim(to: fraction).stroke(.tint, style: StrokeStyle(lineWidth: 5, lineCap: .round))
+                Circle().fill(.primary)
+                    .frame(width: thumb, height: thumb)
+                    .shadow(color: .black.opacity(0.3), radius: 3)
+                    .position(x: end.x, y: end.y)
+            }
+            // A chord between two places would leave the rail.
+            .animation(nil, value: fraction)
+        }
+    }
+
+    private struct Rail: Shape {
+        nonisolated func path(in rect: CGRect) -> Path {
+            var path = Path()
+            path.move(to: SilkVinylGeometry.point(at: 0, side: rect.width))
             for i in 1...64 {
-                path.addLine(to: Self.point(at: Double(i) / 64, width: rect.width))
+                path.addLine(to: SilkVinylGeometry.point(at: Double(i) / 64, side: rect.width))
             }
             return path
         }

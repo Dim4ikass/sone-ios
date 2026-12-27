@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (662 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (667 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 250 {show}
@@ -170,7 +170,7 @@ Appearance
 AppearanceStore 264 WallpaperLook; {.chosenDesign .design choose followBlockClock show loadPhoto …}
 ColorSampler {sample}
 CoverTones ToneCurve {color}
-DesignSurface 188 SurfaceFill; SurfaceEdge; PrintFrame; SheetBackdrop
+DesignSurface 200 SurfaceFill; AeroChrome; SurfaceEdge; PrintFrame; SheetBackdrop
 DesignTokens 179 {palette}
 GlassSurface 177 SurfaceTone {rgb} GlassGroup; +View {glassSheet glassSurface glassPanel insetSurface}
 LCH {turn}
@@ -179,7 +179,7 @@ PlaceholderArtwork {clear image}
 RGB {contrast mixed readable}
 ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover …}
 UIImage+Downscale {downscaled squared}
-Wallpaper 247 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
+Wallpaper 279 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
 WallpaperCrop {frame} WallpaperSmoothing
 WallpaperPainter 210 actor {paint}
 WallpaperPhotoStore WallpaperPhoto {Tone {apply} tone} {open save load delete}
@@ -200,7 +200,7 @@ Crossfade
 DesignPreview 168
 DirectionalPan PanValue; +UIView {.usesSidewaysTouches .isScrolledToTop}
 EdgeFade WallpaperFade; BarFade; +View {fadesAtSides}
-LensBar 221 LensPicker
+LensBar 227 LensPicker
 LiveValue +View {reports}
 MarqueeText
 Memo
@@ -214,19 +214,19 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 251 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 250 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 184 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TopEdgeBlur 185 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
 TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes 173 WallpaperSceneView
-WallpaperView CroppedPhoto
+WallpaperView 155 WallpaperMotion; CroppedPhoto
 WindowSafeArea
 
 ## Features/CarMode
@@ -237,6 +237,7 @@ CarModeScreen 226 CarModeLayer
 CarModeSettings
 
 ## Features/Home
+AeroMixFace AeroMixFolder
 BlockFlow HomeFlow; FlowRibbon
 HomeLayout HomeLayoutEditor; HomePull
 HomeResume HomeResumeItem; HomeResumePlay; HomeResumeLog
@@ -248,7 +249,7 @@ MixCard +Mix {.coverTrack}
 MixLook
 MixMotif MixBackdrop; MixFinish
 MixPortrait
-MixPrint 171
+MixPrint 163
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -284,10 +285,10 @@ TrackSwipes +RowAction {playNext like}
 AboutArtistCard 237
 ArtistDetails ArtistDisclosure; ArtistBiography; ArtistPlaylists
 ArtistListening ArtistPlay; +DB {artistListening} ArtistListeningSection
-ArtistPortrait
+ArtistPortrait 161
 ArtistReleases ArtistReleaseKind; ArtistReleaseGroup; ArtistReleaseSection; ReleaseRow; +LocalizationManager {details day releaseDate}
-ArtistScreen 233 ArtistCard; ArtistCardLink
-ArtistScroll {.distance} ArtistParallax
+ArtistScreen 246 ArtistCard; ArtistCardLink
+ArtistScroll {.distance} ArtistParallax; ArtistStretch
 BlockJukebox 244 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
@@ -296,22 +297,22 @@ InteractiveCover 243 CoverSwipe
 LocalSoundProfiles
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
-MiniPlayer 197
+MiniPlayer 252
 PlaybackControls 220 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
-PlayerArtwork 235 PlayerTransport
+PlayerArtwork 251 PlayerTransport
 PlayerFocus
-PlayerHeader 169 PlayerFrame; PlayerScrollEdge; PlayerSpacing
+PlayerHeader 171 PlayerFrame; PlayerScrollEdge; PlayerSpacing
 PlayerHero {.source .target}
 PlayerHeroPath
 PlayerHeroViews 189 +View {playerHeroSource playerHeroArtwork} PlayerHeroFlight
 PlayerLayer
-PlayerMeters SilkMeter; NeonMeter; LEDClock; StudioMeter
-PlayerScreen 273
+PlayerMeters 277 SilkVinylGeometry; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; …
+PlayerScreen 278
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
 RoutePicker OutputPill
-SeekBar 167 +TimeInterval {.playbackText}
+SeekBar 223 +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet
@@ -388,4 +389,4 @@ SoundSection
 StorageSection
 SyncSection 256 SyncLinkQuestion
 WallpaperPhotoBar
-WallpaperPicker 188
+WallpaperPicker 198
