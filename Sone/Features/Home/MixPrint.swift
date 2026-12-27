@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// The cover of a mix in the material of the design, around the artist picture of its songs.
-/// Every design keeps the badge, the play symbol and the caption at the same places.
+/// Personal mixes use dedicated sleeves. Genre mixes prefer the artist over a themed fallback.
 struct MixPrint: View {
     @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
@@ -23,6 +22,7 @@ struct MixPrint: View {
 
     private var symbol: String {
         switch kind {
+        case nil: return playing ? "pause.fill" : "play.fill"
         case .daily: return "sun.max.fill"
         case .weekly: return "calendar"
         case .releases: return "sparkles"
@@ -35,6 +35,7 @@ struct MixPrint: View {
         case nil: return .myFlow
         case .daily: return .mixDaily
         case .weekly: return .mixWeekly
+        case .releases: return .releases
         default: return .mixStamp
         }
     }
@@ -46,19 +47,21 @@ struct MixPrint: View {
             let side = geometry.size.width
             let radius = style == .aero ? side * 0.07 : design.tokens.coverRadius
             ZStack {
-                MixBackdrop(design: style, look: look)
-                picture(style: style, look: look, side: side)
+                if place < 4 {
+                    artwork(style)
+                        .frame(width: side, height: side)
+                } else {
+                    MixBackdrop(design: style, look: look)
+                    picture(style: style, look: look, side: side)
+                }
                 if style == .aero {
                     AeroMixFace(look: look, side: side, symbol: symbol,
-                                title: localization[stamp].uppercased(), number: number,
-                                flow: kind == nil, playing: playing)
+                                title: localization[stamp].uppercased(), number: number)
                 } else {
-                    MixFinish(design: style, look: look, cornerRadius: radius, side: side)
-                    if kind == nil {
-                        emblem(style: style, look: look, side: side)
-                    } else {
-                        badge(style: style, look: look, side: side)
+                    if place >= 4 {
+                        MixFinish(design: style, look: look, cornerRadius: radius, side: side)
                     }
+                    badge(style: style, look: look, side: side)
                     caption(style: style, look: look, side: side)
                 }
             }
@@ -68,12 +71,14 @@ struct MixPrint: View {
         .aspectRatio(1, contentMode: .fit)
     }
 
+    private func artwork(_ style: AppDesignStyle) -> some View {
+        Image("Mix-\(style.rawValue)-\(place % 4)").resizable().scaledToFill()
+    }
+
     private func picture(style: AppDesignStyle, look: MixLook, side: CGFloat) -> some View {
         let size = side * CGFloat(look.photoSide)
         let window = RoundedRectangle(cornerRadius: side * CGFloat(look.photoRadius), style: .continuous)
-        return Image("MixPhoto\(place % 7)")
-            .resizable()
-            .scaledToFill()
+        return artwork(style)
             .frame(width: size, height: size)
             .overlay {
                 if let track, kind != nil { MixPortrait(track: track) }
@@ -120,16 +125,6 @@ struct MixPrint: View {
             .fill(look.plate.color.opacity(reduceTransparency ? 1 : look.plateOpacity))
     }
 
-    private func emblem(style: AppDesignStyle, look: MixLook, side: CGFloat) -> some View {
-        Image(systemName: playing ? "pause.fill" : "play.fill")
-            .font(.system(size: side * 0.17, weight: .heavy))
-            .foregroundStyle(style == .neon ? look.top.color : look.ink.color)
-            .frame(width: side * 0.36, height: side * 0.36)
-            .background { plate(look, radius: side * (style == .blockworld ? 0 : 0.18)) }
-            .frame(width: side, height: side, alignment: .top)
-            .offset(y: side * 0.22)
-    }
-
     private func badge(style: AppDesignStyle, look: MixLook, side: CGFloat) -> some View {
         Image(systemName: symbol)
             .font(.system(size: side * 0.085, weight: .heavy))
@@ -154,7 +149,7 @@ struct MixPrint: View {
         .minimumScaleFactor(0.7)
         .foregroundStyle(look.ink.color)
         .padding(.horizontal, side * 0.07)
-        .frame(width: side * 0.89, height: side * 0.19)
+        .frame(width: side * 0.87, height: side * 0.16)
         .background { plate(look, radius: radius) }
         .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(rim, lineWidth: 0.8) }
         .padding(.bottom, side * 0.055)

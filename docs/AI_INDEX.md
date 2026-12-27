@@ -249,7 +249,7 @@ MixCard +Mix {.coverTrack}
 MixLook
 MixMotif MixBackdrop; MixFinish
 MixPortrait
-MixPrint 163
+MixPrint 158
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
