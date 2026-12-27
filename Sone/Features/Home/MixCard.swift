@@ -69,7 +69,7 @@ struct MixPrint: View {
                         .saturation(0)
                         #endif
                         .contrast(1.35)
-                        .overlay { ink.opacity(0.42) }
+                        .overlay { ink.opacity(0.32) }
                         .mask { PrintDots(square: design == .blockworld).fill(.white) }
                 } else {
                     PrintDots(square: design == .blockworld).fill(ink.opacity(0.36))
@@ -106,17 +106,26 @@ struct MixPrint: View {
         }
     }
 
+    private var stamp: L10nKey {
+        switch kind {
+        case nil: return .myFlow
+        case .daily: return .mixDaily
+        case .weekly: return .mixWeekly
+        default: return .mixStamp
+        }
+    }
+
     private func label(side: CGFloat) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Image(systemName: kind == .daily ? "sun.max.fill" : kind == .weekly ? "calendar" : "waveform")
                 .font(.system(size: side * 0.11, weight: .heavy))
             Spacer(minLength: 0)
             HStack(spacing: 3) {
-                Text(localization[kind == nil ? .myFlow : .mixStamp].uppercased())
+                Text(localization[stamp].uppercased())
                 Spacer(minLength: 0)
                 if let number { Text(String(number)) }
             }
-            .font(.system(size: side * (kind == nil ? 0.16 : 0.23), weight: .heavy))
+            .font(.system(size: side * (number == nil ? 0.155 : 0.23), weight: .heavy))
             .tracking(-side * 0.007)
             .lineLimit(1).minimumScaleFactor(0.65)
         }
@@ -133,7 +142,7 @@ private struct PrintDots: Shape {
         for row in 0..<32 {
             for column in 0..<32 {
                 let box = CGRect(x: CGFloat(column) * unit, y: CGFloat(row) * unit,
-                                 width: unit * 0.78, height: unit * 0.78)
+                                 width: unit * 0.70, height: unit * 0.70)
                 if square { path.addRect(box) } else { path.addEllipse(in: box) }
             }
         }

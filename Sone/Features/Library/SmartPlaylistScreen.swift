@@ -40,7 +40,7 @@ struct SmartPlaylistScreen: View {
                 if !ids.isEmpty { header(ids) }
                 SongList(
                     ids: ids, symbolName: list.symbolName, orders: [.original, .title, .artist],
-                    emptyText: list.hintKey, allowsSwipes: true, allowsShuffle: true
+                    emptyText: list.hintKey, allowsSwipes: true
                 )
             } else {
                 LoadingRows()

@@ -4,8 +4,8 @@ import SwiftUI
 enum CarStyle {
     static let surface = Color.white.opacity(0.16)
     static let secondary = Color.white.opacity(0.78)
-    static let margin: CGFloat = 20
-    static let rowHeight: CGFloat = 84
+    static let margin: CGFloat = 16
+    static let rowHeight: CGFloat = 68
 }
 
 /// A button that is hit without aiming.
@@ -13,8 +13,8 @@ struct CarButton: View {
     let symbolName: String
     /// Read by VoiceOver only.
     let title: String
-    var iconSize: CGFloat = 40
-    var height: CGFloat = 104
+    var iconSize: CGFloat = 30
+    var height: CGFloat = 74
     /// White with a black symbol: the most important button.
     var isProminent = false
     var tint: Color? = nil
@@ -49,17 +49,17 @@ struct CarTab: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 6) {
-                Image(systemName: symbolName).font(.system(size: 26, weight: .bold))
+            VStack(spacing: 3) {
+                Image(systemName: symbolName).font(.system(size: 21, weight: .bold))
                 Text(title)
-                    .font(.system(size: 17, weight: .bold))
+                    .font(.system(size: 15, weight: .bold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.6)
             }
             .foregroundStyle(isSelected ? Color.black : .white)
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity)
-            .frame(height: 80)
+            .frame(height: 62)
             .background(isSelected ? Color.white : CarStyle.surface, in: ControlShape())
             .contentShape(Rectangle())
         }
@@ -89,14 +89,14 @@ struct CarRow<Picture: View>: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 16) {
-                picture.frame(width: 60, height: 60)
+                picture.frame(width: 48, height: 48)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
-                        .font(.system(size: 23, weight: .bold))
+                        .font(.system(size: 19, weight: .bold))
                         .foregroundStyle(isCurrent ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.white))
                     if !subtitle.isEmpty {
                         Text(subtitle)
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.system(size: 16, weight: .semibold))
                             .foregroundStyle(CarStyle.secondary)
                     }
                 }

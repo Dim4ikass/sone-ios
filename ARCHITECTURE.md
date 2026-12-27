@@ -156,7 +156,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ### Core/Theme — вид
 - `AppDesignStyle.allCases` — семь вариантов (Liquid Glass, Scrapbook, Blockwelt, Silk, Neon, Frutiger Aero, Milchglas). `ActiveDesign` задаёт текущий стиль, `ControlShape` — форму кнопок. Для импорта сохранены прежние идентификаторы. При выборе и запуске `AppearanceStore` заменяет Aura на Silk, Swiss на Neon, сохраняя пользовательское фото.
-- `Features/Settings/DesignPicker` открывает галерею. `Features/Settings/DesignSample` рисует локальные примеры главной, плеера и библиотеки без сетевых запросов. Применяется только выбранный дизайн, светлый и тёмный режимы служат для сравнения.
+- `Features/Settings/DesignPicker` открывает галерею с большой прокручиваемой по горизонтали сценой и прямым выбором по миниатюрам. `Features/Settings/DesignSample` рисует локальные примеры главной, плеера и библиотеки без сетевых запросов. Применяется только выбранный дизайн, светлый и тёмный режимы служат для сравнения.
 - `Features/Player/PlayerArtwork` — обложки, анимация и транспорт. `Features/Player/PlayerMeters` — шкалы и цифры LED. `EqualizerScreen` показывает семь групп или десять полос одного `EqualizerCurve`.
 - `Wallpapers/Studio` — silkIce, aeroMeadow, aeroOcean, milkPetal, milkPearl. Для Neon и золотого варианта Silk используются сцены из `Wallpaper`.
 - `SharedUI/BlockTitle` — пиксельные заголовки с переходом на системный шрифт при нехватке места или отсутствии символов.
@@ -164,9 +164,9 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `SharedUI/BlockWeather` — декоративное движение на главной с учётом видимости экрана и энергосбережения.
 - `SharedUI/BlockTap` — короткий звук `Sone/BlockTap.wav`, по умолчанию выключен.
 - `Features/Home/BlockFlow` — My Flow на основе миксов и радио трека. `MixCard` рисует обложки по общей сетке, номера зависят от порядка миксов.
-- `Features/Home/HomeLayout` — порядок и видимость разделов на устройстве.
+- `Features/Home/HomeLayout` — порядок и видимость разделов на устройстве. Строки перетаскиваются за ручку. `HomeRefresh` отмечает порог в 72 пт и запускает загрузку при отпускании. `ChartCountryMenu` общий для главной и поиска.
 - `Features/Search/ChartArchive` — локальные срезы по странам в Caches и рейтинг за 7, 30 или 365 дней с числом доступных дней.
-- `Features/Player/ArtistPortrait` и `ArtistDetails` — галерея исполнителя, биография и связанные разделы.
+- `Features/Player/ArtistPortrait` и `ArtistDetails` — галерея исполнителя, биография с резервным запросом языковой ссылки и сворачиваемые списки релизов и библиотеки.
 - `App/PlayerOrientation` и `Features/Player/PlayerFocus` — поворот только в музыкальном плеере, обложки очереди и текст.
 - `Features/Player/LocalSoundProfiles` — именованные профили на устройстве. В общий формат передаётся только выбранная кривая custom.
 - `Features/Player/BlockJukebox` — обложка, пластинка, ноты, сердце, прогресс и оформление эквалайзера.
@@ -204,7 +204,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ## Features — экраны и их сервисы
 - `Home/` — `HomeScreen` (потянуть вниз — обновить); `StartGrid` — плитки быстрого доступа и `StartPinButton` для меню; `StartPinStore` — что закреплено:
-  плейлисты, станции, «Избранное» (`UserDefaults`, в бэкап не входит), свободные места занимают самые прослушиваемые; `MixCard` — карточка микса, у жанровых коллаж 2×2 с цветом и значком
+  плейлисты, станции, «Избранное» (`UserDefaults`, в бэкап не входит), свободные места занимают самые прослушиваемые; `MixCard` — карточка микса, растровая печать с номером или названием периода
 - `Search/` — `SearchScreen`, `SearchStore` — состояние поиска; `SearchResults` — выдача; `LinkImportCard` — импорт по вставленной ссылке
   - `SearchFilter` — чипы и `SearchIndex`: артисты, альбомы и плейлисты из библиотеки и артисты найденных треков, без запросов к сети
   - `SearchHistory` — до 20 последних запросов (`UserDefaults`, в бэкап не входит). Запрос попадает в неё по кнопке «Найти» или по нажатию на результат

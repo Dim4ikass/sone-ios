@@ -34,18 +34,20 @@ struct ScreenScaffold<Content: View>: View {
 /// dissolve below the status bar.
 struct TabScaffold<Actions: View, Content: View>: View {
     let tab: AppTab
+    let homeRefresh: Binding<Int>?
     let title: String
     let actions: Actions
     let content: Content
 
-    init(_ tab: AppTab, title: String, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
+    init(_ tab: AppTab, title: String, homeRefresh: Binding<Int>? = nil, @ViewBuilder actions: () -> Actions, @ViewBuilder content: () -> Content) {
         self.tab = tab
+        self.homeRefresh = homeRefresh
         self.title = title
         self.actions = actions()
         self.content = content()
     }
 
-    var body: some View {
+    private var tabScroll: some View {
         ScrollView {
             VStack(spacing: 0) {
                 header
@@ -53,6 +55,16 @@ struct TabScaffold<Actions: View, Content: View>: View {
             }
         }
         .dismissesKeyboard()
+    }
+
+    var body: some View {
+        Group {
+            if let homeRefresh {
+                tabScroll.modifier(HomeRefresh(refreshCount: homeRefresh))
+            } else {
+                tabScroll
+            }
+        }
         .navigationTopEdge(statusOnly: true)
         .clearsBars()
         .tabEntrance()

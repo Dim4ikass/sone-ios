@@ -166,7 +166,6 @@ struct ArrangeKey: Equatable {
 
 /// A list of songs with its search, its order and a button that plays it.
 struct SongList: View {
-    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -175,7 +174,6 @@ struct SongList: View {
     private let orders: [ListOrder]
     private let emptyText: L10nKey
     private let allowsSwipes: Bool
-    private let allowsShuffle: Bool
     private let onDelete: ((Track) -> Void)?
 
     @State private var text = ""
@@ -187,7 +185,7 @@ struct SongList: View {
     ///   - orders: The first one is chosen at the beginning.
     init(
         ids: [String], symbolName: String, orders: [ListOrder] = [.newest, .oldest, .title, .artist],
-        emptyText: L10nKey = .categoryEmpty, allowsSwipes: Bool = false, allowsShuffle: Bool = false,
+        emptyText: L10nKey = .categoryEmpty, allowsSwipes: Bool = false,
         onDelete: ((Track) -> Void)? = nil
     ) {
         self.ids = ids
@@ -195,7 +193,6 @@ struct SongList: View {
         self.orders = orders
         self.emptyText = emptyText
         self.allowsSwipes = allowsSwipes
-        self.allowsShuffle = allowsShuffle
         self.onDelete = onDelete
         _order = State(initialValue: orders[0])
     }
@@ -208,10 +205,9 @@ struct SongList: View {
                 library.arrange(ids, by: order, matching: text)
             }
             VStack(alignment: .leading, spacing: Metrics.margin) {
-                ListTools(text: $text, order: $order, orders: orders, onPlay: {
-                    let queue = library.queue(shown)
-                    if let first = queue.first { audio?.play(first, in: queue) }
-                }, onShuffle: allowsShuffle ? { shuffle(shown) } : nil)
+                ListPlaybackActions { library.queue(shown) }
+                    .disabled(shown.isEmpty)
+                ListTools(text: $text, order: $order, orders: orders)
                 if shown.isEmpty {
                     NothingFound()
                 } else {
@@ -219,14 +215,6 @@ struct SongList: View {
                 }
             }
         }
-    }
-
-    /// Begins with any song. Smart shuffle stays on if it was.
-    private func shuffle(_ ids: [String]) {
-        let queue = library.queue(ids)
-        guard let first = queue.randomElement() else { return }
-        audio?.play(first, in: queue)
-        if audio?.queue.shuffle == .off { audio?.setShuffle(.normal) }
     }
 }
 

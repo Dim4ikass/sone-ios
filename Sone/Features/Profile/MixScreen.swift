@@ -26,17 +26,46 @@ extension MixKind {
 
 /// The tracks of one mix. "−" removes a track and keeps it out of later mixes.
 struct MixScreen: View {
-    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
 
     let kind: MixKind
 
+    private func credits(_ tracks: [Track]) -> String {
+        var names: [String] = []
+        for track in tracks {
+            guard let name = track.artist.flatMap(Credits.primary), !names.contains(name) else { continue }
+            names.append(name)
+            if names.count == 3 { break }
+        }
+        return names.joined(separator: ", ")
+    }
+
+    private func summary(_ tracks: [Track]) -> String {
+        let count = String(format: localization[.trackCount], tracks.count)
+        guard tracks.allSatisfy({ $0.duration > 0 }) else { return count }
+        return count + " · " + tracks.reduce(0.0) { $0 + $1.duration }.playbackText
+    }
+
     var body: some View {
         let tracks = recommendations.mixes.first { $0.kind == kind }?.tracks ?? []
         ScreenScaffold(title: kind.displayName(localization, in: recommendations.mixes)) {
             if let first = tracks.first {
-                AccentButton(title: localization[.play], symbolName: "play.fill") { audio?.play(first, in: tracks) }
+                HStack(spacing: Metrics.margin) {
+                    MixPrint(kind: kind, number: kind.number(in: recommendations.mixes), track: first)
+                        .frame(width: 106, height: 106)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(kind.displayName(localization, in: recommendations.mixes))
+                            .font(.title3.weight(.bold)).lineLimit(2)
+                        Text(credits(tracks))
+                            .font(.subheadline).lineLimit(2)
+                        Text(summary(tracks))
+                            .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                ListPlaybackActions { tracks }
                 LazyVStack(spacing: 0) {
                     ForEach(tracks) { track in
                         HStack(spacing: 0) {

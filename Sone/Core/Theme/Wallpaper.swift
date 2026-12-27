@@ -107,7 +107,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
 
     var followsCover: Bool { self == .auraCover }
     /// Keep monochrome and block scenes recognizable even with adaptive colors on.
-    var keepsColors: Bool { self == .swissMono || design == .blockworld || design?.isStudio == true }
+    var keepsColors: Bool { self == .swissMono || design == .blockworld || (design?.isStudio == true && design != .silk) }
 
     func resolvedBlock(at date: Date = Date(), calendar: Calendar = .current) -> Wallpaper {
         guard self == .blockAuto else { return self }

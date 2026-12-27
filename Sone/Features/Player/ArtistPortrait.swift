@@ -58,12 +58,21 @@ struct ArtistPortrait: View {
                 .frame(width: width, height: height)
                 .clipped()
                 .overlay {
-                    LinearGradient(colors: [.clear, .clear, Color.black.opacity(0.82), .black],
-                                   startPoint: .top, endPoint: .bottom)
+                    LinearGradient(stops: [
+                        .init(color: .clear, location: 0.43),
+                        .init(color: .black.opacity(0.17), location: 0.60),
+                        .init(color: .black.opacity(0.68), location: 0.84),
+                        .init(color: .black.opacity(0.76), location: 1)
+                    ], startPoint: .top, endPoint: .bottom)
                 }
                 .mask {
                     LinearGradient(stops: [
-                        .init(color: .white, location: 0.79),
+                        .init(color: .clear, location: 0),
+                        .init(color: .white.opacity(0.52), location: 0.06),
+                        .init(color: .white, location: 0.15),
+                        .init(color: .white, location: 0.59),
+                        .init(color: .white.opacity(0.86), location: 0.72),
+                        .init(color: .white.opacity(0.32), location: 0.89),
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }
@@ -108,7 +117,7 @@ struct ArtistPortrait: View {
         .foregroundStyle(.white)
         .shadow(color: .black.opacity(0.85), radius: 4, y: 1)
         .padding(.horizontal, Metrics.margin)
-        .padding(.bottom, height * 0.13)
+        .padding(.bottom, height * 0.075)
     }
 
     private func paging(width: CGFloat, count: Int) -> DirectionalPan {

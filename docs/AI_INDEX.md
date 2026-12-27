@@ -130,7 +130,7 @@ SongText 183 {fold words query split bareTitle} Credits {key primary split}
 SoundCloud actor {search playlist get}
 +Audio 185 {formats audio renew}
 StationLogos {stored cached load}
-Wikipedia Biography; {biography}
+Wikipedia 172 Biography; {biography parseIntroduction}
 YouTube 207 actor {search published playlist single isID seconds post}
 +Audio {audio renew}
 +Mix {mix}
@@ -209,7 +209,7 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.tabPresence .isActiveTab} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 243 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 255 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
@@ -234,8 +234,8 @@ CarModeSettings
 ## Features/Home
 BlockFlow HomeFlow; FlowRibbon
 HomeLayout HomeLayoutEditor
-HomeScreen 237
-MixCard MixPrint
+HomeScreen 272 HomeRefresh
+MixCard 151 MixPrint
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -252,7 +252,7 @@ PinStore Pin; {.pins}
 PlaylistDialogs +View {playlistDialogs}
 PlaylistEditSheet 176
 PlaylistFolderScreen FolderActions; FolderRow
-PlaylistHeader 198 DownloadButton; DownloadNote
+PlaylistHeader 229 ListPlaybackActions; DownloadButton; DownloadNote
 PlaylistRow
 PlaylistScreen 182
 PlaylistSuggestionsSection 245
@@ -260,19 +260,19 @@ PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
 SmartPlaylistScreen +SmartPlaylist {.hintKey} +View {loadsSmartPlaylists}
-SongRows 244 ArrangeKey; SongList; NothingFound
+SongRows 232 ArrangeKey; SongList; NothingFound
 SongScreens FavoritesScreen; SongsScreen; DownloadedScreen; AlbumScreen
 TrackSwipes +RowAction {playNext like}
 
 ## Features/Player
 AboutArtistCard 237
-ArtistDetails ArtistBiography; ArtistPlaylists
+ArtistDetails ArtistDisclosure; ArtistBiography; ArtistPlaylists
 ArtistPortrait
-ArtistScreen 259 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
-BlockJukebox 243 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
+ArtistScreen 272 ArtistCard; ArtistCardLink; ReleaseRow; +LocalizationManager {details day releaseDate}
+BlockJukebox 244 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
-EqualizerScreen 172
+EqualizerScreen 206 SoundChoice
 LocalSoundProfiles
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
@@ -280,10 +280,10 @@ MiniPlayer 191
 PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerArtwork 200 PlayerTransport
 PlayerFocus
-PlayerHeader
+PlayerHeader PlayerFrame
 PlayerLayer
 PlayerMeters SilkMeter; NeonMeter; LEDClock; StudioMeter
-PlayerScreen 276
+PlayerScreen 275
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
@@ -342,7 +342,7 @@ SearchStore {.query .library}
 ## Features/Search/Explore
 ExploreOverview
 ExploreParts PlaylistShelf; ExploreProblem; PlayableList
-ExploreTopicScreen ChartFilters
+ExploreTopicScreen ChartFilters; ChartCountryMenu
 GenreScreen
 OnlinePlaylistScreen
 
@@ -350,7 +350,7 @@ OnlinePlaylistScreen
 AppearanceSection
 AutoCacheSettings
 BackupSection
-DesignPicker 187
+DesignPicker 197
 DesignSample 231
 DiagnosticsSection
 PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition

@@ -5,12 +5,12 @@ struct LocalSoundProfiles: View {
     private static let key = "equalizer.localProfiles.v1"
     @EnvironmentObject private var sound: SoundStore
     @EnvironmentObject private var localization: LocalizationManager
-    @State private var profiles = load()
+    @Binding var profiles: [String: EqualizerCurve]
     @State private var name = ""
     @State private var removing = ""
     @State private var confirm = false
 
-    private static func load() -> [String: EqualizerCurve] {
+    static func load() -> [String: EqualizerCurve] {
         guard let data = UserDefaults.standard.data(forKey: key) else { return [:] }
         let saved = (try? JSONDecoder().decode([String: EqualizerCurve].self, from: data)) ?? [:]
         return saved.filter { $0.value.isValidProfile }
@@ -22,7 +22,6 @@ struct LocalSoundProfiles: View {
     var body: some View {
         SectionView(localization[.eqLocal]) {
             VStack(spacing: 8) {
-                choice(localization[.underwater], EqualizerCurve.underwater)
                 if let previous = profiles[""] { choice(localization[.eqPrevious], previous) }
                 ForEach(profiles.keys.sorted().filter { !$0.isEmpty }, id: \.self) { key in
                     if let profile = profiles[key] {
@@ -38,14 +37,29 @@ struct LocalSoundProfiles: View {
                         }
                     }
                 }
-                HStack {
-                    TextField(localization[.eqName], text: $name)
-                    Button(localization[.save]) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 8) {
+                        Image(systemName: "pencil").foregroundStyle(.tint)
+                        TextField(localization[.eqName], text: $name)
+                            .foregroundStyle(.primary)
+                    }
+                    .padding(.horizontal, 12)
+                    .frame(minHeight: 46)
+                    .background { ControlShape().fill(Color.primary.opacity(0.08)) }
+                    .overlay { ControlShape().strokeBorder(.tint, lineWidth: 1).opacity(0.6) }
+                    Button {
                         guard canSave else { return }
                         profiles[trimmed] = sound.equalizer.curve
                         name = ""
-                        persist()
+                        Self.persist(profiles)
+                    } label: {
+                        Image(systemName: "square.and.arrow.down")
+                            .font(.headline)
+                            .frame(width: 46, height: 46)
+                            .glassSurface(in: ControlShape(), interactive: true)
                     }
+                    .buttonStyle(.pressable(haptic: true))
+                    .accessibilityLabel(localization[.save])
                     .disabled(!canSave)
                 }
                 .frame(minHeight: 44)
@@ -57,26 +71,29 @@ struct LocalSoundProfiles: View {
             Button(localization[.cancel], role: .cancel) {}
             Button(localization[.delete], role: .destructive) {
                 profiles[removing] = nil
-                persist()
+                Self.persist(profiles)
             }
         } message: { Text(removing) }
     }
 
-    private func persist() {
+    private static func persist(_ profiles: [String: EqualizerCurve]) {
         if let data = try? JSONEncoder().encode(profiles) {
             UserDefaults.standard.set(data, forKey: Self.key)
         }
     }
 
+    static func apply(_ curve: EqualizerCurve, to sound: SoundStore, profiles: inout [String: EqualizerCurve]) {
+        let previous = sound.equalizer.custom
+        if previous != curve && previous != .underwater && (previous != .flat || curve == .underwater) {
+            profiles[""] = previous
+            persist(profiles)
+        }
+        sound.applyProfile(curve)
+    }
+
     private func choice(_ label: String, _ curve: EqualizerCurve) -> some View {
         Button {
-            let previous = sound.equalizer.custom
-            if previous != curve && previous != .flat && previous != EqualizerCurve.underwater &&
-                !profiles.filter({ !$0.key.isEmpty }).values.contains(previous) {
-                profiles[""] = previous
-                persist()
-            }
-            sound.applyProfile(curve)
+            Self.apply(curve, to: sound, profiles: &profiles)
         } label: {
             HStack {
                 Text(label)

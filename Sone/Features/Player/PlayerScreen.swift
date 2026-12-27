@@ -39,7 +39,7 @@ struct PlayerScreen: View {
     private static var controlsHeight: CGFloat { ActiveDesign.tokens.hasScales ? 398 : 388 }
 
     var body: some View {
-        VStack(spacing: 0) {
+        PlayerFrame(insets: insets, coverFocus: coverFocus) {
             PlayerHeader(
                 title: localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying],
                 radioTitle: radioTitle,
@@ -50,6 +50,7 @@ struct PlayerScreen: View {
                                  title: localization[coverFocus ? .done : .coverFocus]) { coverFocus.toggle() }
                     .padding(.leading, Metrics.margin)
             }
+        } content: { floats in
             GeometryReader { geometry in
                 if geometry.size.width > geometry.size.height + 80 || coverFocus {
                     PlayerFocus(model: lyrics, size: geometry.size, bottom: insets.bottom, coverOnly: coverFocus,
@@ -80,7 +81,7 @@ struct PlayerScreen: View {
                         }
                         .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * Self.sideMargin) : nil)
                         .padding(.horizontal, Self.sideMargin)
-                        .padding(.top, 8)
+                        .padding(.top, floats ? 0 : 8)
                         .padding(.bottom, 24 + insets.bottom)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
@@ -89,9 +90,6 @@ struct PlayerScreen: View {
                 }
             }
         }
-        .padding(.top, insets.top)
-        .padding(.leading, insets.leading)
-        .padding(.trailing, insets.trailing)
         .tint(theme.accent(for: colorScheme))
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             guard !isPresented else { return }
@@ -159,7 +157,8 @@ struct PlayerScreen: View {
 
     private func coverSide(in size: CGSize) -> CGFloat {
         let height = size.height - insets.bottom
-        if design == .silk || design == .milk {
+        if design == .milk { return size.width }
+        if design == .silk {
             return max(200, min(size.width, 560, height - 326))
         }
         return max(200, min(size.width - Self.sideMargin * 2, 512, height - Self.controlsHeight))

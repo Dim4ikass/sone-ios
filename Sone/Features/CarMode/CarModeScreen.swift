@@ -50,7 +50,7 @@ struct CarModeScreen: View {
         .padding(.horizontal, CarStyle.margin)
         .padding(.top, 2)
         .padding(.bottom, 10)
-        .frame(maxWidth: 600)
+        .frame(maxWidth: 430, maxHeight: 710)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             if night {
@@ -71,13 +71,13 @@ struct CarModeScreen: View {
     // MARK: - Parts
 
     private var header: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 9) {
             Button { car.close() } label: {
                 Label(localization[.carExit], systemImage: "xmark")
-                    .font(.system(size: 20, weight: .bold))
+                    .font(.system(size: 17, weight: .bold))
                     .foregroundStyle(.white)
-                    .padding(.horizontal, 22)
-                    .frame(height: 56)
+                    .padding(.horizontal, 15)
+                    .frame(height: 48)
                     .background(CarStyle.surface, in: ControlShape())
                     .contentShape(Rectangle())
             }
@@ -106,7 +106,7 @@ struct CarModeScreen: View {
     /// Takes the space that the controls leave.
     private var cover: some View {
         GeometryReader { geometry in
-            let side = min(geometry.size.width, geometry.size.height)
+            let side = min(geometry.size.width, geometry.size.height, 242)
             Group {
                 if let station = radio.station {
                     StationLogo(station: station, cornerRadius: Metrics.panelRadius)
@@ -117,16 +117,16 @@ struct CarModeScreen: View {
             .frame(width: side, height: side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minHeight: 80)
+        .frame(minHeight: 80, maxHeight: 262)
     }
 
     private var titles: some View {
         VStack(alignment: .leading, spacing: 4) {
             MarqueeText(title)
-                .font(.system(size: 29, weight: .heavy))
+                .font(.system(size: 24, weight: .heavy))
                 .foregroundStyle(.white)
             MarqueeText(subtitle)
-                .font(.system(size: 19, weight: .semibold))
+                .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(CarStyle.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -146,14 +146,14 @@ struct CarModeScreen: View {
     }
 
     private var transport: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(spacing: 9) {
+            HStack(spacing: 9) {
                 CarButton(
                     symbolName: "backward.fill", title: localization[.previousTrack], isEnabled: canSkip(-1)
                 ) { skip(-1) }
                 CarButton(
                     symbolName: isActive ? "pause.fill" : "play.fill", title: localization[isActive ? .pause : .play],
-                    iconSize: 52, isProminent: true, isEnabled: radio.station != nil || audio.currentTrack != nil
+                    iconSize: 36, isProminent: true, isEnabled: radio.station != nil || audio.currentTrack != nil
                 ) {
                     if radio.station != nil { radio.togglePlayPause() } else { audio.togglePlayPause() }
                 }
@@ -161,7 +161,7 @@ struct CarModeScreen: View {
                     symbolName: "forward.fill", title: localization[.nextTrack], isEnabled: canSkip(1)
                 ) { skip(1) }
             }
-            HStack(spacing: 12) {
+            HStack(spacing: 9) {
                 if radio.station == nil, let track = audio.currentTrack {
                     DislikeButton(track: track, skips: true, driving: true)
                         .frame(maxWidth: .infinity, minHeight: 64)
@@ -175,7 +175,7 @@ struct CarModeScreen: View {
     private var likeButton: some View {
         CarButton(
             symbolName: isLiked ? "heart.fill" : "heart", title: localization[isLiked ? .unlike : .like],
-            iconSize: 34, height: 64, tint: isLiked ? theme.accent(for: .dark) : nil,
+            iconSize: 29, height: 64, tint: isLiked ? theme.accent(for: .dark) : nil,
             isEnabled: radio.station != nil || audio.currentTrack != nil
         ) {
             if let station = radio.station {
@@ -189,7 +189,7 @@ struct CarModeScreen: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 9) {
             ForEach(CarList.allCases, id: \.self) { item in
                 CarTab(title: localization[item.titleKey], symbolName: item.symbolName, isSelected: list == item) {
                     list = list == item ? nil : item

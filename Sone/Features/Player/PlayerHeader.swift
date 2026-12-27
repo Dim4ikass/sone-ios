@@ -73,3 +73,39 @@ struct PlayerHeader: View {
         }
     }
 }
+
+/// Only the standard portrait Milk player places its header over the artwork.
+/// Landscape and focus keep the controls entirely outside the carousel.
+struct PlayerFrame<Header: View, Content: View>: View {
+    @Environment(\.appDesign) private var design
+    @Environment(\.colorScheme) private var scheme
+    let insets: EdgeInsets
+    let coverFocus: Bool
+    @ViewBuilder let header: () -> Header
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
+        GeometryReader { geometry in
+            let floats = design == .milk && !coverFocus && geometry.size.height > geometry.size.width
+            VStack(spacing: 0) {
+                if !floats { header().padding(.top, insets.top) }
+                content(floats)
+            }
+            .overlay(alignment: .top) {
+                if floats {
+                    header()
+                        .padding(.top, insets.top)
+                        .padding(.bottom, 28)
+                        .background {
+                            let shade = scheme == .dark ? Color.black : Color.white
+                            LinearGradient(colors: [shade.opacity(0.68), shade.opacity(0.52), .clear],
+                                           startPoint: .top, endPoint: .bottom)
+                                .allowsHitTesting(false)
+                        }
+                }
+            }
+        }
+        .padding(.leading, insets.leading)
+        .padding(.trailing, insets.trailing)
+    }
+}

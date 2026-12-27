@@ -317,17 +317,24 @@ private func testThemeMigration(_ folder: URL) async throws {
     var layout = HomeLayout.load(defaults)
     check(layout.order.first == .recent && layout.order.count == HomeLayout.Shelf.allCases.count,
           "home: restore order without duplicates and append new sections")
-    layout.move(.recent, by: 1)
+    layout.reorder(IndexSet(integer: 0), 2)
     layout[shows: .mixes] = false
     layout.save(defaults)
     check(HomeLayout.load(defaults) == layout && !layout.visible.contains(.mixes) && layout.order[1] == .recent,
           "home: persist reordering and visibility")
+    layout.reorder(IndexSet(integer: 1), 0)
+    check(layout.order.first == .recent, "home: move shelf back to top")
+    layout.reorder(IndexSet([0, 1]), layout.order.count)
+    check(layout.order.suffix(2).first == .recent && Set(layout.order).count == HomeLayout.Shelf.allCases.count,
+          "home: move to end without losing a shelf")
     layout[shows: .mixes] = true
     check(layout.visible.contains(.mixes), "home: restore hidden section")
     defaults.set("neumorphism", forKey: "settings.design")
     let store = AppearanceStore(defaults: defaults)
     check(store.design == .silk && defaults.string(forKey: "settings.design") == "silk",
           "theme: stored neumorphism opens Silk on iOS")
+    check(!Wallpaper.silkIce.keepsColors && !Wallpaper.silkGold.keepsColors && Wallpaper.neonMono.keepsColors,
+          "theme: Silk permits artwork tint while Neon retains its palette")
     let choices = AppDesignStyle.allCases
     check(choices.count == 7 && Set(choices).count == 7 && !choices.contains(.swiss) && !choices.contains(.aura),
           "gallery: exactly seven current designs")

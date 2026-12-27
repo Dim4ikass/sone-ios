@@ -2,7 +2,6 @@ import SwiftUI
 
 /// The songs of one album, EP or single.
 struct ReleaseScreen: View {
-    @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
 
@@ -26,8 +25,8 @@ struct ReleaseScreen: View {
             }
 
             if let tracks {
-                if let first = tracks.first {
-                    AccentButton(title: localization[.play], symbolName: "play.fill") { audio?.play(first, in: tracks) }
+                if !tracks.isEmpty {
+                    ListPlaybackActions { tracks }
                     TrackList(tracks: tracks, queue: tracks, linksArtist: false)
                 } else {
                     EmptyStateView(

@@ -54,8 +54,15 @@ private struct DesignGallery: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Button(localization[.cancel]) { dismiss() }
+                Button { dismiss() } label: {
+                    Image(systemName: "xmark").font(.body.weight(.semibold))
+                        .frame(width: 44, height: 44)
+                        .background { Circle().fill(Color.primary.opacity(0.09)) }
+                }
+                .foregroundStyle(.primary)
+                .accessibilityLabel(localization[.cancel])
                 Spacer(minLength: 4)
+                lighting
                 Button {
                     appearance.choose(selected)
                     dismiss()
@@ -72,7 +79,7 @@ private struct DesignGallery: View {
             .padding(.top, 18)
             .padding(.bottom, 8)
             ScrollView {
-                VStack(spacing: 16) {
+                VStack(spacing: 10) {
                     heading
                     Picker(localization[.design], selection: $page) {
                         ForEach([L10nKey.home, .designPlayer, .library], id: \.self) { key in
@@ -82,72 +89,75 @@ private struct DesignGallery: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 20)
                     carousel
-                    dots
-                    if selected != .blockworld {
-                        Picker(localization[.theme], selection: $dark) {
-                            Text(localization[.themeLight]).tag(false)
-                            Text(localization[.themeDark]).tag(true)
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 216)
-                    }
-                    Text(localization[.designHint])
+                    swatches
+                    Text(localization[selected.hintKey])
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 30)
                 }
-                .padding(.vertical, 12)
+                .padding(.vertical, 4)
             }
+        }
+        .background {
+            RadialGradient(colors: [selected.defaultWallpaper.accent.color.opacity(0.30), .clear],
+                           center: .center, startRadius: 40, endRadius: 370)
+            .allowsHitTesting(false)
         }
         .fontDesign(.default)
         .sensoryFeedback(.selection, trigger: index)
     }
 
+    @ViewBuilder private var lighting: some View {
+        if selected != .blockworld {
+            Button { dark.toggle() } label: {
+                Image(systemName: dark ? "moon.fill" : "sun.max.fill")
+                    .frame(width: 44, height: 44)
+                    .background { Circle().fill(Color.primary.opacity(0.09)) }
+            }
+            .foregroundStyle(.primary)
+            .accessibilityLabel(localization[.theme])
+            .accessibilityValue(localization[dark ? .themeDark : .themeLight])
+        }
+    }
+
     private var heading: some View {
-        HStack(spacing: 4) {
-            arrow(-1)
-            VStack(spacing: 4) {
-                Text(localization[selected.titleKey])
-                    .font(.title2.weight(.bold))
-                Text(localization[selected.hintKey])
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2, reservesSpace: true)
-            }
+        Text(localization[selected.titleKey])
+            .font(.title2.weight(.bold))
             .multilineTextAlignment(.center)
-            .frame(maxWidth: .infinity)
-            arrow(1)
-        }
-        .padding(.horizontal, 12)
+            .padding(.horizontal, 12)
     }
 
-    private func arrow(_ step: Int) -> some View {
-        Button { move(step) } label: {
-            Image(systemName: step > 0 ? "chevron.right" : "chevron.left")
-                .font(.body.weight(.semibold))
-                .frame(width: 44, height: 44)
-                .background { Circle().fill(Color.primary.opacity(0.08)) }
-        }
-        .disabled(!designs.indices.contains(index + step))
-        .accessibilityLabel(localization[step > 0 ? .designNext : .designPrevious])
-    }
-
-    private var dots: some View {
-        HStack(spacing: 6) {
+    private var swatches: some View {
+        HStack(spacing: 0) {
             ForEach(designs.indices, id: \.self) { item in
-                Capsule().fill(Color.primary.opacity(index == item ? 1 : 0.18))
-                    .frame(width: index == item ? 18 : 6, height: 6)
+                let style = designs[item]
+                Button { move(item - index) } label: {
+                    WallpaperPreview(wallpaper: style.defaultWallpaper.resolvedBlock(),
+                                     isDark: style == .blockworld || dark, flattenScene: true)
+                        .frame(width: 32, height: 32)
+                        .clipShape(Circle())
+                        .overlay {
+                            if item == index {
+                                Circle().strokeBorder(Color.primary, lineWidth: 2)
+                                    .frame(width: 40, height: 40)
+                            }
+                        }
+                        .frame(width: 44, height: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityLabel(localization[style.titleKey])
+                .accessibilityAddTraits(item == index ? .isSelected : [])
             }
         }
-        .accessibilityHidden(true)
     }
 
     /// Only the selected scene and immediate neighbours participate in a gesture.
     private var carousel: some View {
         GeometryReader { proxy in
-            let stride = max(20, min(268, proxy.size.width * 0.78))
-            let scale = min(1, (stride - 16) / 244)
+            let stride = max(20, proxy.size.width)
+            let scale = min(1.22, (stride - 36) / 244)
             ZStack {
                 ForEach(designs.indices, id: \.self) { item in
                     if abs(item - index) <= 1 {
@@ -174,7 +184,7 @@ private struct DesignGallery: View {
                 move(abs(projected) > stride * 0.25 ? (projected < 0 ? 1 : -1) : 0)
             }))
         }
-        .frame(height: 384)
+        .frame(height: 462)
         .accessibilityHidden(true)
     }
 

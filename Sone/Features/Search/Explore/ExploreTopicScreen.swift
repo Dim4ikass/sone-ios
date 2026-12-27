@@ -11,7 +11,7 @@ struct ExploreTopicScreen: View {
         ScreenScaffold(title: localization[topic.titleKey]) {
             switch topic {
             case .charts:
-                countryMenu
+                ChartCountryMenu()
                 ChartFilters()
                 songs(Array(explore.chart.prefix(100)))
             case .trends:
@@ -33,46 +33,6 @@ struct ExploreTopicScreen: View {
             }
         }
         .task { Task { await explore.load(locale: localization.locale) } }
-    }
-
-    @ViewBuilder
-    private var countryMenu: some View {
-        if let country = explore.country {
-            Menu {
-                Picker(localization[.chartCountry], selection: selection(country)) {
-                    ForEach(explore.countries) { country in
-                        Text(name(of: country)).tag(country.code)
-                    }
-                }
-            } label: {
-                HStack(spacing: 8) {
-                    Image(systemName: "globe")
-                    Text(name(of: country)).lineLimit(1)
-                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
-                }
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.primary)
-                .padding(.horizontal, 18)
-                .frame(minHeight: Metrics.touchTarget)
-                .contentShape(ControlShape())
-                .glassSurface(in: ControlShape(), interactive: true)
-            }
-            .accessibilityLabel(localization[.chartCountry])
-            .accessibilityValue(name(of: country))
-        }
-    }
-
-    private func selection(_ country: ChartCountry) -> Binding<String> {
-        Binding { country.code } set: { code in Task { await choose(code) } }
-    }
-
-    private func choose(_ code: String) async {
-        guard let country = explore.countries.first(where: { $0.code == code }) else { return }
-        await explore.choose(country)
-    }
-
-    private func name(of country: ChartCountry) -> String {
-        country.flag + " " + (country.name(in: localization.locale) ?? country.code)
     }
 
     @ViewBuilder
@@ -131,5 +91,49 @@ struct ChartFilters: View {
                     .font(.caption).foregroundStyle(.secondary)
             }
         }
+    }
+}
+
+struct ChartCountryMenu: View {
+    @EnvironmentObject private var explore: ExploreService
+    @EnvironmentObject private var localization: LocalizationManager
+
+    @ViewBuilder
+    var body: some View {
+        if let country = explore.country {
+            Menu {
+                Picker(localization[.chartCountry], selection: selection(country)) {
+                    ForEach(explore.countries) { country in
+                        Text(name(of: country)).tag(country.code)
+                    }
+                }
+            } label: {
+                HStack(spacing: 8) {
+                    Text(name(of: country)).lineLimit(1)
+                    Image(systemName: "chevron.up.chevron.down").font(.caption.weight(.semibold))
+                }
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(.primary)
+                .padding(.horizontal, 12)
+                .frame(minHeight: Metrics.touchTarget)
+                .contentShape(ControlShape())
+                .glassSurface(in: ControlShape(), interactive: true)
+            }
+            .accessibilityLabel(localization[.chartCountry])
+            .accessibilityValue(name(of: country))
+        }
+    }
+
+    private func selection(_ country: ChartCountry) -> Binding<String> {
+        Binding { country.code } set: { code in Task { await choose(code) } }
+    }
+
+    private func choose(_ code: String) async {
+        guard let country = explore.countries.first(where: { $0.code == code }) else { return }
+        await explore.choose(country)
+    }
+
+    private func name(of country: ChartCountry) -> String {
+        country.flag + " " + (country.name(in: localization.locale) ?? country.code)
     }
 }

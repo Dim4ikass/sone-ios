@@ -14,11 +14,25 @@ enum Wikipedia {
 
     /// Nil when there is no article in this language. A wrong person would be worse than none.
     static func biography(of name: String, language: String) async throws -> Biography? {
-        if let found = try await article(on: name, language: language) { return await whole(found, language: language) }
+        do {
+            if let found = try await article(on: name, language: language) { return await whole(found, language: language) }
+        } catch let error as OnlineFailure {
+            // A missing REST route is not proof that the artist has no article.
+            guard error == .refused(404) || error == .refused(410) || error == .unexpected else { throw error }
+        }
         // "Rihanna" is "Рианна" in Russian. Another language leads there.
         let isCyrillic = name.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) }
-        let others = languages.filter { $0 != language }.sorted { a, _ in a == (isCyrillic ? "ru" : "en") }
-        for other in others {
+        let preferred = isCyrillic ? "ru" : "en"
+        let others = [preferred] + languages.filter { $0 != preferred && $0 != language }
+        if let direct = try? await introduction(name, language: preferred, target: language) {
+            if preferred == language { return direct.biography }
+            if let title = direct.link,
+               let local = try? await introduction(title, language: language, target: nil) {
+                return local.biography
+            }
+        }
+        for other in others where other != language {
+            try Task.checkCancellation()
             guard let found = try await article(on: name, language: other) else { continue }
             let links = try await get("\(other).wikipedia.org/w/rest.php/v1/page/\(path(found.key))/links/language")
             guard let key = links.list.first(where: { $0["code"].string == language })?["key"].string else { return nil }
@@ -26,6 +40,29 @@ enum Wikipedia {
             return await whole(article, language: language)
         }
         return nil
+    }
+
+    /// Ask for the exact title and its language link in one request. A Russian title may
+    /// use a different alphabet and put the family name before the given name.
+    private static func introduction(_ title: String, language: String, target: String?) async throws
+        -> (biography: Biography, link: String?)? {
+        var query = [
+            ("action", "query"), ("prop", "extracts|langlinks"), ("exintro", "1"), ("explaintext", "1"),
+            ("redirects", "1"), ("format", "json"), ("formatversion", "2"), ("titles", title)
+        ]
+        if let target { query.append(("lllang", target)) }
+        let result = try await get("\(language).wikipedia.org/w/api.php", query)
+        return parseIntroduction(result, language: language, target: target)
+    }
+
+    static func parseIntroduction(_ result: JSON, language: String, target: String?)
+        -> (biography: Biography, link: String?)? {
+        guard languages.contains(language), let page = result["query"]["pages"].list.first,
+              let title = page["title"].string, let text = page["extract"].string,
+              isMusical(String(text.prefix(400))),
+              let url = URL(string: "https://\(language).wikipedia.org/wiki/\(path(title))") else { return nil }
+        let link = page["langlinks"].list.first { $0["lang"].string == target }?["title"].string
+        return (Biography(text: text, page: url), link)
     }
 
     /// The summary is only the first paragraph. This is everything above the first headline.
@@ -78,7 +115,9 @@ enum Wikipedia {
         let answer = try await get("\(language).wikipedia.org/api/rest_v1/page/summary/\(path(key))")
         // Lists of people with the same name have a type of their own.
         guard answer["type"].string == "standard", let text = answer["extract"].string else { return nil }
-        let page = answer["content_urls"]["mobile"]["page"].string.flatMap(URL.init(string:))
+        let page = (answer["content_urls"]["mobile"]["page"].string
+                    ?? answer["content_urls"]["desktop"]["page"].string).flatMap(URL.init(string:))
+                    ?? URL(string: "https://\(language).wikipedia.org/wiki/\(path(key))")
         return Article(
             key: key, description: answer["description"].string ?? "", biography: Biography(text: text, page: page)
         )

@@ -3,6 +3,16 @@
 import Foundation
 
 func testRecommendations() async throws {
+    let response = try JSON(Data("""
+    {"query":{"pages":[{"title":"Billie Eilish","extract":"American singer and songwriter",
+    "langlinks":[{"lang":"de","title":"Billie Eilish"},{"lang":"ru","title":"Айлиш, Билли"}]}]}}
+    """.utf8))
+    let introduction = Wikipedia.parseIntroduction(response, language: "en", target: "ru")
+    check(introduction?.link == "Айлиш, Билли", "artist biography: localized title by Wikipedia language link")
+    check(introduction?.biography.page?.host == "en.wikipedia.org", "artist biography: retain original source")
+    let unrelated = try JSON(Data(#"{"query":{"pages":[{"title":"Example","extract":"A village."}]}}"#.utf8))
+    check(Wikipedia.parseIntroduction(unrelated, language: "en", target: "de") == nil,
+          "artist biography: ignore unrelated exact title")
     let folder = FileManager.default.temporaryDirectory
         .appendingPathComponent("sone-database-tests-recommendations-\(UUID().uuidString)", isDirectory: true)
     defer { try? FileManager.default.removeItem(at: folder) }

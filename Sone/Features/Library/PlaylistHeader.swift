@@ -2,7 +2,6 @@ import SwiftUI
 
 /// Cover, name and number of songs, and the buttons that play, fill and download the playlist.
 struct PlaylistHeader: View {
-    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -17,26 +16,14 @@ struct PlaylistHeader: View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             HStack(spacing: Metrics.margin) {
                 ArtCover(art: library.art(of: list), size: .covering(96)).frame(width: 96, height: 96)
-                // Beside the name if it is short, otherwise below it.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: Metrics.gap) {
-                        VStack(alignment: .leading, spacing: 4) {
-                            title.lineLimit(1)
-                            note
-                            count
-                        }
-                        Spacer(minLength: 0)
-                        buttons
-                    }
-                    VStack(alignment: .leading, spacing: 6) {
-                        title.lineLimit(2)
-                        note
-                        count
-                        buttons
-                    }
+                VStack(alignment: .leading, spacing: 6) {
+                    title.lineLimit(2)
+                    note
+                    count
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+            buttons
             DownloadNote(songs: list.entries.map(\.trackID))
         }
     }
@@ -67,14 +54,58 @@ struct PlaylistHeader: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            RoundGlassButton(symbolName: "play.fill", title: localization[.play]) {
-                let queue = library.queue(songs, playlistID: list.id)
-                if let first = queue.first { audio?.play(first, in: queue) }
-            }
-            .disabled(songs.isEmpty)
+            ListPlaybackActions(compact: true) { library.queue(songs, playlistID: list.id) }
+                .disabled(songs.isEmpty)
             RoundGlassButton(symbolName: "plus", title: localization[.addTracks], action: onAdd)
             DownloadButton(songs: list.entries.map(\.trackID))
         }
+    }
+}
+
+/// A shared transport for collections. Only resolve a library queue when the user taps.
+struct ListPlaybackActions: View {
+    @Environment(\.engine) private var audio
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var theme: ThemeManager
+    @Environment(\.colorScheme) private var colorScheme
+
+    let compact: Bool
+    let tracks: () -> [Track]
+
+    init(compact: Bool = false, tracks: @escaping () -> [Track]) {
+        self.compact = compact
+        self.tracks = tracks
+    }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button { start(shuffled: false) } label: {
+                Label(localization[.play], systemImage: "play.fill")
+                    .foregroundStyle(theme.onAccent(for: colorScheme))
+                    .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
+                    .background(theme.accent(for: colorScheme), in: ControlShape())
+            }
+            .buttonStyle(.pressable(haptic: true))
+            if compact {
+                RoundGlassButton(symbolName: "shuffle", title: localization[.shuffle]) { start(shuffled: true) }
+            } else {
+                Button { start(shuffled: true) } label: {
+                    Label(localization[.shuffle], systemImage: "shuffle")
+                        .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
+                        .glassSurface(in: ControlShape(), interactive: true)
+                }
+                .buttonStyle(.pressable(haptic: true))
+            }
+        }
+        .font(.subheadline.weight(.semibold))
+        .lineLimit(1).minimumScaleFactor(0.7)
+    }
+
+    private func start(shuffled: Bool) {
+        let queue = tracks()
+        guard let audio, let first = shuffled ? queue.randomElement() : queue.first else { return }
+        audio.play(first, in: queue)
+        if shuffled && audio.queue.shuffle == .off { audio.setShuffle(.normal) }
     }
 }
 

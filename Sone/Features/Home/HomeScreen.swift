@@ -12,7 +12,7 @@ struct HomeScreen: View {
     @State private var editing = false
 
     var body: some View {
-        TabScaffold(.home, title: localization[.home]) {
+        TabScaffold(.home, title: localization[.home], homeRefresh: $refreshCount) {
             ProfileButton()
         } content: {
             LazyVStack(alignment: .leading, spacing: design == .blockworld ? 18 : Metrics.sectionSpacing) {
@@ -35,12 +35,11 @@ struct HomeScreen: View {
             }
         }
         .sheet(isPresented: $editing) { HomeLayoutEditor(layout: $layout) }
-        .modifier(HomeRefresh(refreshCount: $refreshCount))
     }
 }
 
 /// Service updates should not rebuild the tab scaffold.
-private struct HomeRefresh: ViewModifier {
+struct HomeRefresh: ViewModifier {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var explore: ExploreService
     @Environment(\.libraryActions) private var library
@@ -49,11 +48,51 @@ private struct HomeRefresh: ViewModifier {
     @Environment(\.isActiveTab) private var isActiveTab
 
     @Binding var refreshCount: Int
+    @State private var pulling = false
+    @State private var busy = false
+    @State private var stage = 0
+    @State private var ticks = 0
 
     func body(content: Content) -> some View {
         content
-            .refreshable { await refresh() }
-            .sensoryFeedback(.impact(weight: .light), trigger: refreshCount)
+            .onScrollGeometryChange(for: Int.self) { geometry in
+                let distance = -(geometry.contentOffset.y + geometry.contentInsets.top)
+                return min(12, max(0, Int(distance / 6)))
+            } action: { _, progress in
+                guard pulling, !busy else { return }
+                if progress == 12 && stage < 12 { ticks += 1 }
+                stage = progress
+            }
+            .onScrollPhaseChange { _, phase in
+                if phase == .interacting {
+                    pulling = isActiveTab && !busy
+                } else if pulling {
+                    pulling = false
+                    if stage == 12 && !busy && isActiveTab {
+                        busy = true
+                        Task { await refresh(); busy = false }
+                    }
+                    stage = 0
+                }
+            }
+            .overlay(alignment: .top) {
+                if busy || stage > 3 {
+                    Group {
+                        if busy { ProgressView() }
+                        else {
+                            Image(systemName: "arrow.clockwise")
+                                .rotationEffect(.degrees(Double(stage - 12) * 24))
+                                .foregroundStyle(stage == 12 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                        }
+                    }
+                    .frame(width: 38, height: 38)
+                    .glassSurface(in: Circle())
+                    .padding(.top, 6)
+                    .allowsHitTesting(false)
+                    .accessibilityLabel(localization[.refresh])
+                }
+            }
+            .sensoryFeedback(.impact(weight: .light), trigger: ticks)
             .historyTask(id: isActiveTab) {
                 guard isActiveTab else { return }
                 await explore.loadMostPlayed()
@@ -61,7 +100,6 @@ private struct HomeRefresh: ViewModifier {
             }
     }
 
-    /// Keep the system pull indicator visible while the home data is refreshed.
     private func refresh() async {
         refreshCount += 1
         library?.retryCovers()
@@ -179,16 +217,13 @@ private struct HomeTrends: View {
     var body: some View {
         SectionView(localization[.trends]) {
             NavigationLink(value: AppRoute.explore(.charts)) {
-                HStack(spacing: 4) {
-                    Text(explore.country?.flag ?? "🌐")
-                    Text(explore.country?.name(in: localization.locale) ?? localization[.charts])
-                        .lineLimit(1).frame(maxWidth: 130)
-                }
-                .font(.subheadline.weight(.semibold))
-                .frame(minHeight: Metrics.touchTarget)
+                Text(localization[.showAll])
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: Metrics.touchTarget)
             }
             .buttonStyle(.pressable)
         } content: {
+            ChartCountryMenu()
             ChartFilters()
             if !explore.chart.isEmpty {
                 HomeTracks(tracks: Array(explore.chart.prefix(10)))

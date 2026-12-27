@@ -9,6 +9,7 @@ struct EqualizerScreen: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.dismiss) private var dismiss
 
+    @State private var profiles = LocalSoundProfiles.load()
     @State private var precise = false
 
     private let isSheet: Bool
@@ -24,7 +25,7 @@ struct EqualizerScreen: View {
             DeviceEqualizerPanel()
             presets
             curvePanel
-            LocalSoundProfiles()
+            LocalSoundProfiles(profiles: $profiles)
             TransitionControls()
                 .padding(Metrics.margin)
                 .glassPanel()
@@ -58,7 +59,7 @@ struct EqualizerScreen: View {
     private var presets: some View {
         SectionView(localization[.presets]) {
             if design == .blockworld {
-                BlockInventory()
+                BlockInventory(select: select)
             } else {
                 standardPresets
             }
@@ -67,7 +68,7 @@ struct EqualizerScreen: View {
 
     private var standardPresets: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 94), spacing: 6)], spacing: 6) {
-            ForEach(EqualizerPreset.allCases) { preset in
+            ForEach(SoundChoice.all) { preset in
                 chip(for: preset)
             }
         }
@@ -75,8 +76,20 @@ struct EqualizerScreen: View {
         .sensoryFeedback(.selection, trigger: sound.equalizer.preset)
     }
 
-    private func chip(for preset: EqualizerPreset) -> some View {
-        let isSelected = sound.equalizer.preset == preset
+    private func select(_ choice: SoundChoice) {
+        if let preset = choice.preset {
+            if preset == .custom && sound.equalizer.custom == .underwater {
+                LocalSoundProfiles.apply(profiles[""] ?? .flat, to: sound, profiles: &profiles)
+            } else {
+                sound.select(preset)
+            }
+        } else {
+            LocalSoundProfiles.apply(.underwater, to: sound, profiles: &profiles)
+        }
+    }
+
+    private func chip(for preset: SoundChoice) -> some View {
+        let isSelected = preset.matches(sound.equalizer)
         let label = Text(localization[preset.titleKey])
             .font(.subheadline.weight(.semibold))
             .lineLimit(1).minimumScaleFactor(0.7)
@@ -85,7 +98,7 @@ struct EqualizerScreen: View {
             .frame(minHeight: Metrics.touchTarget)
 
         return Button {
-            sound.select(preset)
+            select(preset)
         } label: {
             if isSelected {
                 label
@@ -103,9 +116,10 @@ struct EqualizerScreen: View {
     private var curvePanel: some View {
         let curve = sound.equalizer.curve
 
-        return VStack(spacing: Metrics.margin) {
+        return VStack(spacing: 3) {
             Toggle(localization[.eqPrecision], isOn: $precise)
                 .font(.subheadline.weight(.semibold))
+                .padding(.bottom, 6)
             let groups = EqualizerCurve.groups(precise: precise)
             ForEach(groups, id: \.lowerBound) { group in
                 let gain = curve.gain(in: group)
@@ -117,6 +131,10 @@ struct EqualizerScreen: View {
                     Slider(value: $sound[gain: group], in: EqualizerCurve.bandRange, step: 0.5) {
                         Text(label + " " + localization[.hertz])
                     }
+                    #if os(iOS)
+                    .controlSize(.small)
+                    #endif
+                    .frame(minHeight: Metrics.touchTarget)
                     .accessibilityValue(localization.decibels(gain))
                     .sensoryFeedback(.selection, trigger: gain == 0)
                     Text(localization.signedNumber(gain))
@@ -135,6 +153,9 @@ struct EqualizerScreen: View {
                 value: $sound.preamp,
                 range: EqualizerCurve.preampRange
             )
+            #if os(iOS)
+            .controlSize(.small)
+            #endif
 
             HStack(spacing: Metrics.gap) {
                 if sound.equalizer.preset == .bassBoosted {
@@ -168,5 +189,18 @@ struct EqualizerScreen: View {
         }
         let first = label(group.lowerBound)
         return group.count == 1 ? first : first + "–" + label(group.upperBound - 1)
+    }
+}
+
+/// Underwater is a local curve, never a new value in the shared preset enum.
+struct SoundChoice: Identifiable {
+    let preset: EqualizerPreset?
+    var id: String { preset?.rawValue ?? "underwater" }
+    var titleKey: L10nKey { preset?.titleKey ?? .underwater }
+    static let all = EqualizerPreset.allCases.map { SoundChoice(preset: $0) } + [SoundChoice(preset: nil)]
+
+    func matches(_ settings: EqualizerSettings) -> Bool {
+        if settings.curve == .underwater { return preset == nil }
+        return preset == settings.preset
     }
 }

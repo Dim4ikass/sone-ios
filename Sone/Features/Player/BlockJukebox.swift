@@ -205,6 +205,7 @@ struct BlockMeter: View {
 
 /// A responsive inventory grid exposes all presets without horizontal scrolling.
 struct BlockInventory: View {
+    let select: (SoundChoice) -> Void
     @EnvironmentObject private var sound: SoundStore
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var localization: LocalizationManager
@@ -212,10 +213,10 @@ struct BlockInventory: View {
 
     var body: some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 125), spacing: 5)], spacing: 5) {
-            ForEach(EqualizerPreset.allCases) { preset in
-                let selected = sound.equalizer.preset == preset
+            ForEach(SoundChoice.all) { preset in
+                let selected = preset.matches(sound.equalizer)
                 Button {
-                    sound.select(preset)
+                    select(preset)
                 } label: {
                     HStack(spacing: 4) {
                         if selected {

@@ -1,5 +1,29 @@
 import SwiftUI
 
+struct ArtistDisclosure: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    let count: Int
+    @Binding var expanded: Bool
+
+    var body: some View {
+        Button {
+            withAnimation(reduced ? nil : Motion.snappy) { expanded.toggle() }
+        } label: {
+            HStack(spacing: 6) {
+                Text(String(count))
+                Image(systemName: expanded ? "chevron.up" : "chevron.down")
+            }
+            .font(.subheadline.weight(.semibold))
+            .frame(minWidth: Metrics.touchTarget, minHeight: Metrics.touchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable(haptic: true))
+        .accessibilityLabel(localization[expanded ? .showLess : .showAll])
+        .accessibilityValue(String(count))
+    }
+}
+
 /// Look up only a public, resolved catalog name. Keep the introduction linked to its source.
 struct ArtistBiography: View {
     @EnvironmentObject private var localization: LocalizationManager

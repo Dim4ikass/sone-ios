@@ -34,9 +34,12 @@ struct HomeLayout: Equatable {
         defaults.set(hidden.map(\.rawValue), forKey: "home.hidden")
     }
 
-    mutating func move(_ shelf: Shelf, by step: Int) {
-        guard let i = order.firstIndex(of: shelf), order.indices.contains(i + step) else { return }
-        order.swapAt(i, i + step)
+    mutating func reorder(_ source: IndexSet, _ destination: Int) {
+        let indices = source.filter(order.indices.contains)
+        let moving = indices.map { order[$0] }
+        let target = destination - indices.filter { $0 < destination }.count
+        order.removeAll { moving.contains($0) }
+        order.insert(contentsOf: moving, at: max(0, min(target, order.count)))
     }
 
     subscript(shows shelf: Shelf) -> Bool {
@@ -53,35 +56,55 @@ struct HomeLayoutEditor: View {
     @Binding var layout: HomeLayout
 
     var body: some View {
-        NavigationStack {
+        VStack(spacing: 4) {
+            HStack {
+                Text(localization[.editHome]).font(.headline)
+                Spacer(minLength: 4)
+                Button { dismiss() } label: {
+                    Image(systemName: "checkmark").font(.body.weight(.bold))
+                        .frame(width: 44, height: 44)
+                        .glassSurface(in: Circle(), interactive: true)
+                }
+                .accessibilityLabel(localization[.done])
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 18)
             List {
                 ForEach(layout.order, id: \.self) { shelf in
-                    HStack {
-                        Toggle(localization[shelf.title], isOn: $layout[shows: shelf])
-                        arrow(shelf, -1)
-                        arrow(shelf, 1)
+                    let visible = layout[shows: shelf]
+                    Button {
+                        layout[shows: shelf] = !visible
+                    } label: {
+                        HStack(spacing: 12) {
+                            Image(systemName: visible ? "eye" : "eye.slash")
+                                .frame(width: 26).foregroundStyle(.tint)
+                            Text(localization[shelf.title]).font(.subheadline.weight(.medium))
+                                .foregroundStyle(visible ? Color.primary : Color.secondary)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.pressable(haptic: true))
+                    .accessibilityLabel(localization[shelf.title])
+                    .accessibilityAddTraits(visible ? .isSelected : [])
+                    .listRowBackground(Color.clear)
                 }
-                Button(localization[.reset]) { layout = HomeLayout() }
+                .onMove { from, to in layout.reorder(from, to) }
             }
-            .navigationTitle(localization[.editHome])
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(localization[.done]) { dismiss() }
-                }
+            .listStyle(.plain)
+            .scrollContentBackground(.hidden)
+            .environment(\.editMode, .constant(.active))
+            Button { layout = HomeLayout() } label: {
+                Label(localization[.reset], systemImage: "arrow.counterclockwise")
+                    .font(.subheadline).frame(minHeight: 44)
             }
+            .disabled(layout == HomeLayout())
         }
+        .fontDesign(.default)
+        .presentationDetents([.height(500), .large])
+        .presentationDragIndicator(.visible)
+        .glassSheet()
         .onChange(of: layout) { _, value in value.save() }
-    }
-
-    private func arrow(_ shelf: HomeLayout.Shelf, _ step: Int) -> some View {
-        Button { layout.move(shelf, by: step) } label: {
-            Image(systemName: step < 0 ? "chevron.up" : "chevron.down")
-                .frame(width: 44, height: 44)
-        }
-        .buttonStyle(.pressable)
-        .disabled(shelf == (step < 0 ? layout.order.first : layout.order.last))
-        .accessibilityLabel(localization[shelf.title] + ", " + localization[step < 0 ? .moveUp : .moveDown])
     }
 }

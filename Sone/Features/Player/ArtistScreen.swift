@@ -15,6 +15,8 @@ struct ArtistScreen: View {
     @State private var attempt = 0
     @State private var isStartingRadio = false
     @State private var allPopular = false
+    @State private var allReleases = false
+    @State private var allLocal = false
 
     private struct Request: Equatable {
         let link: ArtistLink
@@ -31,9 +33,11 @@ struct ArtistScreen: View {
     var body: some View {
         GeometryReader { frame in
             ScreenScaffold(title: name) {
-                ArtistPortrait(name: name, page: page, height: max(230, min(520, frame.size.height * 0.53)))
+                let screen = frame.size.height + frame.safeAreaInsets.top + frame.safeAreaInsets.bottom
+                ArtistPortrait(name: name, page: page, height: max(230, min(520, screen * 0.52)))
                     .padding(.horizontal, -Metrics.margin)
                     .padding(.top, -Metrics.gap)
+                    .padding(.bottom, -Metrics.gap)
                 actions
                 sections
             }
@@ -149,8 +153,12 @@ struct ArtistScreen: View {
         }
         if !page.releases.isEmpty {
             SectionView(localization[.releases]) {
+                if page.releases.count > 3 {
+                    ArtistDisclosure(count: page.releases.count, expanded: $allReleases)
+                }
+            } content: {
                 LazyVStack(spacing: 0) {
-                    ForEach(page.releases, id: \.id) { release in
+                    ForEach(allReleases ? page.releases : Array(page.releases.prefix(3)), id: \.id) { release in
                         NavigationLink(value: AppRoute.release(release, artist: name)) {
                             ReleaseRow(release: release)
                         }
@@ -159,9 +167,17 @@ struct ArtistScreen: View {
                 }
             }
         }
+        if let artist = page.artist, !page.isOffline {
+            ArtistBiography(artist: artist)
+        }
         if !page.library.isEmpty {
             SectionView(localization[.library]) {
-                TrackList(tracks: page.library, queue: page.library, linksArtist: false)
+                if page.library.count > 5 {
+                    ArtistDisclosure(count: page.library.count, expanded: $allLocal)
+                }
+            } content: {
+                TrackList(tracks: allLocal ? page.library : Array(page.library.prefix(5)),
+                          queue: page.library, linksArtist: false)
             }
             ArtistPlaylists(tracks: page.library)
         }
@@ -174,9 +190,6 @@ struct ArtistScreen: View {
         }
         if page.artist == nil, !page.isOffline, page.library.isEmpty {
             EmptyStateView(symbolName: "music.mic", title: localization[.artistUnknown], text: localization[.artistUnknownText])
-        }
-        if let artist = page.artist, !page.isOffline {
-            ArtistBiography(artist: artist)
         }
     }
 }

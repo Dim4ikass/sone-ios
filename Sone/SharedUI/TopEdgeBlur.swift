@@ -107,7 +107,7 @@ private struct TopEdgeOverlay: View {
     var body: some View {
         Color.clear
             .onGeometryChange(for: CGFloat.self) { geometry in
-                geometry.safeAreaInsets.top
+                max(geometry.safeAreaInsets.top, geometry.frame(in: .global).minY)
             } action: { inset in
                 topInset = inset
             }
@@ -163,7 +163,7 @@ private struct ScrollingTopEdge: ViewModifier {
 
 extension View {
     func navigationTopEdge(statusOnly: Bool = false) -> some View {
-        modifier(ScrollingTopEdge(extraHeight: 0, needsStatusBlur: statusOnly, gap: 24))
+        modifier(ScrollingTopEdge(extraHeight: 0, needsStatusBlur: statusOnly, gap: statusOnly ? 68 : 24))
     }
 
     /// For a scroll view: a bar without a surface floats above the content, which scrolls through below it up to the edge

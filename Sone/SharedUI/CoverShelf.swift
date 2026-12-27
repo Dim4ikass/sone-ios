@@ -128,7 +128,7 @@ struct CompactCard<Picture: View>: View {
 
     private var card: some View {
         let inset = design == .silk || design == .milk || design == .aero || design == .neon
-        let edge: CGFloat = design == .blockworld ? 42 : (inset ? 46 : Self.height)
+        let edge: CGFloat = design == .blockworld ? 42 : (design == .scrapbook ? 46 : (inset ? 46 : Self.height))
         let radius: CGFloat = design == .scrapbook ? Paper.pictureRadius : (inset ? min(9, Metrics.coverRadius) : 0)
         return HStack(spacing: design == .blockworld ? 7 : 10) {
             picture.frame(width: edge, height: edge)
@@ -144,7 +144,7 @@ struct CompactCard<Picture: View>: View {
                 .minimumScaleFactor(0.85)
             Spacer(minLength: 0)
         }
-        .frame(height: design == .blockworld ? 56 : Self.height)
+        .frame(height: design == .blockworld ? 56 : (design == .scrapbook ? 46 : Self.height))
         .padding(.leading, design == .blockworld ? 7 : (inset ? 6 : 0))
         .padding(.trailing, 6)
         .clipShape(RoundedRectangle(
