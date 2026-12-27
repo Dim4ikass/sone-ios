@@ -168,8 +168,7 @@ private struct GalleryCarousel: View {
             let stride = scale * 244 + 12
             ZStack {
                 ForEach(designs.indices, id: \.self) { item in
-                    let delta = (item - index + designs.count) % designs.count
-                    let step = delta == designs.count - 1 ? -1 : delta
+                    let step = item - index
                     if abs(step) <= 1 {
                         let shift = CGFloat(step) * stride + drag
                         let distance = min(1, abs(shift) / max(1, stride))
@@ -186,7 +185,7 @@ private struct GalleryCarousel: View {
             .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: { value in
                 guard !reduced else { return }
                 let x = value.translation.x
-                drag = min(stride, max(-stride, x))
+                drag = GalleryBounds.drag(x, stride: stride, index: index)
             }, onEnd: { value in
                 guard let value else { move(0); return }
                 let projected = value.translation.x + value.velocity.x * 0.12
@@ -200,7 +199,18 @@ private struct GalleryCarousel: View {
     private func move(_ step: Int) {
         withAnimation(reduced ? nil : Motion.smooth) {
             drag = 0
-            index = (index + step + designs.count) % designs.count
+            index = GalleryBounds.destination(index, step: step)
         }
+    }
+}
+
+enum GalleryBounds {
+    static func destination(_ index: Int, step: Int) -> Int {
+        min(AppDesignStyle.allCases.count - 1, max(0, index + step))
+    }
+
+    static func drag(_ x: CGFloat, stride: CGFloat, index: Int) -> CGFloat {
+        let clamped = min(stride, max(-stride, x))
+        return destination(index, step: x < 0 ? 1 : -1) == index ? clamped * 0.1 : clamped
     }
 }

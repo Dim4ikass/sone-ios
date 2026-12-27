@@ -107,7 +107,7 @@ private struct MiniPlayerBar: View {
         .overlay(alignment: .bottom) { progressLine }
         .glassPanel(isDense: true)
         .background {
-            if design == .milk {
+            if design == .neon || design == .milk {
                 MilkCoverGradient().clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
             }
         }

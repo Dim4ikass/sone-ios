@@ -91,7 +91,7 @@ private struct PlayerHeroArtwork: ViewModifier {
         case .silk: return side / 2
         case .aero: return 28
         case .milk, .blockworld: return 0
-        case .neon: return 27
+        case .neon: return 0
         default: return Metrics.panelRadius
         }
     }

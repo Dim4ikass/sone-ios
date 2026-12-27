@@ -42,26 +42,26 @@ struct PlayerArtwork: View {
                     .overlay { RoundedRectangle(cornerRadius: 28).fill(Self.shine) }
                     .overlay { ArtworkLight(design: design) }
                     .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.8), lineWidth: 1) }
-            case .milk:
+            case .neon, .milk:
                 CoverView(track: track, cornerRadius: 0, showsProgress: true)
                     .overlay { ArtworkLight(design: design) }
                     .overlay {
                         Rectangle().fill(.ultraThinMaterial)
                             .mask {
                                 LinearGradient(stops: [
-                                    .init(color: .clear, location: 0.33),
-                                    .init(color: .white.opacity(0.38), location: 0.50),
-                                    .init(color: .white, location: 0.64)
+                                    .init(color: .clear, location: 0.78),
+                                    .init(color: .white.opacity(0.38), location: 0.90),
+                                    .init(color: .white, location: 1)
                                 ], startPoint: .top, endPoint: .bottom)
                             }
                             .allowsHitTesting(false)
                     }
                     .mask {
                         LinearGradient(stops: [
-                            .init(color: .white, location: 0.36),
-                            .init(color: .white.opacity(0.93), location: 0.47),
-                            .init(color: .white.opacity(0.50), location: 0.62),
-                            .init(color: .white.opacity(0.09), location: 0.88),
+                            .init(color: .white, location: 0.77),
+                            .init(color: .white.opacity(0.93), location: 0.84),
+                            .init(color: .white.opacity(0.50), location: 0.92),
+                            .init(color: .white.opacity(0.09), location: 0.98),
                             .init(color: .clear, location: 1)
                         ], startPoint: .top, endPoint: .bottom)
                     }
@@ -96,10 +96,7 @@ private struct ArtworkLight: View {
             TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
                 let time = context.date.timeIntervalSinceReferenceDate
                 let wave = 0.5 + 0.5 * sin(time * 0.8)
-                if design == .neon {
-                    RoundedRectangle(cornerRadius: 27)
-                        .strokeBorder(Color.white.opacity(0.1 + wave * 0.36), lineWidth: 1.5)
-                } else if design == .milk {
+                if design == .neon || design == .milk {
                     LinearGradient(colors: [.clear, Color.white.opacity(0.04 + wave * 0.13)],
                                    startPoint: .center, endPoint: .bottom)
                 } else {
@@ -144,29 +141,31 @@ struct PlayerTransport: View {
 
     var body: some View {
         HStack(spacing: 0) {
-            ShuffleButton()
+            ShuffleButton(iconSize: 20)
                 .background { AeroTransportGlass() }
             Spacer(minLength: 0)
-            SkipButton(direction: .back, iconSize: design == .aero ? 21 : 26, targetSize: 60)
-                .foregroundStyle(design == .aero ? RGB(0x084C86).color : Color.primary)
-                .background { if design == .aero { AeroDisc().frame(width: 46, height: 46) } }
+            skip(.back)
             Spacer(minLength: 0)
             if design.isStudio {
                 StudioPlayButton(design: design)
             } else {
-                PlayPauseButton(iconSize: 32, targetSize: 78)
+                PlayPauseButton(iconSize: 24, targetSize: 58)
                     .glassSurface(in: ControlShape(), interactive: true)
             }
             Spacer(minLength: 0)
-            SkipButton(direction: .forward, iconSize: design == .aero ? 21 : 26, targetSize: 60)
-                .foregroundStyle(design == .aero ? RGB(0x084C86).color : Color.primary)
-                .background { if design == .aero { AeroDisc().frame(width: 46, height: 46) } }
+            skip(.forward)
             Spacer(minLength: 0)
-            RepeatButton()
+            RepeatButton(iconSize: 20)
                 .background { AeroTransportGlass() }
         }
         .frame(maxWidth: 420)
         .frame(maxWidth: .infinity)
+    }
+
+    private func skip(_ direction: SkipButton.Direction) -> some View {
+        SkipButton(direction: direction, iconSize: design == .aero ? 20 : 22, targetSize: 48)
+            .foregroundStyle(design == .aero ? RGB(0x084C86).color : Color.primary)
+            .background { if design == .aero { AeroDisc().frame(width: 42, height: 42) } }
     }
 }
 
@@ -176,7 +175,7 @@ private struct StudioPlayButton: View {
     let design: AppDesignStyle
 
     var body: some View {
-        PlayPauseButton(iconSize: 28, targetSize: 64)
+        PlayPauseButton(iconSize: design == .aero ? 22 : 24, targetSize: design == .aero ? 56 : 58)
             .foregroundStyle(ink)
             .background {
                 if design == .aero {
@@ -229,7 +228,7 @@ private struct AeroTransportGlass: View {
                 .fill(LinearGradient(colors: [.white.opacity(0.44), .clear, .white.opacity(0.21)],
                                      startPoint: .top, endPoint: .bottom))
                 .overlay { Circle().strokeBorder(Color.white.opacity(0.68), lineWidth: 1) }
-                .frame(width: 44, height: 44)
+                .frame(width: 40, height: 40)
                 .allowsHitTesting(false)
         }
     }

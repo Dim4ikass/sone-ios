@@ -31,7 +31,7 @@ struct PlayerBackdrop: View {
                             startPoint: .top, endPoint: .bottom
                         )
                     }
-            } else if design == .milk {
+            } else if design == .neon || design == .milk {
                 MilkCoverGradient()
             } else if design.isStudio {
                 WallpaperView()

@@ -7,6 +7,10 @@ struct PlayerHeader: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
 
+    /// The room that a floating header takes, without the safe area. Both headings fit into it, so the page does not
+    /// move when a radio stream begins.
+    static let barHeight: CGFloat = 52
+
     let title: String
     /// Shown in place of the generic heading while a track or artist radio stream is active.
     let radioTitle: String?
@@ -19,7 +23,7 @@ struct PlayerHeader: View {
     }
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: radioTitle == nil ? 8 : 5) {
             Button { router.isPlayerPresented = false } label: {
                 VStack(spacing: 10) {
                     Capsule()
@@ -40,7 +44,7 @@ struct PlayerHeader: View {
             if let radioTitle {
                 radioBadge(radioTitle)
                     .padding(.horizontal, 62)
-                    .padding(.bottom, 6)
+                    .padding(.bottom, 4)
             }
         }
         .overlay(alignment: .trailing) {
@@ -74,41 +78,23 @@ struct PlayerHeader: View {
     }
 }
 
-/// Only the standard portrait Milk player places its header over the artwork.
-/// Landscape and focus keep the controls entirely outside the carousel.
+/// Every scrolling portrait player lets its header float, see `PlayerScrollEdge`. `content` is told whether the cover
+/// runs below the header (Neon Glass) and whether the scroll view has to bring the header itself. Landscape and focus keep
+/// the header entirely outside the carousel.
 struct PlayerFrame<Header: View, Content: View>: View {
     @Environment(\.appDesign) private var design
-    @Environment(\.colorScheme) private var scheme
     let insets: EdgeInsets
     let coverFocus: Bool
-    let hasRadioTitle: Bool
     @ViewBuilder let header: () -> Header
     @ViewBuilder let content: (Bool, Bool) -> Content
 
     var body: some View {
         GeometryReader { geometry in
-            let usesScrollHeader = design == .aero && !coverFocus && !hasRadioTitle && geometry.size.height > geometry.size.width
-            let floats = design == .milk && !coverFocus && geometry.size.height > geometry.size.width
+            let usesScrollHeader = !coverFocus && geometry.size.height > geometry.size.width
+            let floats = usesScrollHeader && design == .neon
             VStack(spacing: 0) {
-                if !floats && !usesScrollHeader { header().padding(.top, insets.top) }
+                if !usesScrollHeader { header().padding(.top, insets.top) }
                 content(floats, usesScrollHeader)
-            }
-            .overlay(alignment: .top) {
-                if floats {
-                    header()
-                        .padding(.top, insets.top)
-                        .padding(.bottom, 60)
-                        .background {
-                            let shade = scheme == .dark ? Color.black : Color.white
-                            LinearGradient(stops: [
-                                .init(color: shade.opacity(0.62), location: 0),
-                                .init(color: shade.opacity(0.48), location: 0.44),
-                                .init(color: shade.opacity(0.10), location: 0.82),
-                                .init(color: .clear, location: 1)
-                            ], startPoint: .top, endPoint: .bottom)
-                                .allowsHitTesting(false)
-                        }
-                }
             }
         }
         .padding(.leading, insets.leading)
@@ -116,16 +102,68 @@ struct PlayerFrame<Header: View, Content: View>: View {
     }
 }
 
+/// The header of a scrolling player floats like the one of the settings: at rest the page begins below it, what is
+/// scrolled up goes on to the edge of the display and blurs there. For Neon Glass `PlayerScreen` takes that room back, so
+/// that its cover begins at the very top.
 struct PlayerScrollEdge<Header: View>: ViewModifier {
+    @Environment(\.appDesign) private var design
+    @Environment(\.colorScheme) private var scheme
     let enabled: Bool
     let top: CGFloat
     let header: Header
+    /// Off where no cover runs below the header.
+    var shadesArtwork = true
 
     func body(content: Content) -> some View {
         if enabled {
-            content.floatingTopBar(height: top + 52) { header.padding(.top, top) }
+            content.floatingTopBar(height: top + PlayerHeader.barHeight) { bar }
         } else {
             content
         }
+    }
+
+    private var bar: some View {
+        header
+            .padding(.top, top)
+            .frame(maxHeight: .infinity, alignment: .top)
+            // A tap beside the buttons must not reach a control that is blurred behind the header.
+            .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
+            .background {
+                if shadesArtwork && design == .neon {
+                    // Reaches further down than the bar, so that it ends without a line.
+                    Color.clear.overlay(alignment: .top) {
+                        artworkShade.frame(height: top + PlayerHeader.barHeight + 60)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+    }
+
+    /// Keeps the header readable on a bright or dark cover while the page is at rest.
+    private var artworkShade: some View {
+        let shade = scheme == .dark ? Color.black : Color.white
+        return LinearGradient(stops: [
+            .init(color: shade.opacity(0.62), location: 0),
+            .init(color: shade.opacity(0.48), location: 0.44),
+            .init(color: shade.opacity(0.10), location: 0.82),
+            .init(color: .clear, location: 1)
+        ], startPoint: .top, endPoint: .bottom)
+    }
+}
+
+/// Keep the service row within reach on short screens, use spare space on tall ones.
+enum PlayerSpacing {
+    static let sideMargin: CGFloat = 24
+
+    static func coverSide(width: CGFloat, height: CGFloat, design: AppDesignStyle) -> CGFloat {
+        if design == .neon { return min(width, 560) }
+        if design == .silk { return max(200, min(width, 560, height - 326)) }
+        let controls: CGFloat = design.tokens.hasScales ? 398 : 388
+        return max(200, min(width - sideMargin * 2, 512, height - controls))
+    }
+
+    static func extra(height: CGFloat, header: CGFloat, cover: CGFloat, design: AppDesignStyle) -> CGFloat {
+        let controls: CGFloat = design == .silk ? 262 : (design == .neon ? 280 : 314)
+        return min(56, max(0, height - header - cover - controls))
     }
 }

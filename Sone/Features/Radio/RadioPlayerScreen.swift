@@ -15,35 +15,33 @@ struct RadioPlayerScreen: View {
 
     private static let sideMargin: CGFloat = 24
     /// Everything on the page except the logo.
-    private static let controlsHeight: CGFloat = 400
+    private static let controlsHeight: CGFloat = 360
 
     var body: some View {
-        VStack(spacing: 0) {
-            PlayerHeader(title: localization[.radio])
-            GeometryReader { geometry in
-                ScrollView {
-                    VStack(spacing: 26) {
-                        logo(side: logoSide(in: geometry.size))
-                        titles
-                        status
-                        RadioPlayButton(iconSize: 32, targetSize: 78)
-                            .glassSurface(in: ControlShape(), interactive: true)
-                        services
-                        Text(localization[.radioSoundHint])
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.horizontal, Self.sideMargin)
-                    .padding(.top, 8)
-                    .padding(.bottom, 24 + insets.bottom)
-                    .frame(maxWidth: 560)
-                    .frame(maxWidth: .infinity)
+        GeometryReader { geometry in
+            ScrollView {
+                VStack(spacing: 26) {
+                    logo(side: logoSide(in: geometry.size))
+                    titles
+                    status
+                    RadioPlayButton(iconSize: 24, targetSize: 58)
+                        .glassSurface(in: ControlShape(), interactive: true)
+                    services
+                    Text(localization[.radioSoundHint])
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
-                .scrollIndicators(.hidden)
+                .padding(.horizontal, Self.sideMargin)
+                .padding(.top, 8)
+                .padding(.bottom, 24 + insets.bottom)
+                .frame(maxWidth: 560)
+                .frame(maxWidth: .infinity)
             }
+            .scrollIndicators(.hidden)
+            .modifier(PlayerScrollEdge(enabled: true, top: insets.top,
+                                       header: PlayerHeader(title: localization[.radio]), shadesArtwork: false))
         }
-        .padding(.top, insets.top)
         .padding(.leading, insets.leading)
         .padding(.trailing, insets.trailing)
         .tint(theme.accent(for: colorScheme))
@@ -58,7 +56,9 @@ struct RadioPlayerScreen: View {
     }
 
     private func logoSide(in size: CGSize) -> CGFloat {
-        max(180, min(size.width - Self.sideMargin * 2, 512, size.height - insets.bottom - Self.controlsHeight))
+        // The page reaches up to the edge of the display, the header floats on it.
+        let height = size.height - insets.top - PlayerHeader.barHeight - insets.bottom
+        return max(180, min(size.width - Self.sideMargin * 2, 512, height - Self.controlsHeight))
     }
 
     private var titles: some View {

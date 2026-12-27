@@ -51,9 +51,8 @@ struct SkipButton: View {
             case .forward: audio.skipForward()
             }
         } label: {
-            Image(systemName: direction == .back ? "backward.fill" : "forward.fill")
+            Image(systemName: direction == .back ? "backward.end.fill" : "forward.end.fill")
                 .font(.system(size: iconSize, weight: .semibold))
-                .offset(x: iconSize * (direction == .back ? -0.03 : 0.03))
                 .frame(width: targetWidth ?? targetSize, height: targetSize)
                 .contentShape(Rectangle())
         }
@@ -137,13 +136,15 @@ struct ShuffleButton: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
 
+    var iconSize: CGFloat = 18
+
     var body: some View {
         let mode = audio.queue.shuffle
 
         Button {
             audio.setShuffle(mode.next)
         } label: {
-            ModeIcon(symbolName: "shuffle", isOn: mode != .off, isSmart: mode == .smart)
+            ModeIcon(symbolName: "shuffle", isOn: mode != .off, isSmart: mode == .smart, iconSize: iconSize)
         }
         .buttonStyle(.pressable)
         .sensoryFeedback(.selection, trigger: mode)
@@ -164,13 +165,15 @@ struct RepeatButton: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
 
+    var iconSize: CGFloat = 18
+
     var body: some View {
         let mode = audio.queue.repeatMode
 
         Button {
             audio.setRepeat(mode.next)
         } label: {
-            ModeIcon(symbolName: mode == .one ? "repeat.1" : "repeat", isOn: mode != .off)
+            ModeIcon(symbolName: mode == .one ? "repeat.1" : "repeat", isOn: mode != .off, iconSize: iconSize)
         }
         .buttonStyle(.pressable)
         .sensoryFeedback(.selection, trigger: mode)
@@ -191,10 +194,11 @@ struct ModeIcon: View {
     let symbolName: String
     let isOn: Bool
     var isSmart = false
+    var iconSize: CGFloat = 18
 
     var body: some View {
         Image(systemName: symbolName)
-            .font(.system(size: 18, weight: .semibold))
+            .font(.system(size: iconSize, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
             .overlay(alignment: .topTrailing) {
                 if isSmart {

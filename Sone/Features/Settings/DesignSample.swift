@@ -157,8 +157,16 @@ struct DesignSample: View {
                     art(0, side: 74).clipShape(Circle())
                 }
                 .frame(width: 176, height: 176)
+            } else if design == .neon {
+                art(0, side: 244)
+                    .frame(width: 216, height: 166)
+                    .clipped()
+                    .mask {
+                        LinearGradient(colors: [.white, .white, .white, .clear],
+                                       startPoint: .top, endPoint: .bottom)
+                    }
             } else {
-                art(0, side: design == .milk ? 210 : 166)
+                art(0, side: 166)
                     .frame(height: 166)
                     .clipped()
                     .padding(5)

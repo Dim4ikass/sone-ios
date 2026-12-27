@@ -244,8 +244,11 @@ HomeResumeQueries +DB {recentlyPlayedPlaylists}
 HomeResumeShelf +View {recordsHomeResume}
 HomeResumeStore {.items}
 HomeScreen 273 HomeRefresh
-MixCard 170 MixPrint
+MixCard +Mix {.coverTrack}
+MixLook
+MixMotif MixBackdrop; MixFinish
 MixPortrait
+MixPrint 171
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -294,16 +297,16 @@ LocalSoundProfiles
 LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
 MiniPlayer 197
-PlaybackControls 216 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
-PlayerArtwork 236 PlayerTransport
+PlaybackControls 220 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
+PlayerArtwork 235 PlayerTransport
 PlayerFocus
-PlayerHeader PlayerFrame; PlayerScrollEdge
+PlayerHeader 169 PlayerFrame; PlayerScrollEdge; PlayerSpacing
 PlayerHero {.source .target}
 PlayerHeroPath
 PlayerHeroViews 189 +View {playerHeroSource playerHeroArtwork} PlayerHeroFlight
 PlayerLayer
 PlayerMeters SilkMeter; NeonMeter; LEDClock; StudioMeter
-PlayerScreen 280
+PlayerScreen 273
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
@@ -373,8 +376,8 @@ BackupSection
 ConnectQueue
 ConnectSheet 224
 CrossfadeCurvePicker
-DesignPicker 206
-DesignSample 231
+DesignPicker 216 GalleryBounds
+DesignSample 239
 DiagnosticsSection
 OfflineQuotaRow
 PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition

@@ -427,8 +427,16 @@ private func testThemeMigration(_ folder: URL) async throws {
     check(!Wallpaper.silkIce.keepsColors && !Wallpaper.silkGold.keepsColors && Wallpaper.neonMono.keepsColors,
           "theme: Silk permits artwork tint while Neon retains its palette")
     let choices = AppDesignStyle.allCases
-    check(choices.count == 7 && Set(choices).count == 7 && !choices.contains(.swiss) && !choices.contains(.aura),
-          "gallery: exactly seven current designs")
+    check(choices.count == 6 && Set(choices).count == 6 && !choices.contains(.swiss) && !choices.contains(.aura),
+          "gallery: exactly six current designs")
+    check(choices.first == .liquidGlass && choices.last == .neon && !choices.contains(.milk), "gallery: merged look")
+    check(GalleryBounds.destination(0, step: -1) == 0 && GalleryBounds.destination(5, step: 1) == 5, "gallery: hard stops")
+    check(GalleryBounds.destination(3, step: -1) == 2 && GalleryBounds.destination(3, step: 1) == 4, "gallery: neighbors")
+    check(GalleryBounds.drag(80, stride: 100, index: 0) == 8 && GalleryBounds.drag(-80, stride: 100, index: 5) == -8, "gallery: edge resistance")
+    defaults.set("milk", forKey: "settings.design")
+    defaults.set("milkPetal", forKey: "settings.wallpaper")
+    let hybrid = AppearanceStore(defaults: defaults)
+    check(hybrid.design == .neon && hybrid.wallpaper == .neonMono, "theme: Milk opens Neon Glass")
     for choice in choices {
         check(AppDesignStyle(stored: choice.rawValue) == choice && choice.defaultWallpaper.design == choice
               && Wallpaper.presets(for: choice).contains(choice.defaultWallpaper) && Wallpaper.photo.suits(choice),

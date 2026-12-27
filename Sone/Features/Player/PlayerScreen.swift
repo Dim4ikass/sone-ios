@@ -32,14 +32,10 @@ struct PlayerScreen: View {
 
     /// Size of the cover while nothing plays.
     static let pausedScale: CGFloat = 0.9
-    private static let sideMargin: CGFloat = 24
     private static let titleChange: TimeInterval = 0.16
-    /// Height of everything on the first page except the cover, and the part of the next card that looks out
-    /// from below.
-    private static var controlsHeight: CGFloat { ActiveDesign.tokens.hasScales ? 398 : 388 }
 
     var body: some View {
-        PlayerFrame(insets: insets, coverFocus: coverFocus, hasRadioTitle: radioTitle != nil) {
+        PlayerFrame(insets: insets, coverFocus: coverFocus) {
             playerHeader
         } content: { floats, usesScrollHeader in
             GeometryReader { geometry in
@@ -49,17 +45,22 @@ struct PlayerScreen: View {
                 } else {
                     ScrollView {
                         VStack(spacing: design == .blockworld || design.isStudio ? 16 : 22) {
-                            let side = coverSide(in: CGSize(width: geometry.size.width, height: geometry.size.height - (usesScrollHeader ? insets.top + 52 : 0)))
+                            let header = usesScrollHeader ? insets.top + PlayerHeader.barHeight : 0
+                            let side = PlayerSpacing.coverSide(width: geometry.size.width, height: geometry.size.height - header - insets.bottom, design: design)
+                            let extra = PlayerSpacing.extra(height: geometry.size.height - insets.bottom,
+                                                            header: floats ? 0 : header, cover: side, design: design)
                             cover(side: side)
+                                .padding(.bottom, design == .neon ? -16 : 0)
                             if design == .silk {
                                 SeekBar(diameter: side)
                                     .padding(.top, -side * 0.25 - 16)
-                                titles
+                                titles.padding(.top, extra * 0.6)
                             } else {
-                                titles
-                                SeekBar()
+                                titles.padding(.top, floats ? 0 : extra * 0.6)
+                                SeekBar().padding(.top, floats ? extra * 0.6 : 0)
                             }
                             transport
+                                .padding(.top, extra * 0.4)
                             services
                             if audio.currentTrack != nil {
                                 LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
@@ -70,9 +71,9 @@ struct PlayerScreen: View {
                             statusPanel
                             if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
                         }
-                        .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * Self.sideMargin) : nil)
-                        .padding(.horizontal, Self.sideMargin)
-                        .padding(.top, floats ? 0 : 8)
+                        .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * PlayerSpacing.sideMargin) : nil)
+                        .padding(.horizontal, PlayerSpacing.sideMargin)
+                        .padding(.top, floats ? -(insets.top + PlayerHeader.barHeight) : 8)
                         .padding(.bottom, 24 + insets.bottom)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
@@ -149,7 +150,7 @@ struct PlayerScreen: View {
         }
         .frame(width: side, height: side)
         // One shadow for both covers of a change.
-        .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: 18, y: 10)
+        .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: design == .neon ? 0 : 18, y: design == .neon ? 0 : 10)
         .scaleEffect(audio.isActive || design.isStudio ? 1 : Self.pausedScale)
         .animation(Motion.smooth, value: audio.isActive)
         .playerHeroArtwork(scale: audio.isActive || design.isStudio ? 1 : Self.pausedScale)
@@ -160,14 +161,6 @@ struct PlayerScreen: View {
         .black.opacity(isDark ? 0.2 : 0.18)
     }
 
-    private func coverSide(in size: CGSize) -> CGFloat {
-        let height = size.height - insets.bottom
-        if design == .milk { return size.width }
-        if design == .silk {
-            return max(200, min(size.width, 560, height - 326))
-        }
-        return max(200, min(size.width - Self.sideMargin * 2, 512, height - Self.controlsHeight))
-    }
 
     private var titles: some View {
         HStack(spacing: 0) {
@@ -211,16 +204,16 @@ struct PlayerScreen: View {
     private var transport: some View {
         if design == .blockworld {
             HStack(spacing: 6) {
-                ShuffleButton()
+                ShuffleButton(iconSize: 20)
                     .background { BlockSlot() }
                 SkipButton(direction: .back, iconSize: 22, targetSize: 44)
                     .background { BlockSlot() }
-                PlayPauseButton(iconSize: 26, targetSize: 54)
+                PlayPauseButton(iconSize: 24, targetSize: 58)
                     .foregroundStyle(theme.onAccent(for: colorScheme))
                     .background { BlockSlot(selected: true) }
                 SkipButton(direction: .forward, iconSize: 22, targetSize: 44)
                     .background { BlockSlot() }
-                RepeatButton()
+                RepeatButton(iconSize: 20)
                     .background { BlockSlot() }
             }
         } else {

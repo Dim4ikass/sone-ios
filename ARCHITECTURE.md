@@ -157,14 +157,14 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ### Core/Theme — вид
 - `AppDesignStyle.allCases` — семь вариантов (Liquid Glass, Scrapbook, Blockwelt, Silk, Neon, Frutiger Aero, Milchglas). `ActiveDesign` задаёт текущий стиль, `ControlShape` — форму кнопок. Для импорта сохранены прежние идентификаторы. При выборе и запуске `AppearanceStore` заменяет Aura на Silk, Swiss на Neon, сохраняя пользовательское фото.
-- `Features/Settings/DesignPicker` открывает галерею с большой прокручиваемой по горизонтали сценой и прямым выбором по миниатюрам. `Features/Settings/DesignSample` рисует локальные примеры главной, плеера и библиотеки без сетевых запросов. Применяется только выбранный дизайн, светлый и тёмный режимы служат для сравнения.
+- `Features/Settings/DesignPicker` открывает галерею с большой прокручиваемой по горизонтали сценой и прямым выбором по миниатюрам. `Features/Settings/DesignSample` рисует локальные примеры главной, плеера и библиотеки без сетевых запросов. Галерея ограничена от Liquid Glass до Neon Glass (объединяет Neon и Milk с ключом neon). Применяется только выбранный дизайн, светлый и тёмный режимы служат для сравнения.
 - `Features/Player/PlayerArtwork` — обложки, анимация и транспорт. `Features/Player/PlayerMeters` — шкалы и цифры LED. `EqualizerScreen` показывает семь групп или десять полос одного `EqualizerCurve`.
 - `Wallpapers/Studio` — silkIce, aeroMeadow, aeroOcean, milkPetal, milkPearl. Для Neon и золотого варианта Silk используются сцены из `Wallpaper`.
 - `SharedUI/BlockTitle` — пиксельные заголовки с переходом на системный шрифт при нехватке места или отсутствии символов.
 - `SharedUI/BlockPanel` — рамки и объёмные панели Blockwelt.
 - `SharedUI/BlockWeather` — декоративное движение на главной с учётом видимости экрана и энергосбережения.
 - `SharedUI/BlockTap` — короткий звук `Sone/BlockTap.wav`, по умолчанию выключен.
-- `Features/Home/BlockFlow` — My Flow на основе миксов и радио трека. `MixCard` рисует обложки по общей сетке, номера зависят от порядка миксов.
+- `Features/Home/BlockFlow` — My Flow на основе миксов и радио трека. `MixCard`, `MixPrint`, `MixLook` и `MixMotif` рисуют обложки в стиле выбранной темы по общей сетке, номера зависят от порядка миксов.
 - `App/HeadphoneTransfer` — локальный выбор аудиовыхода для одного профиля и сервера. Только при новом подключении в открытом приложении, без режима авто и активного радио.
 - `Core/Sync/ConnectTransfer` — передача воспроизведения по идентификаторам доступных треков. `Features/Settings/ConnectQueue` — управление очередью Windows.
 - `Features/Settings/ConnectSheet` — пульт Windows из настроек синхронизации. Опрос раз в 4 с только в активном окне. Громкость отправляется при отпускании. Команды не сохраняются в журнале синхронизации.

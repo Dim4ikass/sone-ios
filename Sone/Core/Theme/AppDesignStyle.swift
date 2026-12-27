@@ -6,12 +6,12 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
     case liquidGlass, aura, swiss, scrapbook, blockworld, silk, neon, aero, milk
 
     // Legacy identifiers remain valid in shared backups and settings.
-    static let allCases: [Self] = [.liquidGlass, .scrapbook, .blockworld, .silk, .neon, .aero, .milk]
+    static let allCases: [Self] = [.liquidGlass, .scrapbook, .blockworld, .silk, .aero, .neon]
 
     var available: Self {
         switch self {
         case .aura: return .silk
-        case .swiss: return .neon
+        case .swiss, .milk: return .neon
         default: return self
         }
     }

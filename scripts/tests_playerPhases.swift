@@ -1,6 +1,11 @@
 import Foundation
 
 func testPlayerPhases() {
+    for design in AppDesignStyle.allCases {
+        check(PlayerSpacing.extra(height: 620, header: 100, cover: 355, design: design) == 0, "compact player: \(design)")
+        check(PlayerSpacing.extra(height: 950, header: 110, cover: 380, design: design) == 56, "tall player: \(design)")
+    }
+    testMixLook()
     testArtistPhase()
     testFadeCurves()
     testCoverSwipe()
@@ -118,4 +123,30 @@ private func testArtistNumbers() {
     check(listening.favorites.map(\.id) == ["3", "5", "2"], "artist: liked first, then most played")
     check(ArtistListening((1...8).map { play($0, plays: 2, seconds: 60) }).favorites.count == 5, "artist: five favorites")
     check(ArtistListening([]).isEmpty, "artist: nothing heard")
+}
+
+private func testMixLook() {
+    let designs = AppDesignStyle.allCases
+    check(MixLook.place(numbered: 1) == 4 && MixLook.place(numbered: 6) == 9 && MixLook.place(numbered: 7) == 4, "numbered mix positions")
+    for design in designs {
+        var covers = Set<[RGB]>()
+        for place in 0..<10 {
+            let look = MixLook.of(design, place: place)
+            covers.insert([look.top, look.bottom])
+            // The caption stays readable over a white and over a black picture.
+            for behind in [RGB.white, RGB.black] {
+                let plate = behind.mixed(with: look.plate, amount: look.plateOpacity)
+                check(look.ink.contrast(with: plate) >= 4.5, "\(design) \(place)")
+            }
+            // The picture window stays above the caption (tilted prints need no more room than this).
+            check(look.photoSide == 1 || look.photoTop + look.photoSide <= 0.9, "photo bounds")
+            // Aero has no warm tones: red is never the strongest channel.
+            if design == .aero {
+                for color in [look.top, look.bottom] {
+                    check(color.red < max(color.green, color.blue), "warm aero \(place)")
+                }
+            }
+        }
+        check(covers.count == 10, "\(design) repeats a cover")
+    }
 }
