@@ -31,9 +31,9 @@ struct AeroMixFace: View {
         ZStack {
             if number != nil {
                 LinearGradient(colors: [look.top.color, look.bottom.color], startPoint: .top, endPoint: .bottom)
-                    .opacity(0.42)
+                    .opacity(0.1)
                 AeroPrintPattern()
-                    .fill(LinearGradient(colors: [.white.opacity(0.43), .clear], startPoint: .top, endPoint: .bottom))
+                    .fill(LinearGradient(colors: [.white.opacity(0.17), .clear], startPoint: .top, endPoint: .bottom))
                 bubble
             }
             LinearGradient(colors: [.clear, .black.opacity(0.8)], startPoint: .center, endPoint: .bottom)

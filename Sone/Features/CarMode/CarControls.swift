@@ -15,7 +15,7 @@ struct CarButton: View {
     let title: String
     var iconSize: CGFloat = 30
     var height: CGFloat = 74
-    /// White with a black symbol: the most important button.
+    /// White with a black symbol on a round plate: the most important button. The others are bare symbols.
     var isProminent = false
     var tint: Color? = nil
     var isEnabled = true
@@ -28,9 +28,10 @@ struct CarButton: View {
                 .contentTransition(.symbolEffect(.replace))
                 .offset(x: symbolName == "play.fill" ? Metrics.playShift(iconSize) : 0)
                 .foregroundStyle(isProminent ? Color.black : tint ?? .white)
+                .frame(width: isProminent ? height : nil, height: height)
+                .background(isProminent ? Color.white : Color.clear, in: ControlShape())
+                // The whole column is hit, not only what is drawn.
                 .frame(maxWidth: .infinity)
-                .frame(height: height)
-                .background(isProminent ? Color.white : CarStyle.surface, in: ControlShape())
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable(haptic: true))
@@ -40,7 +41,7 @@ struct CarButton: View {
     }
 }
 
-/// One of the large buttons at the bottom, and the way back from its list.
+/// One part of the bar at the bottom, and the way back from its list.
 struct CarTab: View {
     let title: String
     let symbolName: String
@@ -60,7 +61,7 @@ struct CarTab: View {
             .padding(.horizontal, 6)
             .frame(maxWidth: .infinity)
             .frame(height: 62)
-            .background(isSelected ? Color.white : CarStyle.surface, in: ControlShape())
+            .background(isSelected ? Color.white : Color.clear, in: ControlShape())
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable(haptic: true))

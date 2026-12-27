@@ -8,27 +8,27 @@ struct MixLook {
     let plate: RGB
     let plateOpacity: Double
     let ink: RGB
-    /// The square window of the artist picture, centered horizontally.
-    let photoSide: Double
-    let photoTop: Double
-    let photoRadius: Double
     let plateRadius: Double
+
+    static func filename(_ design: AppDesignStyle, place: Int) -> String {
+        "Mix-\(design.available.rawValue)-\(place).jpg"
+    }
 
     /// - Parameter place: 0 flow, 1 daily, 2 weekly, 3 releases, from 4 on the numbered mixes.
     static func of(_ design: AppDesignStyle, place: Int) -> MixLook {
         switch design {
         case .liquidGlass:
-            return look(glass, place, plate: 0x12141C, 0.72, ink: 0xFFFFFF, photo: (1, 0, 0), corner: 0.095)
+            return look(glass, place, plate: 0x12141C, 0.72, ink: 0xFFFFFF, corner: 0.095)
         case .scrapbook:
-            return look(scrapbook, place, plate: 0xFBF4E7, 1, ink: 0x3A2A1C, photo: (1, 0, 0.02), corner: 0.02)
+            return look(scrapbook, place, plate: 0xFBF4E7, 1, ink: 0x3A2A1C, corner: 0.02)
         case .blockworld:
-            return look(blocks, place, plate: 0x30251F, 1, ink: 0xFFFFFF, photo: (0.82, 0.07, 0), corner: 0)
+            return look(blocks, place, plate: 0x30251F, 1, ink: 0xFFFFFF, corner: 0)
         case .silk, .aura:
-            return look(silk, place, plate: 0x121524, 0.84, ink: 0xF6F0E4, photo: (0.76, 0.03, 0.38), corner: 0.05)
+            return look(silk, place, plate: 0x121524, 0.84, ink: 0xF6F0E4, corner: 0.05)
         case .neon, .swiss, .milk:
-            return look(neon, place, plate: 0x050507, 0.92, ink: 0xFFFFFF, photo: (1, 0, 0), corner: 0.04)
+            return look(neon, place, plate: 0x050507, 0.92, ink: 0xFFFFFF, corner: 0.04)
         case .aero:
-            return look(aero, place, plate: 0x034A78, 0.9, ink: 0xFFFFFF, photo: (1, 0, 0), corner: 0.095)
+            return look(aero, place, plate: 0x034A78, 0.9, ink: 0xFFFFFF, corner: 0.095)
         }
     }
 
@@ -37,11 +37,11 @@ struct MixLook {
 
     private static func look(
         _ colors: [(UInt32, UInt32)], _ place: Int, plate: UInt32, _ opacity: Double, ink: UInt32,
-        photo: (side: Double, top: Double, radius: Double), corner: Double
+        corner: Double
     ) -> MixLook {
         let pair = colors[max(place, 0) % colors.count]
         return MixLook(top: RGB(pair.0), bottom: RGB(pair.1), plate: RGB(plate), plateOpacity: opacity, ink: RGB(ink),
-                       photoSide: photo.side, photoTop: photo.top, photoRadius: photo.radius, plateRadius: corner)
+                       plateRadius: corner)
     }
 
     // Order of every list: flow, daily, weekly, releases, then six numbered mixes.

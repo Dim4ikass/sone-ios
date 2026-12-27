@@ -355,9 +355,9 @@ extension Strings {
         .profileLocal: "Your name and picture stay on this device only.",
 
         // Wallpapers and library layout
-        .wallpaperScrapbookLive: "Falling leaves",
+        .wallpaperScrapbookLive: "Seasons",
         .wallpaperVoxelLive: "Snowfall",
-        .wallpaperSilkLive: "Silk sheen",
+        .wallpaperSilkLive: "Silk waves",
         .wallpaperNeonLive: "Meteors",
         .wallpaperAeroLive: "Bubbles",
         .wallpaperStandard: "Default",
@@ -564,7 +564,7 @@ extension Strings {
         .designNext: "Next design",
         .designPrevious: "Previous design",
         .newFinds: "New finds",
-        .wallpaperSilkIce: "Ice silk",
+        .wallpaperSilkIce: "Midnight silk",
         .wallpaperSilkGold: "Golden glow",
         .wallpaperNeonMono: "Monochrome",
         .wallpaperNeonRuby: "Ruby",

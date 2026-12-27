@@ -129,11 +129,12 @@ private struct PlankLines: Shape {
 
 private struct BlockDisc: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        let enabled = phase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        let enabled = !visualsPaused && phase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
         TimelineView(.animation(minimumInterval: 1.0 / 12, paused: !enabled || !audio.isPlaying)) { _ in
             let time = enabled ? audio.currentTime : 0
             let turn = time.truncatingRemainder(dividingBy: 6) * 60

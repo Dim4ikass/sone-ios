@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var router: AppRouter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
@@ -32,17 +33,19 @@ struct RootView: View {
         ZStack {
             ZStack {
                 TabPages(pager: pager, drawer: drawer)
-                    .environment(\.wallpaperPaused, router.menuRoot != nil || router.isPlayerPresented)
+                    .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.isPlayerPresented)
                     .accessibilityHidden(router.isDrawerOpen || router.menuRoot != nil || router.isPlayerPresented)
                 DrawerLayer(pull: drawer)
-                    .environment(\.wallpaperPaused, router.menuRoot != nil || router.isPlayerPresented)
+                    .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.isPlayerPresented)
                     .accessibilityHidden(router.menuRoot != nil)
                 MenuLayer()
-                    .environment(\.wallpaperPaused, router.isPlayerPresented)
+                    .environment(\.visualsPaused, car.isPresented || router.isPlayerPresented)
                     .accessibilityHidden(router.isPlayerPresented)
             }
             .modifier(BehindPlayer(sheet: sheet))
             PlayerLayer(sheet: sheet)
+                .environment(\.visualsPaused, car.isPresented)
+                .accessibilityHidden(car.isPresented)
             CarModeLayer()
             ToastLayer()
         }

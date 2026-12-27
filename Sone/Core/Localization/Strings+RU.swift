@@ -353,9 +353,9 @@ extension Strings {
         .profileLocal: "Имя и фото хранятся только на этом устройстве.",
 
         // Wallpapers and library layout
-        .wallpaperScrapbookLive: "Листопад",
+        .wallpaperScrapbookLive: "Времена года",
         .wallpaperVoxelLive: "Снегопад",
-        .wallpaperSilkLive: "Блеск шёлка",
+        .wallpaperSilkLive: "Шёлковые волны",
         .wallpaperNeonLive: "Звездопад",
         .wallpaperAeroLive: "Пузырьки",
         .wallpaperStandard: "Стандартные",
@@ -562,7 +562,7 @@ extension Strings {
         .designNext: "Следующий дизайн",
         .designPrevious: "Предыдущий дизайн",
         .newFinds: "Открытия",
-        .wallpaperSilkIce: "Ледяной шёлк",
+        .wallpaperSilkIce: "Полночный шёлк",
         .wallpaperSilkGold: "Золотое сияние",
         .wallpaperNeonMono: "Монохром",
         .wallpaperNeonRuby: "Рубин",

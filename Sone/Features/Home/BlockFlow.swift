@@ -58,21 +58,6 @@ struct HomeFlow: View {
     }
 }
 
-struct FlowRibbon: Shape {
-    nonisolated func path(in rect: CGRect) -> Path {
-        var path = Path()
-        let w = rect.width, h = rect.height
-        for i in 0..<18 {
-            let t = CGFloat(i) / 18
-            path.move(to: CGPoint(x: 0, y: h * (0.8 + t * 0.4)))
-            path.addCurve(to: CGPoint(x: w, y: h * (t - 0.45)),
-                          control1: CGPoint(x: w * 0.38, y: h * (1.4 - t)),
-                          control2: CGPoint(x: w * 0.67, y: h * (t - 0.23)))
-        }
-        return path
-    }
-}
-
 /// Only the small symbol needs a clock. Keep it still when the tab is covered or power is limited.
 private struct FlowBars: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

@@ -293,6 +293,17 @@ function Test-Wallpapers {
         $problems += 'project.yml does not take the whole folder Sone'
     }
     Write-Result "Wallpapers, $($files.Count) files" $problems
+    $problems = @()
+    $covers = @(Get-ChildItem "$root\Sone\MixArt" -File -Filter '*.jpg')
+    foreach ($style in 'liquidGlass', 'aero', 'neon', 'scrapbook', 'silk', 'blockworld') {
+        foreach ($slot in 0..9) {
+            if ($covers.Name -cnotcontains "Mix-$style-$slot.jpg") { $problems += "Missing cover: $style $slot" }
+        }
+    }
+    if (($covers | Get-FileHash | Group-Object Hash | Measure-Object).Count -ne 60) {
+        $problems += "Expected 60 distinct mix covers"
+    }
+    Write-Result "Mix covers, $($covers.Count) files" $problems
 }
 
 # Rules of AGENTS.md that the compiler with its stubs cannot see.

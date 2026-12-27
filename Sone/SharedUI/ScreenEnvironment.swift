@@ -16,14 +16,15 @@ private struct BarHeightKey: EnvironmentKey {
     static let defaultValue: CGFloat = 0
 }
 
-private struct WallpaperPausedKey: EnvironmentKey {
+private struct VisualsPausedKey: EnvironmentKey {
     static let defaultValue = false
 }
 
 extension EnvironmentValues {
-    var wallpaperPaused: Bool {
-        get { self[WallpaperPausedKey.self] }
-        set { self[WallpaperPausedKey.self] = newValue }
+    /// Stop visual timers and signal sampling while a higher layer covers this screen.
+    var visualsPaused: Bool {
+        get { self[VisualsPausedKey.self] }
+        set { self[VisualsPausedKey.self] = newValue }
     }
 
     var tabPresence: TabPresence {

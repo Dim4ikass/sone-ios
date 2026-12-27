@@ -1,13 +1,12 @@
 import SwiftUI
 
-/// Personal mixes use dedicated sleeves. Genre mixes prefer the artist over a themed fallback.
+/// Every mix has an offline sleeve in the active design.
 struct MixPrint: View {
     @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject private var localization: LocalizationManager
     let kind: MixKind?
     let number: Int?
-    let track: Track?
     var playing = false
 
     private var place: Int {
@@ -47,13 +46,10 @@ struct MixPrint: View {
             let side = geometry.size.width
             let radius = style == .aero ? side * 0.07 : design.tokens.coverRadius
             ZStack {
-                if place < 4 {
-                    artwork(style)
-                        .frame(width: side, height: side)
-                } else {
-                    MixBackdrop(design: style, look: look)
-                    picture(style: style, look: look, side: side)
-                }
+                LinearGradient(colors: [look.top.color, look.bottom.color], startPoint: .top, endPoint: .bottom)
+                Image(MixLook.filename(style, place: place), bundle: .main)
+                    .resizable().scaledToFill()
+                    .frame(width: side, height: side)
                 if style == .aero {
                     AeroMixFace(look: look, side: side, symbol: symbol,
                                 title: localization[stamp].uppercased(), number: number)
@@ -69,55 +65,6 @@ struct MixPrint: View {
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         .aspectRatio(1, contentMode: .fit)
-    }
-
-    private func artwork(_ style: AppDesignStyle) -> some View {
-        Image("Mix-\(style.rawValue)-\(place % 4)").resizable().scaledToFill()
-    }
-
-    private func picture(style: AppDesignStyle, look: MixLook, side: CGFloat) -> some View {
-        let size = side * CGFloat(look.photoSide)
-        let window = RoundedRectangle(cornerRadius: side * CGFloat(look.photoRadius), style: .continuous)
-        return artwork(style)
-            .frame(width: size, height: size)
-            .overlay {
-                if let track, kind != nil { MixPortrait(track: track) }
-            }
-            .saturation(style == .neon ? 0.5 : 1)
-            .overlay { look.top.color.opacity(tint(style)) }
-            .clipShape(window)
-            .overlay { window.strokeBorder(border(style, look: look), lineWidth: side * borderWidth(style)) }
-            .frame(width: side, height: side, alignment: .top)
-            .offset(y: side * CGFloat(look.photoTop))
-    }
-
-    private func tint(_ style: AppDesignStyle) -> Double {
-        switch style {
-        case .neon: return 0.16
-        case .silk, .scrapbook: return 0.1
-        case .milk: return 0.14
-        default: return 0
-        }
-    }
-
-    private func border(_ style: AppDesignStyle, look: MixLook) -> Color {
-        switch style {
-        case .scrapbook: return RGB(0xFBF4E7).color
-        case .silk: return look.top.color
-        case .blockworld: return .black
-        case .milk: return .white
-        default: return .clear
-        }
-    }
-
-    private func borderWidth(_ style: AppDesignStyle) -> CGFloat {
-        switch style {
-        case .scrapbook: return 0.035
-        case .milk: return 0.03
-        case .blockworld: return 0.02
-        case .silk: return 0.012
-        default: return 0
-        }
     }
 
     private func plate(_ look: MixLook, radius: CGFloat) -> some View {

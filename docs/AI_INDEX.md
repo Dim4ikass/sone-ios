@@ -213,7 +213,7 @@ RoundGlassButton RoundShareButton
 RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
-ScreenEnvironment TabPresence; +EnvironmentValues {.wallpaperPaused .tabPresence} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
+ScreenEnvironment TabPresence; +EnvironmentValues {.visualsPaused .tabPresence} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
 ScreenScaffold 250 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {listCard}
@@ -221,35 +221,34 @@ SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 185 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TopEdgeBlur 239 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
 TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes 173 WallpaperSceneView
-WallpaperView 158 WallpaperMotion; CroppedPhoto
+WallpaperView 202 WallpaperMotion; CroppedPhoto
 WindowSafeArea
 
 ## Features/CarMode
 CarControls CarStyle; CarButton; CarTab; CarRow
 CarLists CarList; CarListView; +RadioStore {.carStations loadForCar}
 CarModeController {.isPresented .connected}
-CarModeScreen 226 CarModeLayer
+CarModeScreen 258 CarModeLayer
 CarModeSettings
 
 ## Features/Home
 AeroMixFace AeroMixFolder
-BlockFlow HomeFlow; FlowRibbon
+BlockFlow HomeFlow
 HomeLayout HomeLayoutEditor; HomePull
 HomeResume HomeResumeItem; HomeResumePlay; HomeResumeLog
 HomeResumeQueries +DB {recentlyPlayedPlaylists}
 HomeResumeShelf +View {recordsHomeResume}
 HomeResumeStore {.items}
 HomeScreen 273 HomeRefresh
-MixCard +Mix {.coverTrack}
+MixCard
 MixLook
-MixMotif MixBackdrop; MixFinish
-MixPortrait
-MixPrint 157
+MixMotif MixFinish
+MixPrint
 StartGrid StartPinButton; PinBadge
 StartPinStore StartPin; {.pins}
 
@@ -261,8 +260,8 @@ DuplicateAlert +View {duplicateQuestions}
 DuplicateReview
 FolderDialogs +View {folderDialogs}
 LibraryLayoutStore LibraryCategory; {.entries}
-LibraryScreen 277
-LibraryShelves PinButton; PinnedSection; SmartShelf
+LibraryScreen 280
+LibraryShelves 207 PinButton; PinnedSection; SmartShelf; BlockCategories
 PinStore Pin; {.pins}
 PlaylistDialogs +View {playlistDialogs}
 PlaylistEditSheet 176
@@ -289,30 +288,27 @@ ArtistPortrait 161
 ArtistReleases ArtistReleaseKind; ArtistReleaseGroup; ArtistReleaseSection; ReleaseRow; +LocalizationManager {details day releaseDate}
 ArtistScreen 246 ArtistCard; ArtistCardLink
 ArtistScroll {.distance} ArtistParallax; ArtistStretch
-BlockJukebox 244 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
+BlockJukebox 245 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
 EqualizerScreen 207 SoundChoice
 InteractiveCover 257 CoverSwipe
 LocalSoundProfiles
-LyricsCard 207 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
+LyricsCard 208 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
 MiniPlayer 252
 PlaybackControls 220 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
-PlayerArtwork 251 PlayerTransport
+PlayerArtwork 259 PlayerTransport
 PlayerFocus
 PlayerHeader 171 PlayerFrame; PlayerScrollEdge; PlayerSpacing
-PlayerHero {.source .target}
-PlayerHeroPath
-PlayerHeroViews 189 +View {playerHeroSource playerHeroArtwork} PlayerHeroFlight
 PlayerLayer
-PlayerMeters 277 SilkVinylGeometry; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; …
-PlayerScreen 279
+PlayerMeters 279 SilkVinylGeometry; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; …
+PlayerScreen 278
 PlayerSheet {.closure} SheetMotion; SheetPlace; BehindPlayer
 QueueSheet 191
 ResumeOffer
 RoutePicker OutputPill
-SeekBar 223 +TimeInterval {.playbackText}
+SeekBar 225 +TimeInterval {.playbackText}
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet

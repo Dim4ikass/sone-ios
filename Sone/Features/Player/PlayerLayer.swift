@@ -31,8 +31,6 @@ struct PlayerLayer: View {
                 }
             }
             .frame(width: geometry.size.width + insets.leading + insets.trailing, height: height)
-            .coordinateSpace(.named("Sone.PlayerSurface"))
-            .onChange(of: height, initial: true) { _, height in PlayerHero.shared.setHeight(height) }
             .modifier(SheetPlace(closure: sheet.closure, height: height, fades: reduceMotion))
             .reports(sheet.closure, to: sheet.live)
             .ignoresSafeArea()
@@ -45,10 +43,6 @@ struct PlayerLayer: View {
                 onChange: { drag($0, height: height) },
                 onEnd: { release($0, height: height) }
             ))
-        }
-        .overlay { PlayerHeroFlight(sheet: sheet) }
-        .onChange(of: radio.station == nil && !reduceMotion, initial: true) { _, isAllowed in
-            PlayerHero.shared.setAllowed(isAllowed)
         }
         .allowsHitTesting(isMounted)
         .accessibilityHidden(!router.isPlayerPresented)
@@ -67,8 +61,6 @@ struct PlayerLayer: View {
             // The end of a running animation must not take the player away.
             generation += 1
             sheet.live.grab()
-            // From here on both covers follow the sheet.
-            PlayerHero.shared.setArriving(false)
         }
         // The upper edge of the player stays at the finger.
         sheet.closure = min(1, max(0, sheet.live.grabbed + value.translation.y / height))
@@ -87,21 +79,13 @@ struct PlayerLayer: View {
         generation += 1
         let current = generation
         self.isOpen = isOpen
-        // A player that is built now cannot animate its own cover yet, see `PlayerHeroArtwork`.
-        PlayerHero.shared.setArriving(isOpen && !isMounted)
         isMounted = true
-        PlayerHero.shared.setMounted(true)
         if isOpen { UIApplication.shared.endEditing() }
         withAnimation(animation) {
             sheet.closure = isOpen ? 0 : 1
         } completion: {
-            guard generation == current else { return }
-            if isOpen {
-                withAnimation(Motion.reveal) { PlayerHero.shared.setArriving(false) }
-            } else {
-                isMounted = false
-                PlayerHero.shared.setMounted(false)
-            }
+            guard generation == current, !isOpen else { return }
+            isMounted = false
         }
         if router.isPlayerPresented != isOpen { router.isPlayerPresented = isOpen }
     }

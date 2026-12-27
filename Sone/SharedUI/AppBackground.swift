@@ -18,6 +18,7 @@ struct PlayerBackdrop: View {
     @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.visualsPaused) private var covered
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
@@ -32,7 +33,7 @@ struct PlayerBackdrop: View {
                         )
                     }
             } else if design == .neon || design == .milk {
-                MilkCoverGradient()
+                MilkCoverGradient(isStrong: true)
             } else if design.isStudio {
                 WallpaperView()
                     .overlay {
@@ -45,7 +46,7 @@ struct PlayerBackdrop: View {
                     if let tones {
                         BackdropMesh(
                             colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark),
-                            isMoving: scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
+                            isMoving: !covered && scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
                         )
                     } else {
                         WallpaperView()
@@ -65,7 +66,7 @@ private struct BackdropMesh: View {
 
     var body: some View {
         // The light drifts slowly. More frames would cost power and not be visible.
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isMoving)) { context in
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !isMoving)) { context in
             MeshGradient(
                 width: 3, height: 3,
                 points: Self.points(at: context.date.timeIntervalSinceReferenceDate),
@@ -111,17 +112,21 @@ private struct BackdropMesh: View {
 struct MilkCoverGradient: View {
     @EnvironmentObject private var theme: ThemeManager
     @Environment(\.colorScheme) private var scheme
+    /// The full player shows more of the color of the song than the small one.
+    var isStrong = false
 
     var body: some View {
         let dark = scheme == .dark
+        // Places on the tone curve, from top to bottom. The color is richest around the middle of the dark curve
+        // and towards the start of the light one.
+        let places: [Double] = isStrong
+            ? (dark ? [0.54, 0.43, 0.22] : [0.6, 0.44, 0.7])
+            : (dark ? [0.45, 0.32, 0.11] : [0.87, 0.72, 0.92])
         Crossfade(theme.coverTones) { tones in
             if let tones {
                 let curve = ToneCurve(tones, isDark: dark)
-                LinearGradient(colors: [
-                    curve.color(at: dark ? 0.45 : 0.87).rgb.color,
-                    curve.color(at: dark ? 0.32 : 0.72).rgb.color,
-                    curve.color(at: dark ? 0.11 : 0.92).rgb.color
-                ], startPoint: UnitPoint(x: 0.2, y: 0), endPoint: UnitPoint(x: 0.8, y: 1))
+                LinearGradient(colors: places.map { curve.color(at: $0).rgb.color },
+                               startPoint: UnitPoint(x: 0.2, y: 0), endPoint: UnitPoint(x: 0.8, y: 1))
             } else {
                 (dark ? RGB(0x242631) : RGB(0xECECF2)).color
             }

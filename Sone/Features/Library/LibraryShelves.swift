@@ -115,3 +115,93 @@ struct SmartShelf: View {
         .loadsSmartPlaylists()
     }
 }
+
+/// An odd first item spans the shelf. The remaining slots follow the user's order, including after hiding a row.
+struct BlockCategories: View {
+    @EnvironmentObject private var layout: LibraryLayoutStore
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.blockNightPalette) private var night
+    @ScaledMetric(relativeTo: .body) private var columnWidth: CGFloat = 157
+
+    var body: some View {
+        let visible = layout.entries.filter(\.isVisible)
+        let lead = visible.count % 2
+        if !visible.isEmpty {
+            VStack(spacing: 7) {
+                if lead == 1, let first = visible.first {
+                    slot(first.category, wide: true)
+                }
+                if visible.count > 1 {
+                    let width = min(266, max(148, columnWidth))
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: width), spacing: 7)], spacing: 7) {
+                        ForEach(Array(visible.dropFirst(lead))) { entry in
+                            slot(entry.category, wide: false)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func slot(_ category: LibraryCategory, wide: Bool) -> some View {
+        let icon = sprite(category)
+        let stone = RGB(night ? 0x29283E : 0x293438).color
+        let label = localization[category.titleKey]
+        return Button {
+            router.open(.category(category))
+        } label: {
+            HStack(spacing: 8) {
+                BlockSprite(rows: icon.rows, columns: 10)
+                    .fill(icon.color)
+                    .frame(width: 20, height: 20)
+                    .shadow(color: .black.opacity(0.7), radius: 0, y: 2)
+                    .accessibilityHidden(true)
+                Text(label)
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.white)
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 0)
+                if wide {
+                    BlockSprite(rows: [8, 12, 6, 3, 6, 12, 8], columns: 4)
+                        .fill(icon.color)
+                        .frame(width: 8, height: 14)
+                        .accessibilityHidden(true)
+                }
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: wide ? 54 : 50, alignment: .leading)
+            .background {
+                Rectangle().fill(stone)
+                    .overlay { icon.color.opacity(wide ? 0.13 : 0.05) }
+                    .overlay { BlockBevel(depth: 3) }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityLabel(label)
+        .contextMenu { if category == .favorites { StartPinButton(.favorites) } }
+    }
+
+    /// Each icon has a 10 by 10 footprint and a distinct silhouette independent of its color.
+    private func sprite(_ category: LibraryCategory) -> (rows: [Int], color: Color) {
+        switch category {
+        case .favorites:
+            return ([0, 0x18C, 0x3CF, 0x3FF, 0x3FF, 0x1FE, 0xFC, 0x78, 0x30, 0], RGB(0xFF8388).color)
+        case .playlists:
+            return ([0, 0x3E0, 0, 0x3EF, 0x8, 0x3E8, 0x8, 0x38, 0x38, 0], RGB(0xFFE082).color)
+        case .artists:
+            return ([0x78, 0xFC, 0xFC, 0xFC, 0x279, 0x201, 0x102, 0xFC, 0x30, 0x78], RGB(0xC2A5FF).color)
+        case .albums:
+            return ([0x78, 0x1FE, 0x3FF, 0x3CF, 0x387, 0x387, 0x3CF, 0x3FF, 0x1FE, 0x78], RGB(0x7CE3F9).color)
+        case .songs:
+            return ([0x06, 0x7E, 0x7E, 0x42, 0x42, 0x42, 0x4E, 0x1CE, 0x1C0, 0], RGB(0xFFAFE9).color)
+        case .downloaded:
+            return ([0x30, 0x30, 0x30, 0x1FE, 0xFC, 0x78, 0x30, 0, 0x201, 0x3FF], RGB(0xADF189).color)
+        case .radio:
+            return ([0x102, 0x201, 0x285, 0x2B5, 0x2B5, 0x285, 0x231, 0x132, 0x78, 0xCC], RGB(0xFFAC70).color)
+        }
+    }
+}

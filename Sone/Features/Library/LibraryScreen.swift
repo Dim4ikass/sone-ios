@@ -2,6 +2,7 @@ import SwiftUI
 
 /// What is pinned, the categories in the order of the user, and below them computed playlists and the newest songs.
 struct LibraryScreen: View {
+    @Environment(\.appDesign) private var design
     @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
@@ -17,7 +18,11 @@ struct LibraryScreen: View {
             actions
         } content: {
             if !isEditing { PinnedSection() }
-            CategoryList(isEditing: isEditing, isDragging: $isDragging)
+            if design == .blockworld && !isEditing {
+                BlockCategories()
+            } else {
+                CategoryList(isEditing: isEditing, isDragging: $isDragging)
+            }
             if let problem = library.problem {
                 Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)
             }
@@ -31,8 +36,6 @@ struct LibraryScreen: View {
         .animation(Motion.smooth, value: isEditing)
         .sensoryFeedback(.selection, trigger: isEditing)
     }
-
-    // MARK: - Header
 
     private var actions: some View {
         ZStack(alignment: .trailing) {

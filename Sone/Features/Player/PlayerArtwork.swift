@@ -103,12 +103,13 @@ struct PlayerArtwork: View {
 /// The clock redraws only the reflection. The decoded cover and its shadow stay still.
 private struct ArtworkLight: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduced
     let design: AppDesignStyle
 
     var body: some View {
-        if audio.isPlaying && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled {
+        if audio.isPlaying && !visualsPaused && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled {
             TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
                 let time = context.date.timeIntervalSinceReferenceDate
                 let wave = 0.5 + 0.5 * sin(time * 0.8)
@@ -142,12 +143,14 @@ private struct Grooves: Shape {
 private struct VinylRotation: ViewModifier {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
-        let moving = audio.isPlaying && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled
-        TimelineView(.animation(minimumInterval: 1.0 / 24, paused: !moving)) { _ in
-            content.rotationEffect(.degrees(reduced ? 0 : audio.currentTime * 15))
+        let moving = audio.isPlaying && !visualsPaused && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        // At 6 degrees per second a step is 0.4 degrees, more frames would only cost power.
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !moving)) { _ in
+            content.rotationEffect(.degrees(reduced ? 0 : audio.currentTime * 6))
         }
     }
 }
@@ -165,8 +168,10 @@ struct PlayerTransport: View {
             if design.isStudio {
                 StudioPlayButton(design: design)
             } else {
-                PlayPauseButton(iconSize: 24, targetSize: 58)
+                PlayPauseButton(iconSize: isGlass ? 27 : 24, targetSize: isGlass ? 66 : 58)
                     .glassSurface(in: ControlShape(), interactive: true)
+                    // The larger glass reaches over its place, so that no button of the row moves.
+                    .frame(width: 58, height: 58)
             }
             Spacer(minLength: 0)
             skip(.forward)
@@ -178,8 +183,11 @@ struct PlayerTransport: View {
         .frame(maxWidth: .infinity)
     }
 
+    private var isGlass: Bool { design == .liquidGlass }
+
     private func skip(_ direction: SkipButton.Direction) -> some View {
-        SkipButton(direction: direction, iconSize: design == .aero ? 20 : 22, targetSize: 48)
+        SkipButton(direction: direction, iconSize: design == .aero ? 20 : (isGlass ? 25 : 22), targetSize: isGlass ? 54 : 48)
+            .frame(width: 48, height: 48)
             .foregroundStyle(design == .aero ? RGB(0x084C86).color : Color.primary)
             .background { if design == .aero { AeroDisc().frame(width: 42, height: 42) } }
     }

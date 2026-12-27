@@ -156,7 +156,6 @@ struct PlayerScreen: View {
         .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: design == .neon ? 0 : 18, y: design == .neon ? 0 : 10)
         .scaleEffect(audio.isActive || design.isStudio ? 1 : Self.pausedScale)
         .animation(reduced ? nil : Motion.smooth, value: audio.isActive)
-        .playerHeroArtwork(scale: audio.isActive || design.isStudio ? 1 : Self.pausedScale)
     }
 
     /// The dark theme separates by lighter edges, a heavy shadow would only make the colors around the cover dirty.

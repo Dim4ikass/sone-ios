@@ -35,28 +35,34 @@ struct CarModeScreen: View {
     init() {}
 
     var body: some View {
-        VStack(spacing: 8) {
-            header
-            Group {
-                if let list {
-                    CarListView(list: list) { self.list = nil }.id(list)
-                } else {
-                    player
+        GeometryReader { screen in
+            let isWide = screen.size.width > screen.size.height
+            VStack(spacing: isWide ? 8 : 14) {
+                header
+                Group {
+                    if let list {
+                        CarListView(list: list) { self.list = nil }.id(list)
+                    } else if isWide {
+                        widePlayer
+                    } else {
+                        player
+                    }
                 }
+                .transition(.opacity)
+                tabs
             }
-            .transition(.opacity)
-            tabs
+            .padding(.horizontal, CarStyle.margin)
+            .padding(.top, 2)
+            .padding(.bottom, 8)
+            // A tall phone is used to its full height, the limits are for the tablet.
+            .frame(maxWidth: isWide ? 900 : 500, maxHeight: 940)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .padding(.horizontal, CarStyle.margin)
-        .padding(.top, 2)
-        .padding(.bottom, 10)
-        .frame(maxWidth: 430, maxHeight: 710)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background {
             if night {
                 Color.black.ignoresSafeArea()
             } else {
-                PlayerBackdrop().overlay { Color.black.opacity(0.62) }.ignoresSafeArea()
+                MilkCoverGradient().overlay { Color.black.opacity(0.62) }.ignoresSafeArea()
             }
         }
         .environment(\.colorScheme, .dark)
@@ -85,8 +91,9 @@ struct CarModeScreen: View {
             Spacer(minLength: 0)
             Button { night.toggle() } label: {
                 Image(systemName: night ? "moon.fill" : "moon")
+                    .font(.system(size: 20, weight: .semibold))
                     .frame(width: 48, height: 48)
-                    .background(CarStyle.surface, in: ControlShape())
+                    .contentShape(Rectangle())
             }
             .foregroundStyle(.white)
             .accessibilityLabel(localization[.driveNight])
@@ -96,17 +103,30 @@ struct CarModeScreen: View {
     }
 
     private var player: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 18) {
             cover
-            titles
+            titleRow
             transport
+        }
+        .padding(.bottom, 6)
+    }
+
+    /// The cover beside the controls, when there is no height to stack them.
+    private var widePlayer: some View {
+        HStack(spacing: 24) {
+            cover
+            VStack(spacing: 16) {
+                titleRow
+                transport
+            }
+            .frame(maxWidth: .infinity)
         }
     }
 
     /// Takes the space that the controls leave.
     private var cover: some View {
         GeometryReader { geometry in
-            let side = min(geometry.size.width, geometry.size.height, 242)
+            let side = min(geometry.size.width, geometry.size.height, 420)
             Group {
                 if let station = radio.station {
                     StationLogo(station: station, cornerRadius: Metrics.panelRadius)
@@ -117,11 +137,28 @@ struct CarModeScreen: View {
             .frame(width: side, height: side)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .frame(minHeight: 80, maxHeight: 262)
+        .frame(minHeight: 80)
+    }
+
+    /// The opinion about the song stands at both sides of its name, far from the transport.
+    private var titleRow: some View {
+        HStack(spacing: 8) {
+            Group {
+                if radio.station == nil, let track = audio.currentTrack {
+                    DislikeButton(track: track, skips: true, driving: true)
+                } else {
+                    // Keeps the name in the middle.
+                    Color.clear.frame(height: 64)
+                }
+            }
+            .frame(width: 60)
+            titles
+            likeButton.frame(width: 60)
+        }
     }
 
     private var titles: some View {
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(spacing: 4) {
             MarqueeText(title)
                 .font(.system(size: 24, weight: .heavy))
                 .foregroundStyle(.white)
@@ -129,7 +166,7 @@ struct CarModeScreen: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundStyle(CarStyle.secondary)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity)
     }
 
     private var title: String {
@@ -146,29 +183,22 @@ struct CarModeScreen: View {
     }
 
     private var transport: some View {
-        VStack(spacing: 9) {
-            HStack(spacing: 9) {
-                CarButton(
-                    symbolName: "backward.fill", title: localization[.previousTrack], isEnabled: canSkip(-1)
-                ) { skip(-1) }
-                CarButton(
-                    symbolName: isActive ? "pause.fill" : "play.fill", title: localization[isActive ? .pause : .play],
-                    iconSize: 36, isProminent: true, isEnabled: radio.station != nil || audio.currentTrack != nil
-                ) {
-                    if radio.station != nil { radio.togglePlayPause() } else { audio.togglePlayPause() }
-                }
-                CarButton(
-                    symbolName: "forward.fill", title: localization[.nextTrack], isEnabled: canSkip(1)
-                ) { skip(1) }
+        HStack(spacing: 8) {
+            CarButton(
+                symbolName: "backward.fill", title: localization[.previousTrack],
+                iconSize: 38, height: 104, isEnabled: canSkip(-1)
+            ) { skip(-1) }
+            CarButton(
+                symbolName: isActive ? "pause.fill" : "play.fill", title: localization[isActive ? .pause : .play],
+                iconSize: 44, height: 104, isProminent: true,
+                isEnabled: radio.station != nil || audio.currentTrack != nil
+            ) {
+                if radio.station != nil { radio.togglePlayPause() } else { audio.togglePlayPause() }
             }
-            HStack(spacing: 9) {
-                if radio.station == nil, let track = audio.currentTrack {
-                    DislikeButton(track: track, skips: true, driving: true)
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                        .background(CarStyle.surface, in: ControlShape())
-                }
-                likeButton
-            }
+            CarButton(
+                symbolName: "forward.fill", title: localization[.nextTrack],
+                iconSize: 38, height: 104, isEnabled: canSkip(1)
+            ) { skip(1) }
         }
     }
 
@@ -189,13 +219,15 @@ struct CarModeScreen: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 9) {
+        HStack(spacing: 4) {
             ForEach(CarList.allCases, id: \.self) { item in
                 CarTab(title: localization[item.titleKey], symbolName: item.symbolName, isSelected: list == item) {
                     list = list == item ? nil : item
                 }
             }
         }
+        .padding(4)
+        .background(CarStyle.surface, in: ControlShape())
     }
 
     // MARK: - Track or station

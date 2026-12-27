@@ -61,6 +61,7 @@ enum SilkVinylGeometry {
 struct SilkPortraitVinyl: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var phase
     let track: Track?
     let side: CGFloat
@@ -110,11 +111,12 @@ struct SilkPortraitVinyl: View {
     private var picture: some View {
         // The neighbors of a swipe lie upright, so that the next record does not jump when it takes over.
         let isCurrent = track?.id == audio.currentTrack?.id
-        let moving = isCurrent && audio.isPlaying && phase == .active && !reduced
+        let moving = isCurrent && audio.isPlaying && !visualsPaused && phase == .active && !reduced
             && !ProcessInfo.processInfo.isLowPowerModeEnabled
         let cover = CoverView(track: track, cornerRadius: 0, showsProgress: true).clipShape(Circle())
-        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { _ in
-            cover.rotationEffect(.degrees(reduced || !isCurrent ? 0 : audio.currentTime * 15))
+        // At 6 degrees per second the rim of the large record moves less than 2 points per frame.
+        return TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !moving)) { _ in
+            cover.rotationEffect(.degrees(reduced || !isCurrent ? 0 : audio.currentTime * 6))
         }
     }
 

@@ -54,6 +54,7 @@ extension [LyricLine] {
 /// Looks for the active line several times a second. Whoever shows the lines is drawn again only when it changes.
 struct LyricsClock: View {
     @EnvironmentObject private var audio: AudioEngineManager
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var scenePhase
 
     let lines: [LyricLine]
@@ -63,7 +64,7 @@ struct LyricsClock: View {
     static let lead: TimeInterval = 0.2
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || scenePhase != .active)) { _ in
+        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
             Color.clear.onChange(
                 of: LyricsParser.activeLine(lines, at: audio.currentTime + Self.lead), initial: true
             ) { _, line in

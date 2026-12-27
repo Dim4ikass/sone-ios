@@ -1,4 +1,13 @@
+import Foundation
+
 func testWallMotion() {
+    for month in 1...12 {
+        let calendar = Calendar(identifier: .gregorian)
+        if let date = calendar.date(from: DateComponents(year: 2026, month: month, day: 15)) {
+            check(WallpaperMotion.snowy(.scrapbookLive, at: date) == [12, 1, 2].contains(month), "Paper season")
+            check(!WallpaperMotion.snowy(.aeroLive, at: date), "No snow in Aero")
+        }
+    }
     for design in AppDesignStyle.allCases {
         let tiles = Wallpaper.presets(for: design)
         check(tiles.count == 3 && Set(tiles).count == 3 && tiles.first == design.defaultWallpaper,

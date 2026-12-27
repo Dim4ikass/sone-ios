@@ -6,6 +6,7 @@ struct SeekBar: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var scenePhase
 
     /// Resets itself when the system cancels the gesture.
@@ -21,7 +22,7 @@ struct SeekBar: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || scenePhase != .active)) { _ in
+        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
             let duration = audio.duration
             let time = scrubFraction.map { $0 * duration } ?? audio.currentTime
 
@@ -184,12 +185,13 @@ extension TimeInterval {
 private struct LiveEnvelope: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var listener = UUID()
 
     var body: some View {
-        let enabled = router.isPlayerPresented && audio.isPlaying && phase == .active && !reduced
+        let enabled = router.isPlayerPresented && audio.isPlaying && !visualsPaused && phase == .active && !reduced
             && !ProcessInfo.processInfo.isLowPowerModeEnabled
         Group {
             if enabled {

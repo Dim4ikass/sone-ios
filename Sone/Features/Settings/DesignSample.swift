@@ -92,7 +92,7 @@ struct DesignSample: View {
 
     private func mix(_ key: L10nKey, index: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
-            MixPrint(kind: index == 0 ? nil : .daily, number: nil, track: nil)
+            MixPrint(kind: index == 0 ? nil : .daily, number: nil)
                 .frame(width: 90, height: 90)
             Text(localization[key]).font(.system(size: 10, weight: .semibold))
         }

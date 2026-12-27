@@ -159,8 +159,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `AppDesignStyle.allCases` — семь вариантов (Liquid Glass, Scrapbook, Blockwelt, Silk, Neon, Frutiger Aero, Milchglas). `ActiveDesign` задаёт текущий стиль, `ControlShape` — форму кнопок. Для импорта сохранены прежние идентификаторы. При выборе и запуске `AppearanceStore` заменяет Aura на Silk, Swiss на Neon, сохраняя пользовательское фото.
 - `Features/Settings/DesignPicker` открывает галерею с большой прокручиваемой по горизонтали сценой и прямым выбором по миниатюрам. `Features/Settings/DesignSample` рисует локальные примеры главной, плеера и библиотеки без сетевых запросов. Галерея ограничена от Liquid Glass до Neon Glass (объединяет Neon и Milk с ключом neon). Применяется только выбранный дизайн, светлый и тёмный режимы служат для сравнения.
 - `Features/Player/PlayerArtwork` — обложки, анимация и транспорт. `Features/Player/PlayerMeters` — шкалы, цифры LED и геометрия диска Silk с дугой перемотки. `EqualizerScreen` показывает семь групп или десять полос одного `EqualizerCurve`.
-- `Features/Home/AeroMixFace` — обложка Aero. `MixPrint` использует `MixArt` — 4 обложки на стиль (My Flow, день, неделя, новинки). Для жанров это запасные картинки до загрузки портрета.
-- `Wallpaper.presets` — три варианта на стиль и отдельно своё фото. `SharedUI/WallpaperView` рисует анимацию среднего варианта с учётом энергосбережения и настроек движения.
+- `Features/Home/AeroMixFace` — обложка Aero. `MixPrint` использует `MixArt` — 10 локальных JPEG на стиль (My Flow, день, неделя, новинки и шесть номерных миксов). Имена с расширением задаёт `MixLook.filename`, наличие и уникальность проверяет `scripts/typecheck.ps1`. [Все 60 обложек](docs/MixArt-preview.jpg).
+- `Wallpaper.presets` — три варианта на стиль и отдельно своё фото. `SharedUI/WallpaperView` рисует анимацию среднего варианта с учётом энергосбережения и настроек движения. В Scrapbook с декабря по февраль вместо листьев падает снег. `RootView` через `visualsPaused` останавливает таймеры анимаций и анализ сигнала в плеере под режимом вождения.
 - `Wallpapers/Studio` — silkIce, aeroMeadow, aeroOcean, milkPetal, milkPearl. Для Neon и золотого варианта Silk используются сцены из `Wallpaper`.
 - `SharedUI/BlockTitle` — пиксельные заголовки с переходом на системный шрифт при нехватке места или отсутствии символов.
 - `SharedUI/BlockPanel` — рамки и объёмные панели Blockwelt.
@@ -170,7 +170,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `App/HeadphoneTransfer` — локальный выбор аудиовыхода для одного профиля и сервера. Только при новом подключении в открытом приложении, без режима авто и активного радио.
 - `Core/Sync/ConnectTransfer` — передача воспроизведения по идентификаторам доступных треков. `Features/Settings/ConnectQueue` — управление очередью Windows.
 - `Features/Settings/ConnectSheet` — пульт Windows из настроек синхронизации. Опрос раз в 4 с только в активном окне. Громкость отправляется при отпускании. Команды не сохраняются в журнале синхронизации.
-- `Features/Home/HomeResume` — объединение истории плейлистов (`HomeResumeQueries`) и локального журнала альбомов. `HomeResumeStore` обновляет список, `HomeResumeShelf` показывает карточки и отмечает воспроизведение альбома. `MixPortrait` берёт фото из подписок или каталога Deezer для его треков, оставляет обложку при ошибке.
+- `Features/Home/HomeResume` — объединение истории плейлистов (`HomeResumeQueries`) и локального журнала альбомов. `HomeResumeStore` обновляет список, `HomeResumeShelf` показывает карточки и отмечает воспроизведение альбома.
 - `Features/Home/HomeLayout` — порядок и видимость разделов на устройстве. Строки перетаскиваются за ручку. `HomeRefresh` отмечает порог в 72 пт и запускает загрузку при отпускании. `ChartCountryMenu` общий для главной и поиска.
 - `Features/Search/ChartArchive` — локальные срезы по странам в Caches и рейтинг за 7, 30 или 365 дней с числом доступных дней.
 - `Features/Player/ArtistScroll` — параллакс и заголовок. `ArtistListening` — статистика и избранное, `ArtistReleases` — группы релизов.
@@ -233,7 +233,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.sheet`; `PlayerSheet` — положение шторки, `SheetMotion` — её числа (скругление и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать
   - `PlayerScreen`, `MiniPlayer`, `PlayerHeader`, `ResumeOffer` — продолжение с другого устройства в мини-плеере при паузе или пустой очереди
-  - `PlayerHero`, `PlayerHeroPath`, `PlayerHeroViews` — геометрия и анимация обложки между плеерами. `InteractiveCover` — листание очереди с передачей результата в `TrackTurn`.
+  - `PlayerLayer` перемещает плеер целиком, без копии обложки. `InteractiveCover` — листание очереди с передачей результата в `TrackTurn`.
   - `PlaybackControls`, `SeekBar`, `RoutePicker`, `TrackTurn` (смена обложки и текста, не больше двух слоёв), `SleepTimerMenu`,
     `SleepTimerSheet` (таймер линейкой в Aura)
   - `LyricsCard`, `EngineStatusView`, `AboutArtistCard` — карточки плеера

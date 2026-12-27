@@ -1,10 +1,5 @@
 import SwiftUI
 
-extension Mix {
-    /// Prefers a catalog song: only those get an artist photo without sending tags of local files.
-    var coverTrack: Track? { tracks.first { $0.site == .deezer } ?? tracks.first }
-}
-
 /// The Flow control and ordinary mixes share the same baseline, crop and caption.
 struct MixCard: View {
     @Environment(\.appDesign) private var design
@@ -32,7 +27,7 @@ struct MixCard: View {
     var body: some View {
         let aero = design.available == .aero
         VStack(alignment: .leading, spacing: 3) {
-            MixPrint(kind: mix?.kind, number: number, track: mix?.coverTrack, playing: playing)
+            MixPrint(kind: mix?.kind, number: number, playing: playing)
                 .frame(width: 142, height: 142)
                 .accessibilityHidden(true)
                 .padding(.bottom, 4)

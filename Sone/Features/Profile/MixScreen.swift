@@ -50,9 +50,9 @@ struct MixScreen: View {
     var body: some View {
         let tracks = recommendations.mixes.first { $0.kind == kind }?.tracks ?? []
         ScreenScaffold(title: kind.displayName(localization, in: recommendations.mixes)) {
-            if let first = tracks.first {
+            if !tracks.isEmpty {
                 HStack(spacing: Metrics.margin) {
-                    MixPrint(kind: kind, number: kind.number(in: recommendations.mixes), track: first)
+                    MixPrint(kind: kind, number: kind.number(in: recommendations.mixes))
                         .frame(width: 106, height: 106)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading, spacing: 6) {

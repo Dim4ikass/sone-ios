@@ -51,6 +51,7 @@ private struct MiniPlayerBar: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var scenePhase
 
     /// How far the finger has gone to the side. Goes back by itself, also when the system cancels the gesture.
@@ -104,7 +105,6 @@ private struct MiniPlayerBar: View {
                         CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
                     }
                     .frame(width: coverSide, height: coverSide)
-                    .playerHeroSource(isCovered: isCovered)
                     TrackTurn(track: track, style: .text(duration: Self.titleChange)) { title($0 ?? track) }
                         .animation(pull == 0 ? Motion.snappy : nil) { $0.opacity(titleOpacity) }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -171,7 +171,7 @@ private struct MiniPlayerBar: View {
         1 - 0.7 * min(1, Double(abs(pull)) / Double(Self.swipeDistance))
     }
 
-    private var isSeen: Bool { !isCovered && !router.isPlayerPresented && scenePhase == .active }
+    private var isSeen: Bool { !isCovered && !router.isPlayerPresented && !visualsPaused && scenePhase == .active }
 
     private var progressLine: some View {
         TimelineView(.animation(minimumInterval: 0.5, paused: !audio.isPlaying || !isSeen)) { _ in

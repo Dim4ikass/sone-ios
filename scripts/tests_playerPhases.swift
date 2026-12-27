@@ -3,7 +3,7 @@ import Foundation
 func testPlayerPhases() {
     testSilkVinyl()
     for height: CGFloat in [568, 667, 844, 874, 932] {
-        check(PlayerSpacing.neonTitle(height: height) == height / 2, "Neon title at midpoint")
+        check(PlayerSpacing.neonTitle(height: height) == height * 0.56, "Neon title below midpoint")
     }
     for design in AppDesignStyle.allCases {
         check(PlayerSpacing.extra(height: 620, header: 100, cover: 355, design: design) == 0, "compact player: \(design)")
@@ -13,7 +13,6 @@ func testPlayerPhases() {
     testArtistPhase()
     testFadeCurves()
     testCoverSwipe()
-    testPlayerHeroPath()
     let silent = [Float](repeating: 0, count: 32)
     let loud = [Float](repeating: 1, count: 32)
     let measure = SignalEnvelope.measure
@@ -56,26 +55,6 @@ private func testFadeCurves() {
     check(CrossfadeCurve.saved(in: defaults) == .smooth, "fade curve: the choice is kept")
     defaults.set("unknown", forKey: "playback.crossfadeCurve")
     check(CrossfadeCurve.saved(in: defaults) == .equalPower, "fade curve: an unknown value falls back")
-}
-
-private func testPlayerHeroPath() {
-    let mini = CGRect(x: 24, y: 750, width: 44, height: 44)
-    let full = CGRect(x: 24, y: 150, width: 340, height: 340)
-    func place(_ closure: CGFloat) -> CGRect {
-        PlayerHeroPath.frame(from: mini, to: full, closure: closure, travel: 900)
-    }
-    func isNear(_ a: CGRect, _ b: CGRect, _ tolerance: CGFloat) -> Bool {
-        abs(a.minX - b.minX) <= tolerance && abs(a.minY - b.minY) <= tolerance && abs(a.width - b.width) <= tolerance
-    }
-    check(isNear(place(0), full, 0.001), "hero: open ends on the large cover")
-    check(isNear(place(1), mini, 0.001), "hero: closed ends on the mini cover")
-    check(isNear(place(-0.05), full, 0.001) && isNear(place(1.05), mini, 0.001), "hero: a spring past the end stays there")
-    let steps = (0...100).map { place(CGFloat($0) / 100) }
-    check(zip(steps, steps.dropFirst()).allSatisfy { $0.midY <= $1.midY + 0.001 && $0.width >= $1.width - 0.001 },
-          "hero: never turns back")
-    let close = PlayerHeroPath.handoff
-    check(isNear(place(close), full.offsetBy(dx: 0, dy: close * 900), 6), "hero: lies on the sheet while handing over")
-    check(PlayerHeroPath.opacity(at: 0) == 0 && PlayerHeroPath.opacity(at: close) == 1, "hero: handover range")
 }
 
 private func testCoverSwipe() {
@@ -135,6 +114,7 @@ private func testMixLook() {
     for design in designs {
         var covers = Set<[RGB]>()
         for place in 0..<10 {
+            check(MixLook.filename(design, place: place) == "Mix-\(design.rawValue)-\(place).jpg", "Bundled sleeve")
             let look = MixLook.of(design, place: place)
             covers.insert([look.top, look.bottom])
             // The caption stays readable over a white and over a black picture.
@@ -142,8 +122,6 @@ private func testMixLook() {
                 let plate = behind.mixed(with: look.plate, amount: look.plateOpacity)
                 check(look.ink.contrast(with: plate) >= 4.5, "\(design) \(place)")
             }
-            // The picture window stays above the caption (tilted prints need no more room than this).
-            check(look.photoSide == 1 || look.photoTop + look.photoSide <= 0.9, "photo bounds")
             // Aero reserves orange for the daily mix.
             if design == .aero {
                 for color in [look.top, look.bottom] {
