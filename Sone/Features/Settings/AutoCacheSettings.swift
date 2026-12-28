@@ -16,7 +16,7 @@ struct AutoCacheSettings: View {
                     if let status {
                         Text(localization[status])
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.primary.opacity(0.82))
                             .contentTransition(.opacity)
                     }
                 }

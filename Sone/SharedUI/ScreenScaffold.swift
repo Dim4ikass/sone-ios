@@ -193,6 +193,8 @@ struct SectionLink: View {
 
 /// Arrow that turns while something is being refreshed.
 struct RefreshButton: View {
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.visualsPaused) private var covered
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -207,7 +209,7 @@ struct RefreshButton: View {
             action()
         } label: {
             HStack(spacing: 6) {
-                TimelineView(.animation(paused: !isRunning || reduceMotion)) { context in
+                TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isRunning || reduceMotion || covered || phase != .active)) { context in
                     let turn = context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy: 1)
                     Image(systemName: "arrow.clockwise")
                         .rotationEffect(.degrees(isRunning && !reduceMotion ? turn * 360 : 0))

@@ -256,6 +256,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   `StorageSection` — «Хранилище» и `AutoCacheSettings`, `OfflineQuotaRow` — выбор лимита загрузок. `Core/Audio/OfflineQuota` — локальное ограничение в ГБ и резервирование места для параллельных загрузок, `DiagnosticsSection` — копирование, экспорт и очистка лога;
   `SyncSection` — подключение и состояние синхронизации, `SyncLinkQuestion` — вопрос перед подключением по ссылке `sone://sync`
 
+- Features/Player/SilkPlayer handles vinyl controls, system volume and landscape lyrics. PlayerMeters supplies the shared arc geometry.
+
 ## Точки расширения для тем/дизайнов
 Открывать сразу эти файлы, экраны берут вид из них:
 - `Core/Theme/DesignTokens` — числа и цвета дизайна: скругления, рамки, шкалы, шрифт, светлая и тёмная палитра

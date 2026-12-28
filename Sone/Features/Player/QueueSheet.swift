@@ -5,8 +5,6 @@ struct QueueSheet: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
-    @EnvironmentObject private var playback: PlaybackPreferences
-    @EnvironmentObject private var sleepTimer: SleepTimer
 
     /// A list may contain a song twice.
     private struct Entry: Identifiable {
@@ -17,12 +15,10 @@ struct QueueSheet: View {
 
     var body: some View {
         let entries = self.entries
-        let current = entries.first { $0.place == audio.queue.index }
+        let index = audio.queue.index
+        let current = entries.indices.contains(index) ? entries[index] : nil
 
         VStack(spacing: 0) {
-            header(count: entries.count)
-            SleepTimerNote()
-                .padding(.horizontal, 20)
 
             if entries.isEmpty {
                 EmptyStateView(symbolName: "list.bullet", title: localization[.queue], text: localization[.queueEmpty])
@@ -46,7 +42,19 @@ struct QueueSheet: View {
                 }
             }
         }
-        .animation(Motion.smooth, value: sleepTimer.mode)
+        .safeAreaInset(edge: .top, spacing: 0) {
+            header(count: entries.count)
+                .background {
+                    Rectangle().fill(.ultraThinMaterial)
+                        .padding(.bottom, -14)
+                        .mask {
+                            LinearGradient(colors: [.black, .black, .clear],
+                                           startPoint: .init(x: 0.5, y: 0.48), endPoint: .bottom)
+                                .padding(.bottom, -14)
+                        }
+                        .allowsHitTesting(false)
+                }
+        }
         .sensoryFeedback(.impact(weight: .light), trigger: entries.map(\.id))
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -80,24 +88,20 @@ struct QueueSheet: View {
                 }
                 Spacer(minLength: 0)
                 Button { withAnimation(Motion.smooth) { audio.clearQueue() } } label: {
-                    Label(localization[.clearQueue], systemImage: "trash")
+                    Label(localization[.clear], systemImage: "trash")
                         .font(.footnote.weight(.semibold))
                         .lineLimit(1)
-                        .padding(.horizontal, 14)
+                        .minimumScaleFactor(0.78)
+                        .padding(.horizontal, 12)
                         .frame(minHeight: 36)
-                        .insetSurface(in: ControlShape())
+                        .foregroundStyle(Color.red)
+                        .background(Color.red.opacity(0.12), in: ControlShape())
                         .contentShape(ControlShape())
                 }
+                .accessibilityLabel(localization[.clearQueue])
                 .buttonStyle(.pressable(haptic: true))
                 // The song that plays stays.
                 .disabled(count < 2)
-            }
-            HStack(spacing: 0) {
-                autoplaySwitch
-                Spacer(minLength: 0)
-                SleepTimerMenu()
-                ShuffleButton()
-                RepeatButton()
             }
         }
         .padding(.horizontal, 20)
@@ -111,25 +115,6 @@ struct QueueSheet: View {
         case .track(_, let title, _): return String(format: localization[.trackRadioTitle], title)
         case .artist(let name, _): return String(format: localization[.artistRadioTitle], name)
         }
-    }
-
-    private var autoplaySwitch: some View {
-        let isOn = playback.autoplays
-        return Button { playback.autoplays.toggle() } label: {
-            Label(localization[.autoplay], systemImage: "infinity")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-                .padding(.horizontal, 14)
-                .frame(minHeight: 36)
-                .insetSurface(in: ControlShape())
-                .overlay { ControlShape().strokeBorder(.tint, lineWidth: 1.5).opacity(isOn ? 1 : 0) }
-                .contentShape(ControlShape())
-        }
-        .buttonStyle(.pressable)
-        .animation(Motion.snappy, value: isOn)
-        .sensoryFeedback(.selection, trigger: isOn)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
-        .accessibilityHint(localization[.autoplayHint])
     }
 
     // MARK: - Row

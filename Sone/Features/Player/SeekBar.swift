@@ -17,7 +17,10 @@ struct SeekBar: View {
     /// straight bar.
     let diameter: CGFloat?
 
-    init(diameter: CGFloat? = nil) {
+    let landscape: Bool
+
+    init(diameter: CGFloat? = nil, landscape: Bool = false) {
+        self.landscape = landscape
         self.diameter = diameter
     }
 
@@ -26,30 +29,48 @@ struct SeekBar: View {
             let duration = audio.duration
             let time = scrub.map { $0.fraction * duration } ?? audio.currentTime
 
-            // The rail covers the artwork, so VoiceOver gets the row of clocks there and can still reach the cover.
             let spoken = SeekAccessibility(label: localization[.playbackPosition],
                                            value: "\(time.playbackText) / \(duration.playbackText)",
                                            step: { audio.seek(to: audio.currentTime + $0) })
-
-            VStack(spacing: 2) {
-                bar(fraction: duration > 0 ? min(1, time / duration) : 0)
-                    .accessibilityHidden(diameter != nil)
-                HStack {
-                    clock(time.playbackText)
-                    Spacer()
-                    LiveEnvelope()
-                    Spacer()
-                    clock("-" + max(0, duration - time).playbackText)
+            let fraction = duration > 0 ? min(1, time / duration) : 0
+            let remaining = "-" + max(0, duration - time).playbackText
+            Group {
+                if let side = diameter {
+                    let arc = SilkArc(side: side, landscape: landscape)
+                    bar(fraction: fraction)
+                        .overlay {
+                            ZStack {
+                                stamp(time.playbackText, arc: arc, at: 0)
+                                stamp(remaining, arc: arc, at: 1)
+                            }
+                            .allowsHitTesting(false)
+                        }
+                } else {
+                    VStack(spacing: 2) {
+                        bar(fraction: fraction)
+                        HStack {
+                            clock(time.playbackText)
+                            Spacer()
+                            LiveEnvelope()
+                            Spacer()
+                            clock(remaining)
+                        }
+                        .font(ActiveDesign.tokens.clockFont)
+                        .monospacedDigit()
+                        .foregroundStyle(isScrubbing ? .primary : .secondary)
+                    }
                 }
-                .font(ActiveDesign.tokens.clockFont)
-                .monospacedDigit()
-                .foregroundStyle(isScrubbing ? .primary : .secondary)
-                .padding(.horizontal, diameter == nil ? 0 : 24)
-                .modifier(spoken.enabled(diameter != nil))
             }
-            .modifier(spoken.enabled(diameter == nil))
+            .modifier(spoken)
         }
         .sensoryFeedback(.selection, trigger: audio.seekCount)
+    }
+
+    private func stamp(_ value: String, arc: SilkArc, at fraction: Double) -> some View {
+        let pt = arc.point(fraction, offset: 15)
+        return Text(value).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
+            .rotationEffect(.degrees(arc.angle(fraction) * 180 / .pi - 90))
+            .position(x: pt.x, y: pt.y)
     }
 
     @ViewBuilder
@@ -66,10 +87,10 @@ struct SeekBar: View {
         return GeometryReader { geometry in
             let width = geometry.size.width
             let bounds = CGRect(origin: .zero, size: geometry.size)
-            let handle = SeekHandle(fraction: fraction, isCurved: diameter != nil)
+            let handle = SeekHandle(fraction: fraction, isCurved: diameter != nil, landscape: landscape)
             Group {
                 if diameter != nil {
-                    SilkMeter(fraction: fraction, isHeld: isScrubbing)
+                    SilkMeter(fraction: fraction, landscape: landscape, isHeld: isScrubbing)
                 } else if design == .neon {
                     NeonMeter(fraction: fraction)
                 } else if design == .aero || design == .milk {
@@ -122,6 +143,7 @@ struct SeekHandle: Shape, Equatable {
     nonisolated static let threshold: CGFloat = 4
     let fraction: Double
     let isCurved: Bool
+    var landscape = false
 
     nonisolated func path(in rect: CGRect) -> Path {
         var path = Path()
@@ -130,9 +152,9 @@ struct SeekHandle: Shape, Equatable {
     }
 
     nonisolated func target(in rect: CGRect) -> CGRect {
-        let center = isCurved ? SilkVinylGeometry.point(at: fraction, side: rect.width)
+        let center = isCurved ? SilkArc(side: rect.width, landscape: landscape).point(fraction)
                               : CGPoint(x: rect.width * fraction, y: rect.height / 2)
-        let size = SilkVinylGeometry.touchWidth
+        let size = CGFloat(44)
         return CGRect(x: rect.minX + center.x - size / 2, y: rect.minY + center.y - size / 2,
                       width: size, height: size)
     }
@@ -141,9 +163,9 @@ struct SeekHandle: Shape, Equatable {
         guard width > 0 else { return fraction }
         if isCurved {
             guard hypot(translation.width, translation.height) >= Self.threshold else { return fraction }
-            let origin = SilkVinylGeometry.point(at: fraction, side: width)
+            let origin = SilkArc(side: width, landscape: landscape).point(fraction)
             let point = CGPoint(x: origin.x + translation.width, y: origin.y + translation.height)
-            return SilkVinylGeometry.fraction(at: point, side: width)
+            return SilkArc(side: width, landscape: landscape).fraction(at: point)
         }
         guard abs(translation.width) >= Self.threshold, abs(translation.width) >= abs(translation.height) else { return fraction }
         return min(1, max(0, fraction + Double(translation.width / width)))
@@ -155,30 +177,19 @@ private struct SeekAccessibility: ViewModifier {
     let label: String
     let value: String
     let step: (TimeInterval) -> Void
-    var isEnabled = true
-
-    func enabled(_ isEnabled: Bool) -> SeekAccessibility {
-        var copy = self
-        copy.isEnabled = isEnabled
-        return copy
-    }
 
     func body(content: Content) -> some View {
-        if isEnabled {
-            content
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(label)
-                .accessibilityValue(value)
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: step(10)
-                    case .decrement: step(-10)
-                    @unknown default: break
-                    }
+        content
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityValue(value)
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment: step(10)
+                case .decrement: step(-10)
+                @unknown default: break
                 }
-        } else {
-            content
-        }
+            }
     }
 }
 

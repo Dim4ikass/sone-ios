@@ -74,8 +74,8 @@ struct DesignSample: View {
             }
             heading(.mixes, size: 14)
             HStack(spacing: 8) {
-                mix(.myFlow, index: 0)
-                mix(.mixDaily, index: 1)
+                mix(index: 0)
+                mix(index: 1)
             }
         }
     }
@@ -90,11 +90,10 @@ struct DesignSample: View {
         .modifier(SamplePanel(radius: tokens.cardRadius / 2))
     }
 
-    private func mix(_ key: L10nKey, index: Int) -> some View {
+    private func mix(index: Int) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             MixPrint(kind: index == 0 ? nil : .daily, number: nil)
                 .frame(width: 90, height: 90)
-            Text(localization[key]).font(.system(size: 10, weight: .semibold))
         }
         .frame(width: 90, alignment: .leading)
         .padding(6)

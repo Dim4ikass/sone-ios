@@ -19,7 +19,7 @@ struct CrossfadeCurvePicker: View {
             }
             Text(localization[isUsed ? sound.crossfadeCurve.hintKey : .fadeCurveOffHint])
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.82))
         }
         .disabled(!isUsed)
         // The bar also follows a finger, which `disabled` alone does not stop.

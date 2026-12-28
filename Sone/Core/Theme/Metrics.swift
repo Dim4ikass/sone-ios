@@ -33,7 +33,7 @@ enum Motion {
     /// Large surfaces such as panels and covers, without overshoot.
     static let smooth = Animation.spring(response: 0.42, dampingFraction: 1)
     /// The full-screen player on its way up and down.
-    static let sheet = Animation.spring(response: 0.32, dampingFraction: 0.9)
+    static let sheet = Animation.spring(response: 0.42, dampingFraction: 1)
     /// A button of the player that gives way below the finger.
     static let press = Animation.spring(response: 0.26, dampingFraction: 0.6)
     /// Things that were set in motion by hand: a dropped row, a like.
@@ -58,9 +58,9 @@ enum Motion {
         return .interpolatingSpring(duration: duration, bounce: bounce, initialVelocity: relative)
     }
 
-    /// `sheet` for a finger that lets go: the same spring, a damping of 0.9 is a bounce of 0.1.
+    /// `sheet` for a finger that lets go: keep the release velocity without bouncing against the screen edge.
     static func sheetRelease(velocity: CGFloat, distance: CGFloat) -> Animation {
-        release(velocity: velocity, distance: distance, duration: 0.32, bounce: 0.1)
+        release(velocity: velocity, distance: distance, duration: 0.42, bounce: 0)
     }
 
     /// Where a movement would come to rest. A short flick counts as much as a long pull.

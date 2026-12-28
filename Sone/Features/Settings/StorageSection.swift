@@ -29,7 +29,7 @@ struct StorageSection: View {
             }
             .padding(.horizontal, Metrics.margin)
             .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
-            Text(localization[.storageHint]).font(.footnote).foregroundStyle(.secondary)
+            Text(localization[.storageHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
             AutoCacheSettings()
         }
         .animation(Motion.smooth, value: usage)
@@ -46,7 +46,7 @@ struct StorageSection: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 Text(localization[title]).font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
-                size(usage?[kind]).font(.footnote).foregroundStyle(.secondary)
+                size(usage?[kind]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
             }
             Spacer(minLength: 0)
             if kind != .downloads { clearButton(kind, title: title) }

@@ -5,6 +5,12 @@ import SwiftUI
 struct MarqueeText: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.visualsPaused) private var covered
+    @State private var ticking = false
+
+    private var running: Bool { isRunning && !covered && phase == .active }
+
     private let text: String
     private let isRunning: Bool
 
@@ -39,8 +45,14 @@ struct MarqueeText: View {
             }
             .background(alignment: .leading) { ruler }
             .overlay(alignment: .leading) { if isMoving { strip } }
-            .onChange(of: text) { _, _ in start = Date() }
-            .onChange(of: isRunning) { _, isRunning in if isRunning { start = Date() } }
+            .task(id: running && isMoving ? text : nil) {
+                ticking = false
+                guard running && isMoving else { return }
+                start = Date()
+                try? await Task.sleep(for: .seconds(Self.pause))
+                guard !Task.isCancelled else { return }
+                ticking = true
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text)
     }
@@ -60,8 +72,8 @@ struct MarqueeText: View {
 
     private var strip: some View {
         let distance = length + Self.gap
-        return TimelineView(.animation(minimumInterval: 1.0 / 60, paused: !isRunning)) { context in
-            let place = Self.place(at: context.date.timeIntervalSince(start), distance: distance)
+        return TimelineView(.animation(minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 30 : 1.0 / 60, paused: !running || !ticking)) { context in
+            let place = ticking && running ? Self.place(at: context.date.timeIntervalSince(start), distance: distance) : 0
             HStack(spacing: Self.gap) {
                 Text(text)
                 Text(text)

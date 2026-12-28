@@ -8,11 +8,29 @@ struct ValueSlider: View {
     @Binding var value: Double
     let range: ClosedRange<Double>
     var step = 0.5
+    var compact = false
 
     /// One mark for each step, as long as the marks do not melt into each other.
     private var marks: Int {
         let steps = Int(((range.upperBound - range.lowerBound) / step).rounded())
         return steps > 60 ? 60 : max(1, steps)
+    }
+
+    private var standardSlider: some View {
+        VStack(spacing: 6) {
+            Slider(value: $value, in: range, step: step) {
+                Text(title)
+            }
+            .accessibilityValue(valueText)
+            if ActiveDesign.tokens.hasScales {
+                // The knob of the slider stops half of its width before the ends.
+                ScaleTicks(steps: marks, longEvery: marks % 6 == 0 ? 6 : 5)
+                    .fill(Color.primary.opacity(0.3))
+                    .frame(height: 7)
+                    .padding(.horizontal, 13)
+                    .accessibilityHidden(true)
+            }
+        }
     }
 
     var body: some View {
@@ -26,18 +44,16 @@ struct ValueSlider: View {
                     .foregroundStyle(Color.primary.opacity(0.8))
             }
             .accessibilityHidden(true)
-            Slider(value: $value, in: range, step: step) {
-                Text(title)
+            #if os(iOS)
+            if compact {
+                SoundRail(value: $value, range: range, step: step, label: title, readout: valueText)
+                    .frame(height: 38)
+            } else {
+                standardSlider
             }
-            .accessibilityValue(valueText)
-            if ActiveDesign.tokens.hasScales {
-                // The knob of the slider stops half of its width before the ends.
-                ScaleTicks(steps: marks, longEvery: marks % 6 == 0 ? 6 : 5)
-                    .fill(Color.primary.opacity(0.3))
-                    .frame(height: 7)
-                    .padding(.horizontal, 13)
-                    .accessibilityHidden(true)
-            }
+            #else
+            standardSlider
+            #endif
             if let hint {
                 Text(hint)
                     .font(.footnote)
@@ -80,7 +96,7 @@ struct TransitionControls: View {
                 hint: localization[.crossfadeHint],
                 value: $sound.crossfade,
                 range: PlaybackEnhancements.crossfadeRange,
-                step: PlaybackEnhancements.crossfadeStep
+                step: PlaybackEnhancements.crossfadeStep, compact: true
             )
         }
     }

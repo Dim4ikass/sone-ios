@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Moon in the header of the queue. A tap shows how long the music may go on: in a menu, or on a ruler in the designs
-/// with scales.
+/// Playback settings use a menu or, in designs with scales, a ruler.
 struct SleepTimerMenu: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var timer: SleepTimer
@@ -13,7 +12,7 @@ struct SleepTimerMenu: View {
     var body: some View {
         Group {
             if ActiveDesign.tokens.hasScales {
-                Button { isRulerPresented = true } label: { icon }
+                Button { isRulerPresented = true } label: { row }
                     .buttonStyle(.pressable)
             } else {
                 Menu {
@@ -21,7 +20,7 @@ struct SleepTimerMenu: View {
                         ForEach(choices, id: \.self) { mode in Text(title(of: mode)).tag(mode) }
                     }
                 } label: {
-                    icon
+                    row
                 }
             }
         }
@@ -34,8 +33,15 @@ struct SleepTimerMenu: View {
         .accessibilityValue(title(of: timer.mode))
     }
 
-    private var icon: some View {
-        ModeIcon(symbolName: timer.mode == .off ? "moon.zzz" : "moon.zzz.fill", isOn: timer.mode != .off)
+    private var row: some View {
+        HStack(spacing: Metrics.gap) {
+            Label(localization[.sleepTimer], systemImage: timer.mode == .off ? "moon.zzz" : "moon.zzz.fill")
+            Spacer(minLength: 0)
+            Text(title(of: timer.mode)).foregroundStyle(.secondary)
+            Image(systemName: "chevron.up.chevron.down").font(.caption)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     /// The ruler may have set a number of minutes that the menu does not offer.

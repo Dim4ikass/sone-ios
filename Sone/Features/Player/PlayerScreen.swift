@@ -10,7 +10,6 @@ struct PlayerScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var sound: SoundStore
-    @EnvironmentObject private var sleepTimer: SleepTimer
     @Environment(\.colorScheme) private var colorScheme
 
     /// Space at the edges of the display that the system needs.
@@ -22,16 +21,11 @@ struct PlayerScreen: View {
     @State private var isSpeedPresented = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var coverFocus = false
-    /// The page of the track on its site.
     @State private var page: URL?
     @StateObject private var lyrics = LyricsModel()
+    @Environment(\.visualsPaused) private var visualsPaused
+    @State private var detailsReady = false
 
-    private struct LyricsRequest: Equatable {
-        let track: Track.ID?
-        let attempt: Int
-    }
-
-    /// Size of the cover while nothing plays.
     static let pausedScale: CGFloat = 0.9
     private static let titleChange: TimeInterval = 0.16
 
@@ -40,7 +34,10 @@ struct PlayerScreen: View {
             playerHeader
         } content: { floats, usesScrollHeader in
             GeometryReader { geometry in
-                if geometry.size.width > geometry.size.height + 80 || coverFocus {
+                if design == .silk && !coverFocus && geometry.size.width > geometry.size.height + 80 {
+                    SilkLandscape(model: lyrics, size: geometry.size, insets: insets,
+                                  queue: { isQueuePresented = true })
+                } else if geometry.size.width > geometry.size.height + 80 || coverFocus {
                     PlayerFocus(model: lyrics, size: geometry.size, bottom: insets.bottom, coverOnly: coverFocus,
                                 artwork: { cover(side: $0) }, services: { services })
                 } else {
@@ -51,27 +48,27 @@ struct PlayerScreen: View {
                             let extra = PlayerSpacing.extra(height: geometry.size.height - insets.bottom,
                                                             header: floats ? 0 : header, cover: side, design: design)
                             let titleY = floats ? PlayerSpacing.neonTitle(height: geometry.size.height) : nil
-                            cover(side: side, portrait: true, titleY: titleY)
-                                .padding(.bottom, titleY.map { $0 - side - 16 } ?? 0)
                             if design == .silk {
-                                SeekBar(diameter: side)
-                                    .padding(.top, -side - 16)
-                                titles.padding(.top, extra * 0.6)
+                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom,
+                                           queue: { isQueuePresented = true }) { effects }
                             } else {
+                                cover(side: side, titleY: titleY)
+                                    .padding(.bottom, titleY.map { $0 - side - 16 } ?? 0)
                                 titles.padding(.top, floats ? 0 : extra * 0.6)
                                 SeekBar().padding(.top, floats ? 12 + extra * 0.6 : 0)
+                                transport.padding(.top, extra * 0.4)
+                                services
                             }
-                            transport
-                                .padding(.top, extra * 0.4)
-                            services
-                            if audio.currentTrack != nil {
-                                LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
-                                    isLyricsPresented = true
+                            if detailsReady {
+                                if audio.currentTrack != nil {
+                                    LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
+                                        isLyricsPresented = true
+                                    }
+                                    .padding(.top, 24)
                                 }
-                                .padding(.top, 24)
+                                EngineStatusView().padding(Metrics.margin).glassPanel()
+                                if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
                             }
-                            statusPanel
-                            if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
                         }
                         .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * PlayerSpacing.sideMargin) : nil)
                         .padding(.horizontal, PlayerSpacing.sideMargin)
@@ -86,6 +83,10 @@ struct PlayerScreen: View {
             }
         }
         .tint(theme.accent(for: colorScheme))
+        // Mount the lower cards after the first opening. Keep their state during interrupted dismissals.
+        .onChange(of: visualsPaused, initial: true) { _, paused in
+            if !paused { detailsReady = true }
+        }
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             guard !isPresented else { return }
             // Focus is discarded with the sheet after the closing animation.
@@ -94,7 +95,8 @@ struct PlayerScreen: View {
             isQueuePresented = false
             isSpeedPresented = false
         }
-        .task(id: LyricsRequest(track: audio.currentTrack?.id, attempt: lyrics.attempt)) {
+        .task(id: detailsReady ? LyricsModel.Request(track: audio.currentTrack?.id, attempt: lyrics.attempt) : nil) {
+            guard detailsReady else { return }
             lyrics.clear()
             await audio.waitForSkips()
             if !Task.isCancelled { await lyrics.load(for: audio.currentTrack) }
@@ -139,11 +141,10 @@ struct PlayerScreen: View {
         }
     }
 
-    /// Steps back while paused, like a record that has been put down.
-    private func cover(side: CGFloat, portrait: Bool = false, titleY: CGFloat? = nil) -> some View {
+    private func cover(side: CGFloat, titleY: CGFloat? = nil) -> some View {
         InteractiveCover(side: side, peeks: coverFocus) { track in
             if design.isStudio {
-                PlayerArtwork(track: track, design: design, side: side, portraitVinyl: portrait, titleY: titleY)
+                PlayerArtwork(track: track, design: design, side: side, titleY: titleY)
             } else if design == .blockworld {
                 CoverView(track: track, cornerRadius: 0, showsProgress: true)
                     .modifier(BlockJukebox(side: side))
@@ -152,7 +153,6 @@ struct PlayerScreen: View {
             }
         }
         .frame(width: side, height: side)
-        // One shadow for both covers of a change.
         .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: design == .neon ? 0 : 18, y: design == .neon ? 0 : 10)
         .scaleEffect(audio.isActive || design.isStudio ? 1 : Self.pausedScale)
         .animation(reduced ? nil : Motion.smooth, value: audio.isActive)
@@ -186,7 +186,6 @@ struct PlayerScreen: View {
         }
     }
 
-    /// Leads to the page of the artist.
     @ViewBuilder
     private func artistName(of track: Track?) -> some View {
         let label = MarqueeText(track.map { localization.artist(of: $0) } ?? " ")
@@ -228,25 +227,28 @@ struct PlayerScreen: View {
 
     private var services: some View {
         HStack(spacing: 6) {
-            OutputPill()
+            OutputPill(borderless: true)
             Spacer(minLength: 0)
             GlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
-                    RoundGlassButton(symbolName: "speedometer", title: localization[.speed]) { isSpeedPresented = true }
-                        .foregroundStyle(audio.speed.rate != 1 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                        .accessibilityValue(localization.speed(audio.speed.rate))
-                    RoundGlassButton(symbolName: "slider.vertical.3", title: localization[.equalizer]) {
-                        isEqualizerPresented = true
-                    }
-                    .foregroundStyle(sound.equalizer.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-                    RoundShareButton(url: page, text: shareText, title: localization[.share])
-                        .disabled(audio.currentTrack == nil)
+                    effects
                     RoundGlassButton(symbolName: "list.bullet", title: localization[.queue]) { isQueuePresented = true }
-                        .foregroundStyle(sleepTimer.mode != .off ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 }
             }
             .fixedSize()
         }
+    }
+
+    @ViewBuilder private var effects: some View {
+        RoundGlassButton(symbolName: "speedometer", title: localization[.speed]) { isSpeedPresented = true }
+            .foregroundStyle(audio.speed.rate != 1 ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+            .accessibilityValue(localization.speed(audio.speed.rate))
+        RoundGlassButton(symbolName: "slider.vertical.3", title: localization[.equalizer]) {
+            isEqualizerPresented = true
+        }
+        .foregroundStyle(sound.equalizer.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        RoundShareButton(url: page, text: shareText, title: localization[.share])
+            .disabled(audio.currentTrack == nil)
     }
 
     private var radioTitle: String? {
@@ -270,9 +272,4 @@ struct PlayerScreen: View {
         return "\(localization.title(of: track)) – \(localization.artist(of: track))"
     }
 
-    private var statusPanel: some View {
-        EngineStatusView()
-            .padding(Metrics.margin)
-            .glassPanel()
-    }
 }

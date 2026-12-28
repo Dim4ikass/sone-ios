@@ -18,16 +18,30 @@ private struct RoutePicker: UIViewRepresentable {
 
 /// Name of the current output. A tap opens the list with AirPlay and Bluetooth devices.
 struct OutputPill: View {
+    var borderless = false
+    var iconOnly = false
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
 
-    var body: some View {
+    private var label: some View {
         ViewThatFits(in: .horizontal) {
-            routeLabel
+            if !iconOnly { routeLabel }
             symbol.frame(width: Metrics.touchTarget)
         }
-        .frame(minHeight: Metrics.touchTarget)
-        .glassSurface(in: ControlShape(), interactive: true)
+        .frame(minWidth: Metrics.touchTarget, minHeight: Metrics.touchTarget)
+    }
+
+    var body: some View {
+        Group {
+            if iconOnly {
+                label
+            } else if borderless {
+                label.foregroundStyle(Color.green)
+            } else {
+                label.glassSurface(in: ControlShape(), interactive: true)
+            }
+        }
+        .contentShape(Rectangle())
         .animation(Motion.snappy, value: audio.outputInfo)
         .overlay {
             RoutePicker()
@@ -37,7 +51,7 @@ struct OutputPill: View {
     }
 
     private var symbol: some View {
-        Image(systemName: audio.outputInfo.symbolName)
+        Image(systemName: iconOnly ? "headphones" : audio.outputInfo.symbolName)
             .font(.system(size: 15, weight: .semibold))
             .contentTransition(.symbolEffect(.replace))
     }
@@ -49,6 +63,6 @@ struct OutputPill: View {
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, borderless ? 0 : 12)
     }
 }

@@ -6,16 +6,12 @@ struct PlayerArtwork: View {
     let track: Track?
     let design: AppDesignStyle
     let side: CGFloat
-    /// Silk in portrait only: the oversized record that fits the curved `SeekBar`. Focus and landscape keep it whole.
-    var portraitVinyl = false
     var titleY: CGFloat?
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
             switch design {
-            case .silk where portraitVinyl:
-                SilkPortraitVinyl(track: track, side: side)
             case .silk:
                 ZStack {
                     Circle().fill(LinearGradient(

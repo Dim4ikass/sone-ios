@@ -20,7 +20,7 @@ struct BackupSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
-            Text(localization[.backupHint]).font(.footnote).foregroundStyle(.secondary)
+            Text(localization[.backupHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
             transferBar
             if library.isBusy { ProgressView() }
             if let failure = library.backupError {
@@ -101,7 +101,7 @@ struct BackupSection: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)
-            Text(localization[.dislikesHint]).font(.footnote).foregroundStyle(.secondary)
+            Text(localization[.dislikesHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
         }
     }
 
@@ -121,7 +121,7 @@ struct BackupSection: View {
             }
             .buttonStyle(.pressable(haptic: true))
             .disabled(reset.isRunning)
-            Text(localization[.resetAllHint]).font(.footnote).foregroundStyle(.secondary)
+            Text(localization[.resetAllHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
         }
     }
 }

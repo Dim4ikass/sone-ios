@@ -6,6 +6,8 @@ struct PlayerLayer: View {
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.visualsPaused) private var covered
+    @State private var settled = false
     private let sheet: PlayerSheet
 
     /// Where the running animation ends.
@@ -27,6 +29,8 @@ struct PlayerLayer: View {
                 if isMounted {
                     PlayerSurface(station: radio.station, insets: insets)
                         .environment(\.closePlayer, close)
+                        // Pause independent timers while the whole surface moves.
+                        .environment(\.visualsPaused, covered || !settled)
                         .transition(.identity)
                 }
             }
@@ -37,7 +41,7 @@ struct PlayerLayer: View {
                 axis: .vertical,
                 isExclusive: true,
                 canBegin: { value, view in
-                    isMounted && value.velocity.y > 0 && view?.isScrolledToTop != false
+                    isMounted && value.velocity.y > 0 && view?.isScrolledToTop != false && !isSilkVolume(view)
                 },
                 onChange: { drag($0, height: height) },
                 onEnd: { release($0, height: height) }
@@ -62,6 +66,7 @@ struct PlayerLayer: View {
     private func drag(_ value: PanValue, height: CGFloat) {
         if !isGrabbed {
             isGrabbed = true
+            settled = false
             // The end of a running animation must not take the player away.
             generation += 1
             sheet.live.grab()
@@ -83,13 +88,15 @@ struct PlayerLayer: View {
     private func settle(isOpen: Bool, _ animation: Animation) {
         generation += 1
         let current = generation
+        settled = false
         self.isOpen = isOpen
         isMounted = true
         if isOpen { UIApplication.shared.endEditing() }
         withAnimation(animation) {
             sheet.closure = isOpen ? 0 : 1
         } completion: {
-            guard generation == current, !isOpen else { return }
+            guard generation == current else { return }
+            if isOpen { settled = true; return }
             isMounted = false
             // Resume the tabs, wallpaper and mini-player only once this sheet is out of sight.
             if router.isPlayerPresented { router.isPlayerPresented = false }

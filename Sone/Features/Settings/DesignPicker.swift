@@ -131,7 +131,10 @@ private struct DesignGallery: View {
         HStack(spacing: 0) {
             ForEach(designs.indices, id: \.self) { item in
                 let style = designs[item]
-                Button { withAnimation(reduced ? nil : Motion.smooth) { index = item } } label: {
+                Button {
+                    // Only slide adjacent cards. A distant swatch must not fly through unrelated designs.
+                    withAnimation(reduced || abs(item - index) > 1 ? nil : Motion.smooth) { index = item }
+                } label: {
                     WallpaperPreview(wallpaper: style.defaultWallpaper.resolvedBlock(),
                                      isDark: style == .blockworld || dark, flattenScene: true)
                         .frame(width: 32, height: 32)
@@ -170,13 +173,15 @@ private struct GalleryCarousel: View {
             ZStack {
                 ForEach(designs.indices, id: \.self) { item in
                     let step = item - index
-                    if abs(step) <= 1 {
+                    // The far neighbour peeks in before release. Keep its identity through the snap.
+                    if abs(step) <= 2 {
                         let shift = CGFloat(step) * stride + drag
                         let distance = min(1, abs(shift) / max(1, stride))
                         DesignSample(design: designs[item], page: page, dark: dark)
                             .scaleEffect(scale * (reduced ? 1 : 1 - distance * 0.065))
                             .opacity(1 - Double(distance) * 0.45)
                             .offset(x: shift)
+                            .transition(.identity)
                     }
                 }
             }
@@ -184,6 +189,7 @@ private struct GalleryCarousel: View {
             .clipped()
             .contentShape(Rectangle())
             .onChange(of: reduced) { _, _ in drag = 0 }
+            .onChange(of: page) { _, _ in drag = 0 }
             .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: { value in
                 guard !reduced else { return }
                 let x = value.translation.x

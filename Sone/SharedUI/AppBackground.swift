@@ -34,7 +34,7 @@ struct PlayerBackdrop: View {
                     }
             } else if design == .neon || design == .milk {
                 MilkCoverGradient(isStrong: true)
-            } else if design.isStudio {
+            } else if design.isStudio && design != .silk {
                 WallpaperView()
                     .overlay {
                         let shade = isDark ? Color.black : Color.white

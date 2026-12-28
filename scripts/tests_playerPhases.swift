@@ -41,8 +41,8 @@ private func testSeekHandle() {
 
     let silk = SeekHandle(fraction: 0.25, isCurved: true)
     let square = CGRect(x: 0, y: 0, width: 320, height: 320)
-    let start = SilkVinylGeometry.point(at: 0.25, side: 320)
-    let end = SilkVinylGeometry.point(at: 0.65, side: 320)
+    let start = SilkArc(side: 320, landscape: false).point(0.25)
+    let end = SilkArc(side: 320, landscape: false).point(0.65)
     let shift = CGSize(width: end.x - start.x, height: end.y - start.y)
     check(silk.target(in: square).contains(start) && !silk.target(in: square).contains(end), "Silk playhead hit area")
     check(abs(silk.position(shift, width: 320) - 0.65) < 0.0001, "Silk drag follows arc")
@@ -156,39 +156,21 @@ private func testMixLook() {
 
 private func testSilkVinyl() {
     for side: CGFloat in [200, 270, 390, 430, 560] {
-        let center = SilkVinylGeometry.center(side: side)
-        let disc = SilkVinylGeometry.discFrame(side: side)
-        let inset = SilkVinylGeometry.railInset
-        check(disc.minX < 0 && disc.minY < 0, "vinyl: record leaves the slot at the left and top")
-        check(disc.maxX < side && disc.maxY < side, "vinyl: lower right arc stays in the slot")
-        check(center.x < side / 2 && center.x > 0, "vinyl: center lies towards the upper left")
-
-        let start = SilkVinylGeometry.point(at: 0, side: side)
-        let end = SilkVinylGeometry.point(at: 1, side: side)
-        check(abs(start.x - inset) < 0.01 && abs(end.y - inset) < 0.01, "vinyl: rail ends keep the inset")
-        check(start.y > center.y && end.x > center.x, "vinyl: rail runs from lower left to upper right")
-
-        for step in 0...20 {
-            let fraction = Double(step) / 20
-            let point = SilkVinylGeometry.point(at: fraction, side: side)
-            check(point.x >= 0 && point.x <= side && point.y >= 0 && point.y <= side, "vinyl: rail in the slot")
-            check(abs(SilkVinylGeometry.fraction(at: point, side: side) - fraction) < 0.000_001,
-                  "vinyl: finger on the rail round trip")
-            // A finger beside the rail, on the same ray, means the same place.
-            let beside = SilkVinylGeometry.point(at: fraction, side: side,
-                                                 radius: SilkVinylGeometry.railRadius(side: side) - 20)
-            check(abs(SilkVinylGeometry.fraction(at: beside, side: side) - fraction) < 0.000_001,
-                  "vinyl: radial offset is ignored")
+        for wide in [false, true] {
+            let arc = SilkArc(side: side, landscape: wide)
+            check(arc.center.x < 0 && arc.discFrame.minY < 0, "Silk crop")
+            check(arc.point(0).y > arc.point(1).y, "Silk arc direction")
+            for step in 0...100 {
+                let fraction = Double(step) / 100
+                let point = arc.point(fraction)
+                check(point.x >= 0 && point.x <= side && point.y >= 0 && point.y <= side, "Silk rail in slot")
+                for offset: CGFloat in [-20, 0, 20] {
+                    check(abs(arc.fraction(at: arc.point(fraction, offset: offset)) - fraction) < 0.000001,
+                          "Silk seek projection")
+                }
+            }
+            check(arc.fraction(at: CGPoint(x: -30, y: side)) == 0, "Silk before start")
+            check(arc.fraction(at: CGPoint(x: side, y: -30)) == 1, "Silk after end")
         }
-
-        check(SilkVinylGeometry.fraction(at: CGPoint(x: -30, y: side), side: side) == 0,
-              "vinyl: beyond the start stays at 0")
-        check(SilkVinylGeometry.fraction(at: CGPoint(x: side, y: -30), side: side) == 1,
-              "vinyl: beyond the end stays at 1")
-
-        let far = SilkVinylGeometry.fadeLocation(slotY: -side * 0.42, side: side)
-        let middle = SilkVinylGeometry.fadeLocation(slotY: -side * 0.2, side: side)
-        let near = SilkVinylGeometry.fadeLocation(slotY: side * 0.04, side: side)
-        check(far >= 0 && far < middle && middle < near && near < 1, "vinyl: fade stops in order")
     }
 }

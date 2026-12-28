@@ -152,10 +152,12 @@ struct ConnectSheet: View {
                     continue
                 }
                 guard !Task.isCancelled, session == run else { return }
-                devices = roster
-                sending = false
-                sent = false
-                try await Task.sleep(for: .seconds(4))
+                if devices != roster { devices = roster }
+                if sending { sending = false }
+                if sent { sent = false }
+                // With no receivers there are no live controls to update.
+                let idle = roster.isEmpty && ProcessInfo.processInfo.isLowPowerModeEnabled
+                try await Task.sleep(for: .seconds(idle ? 8 : 4))
             }
         } catch {
             guard !Task.isCancelled, session == run else { return }

@@ -38,7 +38,7 @@ struct SoundSection: View {
             Divider()
             CarModeSettings()
             if sound.hasSaveFailed {
-                Text(localization[.soundSaveFailed]).font(.footnote).foregroundStyle(.secondary)
+                Text(localization[.soundSaveFailed]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
             }
         }
     }

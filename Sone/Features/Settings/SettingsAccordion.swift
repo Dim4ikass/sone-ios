@@ -6,21 +6,22 @@ struct SettingsAccordion<Content: View>: View {
 
     private let title: String
     private let symbolName: String
-    private let content: Content
+    private let content: () -> Content
 
-    @Binding private var isOpen: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isOpen: Bool
 
-    init(title: String, symbolName: String, isOpen: Binding<Bool>, @ViewBuilder content: () -> Content) {
+    init(title: String, symbolName: String, startsOpen: Bool = false, @ViewBuilder content: @escaping () -> Content) {
         self.title = title
         self.symbolName = symbolName
-        self.content = content()
-        _isOpen = isOpen
+        self.content = content
+        _isOpen = State(initialValue: startsOpen)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button {
-                withAnimation(Motion.smooth) { isOpen.toggle() }
+                withAnimation(reduceMotion ? nil : Motion.smooth) { isOpen.toggle() }
             } label: {
                 HStack(spacing: Metrics.gap) {
                     Image(systemName: symbolName)
@@ -44,7 +45,7 @@ struct SettingsAccordion<Content: View>: View {
             .accessibilityValue(localization[isOpen ? .expanded : .collapsed])
 
             if isOpen {
-                content
+                content()
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, Metrics.margin)
                     .padding(.top, 4)

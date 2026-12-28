@@ -104,7 +104,7 @@ struct PlayerFrame<Header: View, Content: View>: View {
             let usesScrollHeader = !coverFocus && geometry.size.height > geometry.size.width
             let floats = usesScrollHeader && design == .neon
             VStack(spacing: 0) {
-                if !usesScrollHeader { header().padding(.top, insets.top) }
+                if !usesScrollHeader { header().padding(.top, insets.top).zIndex(1) }
                 content(floats, usesScrollHeader)
             }
         }
@@ -140,7 +140,7 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
             // A tap beside the buttons must not reach a control that is blurred behind the header.
             .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
             .background {
-                if shadesArtwork && design == .neon {
+                if shadesArtwork && (design == .neon || design == .silk) {
                     // Reaches further down than the bar, so that it ends without a line.
                     Color.clear.overlay(alignment: .top) {
                         artworkShade.frame(height: top + PlayerHeader.barHeight + 60)

@@ -7,6 +7,7 @@ struct MixCard: View {
     let mix: Mix?
     let number: Int?
     var playing = false
+    var flowTracks: [Track] = []
 
     private var title: String {
         if let number { return String(format: localization[.numberedMix], number) }
@@ -14,14 +15,13 @@ struct MixCard: View {
     }
 
     private var subtitle: String {
-        guard let mix else { return localization[playing ? .pause : .play] }
         var names: [String] = []
-        for track in mix.tracks {
+        for track in mix?.tracks ?? flowTracks {
             guard let name = track.artist.flatMap(Credits.primary), !names.contains(name) else { continue }
             names.append(name)
             if names.count == 3 { break }
         }
-        return names.isEmpty ? String(format: localization[.trackCount], mix.tracks.count) : names.joined(separator: ", ")
+        return names.joined(separator: ", ")
     }
 
     var body: some View {
@@ -31,7 +31,6 @@ struct MixCard: View {
                 .frame(width: 142, height: 142)
                 .accessibilityHidden(true)
                 .padding(.bottom, 4)
-            Text(title).font(.subheadline.weight(.semibold))
             Text(subtitle).font(.caption).foregroundStyle(aero ? RGB(0x294562).color : Color.secondary)
         }
         .lineLimit(1)
@@ -42,5 +41,8 @@ struct MixCard: View {
         .background { if aero { AeroMixFolder() } }
         .paperCard()
         .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(title)
+        .accessibilityValue(subtitle)
     }
 }

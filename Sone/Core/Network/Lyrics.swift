@@ -84,7 +84,19 @@ enum LyricsParser {
 
     /// The last line that has begun. Nil before the first one and for lyrics without times.
     static func activeLine(_ lines: [LyricLine], at time: TimeInterval) -> Int? {
-        lines.last { line in line.time.map { $0 <= time } ?? false }?.id
+        // Parser output is either entirely untimed or sorted by timestamp by tidy().
+        guard lines.first?.time != nil else { return nil }
+        var lower = 0
+        var upper = lines.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if let stamp = lines[middle].time, stamp <= time {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        return lower == 0 ? nil : lines[lower - 1].id
     }
 
     /// One entry for each moment, so exactly one line can be active. Empty entries mark silence.
@@ -113,6 +125,13 @@ enum LyricsParser {
 }
 
 enum LyricsLoader {
+    /// Keep timestamp matching and sorting off the player's main actor, including for cached lyrics.
+    static func lines(for track: Track) async throws -> [LyricLine] {
+        let lyrics = try await lyrics(for: track)
+        try Task.checkCancellation()
+        return LyricsParser.lines(lyrics?.synced ?? lyrics?.plain ?? "")
+    }
+
     /// A text next to the audio file wins, then the one from the last time, then lrclib.net.
     static func lyrics(for track: Track) async throws -> Lyrics? {
         if case .file(let url) = track.source, let text = neighbor(of: url) { return Lyrics(synced: text) }

@@ -33,7 +33,7 @@ private struct SyncForm: View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             Text(localization[.syncHint])
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.primary.opacity(0.82))
                 .fixedSize(horizontal: false, vertical: true)
             field(.syncInput, text: $input).submitLabel(.go).onSubmit(connect)
             // A link brings its own address.
@@ -124,7 +124,7 @@ private struct SyncProfile: View {
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(verbatim: account.name).font(.headline).lineLimit(1)
-                    Text(localization[status]).font(.footnote).foregroundStyle(.secondary).contentTransition(.opacity)
+                    Text(localization[status]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82)).contentTransition(.opacity)
                 }
                 Spacer(minLength: 0)
                 if sync.status == .syncing { ProgressView() }
@@ -133,7 +133,7 @@ private struct SyncProfile: View {
             if let date = account.lastSync {
                 Text(String(format: localization[.syncLast], text(date)))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.primary.opacity(0.82))
                     .monospacedDigit()
             }
             VStack(spacing: 0) {
@@ -247,7 +247,7 @@ private struct HeadphoneSettings: View {
                 .disabled(!eligible)
                 .opacity(eligible ? 1 : 0.6)
             }
-            Text(localization[.remoteHeadphonesHint]).font(.footnote).foregroundStyle(.secondary)
+            Text(localization[.remoteHeadphonesHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
                 .fixedSize(horizontal: false, vertical: true)
         }
         .font(.subheadline)

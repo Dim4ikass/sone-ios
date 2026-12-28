@@ -3,6 +3,11 @@ import SwiftUI
 /// The lyrics of the current track, for the card in the player and the full screen.
 @MainActor
 final class LyricsModel: ObservableObject {
+    struct Request: Equatable {
+        let track: Track.ID?
+        let attempt: Int
+    }
+
     enum Content: Equatable {
         case loading
         case failed(isOffline: Bool)
@@ -35,10 +40,10 @@ final class LyricsModel: ObservableObject {
             return
         }
         do {
-            let lyrics = try await LyricsLoader.lyrics(for: track)
+            let lines = try await LyricsLoader.lines(for: track)
             guard !Task.isCancelled else { return }
             textID = UUID()
-            content = .lines(LyricsParser.lines(lyrics?.synced ?? lyrics?.plain ?? ""))
+            content = .lines(lines)
         } catch {
             if !Task.isCancelled { content = .failed(isOffline: error is URLError) }
         }
@@ -48,7 +53,7 @@ final class LyricsModel: ObservableObject {
 extension [LyricLine] {
     /// For the clipboard and other apps.
     var joinedText: String { map(\.text).joined(separator: "\n") }
-    var isSynced: Bool { contains { $0.time != nil } }
+    var isSynced: Bool { first?.time != nil }
 }
 
 /// Looks for the active line several times a second. Whoever shows the lines is drawn again only when it changes.
@@ -64,7 +69,7 @@ struct LyricsClock: View {
     static let lead: TimeInterval = 0.2
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
+        TimelineView(.animation(minimumInterval: 0.1, paused: !lines.isSynced || !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
             Color.clear.onChange(
                 of: LyricsParser.activeLine(lines, at: audio.currentTime + Self.lead), initial: true
             ) { _, line in
@@ -194,7 +199,7 @@ private struct LyricsPreview: View {
 
     /// One line back, the rest ahead. At the end the last lines stay.
     private var preview: ArraySlice<LyricLine> {
-        let index = active.flatMap { id in lines.firstIndex { $0.id == id } } ?? 0
+        let index = active.flatMap { lines.indices.contains($0) ? $0 : nil } ?? 0
         let start = max(0, min(index - 1, lines.count - LyricsCard.count))
         return lines[start..<min(lines.count, start + LyricsCard.count)]
     }

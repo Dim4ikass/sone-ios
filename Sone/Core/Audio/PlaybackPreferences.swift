@@ -47,7 +47,7 @@ final class PlaybackPreferences: ObservableObject {
         case downloadsOnlyOnWiFi = "downloads.onlyWiFi"
     }
 
-    /// Similar songs follow when the queue ends. The switch in the queue counts until the app is started again.
+    /// Similar songs follow when the queue ends. The setting lasts for this session.
     @Published var autoplays = true
     @Published var speed: PlaybackSpeed {
         didSet {

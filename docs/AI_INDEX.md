@@ -118,7 +118,7 @@ FragmentedAudio 278 {defaults fragment index}
 HTTP 156 OnlineFailure; {data exchange destination json bytes url} JSON; +Sequence {concurrentMap}
 ImageMemory {cost image keep remove clear} ByteCache {value keep remove clear} HeldImage {image hold release}
 LinkRepair RepairLimits {mayRepair maySkip didPlay} {isBroken candidates} actor LinkRepairer {repair}
-Lyrics LRCLIB {lyrics} LyricLine; LyricsParser {lines activeLine} LyricsLoader {lyrics}
+Lyrics 155 LRCLIB {lyrics} LyricLine; LyricsParser {lines activeLine} LyricsLoader {lines lyrics}
 NetworkStatus {.isCellular .isUnmeteredWiFi setQualities onChange}
 OnlineSearch {tracks search}
 OnlineTrack OnlineSite
@@ -215,7 +215,7 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.visualsPaused .tabPresence} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 250 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 252 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
@@ -292,24 +292,25 @@ ArtistScroll {.distance} ArtistParallax; ArtistStretch
 BlockJukebox 245 BlockSprite; BlockHeart; BlockSlot; BlockMeter; BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError {.messageKey} +PlaybackState {.indicatorColor}
-EqualizerScreen 203 SoundChoice
+EqualizerScreen 277 SoundChoice; SoundRail
 InteractiveCover 257 CoverSwipe
 LocalSoundProfiles
-LyricsCard 208 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
+LyricsCard 213 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynced} LyricsClock
 LyricsScreen 280
 MiniPlayer 252
 PlaybackControls 220 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
-PlayerArtwork 259 PlayerTransport
+PlayerArtwork 255 PlayerTransport
 PlayerFocus
 PlayerHeader 182 +EnvironmentValues {.closePlayer} PlayerFrame; PlayerScrollEdge; PlayerSpacing
 PlayerLayer
-PlayerMeters 279 SilkVinylGeometry; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; …
-PlayerScreen 278
+PlayerMeters 258 SilkArc; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; StudioMeter
+PlayerScreen 275
 PlayerSheet {.closure} SheetMotion; MovingPlayer; SheetPlace; BehindPlayer
-QueueSheet 191
+QueueSheet 176
 ResumeOffer
 RoutePicker OutputPill
-SeekBar 240 SeekHandle; +TimeInterval {.playbackText}
+SeekBar 251 SeekHandle; +TimeInterval {.playbackText}
+SilkPlayer 187 SilkLandscape; isSilkVolume
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet
@@ -372,10 +373,10 @@ AppearanceSection
 AutoCacheSettings
 BackupSection
 ConnectQueue
-ConnectSheet 241
+ConnectSheet 243
 CrossfadeCurvePicker
-DesignPicker 218 GalleryBounds
-DesignSample 239
+DesignPicker 224 GalleryBounds
+DesignSample 238
 DiagnosticsSection
 OfflineQuotaRow
 PhotoCropScreen 236 PhotoToCrop; CropWindow; CropPosition

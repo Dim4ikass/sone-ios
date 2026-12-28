@@ -79,7 +79,7 @@ struct OfflineQuotaRow: View {
             if used >= limit { Text(localization[.quotaFull]) }
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.primary.opacity(0.82))
     }
 
     private func title(of quota: OfflineQuota) -> String {

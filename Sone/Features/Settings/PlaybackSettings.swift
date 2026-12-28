@@ -1,15 +1,22 @@
 import SwiftUI
 
-/// The quality of streams for each kind of network, and downloads.
+/// Playback behavior, streaming quality and downloads.
 struct PlaybackSettings: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var playback: PlaybackPreferences
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.margin) {
+            SleepTimerMenu()
+            HintedToggle(
+                title: localization[.autoplay],
+                hint: localization[.autoplayHint],
+                isOn: $playback.autoplays
+            )
+            Divider()
             quality(.qualityWiFi, $playback.wifiQuality)
             quality(.qualityCellular, $playback.cellularQuality)
-            Text(localization[.qualityHint]).font(.footnote).foregroundStyle(.secondary)
+            Text(localization[.qualityHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
             Divider()
             HintedToggle(
                 title: localization[.downloadsOnlyWiFi],

@@ -19,7 +19,8 @@ struct HomeFlow: View {
         let playing = isCurrent && audio.isActive
         if isCurrent || recommendations.mixes.contains(where: { !$0.tracks.isEmpty }) {
             Button(action: play) {
-                MixCard(mix: nil, number: nil, playing: playing)
+                MixCard(mix: nil, number: nil, playing: playing,
+                        flowTracks: isCurrent ? audio.queue.playingOrder : recommendations.mixes.flatMap { $0.tracks.prefix(3) })
                     .overlay(alignment: .topTrailing) {
                         if playing { FlowBars(playing: audio.isPlaying).padding(8) }
                     }
