@@ -103,6 +103,7 @@ struct StudioScroll<Header: View, Content: View>: View {
                         .frame(height: collapse > 0 ? max(Studio.target, height - travel) : nil, alignment: .top)
                         .clipped()
                 }
+                .clearsBars()
                 .onChange(of: jump) { _, _ in reader.scrollTo("studio.top", anchor: .top) }
         }
     }

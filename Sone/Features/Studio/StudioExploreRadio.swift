@@ -74,7 +74,6 @@ struct StudioExploreStation: View {
     @EnvironmentObject private var store: RadioStore
     @EnvironmentObject private var radio: LiveRadioPlayer
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.barHeight) private var barHeight
     @State private var motion = StudioCollectionMotion()
     @State private var sample: CoverTones?
     @State private var artwork: UIImage?
@@ -127,7 +126,7 @@ struct StudioExploreStation: View {
                 }
             }
             .padding(.horizontal, Studio.margin)
-            .padding(.bottom, barHeight + 20)
+            .padding(.bottom, 20)
             .background(alignment: .top) {
                 LinearGradient(colors: [StudioPalette.color(sample, at: 0.57), Studio.background],
                                startPoint: .top, endPoint: .bottom)

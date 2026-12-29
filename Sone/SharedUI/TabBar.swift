@@ -55,7 +55,7 @@ struct TabBar: View {
             if design == .aero {
                 bar.background { AeroChrome(shape: Capsule()) }
             } else {
-                bar.glassSurface(in: ControlShape(), interactive: true, isDense: true)
+                bar.bottomBarSurface(in: ControlShape())
             }
         }
         .sensoryFeedback(.selection, trigger: router.tab)

@@ -29,7 +29,8 @@ final class AppearanceStore: ObservableObject {
         static let design = "settings.design"
         static let wallpaper = "settings.wallpaper"
         static let isAdaptive = "settings.adaptiveWallpaper"
-        static let solid = "settings.opaqueSurfaces"
+        static let blurred = "settings.wallpaperBlurred"
+        static let legacySolid = "settings.opaqueSurfaces"
         static let crop = "settings.wallpaperCrop"
     }
 
@@ -64,12 +65,12 @@ final class AppearanceStore: ObservableObject {
     @Published var isAdaptive: Bool {
         didSet {
             defaults.set(isAdaptive, forKey: StorageKey.isAdaptive)
-            if isAdaptive != oldValue, tones != nil { render() }
+            if isAdaptive != oldValue, tones != nil, canRepaint(wallpaper) { render() }
         }
     }
 
-    @Published var solidSurfaces: Bool {
-        didSet { defaults.set(solidSurfaces, forKey: StorageKey.solid) }
+    @Published var wallpaperBlurred: Bool {
+        didSet { defaults.set(wallpaperBlurred, forKey: StorageKey.blurred) }
     }
 
     @Published private(set) var photo: WallpaperPhoto?
@@ -103,7 +104,13 @@ final class AppearanceStore: ObservableObject {
         if defaults.string(forKey: StorageKey.wallpaper) != wallpaper.rawValue {
             defaults.set(wallpaper.rawValue, forKey: StorageKey.wallpaper)
         }
-        solidSurfaces = defaults.bool(forKey: StorageKey.solid)
+        // Keep the user's old preference once, then decouple wallpapers from card opacity.
+        if defaults.object(forKey: StorageKey.blurred) == nil,
+           let previous = defaults.object(forKey: StorageKey.legacySolid) as? Bool {
+            defaults.set(previous, forKey: StorageKey.blurred)
+        }
+        defaults.removeObject(forKey: StorageKey.legacySolid)
+        wallpaperBlurred = defaults.bool(forKey: StorageKey.blurred)
         self.wallpaper = wallpaper
         let resolved = wallpaper.resolvedBlock()
         resolvedWallpaper = resolved
@@ -217,7 +224,7 @@ final class AppearanceStore: ObservableObject {
         reset()
         design = .standard
         isAdaptive = false
-        solidSurfaces = false
+        wallpaperBlurred = false
         setCrop(WallpaperCrop())
     }
 
@@ -235,9 +242,12 @@ final class AppearanceStore: ObservableObject {
 
     private var paintsCover: Bool { paintsCover(on: wallpaper) }
 
-    private func paintsCover(on wallpaper: Wallpaper) -> Bool {
-        // Video and its poster share one tint layer, so playback never covers a recolored still.
-        isAdaptive && wallpaper.loopAsset == nil
+    private func paintsCover(on wallpaper: Wallpaper) -> Bool { isAdaptive && canRepaint(wallpaper) }
+
+    private func canRepaint(_ wallpaper: Wallpaper) -> Bool {
+        // Keep photos, videos and the original colors of these designs. Accents can still adapt.
+        guard wallpaper != .photo, wallpaper.loopAsset == nil else { return false }
+        return wallpaper.design != .blockworld && wallpaper.design != .aero && wallpaper.design != .neon
     }
 
     private func paint(_ wallpaper: Wallpaper) async -> WallpaperLook.Content {
@@ -246,7 +256,7 @@ final class AppearanceStore: ObservableObject {
             wallpaper: scene,
             photo: photo,
             isDark: isDark,
-            smoothing: scene.design == .blockworld || scene.needsTone ? .off : .light,
+            smoothing: .off,
             tones: paintsCover(on: wallpaper) ? tones : nil
         ))
     }

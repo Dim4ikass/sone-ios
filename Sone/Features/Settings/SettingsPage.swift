@@ -30,9 +30,10 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
 
     private var keywords: [L10nKey] {
         switch self {
-        case .appearance: return [.design, .shellStudio, .theme, .wallpaper, .surfaceChoice, .wallpaperAdaptive]
+        case .appearance: return [.design, .shellStudio, .theme, .wallpaper, .wallpaperSharpness, .wallpaperAdaptive]
         case .language: return []
-        case .playback: return [.equalizer, .gapless, .normalization, .crossfade, .autoplay, .qualityWiFi, .qualityCellular]
+        case .playback: return [.equalizer, .gapless, .normalization, .crossfade, .autoplay, .qualityWiFi,
+                                .qualityCellular, .speed, .carMode, .sleepTimer, .downloadsOnlyWiFi]
         case .library: return [.storage, .storageDownloads, .storageAudio, .storageCovers, .autoCache, .importMusic,
                                .importBackup, .exportBackup, .resetAll, .dislikes, .diagnostics]
         case .sync: return [.syncHint, .remoteTitle]

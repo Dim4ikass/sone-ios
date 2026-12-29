@@ -27,9 +27,9 @@ struct StudioDrawer: View {
                             HStack(spacing: 12) {
                                 StudioPortrait(size: 48)
                                 VStack(alignment: .leading, spacing: 4) {
-                                    Text(profile.name.isEmpty ? localization[.myProfile] : profile.name)
+                                    Text(profile.name.isEmpty ? "Sone" : profile.name)
                                         .font(.body.weight(.bold)).lineLimit(2)
-                                    Text(localization[profile.name.isEmpty ? .editProfile : .myProfile])
+                                    Text(localization[.myProfile])
                                         .font(.caption).foregroundStyle(Studio.secondary)
                                 }
                                 Spacer(minLength: 0)
@@ -44,7 +44,7 @@ struct StudioDrawer: View {
                         .padding(.horizontal, 8).padding(.bottom, 8)
                         row(.stats, "chart.xyaxis.line") { open(.stats) }
                         row(.recents, "clock.arrow.circlepath") { open(.recents) }
-                        row(.updates, "megaphone") { open(.updates) }
+                        row(.updates, "bell.fill") { open(.updates) }
                             .accessibilityValue(updates.unreadCount > 0 ? String(format: localization[.updatesUnread], updates.unreadCount) : "")
                         Divider().padding(.horizontal, 16).padding(.vertical, 8)
                         ForEach(SettingsPage.allCases.filter { $0.matches(query, language: localization.language) }) { page in
@@ -55,6 +55,7 @@ struct StudioDrawer: View {
                     }
                     .padding(.vertical, 20)
                 }
+                .sheetScrollEdges()
                 .frame(width: width)
                 .background { RGB(0x1C1C1C).color.ignoresSafeArea() }
                 .offset(x: offset)
@@ -86,7 +87,14 @@ struct StudioDrawer: View {
                 Text(localization[key]).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if key == .updates && updates.unreadCount > 0 {
-                    Circle().fill(Studio.green).frame(width: 8, height: 8)
+                    Text(updates.unreadCount > 99 ? "99+" : String(updates.unreadCount))
+                        .font(.caption.weight(.bold))
+                        .monospacedDigit()
+                        .foregroundStyle(Color.black)
+                        .padding(.horizontal, 7)
+                        .frame(minWidth: 22, minHeight: 22)
+                        .background(Studio.green, in: Capsule())
+                        .accessibilityHidden(true)
                 }
             }
             .padding(.horizontal, 16)

@@ -60,6 +60,16 @@ private func testSettingsPages() {
         check(SettingsPage.playback.matches(labels[.equalizer] ?? "", language: language),
               "studio: search includes playback features")
     }
+    for page in all {
+        let route = AppRoute.settings(page)
+        let classic = AppRouter()
+        classic.openMenuScreen(route)
+        check(classic.menuRoot == route && classic.menuPath.isEmpty, "classic: direct drawer route \(page)")
+        let studio = AppRouter()
+        studio.isDrawerOpen = true
+        studio.open(route)
+        check(!studio.isDrawerOpen && studio[path: .home] == [route], "studio: direct drawer route \(page)")
+    }
     check(StatsPeriod.week.studioLabel == .studioWeek && StatsPeriod.month.studioLabel == .studioMonth &&
           StatsPeriod.all.studioLabel == .statsAll, "studio: rolling periods")
 }

@@ -1,6 +1,27 @@
 import Foundation
 
 func testWallMotion() {
+    let distances: [CGFloat] = [-10, 0, 0.5, 1, 5, 43, 44, 80, 900]
+    check(distances.map { EdgeRamp.reach(fromStart: $0) } == [0, 0, 0.5, 1, 5, 43, 44, 44, 44],
+          "top edge: grow from the first movement and stay stable beyond 44 points")
+    let curve = (0...100).map { EdgeRamp.weight(CGFloat($0) / 100) }
+    check(EdgeRamp.weight(-1) == 0 && curve.first == 0 && curve.last == 1 && EdgeRamp.weight(2) == 1,
+          "top blur: sharp at entry and saturated under header controls")
+    check(zip(curve, curve.dropFirst()).allSatisfy { $0 < $1 } && curve[50] == 0.25,
+          "top blur: continuous monotonic radius, not stepped alpha")
+    let shortLabels: [L10nKey] = [
+        .soundGroup, .studioPlayback, .qualityGroup, .carGroup, .transitionGroup,
+        .normalization, .normalizationHint, .autoplay, .autoplayHint, .sleepTimer, .gapless, .gaplessHint,
+        .crossfade, .crossfadeHint, .speedPitch, .speedPitchHint, .qualityWiFi, .qualityCellular,
+        .downloadsOnlyWiFi, .downloadsOnlyWiFiHint, .carAutomatic, .carAutomaticHint, .wallpaperSharp, .wallpaperBlurred
+    ]
+    for language in AppLanguage.allCases {
+        check(shortLabels.allSatisfy { key in
+            let count = language.strings[key]?.split(separator: " ").count ?? 0
+            return (1...5).contains(count)
+        }, "sound and appearance: short localized labels for \(language)")
+    }
+
     let groups: [[Wallpaper]] = [
         [.paper, .loopSilk, .standard], [.scrapbookPine, .scrapbookJournal, .scrapbookCollage],
         [.blockAuto, .voxelLive, .blockCherry], [.loopAurora, .silkGold, .loopKoi],

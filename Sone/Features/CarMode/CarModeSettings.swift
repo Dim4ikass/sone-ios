@@ -15,6 +15,7 @@ struct CarModeSettings: View {
                 Button { car.open() } label: { pill(localization[.carOpen]) }
                     .buttonStyle(.pressable(haptic: true))
             }
+            Divider()
             HintedToggle(title: localization[.carAutomatic], hint: localization[.carAutomaticHint], isOn: $car.isAutomatic)
             if car.isAutomatic {
                 device.transition(.opacity)

@@ -116,6 +116,7 @@ private struct DesignGallery: View {
                 }
                 .padding(.vertical, 4)
             }
+            .sheetScrollEdges()
         }
         .background {
             RadialGradient(colors: [(selected?.defaultWallpaper.accent.color ?? Studio.green).opacity(0.30), .clear],

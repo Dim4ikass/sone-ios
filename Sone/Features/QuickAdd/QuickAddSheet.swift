@@ -44,6 +44,7 @@ struct QuickAddSheet: View {
                 height = newHeight
             }
         }
+        .sheetScrollEdges()
         .scrollBounceBehavior(.basedOnSize)
         .dismissesKeyboard()
         .animation(Motion.smooth, value: page)

@@ -84,7 +84,7 @@ private struct MiniPlayerBar: View {
             } else {
                 row.padding(padding)
                     .overlay(alignment: .bottom) { progressLine }
-                    .glassPanel(isDense: true)
+                    .bottomBarPanel()
                     .background {
                         if design == .neon || design == .milk {
                             MilkCoverGradient().clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
@@ -160,7 +160,7 @@ private struct MiniPlayerBar: View {
                 .font(.subheadline.weight(.semibold))
             MarqueeText(subtitle(of: track), isRunning: isSeen)
                 .font(.caption.weight(.medium))
-                // Lighter grays disappear on glass above a colorful cover.
+                // Maintain contrast over a colorful cover.
                 .foregroundStyle(design == .aero ? RGB(0xDBF5FF).color : Color.primary.opacity(0.72))
         }
         .foregroundStyle(design == .aero ? Color.white : Color.primary)

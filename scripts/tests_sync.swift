@@ -480,14 +480,23 @@ private func testThemeMigration(_ folder: URL) async throws {
           "theme: stored neumorphism opens Silk on iOS")
     check(store.wallpaper == .loopAurora && defaults.string(forKey: "settings.wallpaper") == "loopAurora",
           "theme: first Silk preset is persisted")
-    store.solidSurfaces = true
+    check(!store.wallpaperBlurred, "wallpaper: sharp by default")
+    for previous in [false, true] {
+        defaults.removeObject(forKey: "settings.wallpaperBlurred")
+        defaults.set(previous, forKey: "settings.opaqueSurfaces")
+        let updated = AppearanceStore(defaults: defaults)
+        check(updated.wallpaperBlurred == previous && defaults.object(forKey: "settings.opaqueSurfaces") == nil,
+              "wallpaper: migrate old surface setting \(previous) once")
+    }
+    store.wallpaperBlurred = true
+    defaults.set(false, forKey: "settings.opaqueSurfaces")
     store.isAdaptive = true
     let restored = AppearanceStore(defaults: defaults)
-    check(restored.isAdaptive && restored.solidSurfaces, "surface and adaptive color choices persist")
-    store.solidSurfaces = false
+    check(restored.isAdaptive && restored.wallpaperBlurred, "wallpaper blur and adaptive color choices override legacy values")
+    store.wallpaperBlurred = false
     store.isAdaptive = false
     let reverted = AppearanceStore(defaults: defaults)
-    check(!reverted.isAdaptive && !reverted.solidSurfaces, "both settings can be disabled")
+    check(!reverted.isAdaptive && !reverted.wallpaperBlurred, "both settings can be disabled")
     let choices = AppDesignStyle.allCases
     check(choices.count == 6 && Set(choices).count == 6 && !choices.contains(.swiss) && !choices.contains(.aura),
           "gallery: exactly six current designs")

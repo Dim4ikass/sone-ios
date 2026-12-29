@@ -1,7 +1,6 @@
 import SwiftUI
 
 struct StudioRoot: View {
-    @EnvironmentObject private var appearance: AppearanceStore
     @EnvironmentObject private var router: AppRouter
     @Environment(\.visualsPaused) private var covered
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -30,7 +29,6 @@ struct StudioRoot: View {
                 .environment(\.visualsPaused, covered || router.quickAdd != nil)
         }
         .studioTrackMenus()
-        .environment(\.solidSurfaces, appearance.solidSurfaces)
         .environmentObject(lift)
         .environmentObject(catalog)
         .environmentObject(tints)
@@ -45,7 +43,7 @@ struct StudioRoot: View {
 private struct StudioTabs: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.solidSurfaces) private var solidSurfaces
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject private var lift: StudioLift
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.visualsPaused) private var covered
@@ -62,7 +60,7 @@ private struct StudioTabs: View {
         .background { StudioCatalogLoader() }
         .environment(\.barHeight, barHeight)
         .overlay(alignment: .bottom) {
-            VStack(spacing: 0) {
+            VStack(spacing: 6) {
                 StudioMini()
                     .padding(.horizontal, 8)
                     .opacity(lift.mounted ? 0 : 1)
@@ -73,10 +71,8 @@ private struct StudioTabs: View {
                     item(nil)
                 }
                 .accessibilityAddTraits(.isTabBar)
-                .background {
-                    if solidSurfaces { Studio.background }
-                    else { Rectangle().fill(Material.ultraThin) }
-                }
+                .background(Studio.background.opacity(reduceTransparency ? 1 : 0.94), in: Capsule())
+                .padding(.horizontal, 8)
                 .opacity(lift.mounted ? 0 : 1)
                 .animation(reduced ? nil : .easeOut(duration: 0.1), value: lift.mounted)
             }

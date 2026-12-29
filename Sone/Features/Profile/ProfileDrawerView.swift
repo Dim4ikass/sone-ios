@@ -34,6 +34,7 @@ struct ProfileDrawerView: View {
             }
             .padding(Metrics.margin)
         }
+        .sheetScrollEdges()
         .scrollBounceBehavior(.basedOnSize)
         .background {
             // The offscreen drawer can miss animation completions while Settings is open.
@@ -61,6 +62,10 @@ struct ProfileDrawerView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                Image(systemName: "chevron.right")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             .padding(.vertical, 8)
             .contentShape(Rectangle())

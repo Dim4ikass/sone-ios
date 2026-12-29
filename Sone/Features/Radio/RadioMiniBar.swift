@@ -54,7 +54,7 @@ struct RadioMiniBar: View {
         }
         .padding(padding)
         .animation(Motion.snappy, value: radio.state)
-        .glassPanel(isDense: true)
+        .bottomBarPanel()
         .highPriorityGesture(
             DragGesture(minimumDistance: 12).onEnded { value in
                 if value.translation.height < -abs(value.translation.width), value.predictedEndTranslation.height < -40 {

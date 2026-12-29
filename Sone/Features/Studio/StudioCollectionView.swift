@@ -84,11 +84,12 @@ struct StudioCollectionView<Extra: View>: View {
             }
             .padding(.horizontal, Studio.margin)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.bottom, barHeight + (chosen == nil ? 20 : 92))
+            .padding(.bottom, 20)
             .background(alignment: .top) {
                 StudioCollectionWash(track: model.picture, custom: model.list?.customCover)
             }
         }
+        .environment(\.barHeight, barHeight + (chosen == nil ? 0 : 72))
         .background { Studio.background.ignoresSafeArea() }
         .scrollDismissesKeyboard(.immediately)
         .onScrollPhaseChange { _, phase in

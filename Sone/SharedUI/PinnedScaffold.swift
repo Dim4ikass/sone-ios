@@ -27,7 +27,7 @@ struct PinnedScaffold<Content: View>: View {
         .floatingTopBar(height: symbol == nil ? 52 : max(52, settingsHeight)) { bar }
         .clearsBars()
         .tabEntrance()
-        .background { AppBackground() }
+        .background { AppBackground(allowsVideo: true) }
         .navigationTitle(title)
         .toolbar(.hidden, for: .navigationBar)
     }
@@ -66,7 +66,7 @@ struct BarBackdrop: View {
     var body: some View {
         let palette = design.tokens.palette(isDark: colorScheme == .dark)
         Group {
-            if reduceTransparency {
+            if reduceTransparency || edge == .bottom {
                 palette.surface.color
             } else {
                 SurfaceFill(shape: Rectangle(), isDense: true)

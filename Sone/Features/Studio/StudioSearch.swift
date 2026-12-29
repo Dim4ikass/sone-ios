@@ -6,7 +6,6 @@ struct StudioSearch: View {
     @EnvironmentObject private var search: SearchStore
     @Environment(\.visualsPaused) private var paused
     @Environment(\.scenePhase) private var phase
-    @Environment(\.barHeight) private var barHeight
     @FocusState private var focused: Bool
     @State private var history = false
     @State private var retry = 0
@@ -57,7 +56,7 @@ struct StudioSearch: View {
                 }
             }
             .padding(.top, 24)
-            .padding(.bottom, barHeight + 20)
+            .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.immediately)
         .task(id: active ? Request(query: search.query, retry: retry) : nil) {

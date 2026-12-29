@@ -25,7 +25,6 @@ struct StudioProfileDestination: View {
 struct StudioProfilePage<Actions: View, Content: View>: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.barHeight) private var bottom
     let title: L10nKey
     var settingsSymbol: String? = nil
     @ViewBuilder let actions: () -> Actions
@@ -52,7 +51,7 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
         } content: {
             VStack(alignment: .leading, spacing: 0) { content() }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.top, 16).padding(.bottom, bottom + 20)
+                .padding(.top, 16).padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.immediately)
         .background {

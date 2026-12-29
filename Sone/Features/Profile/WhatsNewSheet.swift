@@ -71,6 +71,7 @@ struct WhatsNewSheet: View {
             .padding(.top, 40)
             .padding(.bottom, Self.margin)
         }
+        .sheetScrollEdges()
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         // The list ends above this bar, and scrolls away behind a surface instead of behind the button alone.

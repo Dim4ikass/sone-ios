@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What lies below the content of a surface. Liquid Glass adds its lens on top of it, see `GlassSurface`.
 struct SurfaceFill<S: InsettableShape>: View {
-    @Environment(\.solidSurfaces) private var solidSurfaces
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.appDesign) private var design
     @Environment(\.designGlow) private var glow
     @Environment(\.colorScheme) private var colorScheme
@@ -21,7 +21,7 @@ struct SurfaceFill<S: InsettableShape>: View {
         let isDark = colorScheme == .dark
         let palette = design.tokens.palette(isDark: isDark)
         let tone = palette.surface.color.opacity(isDense ? palette.denseOpacity : palette.opacity)
-        if solidSurfaces {
+        if reduceTransparency {
             shape.fill(palette.surface.color)
         } else {
             switch design {
@@ -52,8 +52,7 @@ struct SurfaceFill<S: InsettableShape>: View {
                 }
             case .aura:
                 ZStack(alignment: .top) {
-                    // Only the few bars above scrolling content blur it. A card is matt enough without, and cheap to scroll.
-                    if isDense { shape.fill(Material.regular) }
+                    if isDense && isFrosted { shape.fill(Material.regular) }
                     shape.fill(tone)
                     glowing(isDark: isDark).frame(maxHeight: Self.glowHeight)
                 }

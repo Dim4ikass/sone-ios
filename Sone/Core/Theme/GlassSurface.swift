@@ -17,7 +17,6 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
     let showsPrintFrame: Bool
 
     @Environment(\.appDesign) private var design
-    @Environment(\.solidSurfaces) private var solidSurfaces
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isInCard) private var isInCard
@@ -32,7 +31,7 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
 
     @ViewBuilder
     private func surface(_ content: some View) -> some View {
-        if reduceTransparency || solidSurfaces {
+        if reduceTransparency {
             content
                 .background(solid, in: shape)
                 .overlay {
@@ -97,6 +96,26 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
+/// Floating bottom controls keep their own colors and outlines on both OS
+/// versions. They must never sample the scrolling content underneath.
+private struct BottomBarFill<S: InsettableShape>: View {
+    @Environment(\.appDesign) private var design
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var reduced
+    let shape: S
+
+    var body: some View {
+        if design == .liquidGlass {
+            let palette = design.tokens.palette(isDark: scheme == .dark)
+            shape.fill(palette.surface.color.opacity(reduced ? 1 : 0.93))
+                .overlay { shape.strokeBorder(palette.edge, lineWidth: design.tokens.lineWidth) }
+        } else {
+            SurfaceFill(shape: shape, isDense: true, isFrosted: false)
+                .overlay { SurfaceEdge(shape: shape, isDense: true) }
+        }
+    }
+}
+
 /// Flat tint with a hairline, for controls that already sit on glass.
 private struct InsetSurface<S: InsettableShape>: ViewModifier {
     let shape: S
@@ -141,13 +160,12 @@ struct GlassGroup<Content: View>: View {
 /// A sheet that lets the screen below shine through, the same at every height. The glass of iOS 26 turns into a solid
 /// gray as soon as a sheet grows, for example above the keyboard, so the background is always this one.
 private struct GlassSheet: ViewModifier {
-    @Environment(\.solidSurfaces) private var solidSurfaces
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
         // A sheet that was opened from a card takes over its environment, but it lies on none.
         let content = content.environment(\.isInCard, false)
-        if reduceTransparency || solidSurfaces {
+        if reduceTransparency {
             content
         } else {
             content.presentationBackground { SheetBackdrop() }
@@ -156,7 +174,7 @@ private struct GlassSheet: ViewModifier {
 }
 
 extension View {
-    func glassSheet() -> some View { modifier(GlassSheet()) }
+    func glassSheet() -> some View { environment(\.barHeight, 0).modifier(GlassSheet()) }
 
     /// - Parameter isDense: For bars that float above scrolling content.
     func glassSurface<S: InsettableShape>(in shape: S, interactive: Bool = false, isDense: Bool = false) -> some View {
@@ -172,6 +190,14 @@ extension View {
             isLong: isLong,
             showsPrintFrame: !isDense
         ))
+    }
+
+    func bottomBarSurface<S: InsettableShape>(in shape: S) -> some View {
+        background { BottomBarFill(shape: shape).allowsHitTesting(false) }
+    }
+
+    func bottomBarPanel() -> some View {
+        bottomBarSurface(in: RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
     }
 
     /// Flat tint for controls that already sit on glass.

@@ -4,6 +4,7 @@ extension View {
     /// Native scroll-to-expand and drag-to-dismiss share the same presentation.
     @MainActor func studioPanel(large: Bool = false) -> some View {
         foregroundStyle(Color.white)
+            .environment(\.barHeight, 0)
             .tint(Studio.green)
             .presentationDetents(large ? [.large] : [.medium, .large])
             .presentationBackground { RGB(0x242424).color }

@@ -8,7 +8,6 @@ struct StudioLibrary: View {
     @EnvironmentObject private var catalog: StudioCatalog
     @EnvironmentObject private var recommendations: RecommendationStore
     @Environment(\.visualsPaused) private var paused
-    @Environment(\.barHeight) private var barHeight
     @Environment(\.scenePhase) private var phase
     @State private var filter: LibraryCategory?
     @State private var searching = false
@@ -100,7 +99,7 @@ struct StudioLibrary: View {
                 }
             }
             .padding(.horizontal, Studio.margin)
-            .padding(.bottom, barHeight + 20)
+            .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.immediately)
         .task(id: request) {

@@ -26,9 +26,11 @@ struct EqualizerScreen: View {
             curvePanel
             LocalSoundProfiles(profiles: $profiles)
             TransitionControls()
-            CrossfadeCurvePicker()
-                .padding(Metrics.margin)
-                .glassPanel()
+            if sound.crossfade > 0 {
+                CrossfadeCurvePicker()
+                    .padding(Metrics.margin)
+                    .glassPanel()
+            }
             if sound.hasSaveFailed {
                 Text(localization[.soundSaveFailed])
                     .font(.footnote)

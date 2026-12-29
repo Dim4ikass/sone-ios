@@ -18,7 +18,7 @@ struct SongChoice {
     }
 }
 
-/// Glass bar at the bottom while songs are being chosen: all or none, play, add to a playlist and, inside of a
+/// Floating bar at the bottom while songs are being chosen: all or none, play, add to a playlist and, inside of a
 /// playlist, remove.
 struct SongSelectionBar: View {
     @EnvironmentObject private var localization: LocalizationManager
@@ -90,7 +90,7 @@ struct SongSelectionBar: View {
         }
         .padding(.horizontal, 8)
         .frame(minHeight: 56)
-        .glassPanel()
+        .bottomBarPanel()
     }
 
     private func icon(

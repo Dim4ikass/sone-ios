@@ -47,6 +47,7 @@ struct DuplicateReview: View {
                     }
                 }
             }
+            .sheetScrollEdges()
             if !matches.isEmpty {
                 Button(localization[.removeFromPlaylist]) { confirm = true }
                     .frame(minHeight: 44)

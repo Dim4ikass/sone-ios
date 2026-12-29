@@ -2,7 +2,7 @@
 
 gen_index.py: File(+Part) ≥150 lines, ~ folder, {.props methods}.
 { = file type, +Type extension, +DB LibraryDatabase. First 2 props, no private, … more.
-ARCHITECTURE.md · Core/Localization/L10nKey.swift (702) · Strings+RU/DE/EN.swift
+ARCHITECTURE.md · Core/Localization/L10nKey.swift (703) · Strings+RU/DE/EN.swift
 
 ## App
 ~Container 251{show}
@@ -168,14 +168,14 @@ ConnectTransfer 174 ConnectTrack{valid key}+DB{connectQueue}{automatic take send
 ~Service 275{.account.status pause wake setActive pull …}
 
 ## Core/Theme
-AppDesignStyle 181 ActiveDesign{.tokens}+EnvironmentValues{.solidSurfaces.appDesign}DesignRoot;ControlShape{inset}
+AppDesignStyle 171 ActiveDesign{.tokens}+EnvironmentValues{.appDesign.designGlow}DesignRoot;ControlShape{inset}
 Appearance
-AppearanceStore 266 WallpaperLook;{.chosenDesign.design choose …}
+AppearanceStore 276 WallpaperLook;{.chosenDesign.design choose …}
 ColorSampler{sample}
 CoverTones ToneCurve{color}
-DesignSurface 214 SurfaceFill;AeroChrome;SurfaceEdge;PrintFrame;SheetBackdrop
+DesignSurface 213 SurfaceFill;AeroChrome;SurfaceEdge;PrintFrame;SheetBackdrop
 DesignTokens 179{palette}
-GlassSurface 179 SurfaceTone{rgb}GlassGroup;+View{glassSheet glassSurface glassPanel …}
+GlassSurface 205 SurfaceTone{rgb}GlassGroup;+View{glassSheet glassSurface glassPanel …}
 LCH{turn}
 Metrics{innerRadius playShift}Motion{release sheetRelease projected}
 PlaceholderArtwork{clear image}
@@ -226,12 +226,13 @@ SettingControls ValueSlider;HintedToggle;TransitionControls
 StateViews EmptyStateView;LoadingRows
 TabBar
 Toast ToastCenter{.toast}ToastLayer
-TopEdgeBlur +View{navigationTopEdge floatingTopBar queueTopBar}
+TopEdgeBlur 164 +View{navigationTopEdge floatingTopBar …}
 TrackMenu 176 TrackMenuExtras;DislikeButton
 TrackRow
+VariableBackdrop EdgeRamp
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes WallpaperSceneView
-WallpaperVideo +Wallpaper{loopVeil}WallpaperAnimation
+WallpaperVideo 152 +Wallpaper{loopVeil}WallpaperAnimation
 WallpaperView WallpaperMotion;CroppedPhoto
 WindowSafeArea
 
@@ -271,17 +272,17 @@ FolderDialogs +View{folderDialogs}
 ~Shelves 216 PinButton;PinnedSection;SmartShelf;BlockCategories
 PinStore Pin;{.pins}
 PlaylistDialogs +View{playlistDialogs}
-PlaylistEditSheet 176
+PlaylistEditSheet 177
 PlaylistFolderScreen FolderActions;FolderRow
 PlaylistHeader 229 ListPlaybackActions;DownloadButton;DownloadNote
 PlaylistRow
-PlaylistScreen 228
+PlaylistScreen 227
 PlaylistSuggestionsSection 245
 PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
 SmartPlaylistScreen +SmartPlaylist{.hintKey}+View{loadsSmartPlaylists}
-SongCollectionScreen 179
+SongCollectionScreen 178
 SongRows 178 ArrangeKey;NothingFound
 SongScreens FavoritesScreen;SongsScreen;DownloadedScreen;AlbumScreen
 SongSelection SongChoice;SongSelectionBar
@@ -298,11 +299,11 @@ ArtistScroll{.distance}ArtistParallax;ArtistStretch
 BlockJukebox 244 BlockSprite;BlockHeart;BlockSlot;BlockMeter;BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError{.messageKey}+PlaybackState{.indicatorColor}
-EqualizerScreen 277 SoundChoice;SoundRail
+EqualizerScreen 279 SoundChoice;SoundRail
 InteractiveCover 257 CoverSwipe
 LocalSoundProfiles
 LyricsCard 213 LyricsModel{.content.textID}+[LyricLine]{.joinedText.isSynced}LyricsClock
-LyricsScreen 280
+LyricsScreen 264
 MiniPlayer 252
 PlaybackControls 220 PlayPauseButton;SkipButton;LikeButton;ShuffleButton;RepeatButton;ModeIcon
 ~Artwork 254 ~Transport
@@ -319,7 +320,7 @@ SeekBar 275 SeekDrag;SeekHandle;+TimeInterval{.playbackText}
 SilkPlayer SilkLandscape
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
-SpeedSheet
+SpeedSheet SpeedControls
 TrackTurn 154 TrackHandover
 
 ## Features/Profile
@@ -330,7 +331,7 @@ HoursChart +LocalizationManager{hour}
 ListeningStats 161 StatsPeriod
 ListeningStatsService 163{.period.stats}+DB{recentTracks listeningStats}
 MixScreen +MixKind{displayName}
-~Avatar ~Button
+~Avatar ~Badge;~Button
 ~DrawerView
 ~EditSheet
 RecentsScreen
@@ -339,7 +340,7 @@ StatsScreen 215 +LocalizationManager{listeningTime}
 UpdatesScreen +LocalizationManager{title}
 UpdatesService AppEvent;{.releases.events}AppVersion
 UserProfileStore{.name.avatar}
-WhatsNewSheet 208 WhatsNew;WhatsNewRow;WhatsNewPresentation;WhatsNewButton
+WhatsNewSheet 209 WhatsNew;WhatsNewRow;WhatsNewPresentation;WhatsNewButton
 
 ## Features/QuickAdd
 ImportStatus ImportOutcome;+LibraryStore{outcome}CancelImportButton;ImportText
@@ -379,15 +380,15 @@ AppearanceSection
 AutoCacheSettings
 BackupSection
 ConnectQueue
-ConnectSheet 243
+ConnectSheet 244
 CrossfadeCurvePicker
-DesignPicker 253 GalleryBounds
+DesignPicker 254 GalleryBounds
 DesignSample 238
 DiagnosticsSection
 LibraryDataSettings
 OfflineQuotaRow
 PhotoCropScreen 236 PhotoToCrop;CropWindow;CropPosition
-PlaybackSettings
+PlaybackSettings QualitySettings
 ~Card +View{settingsCard}
 ~Page
 ~Screen
@@ -404,35 +405,35 @@ WallpaperPicker 185
 ~CollectionHero 246 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;~CollectionPlaySlot;…
 ~CollectionModel 152 ~CollectionData;~CollectionPlayback;~CollectionQuery;…
 ~CollectionPanel ~LibraryPin
-~CollectionRoute 196 ~ExplorePage;~ExploreStatus
+~CollectionRoute 195 ~ExplorePage;~ExploreStatus
 ~CollectionSongs ~CollectionRows;~CollectionSave
-~CollectionView 249
+~CollectionView 250
 ~Components ~;~Icon;~Cover;~Button;~Palette;~Scroll
-~Content 219 ~Backdrop;~Avatar;~Portrait;~Pill;~Field;…
+~Content 223 ~Backdrop;~Avatar;~Portrait;~Pill;~Field;…
 ~Create
 ~Details 161 ~TrackTitle;~Share;~Lyrics
-~Drawer 153 ~Menu
+~Drawer 161 ~Menu
 ~Explore 221 +ExploreService{loadStudioOverview}~ExploreGenre;~ExploreArtists;~ExploreTracks
 ~ExploreLibrary 156 ~ExplorePlaylists
-~ExploreRadio 199 ~ExploreStation
-~Home 237 ~Shortcut
+~ExploreRadio 198 ~ExploreStation
+~Home 236 ~Shortcut
 ~HomeFilters
 ~HomeRadio 181 ~LiveShelf;~ArtistStations;~RadioCard
-~Library 235 ~LibraryRow
+~Library 234 ~LibraryRow
 ~ListPanel ~AlbumPanel
 ~Mini 168 ~Save;~Play;~Output
 ~Motion 170 ~Anchor;~Lift{.mounted.settled}~PlayerLayer
-~Panel 165 +View{studioPanel studioTrackMenus studioHold}~ActionRow;~ActionLabel;~ActionHeader;~ListMenuButton;…
+~Panel 166 +View{studioPanel studioTrackMenus studioHold}~ActionRow;~ActionLabel;~ActionHeader;~ListMenuButton;…
 ~PlaybackPanel
 ~Player 219 ~Layout;~Sheet
-~Profile 165 +~{.panel}~ProfileDestination;~ProfilePage
+~Profile 164 +~{.panel}~ProfileDestination;~ProfilePage
 ~ProfileEditor
 ~Progress
 ~Queue 189
 ~QueuePlan ~QueueKey
 ~Results 169
 ~Root
-~Search 210
+~Search 209
 ~SeedPage ~RadioSeed
 ~Shelves 156 ~Shelf;~Card;~TrackShelf;~PlaylistShelf;…
 ~StationPanel ~StartPin

@@ -101,6 +101,10 @@ enum L10nKey: String, CaseIterable {
     case repeatOne
 
     // Sound
+    case soundGroup
+    case qualityGroup
+    case carGroup
+    case transitionGroup
     case soundSection
     case equalizer
     case off
@@ -412,10 +416,9 @@ enum L10nKey: String, CaseIterable {
     case wallpaperCollage
     case wallpaperLagoon
     case wallpaperDuo
-    case surfaceChoice
-    case surfaceTransparent
-    case surfaceSolid
-    case replaceWallpaperPhoto
+    case wallpaperSharpness
+    case wallpaperSharp
+    case wallpaperBlurred
     case wallpaperLoopKoi
     case studioDesignHint
     case wallpaperStandard
@@ -528,7 +531,6 @@ enum L10nKey: String, CaseIterable {
     case qualitySaver
     case qualityStandard
     case qualityMax
-    case qualityHint
     case downloadsOnlyWiFi
     case downloadsOnlyWiFiHint
     case downloadsWaitForWiFi
@@ -744,7 +746,6 @@ enum L10nKey: String, CaseIterable {
     case fadeCurveEqualPowerHint
     case fadeCurveLinearHint
     case fadeCurveSmoothHint
-    case fadeCurveOffHint
     case swipeArtCover
     case artistPhaseAlbums
     case artistPhaseSingles

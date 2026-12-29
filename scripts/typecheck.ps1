@@ -322,7 +322,7 @@ function Test-Wallpapers {
 
 # Rules of AGENTS.md that the compiler with its stubs cannot see.
 function Test-Rules {
-    $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'Compression', 'CoreGraphics', 'CryptoKit', 'Foundation', 'ImageIO',
+    $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'Compression', 'CoreGraphics', 'CoreImage', 'CryptoKit', 'Foundation', 'ImageIO',
         'MediaPlayer', 'Network', 'Observation', 'PhotosUI', 'SQLite3', 'Security', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
     $problems = @()
     $long = @()

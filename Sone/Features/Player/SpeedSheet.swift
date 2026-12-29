@@ -3,6 +3,26 @@ import SwiftUI
 /// Speed of the music: three presets, a slider, and whether the voices change with it.
 struct SpeedSheet: View {
     @EnvironmentObject private var localization: LocalizationManager
+    var body: some View {
+        ScrollView {
+            SpeedControls().padding(.horizontal, 20).padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .queueTopBar {
+            Text(localization[.speed])
+                .font(.title2.weight(.bold))
+                .accessibilityAddTraits(.isHeader)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 16)
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .glassSheet()
+    }
+}
+
+struct SpeedControls: View {
+    @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var playback: PlaybackPreferences
 
     private struct Preset: Hashable {
@@ -17,10 +37,7 @@ struct SpeedSheet: View {
     ]
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            Text(localization[.speed])
-                .font(.title2.weight(.bold))
-                .accessibilityAddTraits(.isHeader)
+        VStack(alignment: .leading, spacing: Metrics.margin) {
             LensBar(
                 items: Self.presets,
                 selection: Self.presets.first { $0.rate == playback.rate },
@@ -50,12 +67,6 @@ struct SpeedSheet: View {
             HintedToggle(
                 title: localization[.speedPitch], hint: localization[.speedPitchHint], isOn: $playback.changesPitch
             )
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 20)
-        .padding(.top, 28)
-        .presentationDetents([.medium, .large])
-        .presentationDragIndicator(.visible)
-        .glassSheet()
     }
 }

@@ -62,6 +62,7 @@ struct PlaylistEditSheet: View {
                 .padding(.top, Metrics.gap)
                 .padding(.bottom, 24)
             }
+            .sheetScrollEdges()
             .scrollBounceBehavior(.basedOnSize)
             .dismissesKeyboard()
         }

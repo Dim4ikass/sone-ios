@@ -1,4 +1,7 @@
 import AVFoundation
+#if os(iOS)
+import CoreImage
+#endif
 import SwiftUI
 import UIKit
 
@@ -44,7 +47,8 @@ struct WallpaperAnimation: View {
         if let name = wallpaper.loopAsset {
             ZStack {
                 if allowsVideo && enabled {
-                    WallpaperVideo(name: name).id(name)
+                    WallpaperVideo(name: name, blurred: appearance.wallpaperBlurred)
+                        .id(name).id(appearance.wallpaperBlurred)
                 }
                 wallpaper.loopVeil(dark: scheme == .dark, accent: accent)
                     .animation(Motion.backdrop, value: accent)
@@ -55,16 +59,19 @@ struct WallpaperAnimation: View {
         } else if enabled {
             TimelineView(.animation(minimumInterval: 1.0 / 15)) { tick in
                 WallpaperMotion(wallpaper: wallpaper, time: tick.date.timeIntervalSinceReferenceDate)
+                    .blur(radius: appearance.wallpaperBlurred ? 16 : 0)
             }
         } else if wallpaper != .aeroLive {
             WallpaperMotion(wallpaper: wallpaper)
+                .blur(radius: appearance.wallpaperBlurred ? 16 : 0)
         }
     }
 }
 
 private struct WallpaperVideo: View {
     let name: String
-    @State private var movie: AVURLAsset?
+    let blurred: Bool
+    @State private var movie: AVPlayerItem?
 
     var body: some View {
         Color.clear.overlay {
@@ -81,8 +88,21 @@ private struct WallpaperVideo: View {
                 let asset = AVURLAsset(url: url)
                 let duration = try await asset.load(.duration)
                 guard duration.seconds.isFinite, duration.seconds > 0 else { return }
+                let item = AVPlayerItem(asset: asset)
+                // AVPlayerLayer is not part of SwiftUI's raster layer. Filter actual
+                // video frames on the GPU, keeping the blurred poster until ready.
+                if blurred {
+                    item.videoComposition = try await AVVideoComposition.videoComposition(
+                        with: asset, applyingCIFiltersWithHandler: { request in
+                            let input = request.sourceImage
+                            let sigma = Double(min(input.extent.width, input.extent.height)) * 0.04
+                            let output = input.clampedToExtent().applyingGaussianBlur(sigma: sigma)
+                            request.finish(with: output.cropped(to: input.extent), context: nil)
+                        }
+                    )
+                }
                 try Task.checkCancellation()
-                withAnimation(.easeOut(duration: 0.14)) { movie = asset }
+                withAnimation(.easeOut(duration: 0.14)) { movie = item }
             } catch {
                 // A cancelled or unavailable movie leaves the static artwork in place.
             }
@@ -91,21 +111,21 @@ private struct WallpaperVideo: View {
 }
 
 private struct VideoLayer: UIViewRepresentable {
-    let movie: AVURLAsset
+    let movie: AVPlayerItem
 
     final class Surface: UIView {
         override class var layerClass: AnyClass { AVPlayerLayer.self }
         private let video = AVQueuePlayer(items: [])
         private var repeating: AVPlayerLooper?
 
-        func start(_ movie: AVURLAsset) {
+        func start(_ movie: AVPlayerItem) {
             guard let display = layer as? AVPlayerLayer else { return }
             isUserInteractionEnabled = false
             video.isMuted = true
             video.allowsExternalPlayback = false
             display.videoGravity = .resizeAspectFill
             display.player = video
-            repeating = AVPlayerLooper(player: video, templateItem: AVPlayerItem(asset: movie))
+            repeating = AVPlayerLooper(player: video, templateItem: movie)
             video.play()
         }
 

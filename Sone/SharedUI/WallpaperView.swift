@@ -16,6 +16,10 @@ struct WallpaperView: View {
         Crossfade(appearance.look, animation: { $0.isOfDesign ? Motion.design : Motion.backdrop }) { look in
             WallpaperContentView(content: look.content, crop: appearance.crop)
         }
+        // Only the artwork goes through this pass. Overlaid controls and subsequent
+        // material layers keep the same contrast and opacity in either mode.
+        .blur(radius: appearance.wallpaperBlurred ? 16 : 0, opaque: true)
+        .clipped()
         .overlay {
             if appearance.resolvedWallpaper == .photo {
                 (scheme == .dark ? Color.black : Color.white).opacity(scheme == .dark ? 0.52 : 0.57)

@@ -100,6 +100,7 @@ struct HomeLayoutEditor: View {
                 .onMove { from, to in layout.reorder(from, to) }
             }
             .listStyle(.plain)
+            .sheetScrollEdges()
             .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(.active))
             Button { layout = HomeLayout() } label: {

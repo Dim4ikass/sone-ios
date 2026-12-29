@@ -155,7 +155,6 @@ private struct StudioRemoteCollection: View {
 /// A single scrolling region for lists, loading states and retry controls.
 struct StudioExplorePage<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.barHeight) private var barHeight
     let title: String
     @ViewBuilder let content: () -> Content
 
@@ -170,7 +169,7 @@ struct StudioExplorePage<Content: View>: View {
         } content: {
             VStack(alignment: .leading, spacing: 16) { content() }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.horizontal, Studio.margin).padding(.top, 12).padding(.bottom, barHeight + 20)
+                .padding(.horizontal, Studio.margin).padding(.top, 12).padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.immediately)
         .background { Studio.background.ignoresSafeArea() }

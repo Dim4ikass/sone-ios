@@ -39,6 +39,7 @@ struct PlaylistScreen: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { corner(list) }
         }
+        .environment(\.barHeight, barHeight + (selection == nil ? 0 : 72))
         .overlay(alignment: .bottom) {
             if let selection, let list { bar(selection, of: list) }
         }
@@ -102,8 +103,6 @@ struct PlaylistScreen: View {
                     )
                 }
             }
-            // The last song must not end up below the bar of the selection.
-            if selection != nil { Color.clear.frame(height: 72) }
         }
         if selection == nil, text.allSatisfy(\.isWhitespace) {
             PlaylistSuggestionsSection(

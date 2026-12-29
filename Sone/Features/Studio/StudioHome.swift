@@ -58,7 +58,6 @@ struct StudioHome: View {
     @EnvironmentObject private var catalog: StudioCatalog
     @Environment(\.visualsPaused) private var paused
     @Environment(\.scenePhase) private var phase
-    @Environment(\.barHeight) private var barHeight
     @State private var section = Section.music
     @State private var change = 0
     @ObservedObject private var resume = HomeResumeStore.shared
@@ -99,7 +98,7 @@ struct StudioHome: View {
                 }
             }
             .padding(.top, 4)
-            .padding(.bottom, barHeight + 20)
+            .padding(.bottom, 20)
         }
         .onChange(of: section) { _, _ in change += 1 }
         .task(id: active ? history.revision : nil) {

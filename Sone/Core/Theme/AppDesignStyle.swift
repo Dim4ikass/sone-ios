@@ -101,20 +101,11 @@ private struct AppDesignKey: EnvironmentKey {
     static let defaultValue = AppDesignStyle.standard
 }
 
-private struct SolidSurfacesKey: EnvironmentKey {
-    static let defaultValue = false
-}
-
 private struct DesignGlowKey: EnvironmentKey {
     static let defaultValue = Color.gray
 }
 
 extension EnvironmentValues {
-    var solidSurfaces: Bool {
-        get { self[SolidSurfacesKey.self] }
-        set { self[SolidSurfacesKey.self] = newValue }
-    }
-
     /// For surfaces. A preview can show another design than the rest of the app.
     var appDesign: AppDesignStyle {
         get { self[AppDesignKey.self] }
@@ -139,7 +130,6 @@ struct DesignRoot: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.appDesign, appearance.design)
-            .environment(\.solidSurfaces, appearance.solidSurfaces)
             .environment(\.blockNightPalette, appearance.resolvedWallpaper == .blockCave || appearance.resolvedWallpaper == .voxelLive)
             .onChange(of: appearance.design, initial: true) { _, _ in theme.applyAppearance() }
             .task(id: appearance.wallpaper == .blockAuto && phase == .active) {

@@ -38,6 +38,7 @@ struct StudioBackdrop: View {
 }
 
 struct StudioAvatar: View {
+    @EnvironmentObject private var updates: UpdatesService
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
 
@@ -46,10 +47,13 @@ struct StudioAvatar: View {
             UIApplication.shared.endEditing()
             router.isDrawerOpen = true
         } label: {
-            StudioPortrait(size: 32).frame(width: 44, height: 44).contentShape(Rectangle())
+            StudioPortrait(size: 32)
+                .overlay(alignment: .topTrailing) { ProfileBadge() }
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(localization[.profile])
+        .accessibilityValue(updates.unreadCount > 0 ? String(format: localization[.updatesUnread], updates.unreadCount) : "")
     }
 }
 

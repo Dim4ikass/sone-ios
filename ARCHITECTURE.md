@@ -164,7 +164,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `Features/Home/AeroMixFace` — обложка Aero. `MixPrint` использует `MixArt` — 10 локальных JPEG на стиль (My Flow, день, неделя, новинки и шесть номерных миксов). Имена с расширением задаёт `MixLook.filename`, наличие и уникальность проверяет `scripts/typecheck.ps1`. `MixSleeve` читает файл из корня пакета вне основного потока и хранит изображение в `ImageMemory`. Перед публикацией `verify_mix_art` сверяет содержимое IPA с исходными JPEG. [Все 60 обложек](docs/MixArt-preview.jpg).
 - `Wallpaper.presets` задаёт по три варианта на шесть тем. Неподдерживаемый вариант заменяется первым для доступной темы и сохраняется. Личный снимок выбирают отдельно из PhotosPicker. `WallpaperPhotoStore` сжимает его средствами ImageIO до размера дисплея и атомарно сохраняет в Application Support.
 - `Core/Theme/WallpaperLoops` связывает четыре немых MP4 с первыми кадрами JPEG в `Wallpapers/Loops`. `SharedUI/WallpaperVideo` разрешает движение видимого фона независимо от музыки. В фоне, на скрытых вкладках и при уменьшении движения используется неподвижный кадр. Превью не открывают видео.
-- `Wallpapers/Studio` содержит пары Opal и Finsternis, Reisejournal, Herbarium, Lagune и Sommerwiese. Рендер Horizont использует две заливки без растровых ресурсов. Переключатель адаптации управляет перекраской картинки, у видео меняется оттенок существующей защитной подложки. Прозрачность поверхностей хранится отдельно.
+- `Wallpapers/Studio` содержит пары Opal и Finsternis, Reisejournal, Herbarium, Lagune и Sommerwiese. Рендер Horizont использует две заливки без растровых ресурсов. Переключатель адаптации управляет перекраской картинки, у видео меняется оттенок существующей защитной подложки. Резкость обоев хранится отдельно и не меняет прозрачность поверхностей.
 - `SharedUI/BlockTitle` — пиксельные заголовки с переходом на системный шрифт при нехватке места или отсутствии символов.
 - `SharedUI/BlockPanel` — рамки и объёмные панели Blockwelt.
 - `SharedUI/BlockWeather` — декоративное движение на главной с учётом видимости экрана и энергосбережения.
@@ -194,12 +194,12 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ## SharedUI — общие компоненты
 - `PinnedScaffold` — рамка экрана с плавающей шапкой без подложки (настройки): контент начинается под ней и прокручивается до края экрана;
-  `TopEdgeBlur` — системный мягкий край и `safeAreaBar` на iOS 26, на iOS 18 — материалы с плавными масками под верхним рядом кнопок. `BarBackdrop` — подложка панели во всю ширину.
+  `TopEdgeBlur` — мягкий верхний край через `safeAreaBar` на iOS 26. На iOS 18 `VariableBackdrop` меняет радиус размытия под заголовком через приватный `CAFilter` с резервным системным материалом. Нижний край, мини-плеер и навигация остаются без размытия. Высота нижней панели определяет отступ списка. `BarBackdrop` — подложка панели во всю ширину.
 - `SharedUI/FeedMomentum` настраивает замедление ближайшей вертикальной ленты в UIKit. Горизонтальные карусели используют обычную физику.
 - `WindowSafeArea` — отступы окна и строки состояния из `UIWindowScene`. В `fullScreenCover` на отступ SwiftUI не полагаться: он бывает 0
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
 - `SectionCard` — `listCard()` для списков. Сетки и карусели не получают общей рамки.
-- `AppBackground`, `WallpaperView` — фон. `WallpaperScenes` рисует плавный градиент либо два ровных цвета. `Crossfade` отвечает за смену изображений.
+- `AppBackground`, `WallpaperView` — фон и его резкость. `WallpaperVideo` применяет размытие к видеокадрам через Core Image. `WallpaperScenes` рисует плавный градиент либо два ровных цвета. `Crossfade` отвечает за смену изображений.
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
 - `EdgeFade` — `fadesAtSides` по краям каруселей. Вкладки и настройки используют общий `floatingTopBar`. Нижние панели оформляют только собственные границы.
 - `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
@@ -255,7 +255,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»; `QuickAddImport` — ссылка, CSV, ZIP и XML. Ссылка на профиль Spotify открывает меню Exportify; `SongListImport` — список текстом
   или файлом TXT/M3U; `ImportStatus` — ход, отмена и итог импорта
 - `Settings/` — `SettingsScreen`, `SettingsPage` (шесть прямых разделов), `SettingsCard`, `LibraryDataSettings`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
-  `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс),
+  `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (звук, воспроизведение, качество и авто), `BackupSection` (импорт и экспорт в одной капсуле, сброс),
   `StorageSection` — «Хранилище» и `AutoCacheSettings`, `OfflineQuotaRow` — выбор лимита загрузок. `Core/Audio/OfflineQuota` — локальное ограничение в ГБ и резервирование места для параллельных загрузок, `DiagnosticsSection` — копирование, экспорт и очистка лога;
   `SyncSection` — подключение и состояние синхронизации, `SyncLinkQuestion` — вопрос перед подключением по ссылке `sone://sync`
 

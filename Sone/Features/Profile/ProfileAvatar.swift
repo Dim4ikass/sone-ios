@@ -11,6 +11,21 @@ struct ProfileAvatar: View {
     }
 }
 
+/// The photo alone is clipped. Keep the whole indicator inside the surrounding tap target.
+struct ProfileBadge: View {
+    @EnvironmentObject private var updates: UpdatesService
+
+    var body: some View {
+        if updates.unreadCount > 0 {
+            Circle().fill(Color.red)
+                .frame(width: 10, height: 10)
+                .padding(1)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 /// Upper right corner of every tab. Opens the menu of the profile.
 struct ProfileButton: View {
     @EnvironmentObject private var localization: LocalizationManager
@@ -23,14 +38,7 @@ struct ProfileButton: View {
             withAnimation(Motion.smooth) { router.isDrawerOpen = true }
         } label: {
             ProfileAvatar(size: 38)
-                .overlay(alignment: .topTrailing) {
-                    if updates.unreadCount > 0 {
-                        Circle()
-                            .fill(.red)
-                            .frame(width: 10, height: 10)
-                            .overlay { Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1.5) }
-                    }
-                }
+                .overlay(alignment: .topTrailing) { ProfileBadge() }
                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                 .contentShape(Circle())
         }

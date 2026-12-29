@@ -32,6 +32,7 @@ struct ReorderSheet: View {
                 }
             }
             .listStyle(.plain)
+            .sheetScrollEdges()
             .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(.active))
         }

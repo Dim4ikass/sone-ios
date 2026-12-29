@@ -131,7 +131,7 @@ struct LyricsScreen: View {
                 .padding(.vertical, 32)
         }
         .scrollIndicators(.hidden)
-        .mask { LyricsFade() }
+        .sheetScrollEdges()
     }
 
     private var controls: some View {
@@ -194,7 +194,7 @@ private struct SyncedLyrics: View {
                     .padding(.bottom, geometry.size.height * (1 - Self.focus))
                 }
                 .scrollIndicators(.hidden)
-                .mask { LyricsFade() }
+                .sheetScrollEdges()
                 .onScrollPhaseChange { _, phase in
                     if phase == .interacting {
                         hold = .scrolling
@@ -260,21 +260,5 @@ private struct SyncedLyrics: View {
         } else {
             Text(line.text)
         }
-    }
-}
-
-/// Lets the text fade out at the upper and lower edge.
-private struct LyricsFade: View {
-    var body: some View {
-        LinearGradient(
-            stops: [
-                Gradient.Stop(color: .clear, location: 0),
-                Gradient.Stop(color: .black, location: 0.07),
-                Gradient.Stop(color: .black, location: 0.86),
-                Gradient.Stop(color: .clear, location: 1)
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
     }
 }

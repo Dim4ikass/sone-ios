@@ -38,6 +38,7 @@ struct PlaylistPickerSheet: View {
             .padding(.top, 28)
             .padding(.bottom, 24)
         }
+        .sheetScrollEdges()
         .disabled(library.isBusy)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)

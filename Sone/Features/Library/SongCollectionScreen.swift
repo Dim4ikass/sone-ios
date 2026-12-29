@@ -63,12 +63,11 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
         ScreenScaffold(title: title) {
             header
             list
-            // The last song must not end up below the bar of the selection.
-            if selection != nil { Color.clear.frame(height: 72) }
         }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { corner }
         }
+        .environment(\.barHeight, barHeight + (selection == nil ? 0 : 72))
         .overlay(alignment: .bottom) {
             if let selection { bar(selection) }
         }

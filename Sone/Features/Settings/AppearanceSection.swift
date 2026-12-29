@@ -20,13 +20,32 @@ struct AppearanceSection: View {
                 }
             }
             WallpaperPicker().settingsCard()
-            choice(.surfaceChoice, selection: $appearance.solidSurfaces, items: [false, true]) {
-                localization[$0 ? .surfaceSolid : .surfaceTransparent]
-            }
-            .settingsCard()
+            sharpness.settingsCard()
             Toggle(isOn: $appearance.isAdaptive) { Text(localization[.wallpaperAdaptive]) }
                 .settingsCard()
-                .onChange(of: appearance.isAdaptive) { _, _ in choiceStore.enableStudioWallpaper() }
+        }
+    }
+
+    private var sharpness: some View {
+        let title = localization[.wallpaperSharpness]
+        let visible = choiceStore.mode == .classic || choiceStore.showsStudioWallpaper
+        let selected: Bool? = visible ? appearance.wallpaperBlurred : nil
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(title).font(.subheadline.weight(.semibold)).accessibilityHidden(true)
+            LensBar(items: [false, true], selection: selected, height: Metrics.touchTarget, onSelect: { blurred in
+                if appearance.wallpaperBlurred != blurred { appearance.wallpaperBlurred = blurred }
+                choiceStore.enableStudioWallpaper()
+            }) { blurred, marked in
+                Text(localization[blurred ? .wallpaperBlurred : .wallpaperSharp])
+                    .font(.subheadline.weight(marked ? .semibold : .medium))
+                    .foregroundStyle(marked ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 6)
+            }
+            .insetSurface(in: ControlShape())
+            .sensoryFeedback(.selection, trigger: selected)
+            .accessibilityLabel(title)
         }
     }
 

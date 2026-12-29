@@ -49,6 +49,6 @@ struct ResumeOffer: View {
             .accessibilityLabel(localization[.resumeHide])
         }
         .padding(padding)
-        .glassPanel(isDense: true)
+        .bottomBarPanel()
     }
 }

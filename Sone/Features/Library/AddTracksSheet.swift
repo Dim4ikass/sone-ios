@@ -42,6 +42,7 @@ struct AddTracksSheet: View {
                 }
                 .padding(.bottom, 24)
             }
+            .sheetScrollEdges()
             .dismissesKeyboard()
         }
         .padding(.horizontal, 20)

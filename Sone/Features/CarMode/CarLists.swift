@@ -49,6 +49,7 @@ struct CarListView: View {
                 }
                 .padding(.bottom, 12)
             }
+            .sheetScrollEdges()
             .scrollIndicators(.hidden)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
