@@ -7,6 +7,7 @@ struct PlayerArtwork: View {
     let design: AppDesignStyle
     let side: CGFloat
     var titleY: CGFloat?
+    var headerHeight: CGFloat = 0
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
@@ -48,28 +49,26 @@ struct PlayerArtwork: View {
                 if let titleY {
                     let height = titleY + 92
                     let shade = scheme == .dark ? Color.black : Color.white
-                    CoverView(track: track, cornerRadius: 0, showsProgress: true)
-                        .frame(width: max(side, height), height: max(side, height))
+                    let square = max(side, height)
+                    let focus = ArtworkFocus(side: square, height: height, header: headerHeight, caption: titleY - 12)
+                    CoverView(track: track, cornerRadius: 0, showsProgress: true, edgeFocus: focus)
+                        .frame(width: square, height: square)
                         .frame(width: side, height: height)
                         .clipped()
                         .overlay {
-                            Rectangle().fill(.ultraThinMaterial)
-                                .mask {
-                                    LinearGradient(stops: [
-                                        .init(color: .clear, location: titleY / height),
-                                        .init(color: .white, location: (titleY + 40) / height)
-                                    ], startPoint: .top, endPoint: .bottom)
-                                }
-                        }
-                        .overlay {
                             LinearGradient(stops: [
-                                .init(color: .clear, location: max(0, titleY - 64) / height),
-                                .init(color: shade.opacity(0.68), location: titleY / height)
+                                .init(color: .clear, location: max(0, titleY - 130) / height),
+                                .init(color: shade.opacity(0.12), location: (titleY - 78) / height),
+                                .init(color: shade.opacity(0.56), location: titleY / height),
+                                .init(color: shade.opacity(0.64), location: 1)
                             ], startPoint: .top, endPoint: .bottom)
                         }
                         .mask {
                             LinearGradient(stops: [
-                                .init(color: .white, location: titleY / height),
+                                .init(color: .white, location: (titleY - 72) / height),
+                                .init(color: .white.opacity(0.92), location: (titleY - 38) / height),
+                                .init(color: .white.opacity(0.52), location: titleY / height),
+                                .init(color: .white.opacity(0.09), location: (titleY + 53) / height),
                                 .init(color: .clear, location: 1)
                             ], startPoint: .top, endPoint: .bottom)
                         }

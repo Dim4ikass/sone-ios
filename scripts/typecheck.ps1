@@ -281,15 +281,13 @@ function Test-Wallpapers {
     }
     $code = [IO.File]::ReadAllText("$root\Sone\Core\Theme\Wallpaper.swift")
     $names = @([regex]::Matches($code, '"((?:wallpaper|swiss|scrapbook)-[a-z\-]+|block[A-Z][a-z]+)"') | ForEach-Object { $_.Groups[1].Value })
-    $names += "milkPearl", "milkPetal"
+    if ($names.Count -ne 5) { $problems += 'Expected five Blockworld scenes' }
     $studio = @([regex]::Matches($code, '"(studio-[a-z-]+)-\\\(theme\)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
     if ($studio.Count -ne 10) { $problems += 'Expected five still and five live wallpapers' }
     foreach ($name in $studio) {
         $names += "$name-dark", "$name-light"
     }
-    foreach ($name in 'waves', 'geometry', 'silk') {
-        $names += "wallpaper-$name-dark", "wallpaper-$name-light"
-    }
+    if ($files.Count -ne 25) { $problems += 'Expected exactly 25 shipped wallpaper assets' }
     $names = @($names | Sort-Object -Unique)
     $names | Where-Object { $files.Name -cnotcontains "$_.jpg" } | ForEach-Object { $problems += "$_.jpg is missing" }
     $files | Where-Object { $names -cnotcontains $_.BaseName } | ForEach-Object { $problems += "$($_.Name) is not used" }

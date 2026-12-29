@@ -43,7 +43,7 @@ struct ArtistScreen: View {
             // What the status bar and the navigation bar take. The portrait reaches up behind both of them.
             let top = max(0, frame.safeAreaInsets.top, frame.frame(in: .global).minY)
             // At rest the name stands on the portrait and only there.
-            ScreenScaffold(title: isCompact ? name : "") {
+            ScreenScaffold(title: isCompact ? name : "", artworkInset: top) {
                 ArtistPortrait(name: name, page: page, height: height, topInset: top, scroll: scroll)
                     .padding(.horizontal, -Metrics.margin)
                     .padding(.top, -(Metrics.gap + top))

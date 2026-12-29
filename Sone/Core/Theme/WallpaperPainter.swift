@@ -32,7 +32,7 @@ actor WallpaperPainter {
         }
         let key = key(of: request)
         if let curve, let relief, relief.key == key, !Task.isCancelled,
-           let image = recolor(relief, curve, isDark) {
+           let image = recolor(relief, curve, request) {
             return wallpaper == .photo ? .photo(image) : .picture(image)
         }
         guard let image = picture(for: request) else {
@@ -71,11 +71,11 @@ actor WallpaperPainter {
             relief = Relief(key: key, plane: plane, levels: BrightnessLevels(pixels: small.bytes))
         }
         guard let relief, !Task.isCancelled else { return nil }
-        return recolor(relief, curve, request.isDark)
+        return recolor(relief, curve, request)
     }
 
-    private func recolor(_ relief: Relief, _ curve: ToneCurve, _ isDark: Bool) -> UIImage? {
-        let table = ToneTable(curve, levels: relief.levels, isDark: isDark)
+    private func recolor(_ relief: Relief, _ curve: ToneCurve, _ request: Request) -> UIImage? {
+        let table = ToneTable(curve, levels: relief.levels, isDark: request.isDark, wallpaper: request.wallpaper)
         return Bitmap(relief.plane, colors: table).image
     }
 
@@ -133,12 +133,12 @@ private struct Bitmap {
             UInt16(((tone?.apply(Double(index) / 255) ?? Double(index) / 255).clamped(to: 0...1) * 65535).rounded())
         }
         for (channel, plane) in planes.enumerated() {
-            fill { offset, place, threshold, bytes in
+            fill { offset, place, bytes in
                 let value = plane.values[place]
                 // Between two entries of the table lies a straight line.
                 let (index, rest) = (Int(value >> 8), Int32(value & 255))
                 let (low, high) = (Int32(table[index]), Int32(table[min(255, index + 1)]))
-                bytes[offset + channel] = Dither.round(UInt16(low + (high - low) * rest / 256), threshold)
+                bytes[offset + channel] = wallpaperByte(UInt16(low + (high - low) * rest / 256))
             }
         }
     }
@@ -148,11 +148,11 @@ private struct Bitmap {
         self.init(width: plane.width, height: plane.height)
         plane.values.withUnsafeBufferPointer { values in
             colors.values.withUnsafeBufferPointer { colors in
-                fill { offset, place, threshold, bytes in
+                fill { offset, place, bytes in
                     let index = Int(values[place] >> 4) * 3
-                    bytes[offset] = Dither.round(colors[index], threshold)
-                    bytes[offset + 1] = Dither.round(colors[index + 1], threshold)
-                    bytes[offset + 2] = Dither.round(colors[index + 2], threshold)
+                    bytes[offset] = wallpaperByte(colors[index])
+                    bytes[offset + 1] = wallpaperByte(colors[index + 1])
+                    bytes[offset + 2] = wallpaperByte(colors[index + 2])
                 }
             }
         }
@@ -190,20 +190,11 @@ private struct Bitmap {
         return PixelPlane(width: width, height: height, values: values)
     }
 
-    /// Calls `body` with the place of every pixel, in the bytes and in a plane, and its threshold for rounding.
     @inline(__always)
-    private mutating func fill(_ body: (Int, Int, UInt32, UnsafeMutableBufferPointer<UInt8>) -> Void) {
-        let (width, height) = (width, height)
+    private mutating func fill(_ body: (Int, Int, UnsafeMutableBufferPointer<UInt8>) -> Void) {
+        let count = width * height
         bytes.withUnsafeMutableBufferPointer { bytes in
-            Dither.noise.withUnsafeBufferPointer { noise in
-                for y in 0..<height {
-                    let row = (y & (Dither.side - 1)) * Dither.side
-                    for x in 0..<width {
-                        let place = y * width + x
-                        body(place * 4, place, noise[row + (x & (Dither.side - 1))], bytes)
-                    }
-                }
-            }
+            for place in 0..<count { body(place * 4, place, bytes) }
         }
     }
 

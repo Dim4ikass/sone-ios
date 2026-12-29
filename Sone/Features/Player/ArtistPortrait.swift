@@ -54,11 +54,12 @@ struct ArtistPortrait: View {
             GeometryReader { geo in
                 let width = geo.size.width
                 let side = max(width, fullHeight)
+                let focus = ArtworkFocus(side: side, height: fullHeight, header: topInset, caption: topInset + height * 0.72)
                 ZStack {
                     if slides.isEmpty { CoverSkeleton() }
                     ForEach(slides.indices, id: \.self) { item in
                         if abs(item - index) <= 1 {
-                            CoverView(track: slides[item], cornerRadius: 0)
+                            CoverView(track: slides[item], cornerRadius: 0, edgeFocus: focus)
                                 .frame(width: side, height: side)
                                 .frame(width: width, height: fullHeight)
                                 .clipped()
@@ -72,15 +73,14 @@ struct ArtistPortrait: View {
                 .clipped()
                 .overlay {
                     LinearGradient(stops: [
+                        .init(color: .black.opacity(0.38), location: 0),
+                        .init(color: .black.opacity(0.24), location: stop(0)),
+                        .init(color: .clear, location: stop(0.21)),
                         .init(color: .clear, location: stop(0.43)),
                         .init(color: .black.opacity(0.17), location: stop(0.60)),
                         .init(color: .black.opacity(0.68), location: stop(0.84)),
                         .init(color: .black.opacity(0.76), location: 1)
                     ], startPoint: .top, endPoint: .bottom)
-                }
-                // The clock and the back button stay readable on every picture.
-                .overlay(alignment: .top) {
-                    TopEdgeTint(strength: 1).frame(height: topInset + 24)
                 }
                 // Opaque up to the edge of the display, the picture only fades out below.
                 .mask {
@@ -88,7 +88,8 @@ struct ArtistPortrait: View {
                         .init(color: .white, location: 0),
                         .init(color: .white, location: stop(0.59)),
                         .init(color: .white.opacity(0.86), location: stop(0.72)),
-                        .init(color: .white.opacity(0.32), location: stop(0.89)),
+                        .init(color: .white.opacity(0.42), location: stop(0.87)),
+                        .init(color: .white.opacity(0.06), location: stop(0.96)),
                         .init(color: .clear, location: 1)
                     ], startPoint: .top, endPoint: .bottom)
                 }

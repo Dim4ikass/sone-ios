@@ -4,15 +4,18 @@ import SwiftUI
 struct ScreenScaffold<Content: View>: View {
     let title: String
     let content: Content
+    let artworkInset: CGFloat?
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    init(title: String, artworkInset: CGFloat? = nil, @ViewBuilder content: () -> Content) {
+        self.artworkInset = artworkInset
         self.title = title
         self.content = content()
     }
 
     var body: some View {
         scroll
-            .navigationTopEdge()
+            .navigationTopEdge(artworkInset: artworkInset)
+            .ignoresSafeArea(edges: artworkInset == nil ? [] : .top)
             .clearsBars()
             .tabEntrance()
             .background { AppBackground() }

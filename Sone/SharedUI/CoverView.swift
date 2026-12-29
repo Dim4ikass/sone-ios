@@ -12,6 +12,8 @@ struct CoverView: View {
     /// Gets the address of a cover that did not load.
     var onFailure: ((String) -> Void)? = nil
 
+    var edgeFocus: ArtworkFocus? = nil
+
     @State private var held = HeldImage()
     @State private var arrivals = 0
     @State private var failedKey: String?
@@ -30,10 +32,16 @@ struct CoverView: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let picture {
-                    Image(uiImage: picture)
-                        .resizable()
-                        .scaledToFill()
-                        .transition(.opacity)
+                    let artwork = Image(uiImage: picture).resizable().scaledToFill()
+                    artwork.overlay {
+                        if let edgeFocus {
+                            // Reuse the same decoded UIImage. No second loader, backdrop tint or snapshot.
+                            artwork.blur(radius: 21, opaque: true)
+                                .mask { edgeFocus.ramp }
+                                .allowsHitTesting(false)
+                        }
+                    }
+                    .transition(.opacity)
                 } else {
                     ZStack {
                         CoverSkeleton()
@@ -109,5 +117,34 @@ struct CoverSkeleton: View {
                 }
             }
             .clipped()
+    }
+}
+
+/// Coordinates are relative to the cropped portrait, converted back into its square source.
+/// Apply the mask after the filter so the center stays crisp and the edges sample real pixels.
+struct ArtworkFocus {
+    let side: CGFloat
+    let height: CGFloat
+    let header: CGFloat
+    let caption: CGFloat
+
+    var ramp: LinearGradient {
+        let inset = (side - height) / 2
+        let top = min(header, height * 0.30)
+        let bottom = max(height * 0.65, caption)
+        let width = min(112, (bottom - top) * 0.46)
+        func pos(_ y: CGFloat) -> CGFloat { (inset + y) / max(1, side) }
+        return LinearGradient(stops: [
+            .init(color: .white, location: pos(top)),
+            .init(color: .white.opacity(0.9), location: pos(top + width * 0.2)),
+            .init(color: .white.opacity(0.5), location: pos(top + width * 0.5)),
+            .init(color: .white.opacity(0.1), location: pos(top + width * 0.8)),
+            .init(color: .clear, location: pos(top + width)),
+            .init(color: .clear, location: pos(bottom - width)),
+            .init(color: .white.opacity(0.1), location: pos(bottom - width * 0.8)),
+            .init(color: .white.opacity(0.5), location: pos(bottom - width * 0.5)),
+            .init(color: .white.opacity(0.9), location: pos(bottom - width * 0.2)),
+            .init(color: .white, location: pos(bottom))
+        ], startPoint: .top, endPoint: .bottom)
     }
 }

@@ -127,7 +127,7 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.floatingTopBar(height: top + PlayerHeader.barHeight) { bar }
+            content.floatingTopBar(height: top + PlayerHeader.barHeight, overArtwork: shadesArtwork && design == .silk) { bar }
         } else {
             content
         }

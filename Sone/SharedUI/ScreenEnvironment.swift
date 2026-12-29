@@ -53,17 +53,6 @@ private struct TabEntrance: ViewModifier {
             .opacity(presence == .hidden ? 0 : 1)
             .offset(y: presence == .hidden && !reduceMotion ? 12 : 0)
             .animation(presence == .shown ? Motion.smooth : nil, value: presence)
-            // Keep the fade anchored to the safe edge while the content rises.
-            // Only the stationary wallpaper should reach behind the status icons.
-            .mask {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom)
-                        .frame(height: 16)
-                    Color.black
-                }
-                .padding(.top, -14)
-                .padding(.bottom, -400)
-            }
     }
 }
 

@@ -47,8 +47,8 @@ struct QueueSheet: View {
                 .background {
                     GeometryReader { proxy in
                         let edge = proxy.size.height
-                        TopEdgeBlur(strength: 1, solidThrough: edge / (edge + 40))
-                            .frame(height: edge + 40)
+                        TopEdgeBlur(strength: 1, solidThrough: edge / (edge + 72))
+                            .frame(height: edge + 72)
                     }
                     .allowsHitTesting(false)
                 }

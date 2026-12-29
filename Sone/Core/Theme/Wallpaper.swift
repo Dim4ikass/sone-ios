@@ -166,11 +166,11 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .neonMono: name = "studio-neon-\(theme)"
         case .neonLive: name = "studio-neon-live-\(theme)"
         case .voxelLive: return liveBase?.picture(isDark: isDark)
-        case .waves, .geometry: name = "wallpaper-\(rawValue)-\(theme)"
-        case .liquidSilk: name = "wallpaper-silk-\(theme)"
-        case .swissWaves: name = "swiss-waves"
-        case .scrapbookCity: name = "scrapbook-city"
-        case .milkPetal, .milkPearl: name = rawValue
+        // Keep old preference IDs readable without packaging a second catalog.
+        case .waves, .geometry: return Wallpaper.standard.picture(isDark: isDark)
+        case .liquidSilk, .milkPetal: return Wallpaper.silkIce.picture(isDark: isDark)
+        case .swissWaves, .milkPearl: return Wallpaper.neonMono.picture(isDark: isDark)
+        case .scrapbookCity: return Wallpaper.scrapbookPaper.picture(isDark: isDark)
         case .paper, .scrapbookPine, .silkGold, .neonRuby, .aeroOcean: return nil
         case .blockAuto: return resolvedBlock().picture(isDark: isDark)
         case .blockValley: name = "blockValley"
@@ -193,15 +193,15 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         if let liveBase { return liveBase.scene(isDark: isDark) }
         switch self {
         case .paper:
-            return WallpaperScene(.gradient, base: isDark ? 0x0C1623 : 0xF1F6FC, tones: [isDark ? 0x23344A : 0xCADDED], isDark: isDark)
+            return WallpaperScene(.gradient, base: isDark ? 0x0D141C : 0xF8F9F9, tones: [isDark ? 0x364654 : 0xD3E5E9], isDark: isDark)
         case .scrapbookPine:
-            return WallpaperScene(.gradient, base: isDark ? 0x221B1B : 0xF7EEDD, tones: [isDark ? 0x46352F : 0xE3D0B2], isDark: isDark)
+            return WallpaperScene(.gradient, base: isDark ? 0x17241D : 0xF9F3DF, tones: [isDark ? 0x3C4334 : 0xD8DCC4], isDark: isDark)
         case .silkGold:
-            return WallpaperScene(.gradient, base: isDark ? 0x21141A : 0xFAEEEA, tones: [isDark ? 0x482733 : 0xE7D7D1], isDark: isDark)
+            return WallpaperScene(.gradient, base: isDark ? 0x241313 : 0xFFF3E8, tones: [isDark ? 0x53332E : 0xF3D0C6], isDark: isDark)
         case .aeroOcean:
-            return WallpaperScene(.gradient, base: isDark ? 0x043044 : 0xD4F5FE, tones: [isDark ? 0x005362 : 0xC5F5E9], isDark: isDark)
+            return WallpaperScene(.gradient, base: isDark ? 0x061C39 : 0xD4F6F4, tones: [isDark ? 0x175264 : 0xC5DDF9], isDark: isDark)
         case .neonRuby:
-            return WallpaperScene(.gradient, base: isDark ? 0x0A0922 : 0xF0EFFF, tones: [isDark ? 0x261942 : 0xDED9FC], isDark: isDark)
+            return WallpaperScene(.gradient, base: isDark ? 0x0E081D : 0xF9ECFC, tones: [isDark ? 0x451542 : 0xEBD6F7], isDark: isDark)
         case .auraAmber:
             return isDark
                 ? WallpaperScene(.aura, base: 0x120B07, tones: [0xC4691F, 0x7E2F14, 0xE7A648], isDark: true)
@@ -239,7 +239,7 @@ struct WallpaperScene: Equatable {
         case grid
         /// From the first tone down to the base.
         case gradient
-        /// Paper that is lit in the first tone and has fibers in the second one.
+        /// Legacy paper scene rendered as a smooth gradient.
         case paper
     }
 
@@ -271,6 +271,10 @@ struct WallpaperScene: Equatable {
         case .paper: places = isDark ? [0.08, 0.26] : [0.72, 0.95]
         }
         let colors = places.map { curve.color(at: $0).rgb }
+        if case .gradient = kind, let first = tones.first {
+            return WallpaperScene(kind: kind, base: base.mixed(with: colors[0], amount: 0.32),
+                                  tones: [first.mixed(with: colors[1], amount: 0.32)], isDark: isDark)
+        }
         return WallpaperScene(kind: kind, base: colors[0], tones: Array(colors.dropFirst()) + Array(tones.dropFirst(colors.count - 1)), isDark: isDark)
     }
 }

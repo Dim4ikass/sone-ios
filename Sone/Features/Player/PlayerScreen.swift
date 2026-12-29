@@ -146,7 +146,7 @@ struct PlayerScreen: View {
     private func cover(side: CGFloat, titleY: CGFloat? = nil) -> some View {
         InteractiveCover(side: side, peeks: coverFocus) { track in
             if design.isStudio {
-                PlayerArtwork(track: track, design: design, side: side, titleY: titleY)
+                PlayerArtwork(track: track, design: design, side: side, titleY: titleY, headerHeight: insets.top + PlayerHeader.barHeight)
             } else if design == .blockworld {
                 CoverView(track: track, cornerRadius: 0, showsProgress: true)
                     .modifier(BlockJukebox(side: side))

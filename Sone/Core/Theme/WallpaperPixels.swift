@@ -176,13 +176,34 @@ struct ToneTable {
     /// Place on the tone curve for the middle brightness of the picture. Text has to stay readable above it.
     static func middle(isDark: Bool) -> Double { isDark ? 0.36 : 0.5 }
 
-    init(_ curve: ToneCurve, levels: BrightnessLevels, isDark: Bool) {
+    // Mix in the preset's pigment when building the small LUT, never in the per-pixel loop.
+    private static func pigment(_ wallpaper: Wallpaper?, isDark: Bool) -> (RGB, RGB)? {
+        let range: (UInt32, UInt32)
+        switch wallpaper {
+        case .standard: range = isDark ? (0x071325, 0x53769C) : (0xAECAF0, 0xECF8FF)
+        case .glassLive: range = isDark ? (0x0D1523, 0x515E72) : (0xC0CCD6, 0xFFFCF6)
+        case .scrapbookPaper: range = isDark ? (0x17152C, 0x995244) : (0xD18D74, 0xFFEFD2)
+        case .scrapbookLive: range = isDark ? (0x061D13, 0x467248) : (0xB7D3AE, 0xF6F5D6)
+        case .silkIce: range = isDark ? (0x210818, 0xB44464) : (0xE399AA, 0xFFF0DE)
+        case .silkLive: range = isDark ? (0x1B0E11, 0xAC6741) : (0xDB9F80, 0xFFEED9)
+        default: return nil
+        }
+        return (RGB(range.0), RGB(range.1))
+    }
+
+    init(_ curve: ToneCurve, levels: BrightnessLevels, isDark: Bool, wallpaper: Wallpaper? = nil) {
         let gain = 1 / max(0.2, levels.high - levels.low)
         let median = ((levels.median - levels.low) * gain).clamped(to: 0.02...0.98)
         let middle = Self.middle(isDark: isDark)
         // Bends the curve so that the middle brightness ends up at `middle`.
         let bend = (median * (1 - middle) / (middle * (1 - median))).clamped(to: 0.15...3)
-        let colors = (0...256).map { curve.color(at: Double($0) / 256).rgb }
+        let pigment = Self.pigment(wallpaper, isDark: isDark)
+        let colors = (0...256).map { index -> RGB in
+            let t = Double(index) / 256
+            let sampled = curve.color(at: t).rgb
+            guard let (low, high) = pigment else { return sampled }
+            return low.mixed(with: high, amount: t).mixed(with: sampled, amount: 0.32)
+        }
 
         var values: [UInt16] = []
         values.reserveCapacity(Self.count * 3)
@@ -199,23 +220,8 @@ struct ToneTable {
     }
 }
 
-/// Rounds 16 bits to 8. A little noise below one step takes the place of visible edges in soft gradients.
-enum Dither {
-    static let side = 64
-
-    /// Thresholds from 0 to 255 for a tile of the picture. The same ones every time.
-    static let noise: [UInt32] = {
-        var state: UInt32 = 0x9E37_79B9
-        return (0..<side * side).map { _ in
-            state ^= state << 13
-            state ^= state >> 17
-            state ^= state << 5
-            return state >> 24
-        }
-    }()
-
-    @inline(__always)
-    static func round(_ value: UInt16, _ threshold: UInt32) -> UInt8 {
-        UInt8(truncatingIfNeeded: ((UInt32(value) &* 255) >> 8 &+ threshold) >> 8)
-    }
+/// Uniform round-to-nearest from a 16-bit channel. No patterned thresholds in the finished image.
+@inline(__always)
+func wallpaperByte(_ value: UInt16) -> UInt8 {
+    UInt8((UInt32(value) + 128) / 257)
 }

@@ -115,59 +115,9 @@ private struct PaperScene: View {
     let scene: WallpaperScene
 
     var body: some View {
-        let ink = scene.tones[1].color
-        ZStack {
-            LinearGradient(
-                colors: [scene.tones[0].color, scene.base.color],
-                startPoint: UnitPoint(x: 0.2, y: 0), endPoint: UnitPoint(x: 0.7, y: 1)
-            )
-            PaperGrain(grains: PaperGrain.specks).fill(ink.opacity(scene.isDark ? 0.07 : 0.1))
-            PaperGrain(grains: PaperGrain.fibers).fill(ink.opacity(scene.isDark ? 0.06 : 0.08))
-        }
-    }
-}
-
-/// Fine irregularities of paper. The same ones at every start, because the wallpaper is drawn in several layers.
-private struct PaperGrain: Shape {
-    struct Grain {
-        let x: CGFloat, y: CGFloat, width: CGFloat, height: CGFloat
-    }
-
-    let grains: [Grain]
-
-    nonisolated static let specks = make(count: 900, seed: 7) { random in
-        let side = 0.5 + 0.9 * random()
-        return (side, side)
-    }
-    /// Lying and standing ones by turns.
-    nonisolated static let fibers = make(count: 260, seed: 41) { random in
-        let length = 4 + 12 * random()
-        return random() < 0.6 ? (length, 0.5) : (0.5, length)
-    }
-
-    nonisolated func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for grain in grains {
-            path.addRect(CGRect(
-                x: rect.minX + grain.x * rect.width, y: rect.minY + grain.y * rect.height,
-                width: grain.width, height: grain.height
-            ))
-        }
-        return path
-    }
-
-    nonisolated private static func make(
-        count: Int, seed: UInt64, size: (_ random: () -> CGFloat) -> (CGFloat, CGFloat)
-    ) -> [Grain] {
-        var state = seed
-        func random() -> CGFloat {
-            state = state &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            return CGFloat(state >> 40) / CGFloat(1 << 24)
-        }
-        return (0..<count).map { _ in
-            let (x, y) = (random(), random())
-            let (width, height) = size(random)
-            return Grain(x: x, y: y, width: width, height: height)
-        }
+        LinearGradient(
+            colors: [scene.tones[0].color, scene.base.color],
+            startPoint: UnitPoint(x: 0.2, y: 0), endPoint: UnitPoint(x: 0.7, y: 1)
+        )
     }
 }

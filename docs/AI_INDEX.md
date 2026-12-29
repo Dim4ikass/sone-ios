@@ -180,11 +180,11 @@ PlaceholderArtwork {clear image}
 RGB {contrast mixed readable}
 ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover …}
 UIImage+Downscale {downscaled squared}
-Wallpaper 276 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
+Wallpaper 280 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
 WallpaperCrop {frame} WallpaperSmoothing
-WallpaperPainter 219 actor {paint}
+WallpaperPainter 210 actor {paint}
 WallpaperPhotoStore WallpaperPhoto {Tone {apply} tone} {open save load delete}
-WallpaperPixels 221 PixelPlane {soften} BrightnessLevels; ToneTable {middle} Dither {round}
+WallpaperPixels 227 PixelPlane {soften} BrightnessLevels; ToneTable {middle} wallpaperByte
 WallpaperThumbnails {cached load clear}
 
 ## SharedUI
@@ -196,7 +196,7 @@ BlockTitle
 BlockWeather
 CoverArt +Track {.coverKey}
 CoverShelf 169 CoverCard; CardGrid; CompactCard; +Track {picture}
-CoverView CoverSkeleton
+CoverView 150 CoverSkeleton; ArtworkFocus
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue; +UIView {.usesSidewaysTouches .isScrolledToTop}
@@ -215,19 +215,19 @@ RowSwipe RowAction; +View {rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence; +EnvironmentValues {.visualsPaused .tabPresence} +UIApplication {endEditing} +View {tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 252 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
+ScreenScaffold 255 TabScaffold; ScreenStack; SectionView; SectionLink; RefreshButton; AccentButton
 SearchField ListTools
 SectionCard +EnvironmentValues {.isInCard} +View {listCard}
 SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 151 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TopEdgeBlur +View {navigationTopEdge floatingTopBar}
 TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
-WallpaperScenes 173 WallpaperSceneView
-WallpaperView 187 WallpaperMotion; CroppedPhoto
+WallpaperScenes WallpaperSceneView
+WallpaperView 205 WallpaperMotion; CroppedPhoto
 WindowSafeArea
 
 ## Features/CarMode
@@ -285,7 +285,7 @@ TrackSwipes +RowAction {playNext like}
 AboutArtistCard 237
 ArtistDetails ArtistDisclosure; ArtistBiography; ArtistPlaylists
 ArtistListening ArtistPlay; +DB {artistListening} ArtistListeningSection
-ArtistPortrait 161
+ArtistPortrait 162
 ArtistReleases ArtistReleaseKind; ArtistReleaseGroup; ArtistReleaseSection; ReleaseRow; +LocalizationManager {details day releaseDate}
 ArtistScreen 246 ArtistCard; ArtistCardLink
 ArtistScroll {.distance} ArtistParallax; ArtistStretch
@@ -299,7 +299,7 @@ LyricsCard 213 LyricsModel {.content .textID} +[LyricLine] {.joinedText .isSynce
 LyricsScreen 280
 MiniPlayer 252
 PlaybackControls 220 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
-PlayerArtwork 255 PlayerTransport
+PlayerArtwork 254 PlayerTransport
 PlayerFocus
 PlayerHeader 182 +EnvironmentValues {.closePlayer} PlayerFrame; PlayerScrollEdge; PlayerSpacing
 PlayerLayer
