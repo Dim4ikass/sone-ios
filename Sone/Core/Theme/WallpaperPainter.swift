@@ -86,7 +86,7 @@ actor WallpaperPainter {
         if request.wallpaper == .photo {
             tone = request.photo?.tone(isDark: request.isDark)
         } else {
-            tone = request.wallpaper.needsTone ? WallpaperPhoto.Tone(of: image, isDark: request.isDark) : nil
+            tone = request.wallpaper.needsTone ? WallpaperPhoto.Tone(of: image, wallpaper: request.wallpaper, isDark: request.isDark) : nil
         }
         // Decoded here, otherwise the main thread would do it in the first frame.
         guard request.smoothing != .off || tone != nil else { return image.preparingForDisplay() }

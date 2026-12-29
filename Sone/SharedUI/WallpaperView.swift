@@ -56,10 +56,12 @@ struct WallpaperMotion: View {
     var body: some View {
         GeometryReader { proxy in
             let size = proxy.size
-            if wallpaper == .glassLive || wallpaper == .silkLive {
+            if wallpaper == .scrapbookLive {
+                windowLight(size)
+            } else if wallpaper == .glassLive || wallpaper == .silkLive {
                 sheen(size)
             } else {
-                let count = wallpaper == .voxelLive ? 25 : (wallpaper == .scrapbookLive ? 10 : 8)
+                let count = wallpaper == .voxelLive ? 25 : 8
                 ForEach(0..<count, id: \.self) { i in
                     particle(i, size: size)
                 }
@@ -68,6 +70,21 @@ struct WallpaperMotion: View {
         .clipped()
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+
+    // A soft band of daylight moves over the print. The paper stays still.
+    private func windowLight(_ size: CGSize) -> some View {
+        let travel = CGFloat(sin(time * .pi / 18))
+        let strength = scheme == .dark ? 0.095 : 0.17
+        return LinearGradient(stops: [
+            .init(color: .clear, location: 0),
+            .init(color: Color.white.opacity(strength), location: 0.32),
+            .init(color: Color.white.opacity(strength * 0.72), location: 0.73),
+            .init(color: .clear, location: 1)
+        ], startPoint: .top, endPoint: .bottom)
+        .frame(width: size.width * 1.4, height: size.height * 0.29)
+        .rotationEffect(.degrees(-26))
+        .position(x: size.width * 0.5, y: size.height * (0.50 + travel * 0.34))
     }
 
     @ViewBuilder private func sheen(_ size: CGSize) -> some View {
@@ -89,13 +106,11 @@ struct WallpaperMotion: View {
     @ViewBuilder private func particle(_ i: Int, size: CGSize) -> some View {
         let seed = Double(i)
         let phase = time / 24
-        let classic = wallpaper == .aeroLive || wallpaper == .voxelLive
-        let cycle = classic ? time / (18 + Double(i % 4) * 5) + seed * 0.382 : phase * Double(1 + i % 2) + seed * 0.38197
-        let p = cycle.truncatingRemainder(dividingBy: 1)
-        let sway = sin((classic ? time * 0.49 : phase * 4 * .pi) + seed * 3)
-        let lane = classic ? 0.08 + Double(i * 37 % 97) / 115 : (seed * 0.618 + 0.12).truncatingRemainder(dividingBy: 1)
+        let p = (time / (18 + Double(i % 4) * 5) + seed * 0.382).truncatingRemainder(dividingBy: 1)
+        let sway = sin(time * 0.49 + seed * 3)
+        let lane = wallpaper == .aeroLive ? 0.92 - seed * 0.12 : 0.08 + Double(i * 37 % 97) / 115
         let x = size.width * CGFloat(lane + sway * 0.055)
-        let y = size.height * CGFloat(classic ? p : 1.24 * p - 0.12)
+        let y = size.height * CGFloat(p)
         let unit = min(1, size.width / 320)
         let fade = min(1, sin(p * .pi) * 4)
         switch wallpaper {
@@ -114,20 +129,12 @@ struct WallpaperMotion: View {
                 }
                 .frame(width: d, height: d).opacity(0.63 * fade)
                 .position(x: x, y: size.height - y)
-        case .scrapbookLive:
-            let side = CGFloat(13 + i * 7 % 11) * unit
-            LeafShape()
-                .fill(LinearGradient(colors: [RGB(0xA6DC58).color, RGB(0x318647).color],
-                                     startPoint: .top, endPoint: .bottom))
-                .frame(width: side, height: side * 0.62)
-                .scaleEffect(x: 1, y: 0.8 + CGFloat(sway) * 0.2)
-                .rotationEffect(.degrees(seed * 83 + 52 * sway))
-                .opacity(0.82 * fade).position(x: x, y: y)
         case .voxelLive:
             let side = CGFloat(2 + i % 4) * unit
             Rectangle().fill(Color.white).frame(width: side, height: side)
                 .opacity(0.65 * fade).position(x: x.rounded(), y: y.rounded())
         case .neonLive:
+            let lane = (seed * 0.618 + 0.12).truncatingRemainder(dividingBy: 1)
             let travel = (phase + seed / 8).truncatingRemainder(dividingBy: 1) * 10
             if travel < 1 {
                 Capsule().fill(LinearGradient(colors: [.clear, RGB(0x81B1FF).color, .white],
@@ -139,22 +146,6 @@ struct WallpaperMotion: View {
             }
         default: EmptyView()
         }
-    }
-}
-
-private struct LeafShape: Shape {
-    nonisolated func path(in rect: CGRect) -> Path {
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
-            CGPoint(x: x * rect.width, y: y * rect.height)
-        }
-        var shape = Path()
-        shape.move(to: p(0, 0.1))
-        shape.addCurve(to: p(1, 0.87), control1: p(0.58, -0.06), control2: p(0.75, 0.14))
-        shape.addLine(to: p(0.27, 0.28))
-        shape.addLine(to: p(0.96, 0.91))
-        shape.addCurve(to: p(0, 0.1), control1: p(0.37, 1.08), control2: p(0.09, 0.76))
-        shape.closeSubpath()
-        return shape
     }
 }
 

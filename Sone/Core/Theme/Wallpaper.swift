@@ -143,7 +143,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
 
     /// One photo for both themes. It is made darker or brighter, so that text stays readable.
     var needsTone: Bool {
-        if let liveBase { return liveBase.needsTone }
+        if let liveBase { return self == .aeroLive || liveBase.needsTone }
         switch self {
         case .swissWaves, .scrapbookCity, .milkPetal, .milkPearl: return true
         default: return false
@@ -162,7 +162,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .silkIce: name = "studio-silk-\(theme)"
         case .silkLive: name = "studio-silk-live-\(theme)"
         case .aeroMeadow: name = "studio-aqua-\(theme)"
-        case .aeroLive: name = "studio-aqua-live-\(theme)"
+        case .aeroLive: name = "studio-aqua-live-meadow"
         case .neonMono: name = "studio-neon-\(theme)"
         case .neonLive: name = "studio-neon-live-\(theme)"
         case .voxelLive: return liveBase?.picture(isDark: isDark)
@@ -195,7 +195,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .paper:
             return WallpaperScene(.gradient, base: isDark ? 0x0D141C : 0xF8F9F9, tones: [isDark ? 0x364654 : 0xD3E5E9], isDark: isDark)
         case .scrapbookPine:
-            return WallpaperScene(.gradient, base: isDark ? 0x17241D : 0xF9F3DF, tones: [isDark ? 0x3C4334 : 0xD8DCC4], isDark: isDark)
+            return WallpaperScene(.gradient, base: isDark ? 0x211E1B : 0xFBF6EA, tones: [isDark ? 0x39312B : 0xE2D6BF], isDark: isDark)
         case .silkGold:
             return WallpaperScene(.gradient, base: isDark ? 0x241313 : 0xFFF3E8, tones: [isDark ? 0x53332E : 0xF3D0C6], isDark: isDark)
         case .aeroOcean:

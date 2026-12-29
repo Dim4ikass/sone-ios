@@ -42,17 +42,7 @@ struct QueueSheet: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            header(count: entries.count)
-                .background {
-                    GeometryReader { proxy in
-                        let edge = proxy.size.height
-                        TopEdgeBlur(strength: 1, solidThrough: edge / (edge + 72))
-                            .frame(height: edge + 72)
-                    }
-                    .allowsHitTesting(false)
-                }
-        }
+        .modifier(QueueHeader(bar: header(count: entries.count)))
         .sensoryFeedback(.impact(weight: .light), trigger: entries.map(\.id))
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -69,6 +59,34 @@ struct QueueSheet: View {
     }
 
     // MARK: - Header
+
+    private struct QueueHeader<Bar: View>: ViewModifier {
+        let bar: Bar
+
+        func body(content: Content) -> some View {
+            #if compiler(>=6.2)
+            if #available(iOS 26, *) {
+                content.safeAreaBar(edge: .top, spacing: 0) { bar }
+                    .scrollEdgeEffectStyle(.soft, for: .top)
+            } else {
+                legacy(content)
+            }
+            #else
+            legacy(content)
+            #endif
+        }
+
+        private func legacy(_ content: Content) -> some View {
+            content.safeAreaInset(edge: .top, spacing: 0) {
+                bar.background {
+                    GeometryReader { proxy in
+                        TopEdgeBlur(strength: 1, edge: proxy.size.height)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
+        }
+    }
 
     private func header(count: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {

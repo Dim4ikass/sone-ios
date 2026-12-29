@@ -171,7 +171,7 @@ Appearance
 AppearanceStore 254 WallpaperLook; {.chosenDesign .design choose followBlockClock show loadPhoto …}
 ColorSampler {sample}
 CoverTones ToneCurve {color}
-DesignSurface 200 SurfaceFill; AeroChrome; SurfaceEdge; PrintFrame; SheetBackdrop
+DesignSurface 207 SurfaceFill; AeroChrome; SurfaceEdge; PrintFrame; SheetBackdrop
 DesignTokens 179 {palette}
 GlassSurface 177 SurfaceTone {rgb} GlassGroup; +View {glassSheet glassSurface glassPanel insetSurface}
 LCH {turn}
@@ -227,7 +227,7 @@ TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes WallpaperSceneView
-WallpaperView 191 WallpaperMotion; CroppedPhoto
+WallpaperView 182 WallpaperMotion; CroppedPhoto
 WindowSafeArea
 
 ## Features/CarMode
@@ -301,12 +301,12 @@ MiniPlayer 252
 PlaybackControls 220 PlayPauseButton; SkipButton; LikeButton; ShuffleButton; RepeatButton; ModeIcon
 PlayerArtwork 254 PlayerTransport
 PlayerFocus
-PlayerHeader 182 +EnvironmentValues {.closePlayer} PlayerFrame; PlayerScrollEdge; PlayerSpacing
+PlayerHeader 186 +EnvironmentValues {.closePlayer} PlayerFrame; PlayerScrollEdge; PlayerSpacing
 PlayerLayer
 PlayerMeters 258 SilkArc; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; StudioMeter
 PlayerScreen 277
 PlayerSheet {.closure} SheetMotion; MovingPlayer; SheetPlace; BehindPlayer
-QueueSheet 174
+QueueSheet 192
 ResumeOffer
 RoutePicker OutputPill
 SeekBar 251 SeekHandle; +TimeInterval {.playbackText}

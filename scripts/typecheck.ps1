@@ -283,11 +283,14 @@ function Test-Wallpapers {
     $names = @([regex]::Matches($code, '"((?:wallpaper|swiss|scrapbook)-[a-z\-]+|block[A-Z][a-z]+)"') | ForEach-Object { $_.Groups[1].Value })
     if ($names.Count -ne 5) { $problems += 'Expected five Blockworld scenes' }
     $studio = @([regex]::Matches($code, '"(studio-[a-z-]+)-\\\(theme\)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-    if ($studio.Count -ne 10) { $problems += 'Expected five still and five live wallpapers' }
+    if ($studio.Count -ne 9 -or -not $code.Contains('"studio-aqua-live-meadow"')) {
+        $problems += 'Expected nine theme pairs and the shared meadow'
+    }
+    $names += 'studio-aqua-live-meadow'
     foreach ($name in $studio) {
         $names += "$name-dark", "$name-light"
     }
-    if ($files.Count -ne 25) { $problems += 'Expected exactly 25 shipped wallpaper assets' }
+    if ($files.Count -ne 24) { $problems += 'Expected exactly 24 shipped wallpaper assets' }
     $names = @($names | Sort-Object -Unique)
     $names | Where-Object { $files.Name -cnotcontains "$_.jpg" } | ForEach-Object { $problems += "$_.jpg is missing" }
     $files | Where-Object { $names -cnotcontains $_.BaseName } | ForEach-Object { $problems += "$($_.Name) is not used" }

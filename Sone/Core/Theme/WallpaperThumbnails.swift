@@ -52,7 +52,7 @@ enum WallpaperThumbnails {
             guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
                   let picture = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else { return nil }
             let image = UIImage(cgImage: picture)
-            let shift = wallpaper.needsTone ? WallpaperPhoto.Tone(of: image, isDark: isDark).shift : nil
+            let shift = wallpaper.needsTone ? WallpaperPhoto.Tone(of: image, wallpaper: wallpaper, isDark: isDark).shift : nil
             let thumbnail = Thumbnail(image: image, shift: shift)
             keep(thumbnail, key(wallpaper, isDark))
             return thumbnail

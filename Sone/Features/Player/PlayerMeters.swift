@@ -70,7 +70,7 @@ struct SilkPortraitVinyl: View {
     private func record(diameter: CGFloat) -> some View {
         ZStack {
             Circle().fill(.black)
-            picture.padding(diameter * 0.067)
+            picture.padding(diameter * 0.024)
             Rings().stroke(Color.white.opacity(0.09), style: StrokeStyle(lineWidth: 0.6))
             // The light stands still while the record turns below it.
             Circle().fill(LinearGradient(stops: [
@@ -78,7 +78,7 @@ struct SilkPortraitVinyl: View {
                 .init(color: .white.opacity(0.14), location: 0.5),
                 .init(color: .clear, location: 0.7)
             ], startPoint: UnitPoint(x: 0, y: 1), endPoint: UnitPoint(x: 1, y: 0)))
-            Circle().strokeBorder(.black, lineWidth: 4)
+            Circle().strokeBorder(.black, lineWidth: 1.5)
             Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
         }
         .frame(width: diameter, height: diameter)
@@ -99,8 +99,8 @@ struct SilkPortraitVinyl: View {
     private struct Rings: Shape {
         nonisolated func path(in rect: CGRect) -> Path {
             var path = Path()
-            for i in 0..<9 {
-                let inset = rect.width * (0.008 + CGFloat(i) * 0.007)
+            for i in 0..<3 {
+                let inset = rect.width * (0.005 + CGFloat(i) * 0.007)
                 path.addEllipse(in: rect.insetBy(dx: inset, dy: inset))
             }
             return path

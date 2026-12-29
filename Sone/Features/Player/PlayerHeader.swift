@@ -17,6 +17,8 @@ struct PlayerHeader: View {
     @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.closePlayer) private var closePlayer
+    @Environment(\.appDesign) private var design
+    @Environment(\.colorScheme) private var scheme
 
     /// The room that a floating header takes, without the safe area. Both headings fit into it, so the page does not
     /// move when a radio stream begins.
@@ -42,6 +44,8 @@ struct PlayerHeader: View {
                         .frame(width: 38, height: 5)
                     if radioTitle == nil {
                         Text(title).font(.subheadline.weight(.semibold))
+                            .shadow(color: design == .silk ? (scheme == .dark ? Color.black : Color.white).opacity(0.75) : .clear,
+                                    radius: 2, y: 1)
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -143,7 +147,7 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
                 if shadesArtwork && (design == .neon || design == .silk) {
                     // Reaches further down than the bar, so that it ends without a line.
                     Color.clear.overlay(alignment: .top) {
-                        artworkShade.frame(height: top + PlayerHeader.barHeight + 60)
+                        artworkShade.frame(height: top + PlayerHeader.barHeight + (design == .silk ? 12 : 32))
                     }
                     .allowsHitTesting(false)
                 }
@@ -154,9 +158,9 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
     private var artworkShade: some View {
         let shade = scheme == .dark ? Color.black : Color.white
         return LinearGradient(stops: [
-            .init(color: shade.opacity(0.62), location: 0),
-            .init(color: shade.opacity(0.48), location: 0.44),
-            .init(color: shade.opacity(0.10), location: 0.82),
+            .init(color: shade.opacity(design == .silk ? 0.36 : 0.56), location: 0),
+            .init(color: shade.opacity(design == .silk ? 0.32 : 0.38), location: 0.62),
+            .init(color: shade.opacity(0.07), location: 0.84),
             .init(color: .clear, location: 1)
         ], startPoint: .top, endPoint: .bottom)
     }

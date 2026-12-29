@@ -21,6 +21,7 @@ func testWallMotion() {
             }
         }
     }
+    check(Wallpaper.aeroLive.needsTone && !Wallpaper.aeroMeadow.needsTone, "Only the shared Aero meadow gets theme correction")
     check(Wallpaper.presets(for: .liquidGlass) == [.standard, .glassLive, .paper], "Glass presets")
     check(Wallpaper.presets(for: .blockworld) == [.blockAuto, .voxelLive, .blockCherry], "Block presets")
     check(Wallpaper.presets(for: .scrapbook) == [.scrapbookPaper, .scrapbookLive, .scrapbookPine], "Paper presets")

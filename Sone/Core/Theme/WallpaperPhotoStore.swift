@@ -10,9 +10,15 @@ struct WallpaperPhoto: Equatable {
             shift = isDark ? -min(0.45, max(0, brightness - 0.18)) : min(0.45, max(0, 0.78 - brightness))
         }
 
-        /// For photos that come with the app.
-        init(of image: UIImage, isDark: Bool) {
-            self.init(brightness: ColorSampler.sample(image)?.brightness ?? 0.5, isDark: isDark)
+        /// Use the same exposure for the original meadow and its thumbnail.
+        /// Automatic brightening clips the clouds and turns pale blue sky white.
+        init(of image: UIImage, wallpaper: Wallpaper, isDark: Bool) {
+            if wallpaper == .aeroLive {
+                shift = isDark ? -0.19 : 0.11
+            } else {
+                let average = ColorSampler.sample(image)?.brightness ?? 0.5
+                shift = Tone(brightness: average, isDark: isDark).shift
+            }
         }
 
         func apply(_ value: Double) -> Double { (value - 0.5) * Self.contrast + 0.5 + shift }

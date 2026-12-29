@@ -33,7 +33,14 @@ struct SurfaceFill<S: InsettableShape>: View {
             ZStack {
                 if isDense && isFrosted && !isLong { shape.fill(Material.ultraThin) }
                 shape.fill(tone)
-                if design != .aero {
+                if design == .aero {
+                    shape.fill(LinearGradient(stops: [
+                        .init(color: .white.opacity(isDark ? 0.17 : 0.48), location: 0),
+                        .init(color: .white.opacity(0.04), location: 0.32),
+                        .init(color: .clear, location: 0.6),
+                        .init(color: RGB(0x5DDDF5).color.opacity(0.08), location: 1)
+                    ], startPoint: .top, endPoint: .bottom))
+                } else {
                     shape.fill(LinearGradient(colors: [.white.opacity(design == .milk ? 0.19 : 0.09),
                                                         .clear, glow.opacity(0.09)],
                                               startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)))
