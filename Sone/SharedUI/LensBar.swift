@@ -134,11 +134,12 @@ private struct Lens: View {
         let isDark = colorScheme == .dark
         let shape = ControlShape(design, padding: padding)
         switch design {
+        case .liquidGlass where isNavigation:
+            shape.fill(Color.primary.opacity(isHeld ? 0.19 : 0.12))
         case .liquidGlass:
             GlassLens(isHeld: isHeld)
         case .neon:
-            shape.fill(Color.primary.opacity(isHeld ? 0.22 : 0.1))
-                .overlay { shape.strokeBorder(glow.opacity(0.78), lineWidth: 1) }
+            shape.fill(glow.opacity(isHeld ? 0.23 : 0.14))
         case .aero where isNavigation:
             AeroChrome(shape: shape, selected: true)
         case .aero:

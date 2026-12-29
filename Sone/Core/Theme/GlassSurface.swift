@@ -17,6 +17,7 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
     let showsPrintFrame: Bool
 
     @Environment(\.appDesign) private var design
+    @Environment(\.solidSurfaces) private var solidSurfaces
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.isInCard) private var isInCard
@@ -31,7 +32,7 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
 
     @ViewBuilder
     private func surface(_ content: some View) -> some View {
-        if reduceTransparency {
+        if reduceTransparency || solidSurfaces {
             content
                 .background(solid, in: shape)
                 .overlay {
@@ -140,12 +141,13 @@ struct GlassGroup<Content: View>: View {
 /// A sheet that lets the screen below shine through, the same at every height. The glass of iOS 26 turns into a solid
 /// gray as soon as a sheet grows, for example above the keyboard, so the background is always this one.
 private struct GlassSheet: ViewModifier {
+    @Environment(\.solidSurfaces) private var solidSurfaces
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     func body(content: Content) -> some View {
         // A sheet that was opened from a card takes over its environment, but it lies on none.
         let content = content.environment(\.isInCard, false)
-        if reduceTransparency {
+        if reduceTransparency || solidSurfaces {
             content
         } else {
             content.presentationBackground { SheetBackdrop() }

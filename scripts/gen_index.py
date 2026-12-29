@@ -23,7 +23,7 @@ TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
 LIMIT = 18 * 1024
 MAX_VALUES = 2
 # Cap long member and bare-type lists so one large service or model file cannot eat the budget.
-MAX_MEMBERS = 65
+MAX_MEMBERS = 48
 MAX_TYPES = 80
 # Shorter files are read as a whole anyway.
 LONG = 150
@@ -323,11 +323,9 @@ def main():
     result = [
         "# Индекс кода",
         "",
-        "`scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от "
-        f"{LONG}), типы {{.свойства функции}}; `private` скрыт, `…` — список сокращён.",
-        "`{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, "
-        f"у объектов первые {MAX_VALUES} свойства. Назначение — в `ARCHITECTURE.md`.",
-        f"Тексты: `Core/Localization/L10nKey.swift` ({count} ключей) и `Strings+RU/DE/EN.swift`.",
+        f"gen_index.py: File(+Part) ≥{LONG} lines, ~ folder, {{.props methods}}.",
+        f"{{ = file type, +Type extension, +DB LibraryDatabase. First {MAX_VALUES} props, no private, … more.",
+        f"ARCHITECTURE.md · Core/Localization/L10nKey.swift ({count}) · Strings+RU/DE/EN.swift",
     ]
     folder = None
     for layer in LAYERS:
@@ -351,7 +349,11 @@ def main():
             parts = "; ".join(kept).replace("· {", "{").replace("}; ", "} ")
             base, _, part = path.stem.partition("+")
             name = "+" + part if part and path.with_name(base + ".swift") in files else path.stem
-            result.append(" ".join(filter(None, [name, str(count) if count >= LONG else "", parts])))
+            row = " ".join(filter(None, [name, str(count) if count >= LONG else "", parts]))
+            # Keep all symbols and line counts within the byte budget by tightening separators.
+            # A leading ~ expands to this folder's name, e.g. Features/Studio/~Home = StudioHome.
+            row = re.sub(rf"\b{re.escape(path.parent.name)}", "~", row)
+            result.append(row.replace(" {", "{").replace("; ", ";").replace(" .", ".").replace("} ", "}"))
 
     text = ("\n".join(result) + "\n").replace("+LibraryDatabase", "+DB")
     data = text.encode("utf-8")

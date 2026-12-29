@@ -1,127 +1,108 @@
 import SwiftUI
 
-/// iOS 18: filter the backdrop only. Never mask the list itself or blur header controls.
-struct TopEdgeBlur: View {
+/// A single GPU-backed material over the live backdrop. The full-strength region includes
+/// every control and the system inset. Only the extension toward the content tapers.
+struct ProgressiveBlur: View {
     @Environment(\.accessibilityReduceTransparency) private var reduced
     @Environment(\.colorScheme) private var scheme
-    let strength: Double
-    let edge: CGFloat
+    let covered: CGFloat
+    var bottom = false
+    var reach: CGFloat = 28
+    var tint: Color?
 
     var body: some View {
-        let length = edge + 14
-        let start = max(0, edge - 24) / length
-        let span = 1 - start
-        Rectangle()
-            .fill(.ultraThinMaterial)
-            .overlay {
-                if reduced { (scheme == .dark ? Color.black : Color.white).opacity(0.85) }
+        let surface = tint ?? (scheme == .dark ? Color.black : Color.white)
+        let depth = max(0, covered) + reach
+        let edge = max(0, covered) / max(1, depth)
+        let tail = 1 - edge
+        Group {
+            if reduced {
+                surface
+            } else {
+                Rectangle()
+                    .fill(bottom ? Material.ultraThin : Material.regular)
+                    .overlay { surface.opacity(tint == nil ? 0.045 : 0.27) }
             }
-            .frame(height: length)
-            .mask {
-                LinearGradient(stops: [
-                    .init(color: .black.opacity(strength), location: 0),
-                    .init(color: .black.opacity(strength), location: start),
-                    .init(color: .black.opacity(0.87 * strength), location: start + span * 0.23),
-                    .init(color: .black.opacity(0.50 * strength), location: start + span * 0.50),
-                    .init(color: .black.opacity(0.13 * strength), location: start + span * 0.77),
-                    .init(color: .clear, location: 1)
-                ], startPoint: .top, endPoint: .bottom)
-            }
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
-    }
-}
-
-@MainActor
-private final class TopEdgeState: ObservableObject {
-    @Published var strength: Double = 0
-}
-
-private struct EdgeLayer: View {
-    @ObservedObject var state: TopEdgeState
-    let barHeight: CGFloat
-
-    var body: some View {
-        if state.strength > 0 {
-            GeometryReader { proxy in
-                let outside = min(160, max(0, proxy.frame(in: .global).minY))
-                let edge = max(outside, proxy.safeAreaInsets.top) + barHeight
-                TopEdgeBlur(strength: state.strength, edge: edge)
-                    .offset(y: -outside)
-            }
-            .allowsHitTesting(false)
         }
+        .frame(height: depth)
+        .mask {
+            LinearGradient(stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: edge),
+                .init(color: .black.opacity(0.984), location: edge + tail * 0.125),
+                .init(color: .black.opacity(0.896), location: edge + tail * 0.25),
+                .init(color: .black.opacity(0.725), location: edge + tail * 0.375),
+                .init(color: .black.opacity(0.500), location: edge + tail * 0.50),
+                .init(color: .black.opacity(0.275), location: edge + tail * 0.625),
+                .init(color: .black.opacity(0.104), location: edge + tail * 0.75),
+                .init(color: .black.opacity(0.016), location: edge + tail * 0.875),
+                .init(color: .clear, location: 1)
+            ], startPoint: bottom ? .bottom : .top, endPoint: bottom ? .top : .bottom)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }
 
-/// A short entry ramp. Only the overlay observes changes in the first 24 points.
-private struct LegacyScrollEdge: ViewModifier {
+/// For a bar already measured by its parent, including sheets that start below the status area.
+struct HeaderBlur: View {
+    var tint: Color?
+
+    var body: some View {
+        GeometryReader { proxy in
+            let outside = min(100, max(0, proxy.frame(in: .global).minY))
+            ProgressiveBlur(covered: outside + proxy.size.height, tint: tint)
+                .offset(y: -outside)
+        }
+        .allowsHitTesting(false)
+    }
+}
+
+private struct ScrollEdge: ViewModifier {
     let extraHeight: CGFloat
-    @State private var state = TopEdgeState()
-
-    func body(content: Content) -> some View {
-        content
-            .onScrollGeometryChange(for: Double.self) { geometry in
-                let t = min(1, max(0, (geometry.contentOffset.y + geometry.contentInsets.top) / 24))
-                return Double(t * t * (3 - 2 * t))
-            } action: { _, value in
-                state.strength = value
-            }
-            .safeAreaPadding(.top, extraHeight)
-            .overlay { EdgeLayer(state: state, barHeight: extraHeight) }
-    }
-}
-
-#if compiler(>=6.2)
-/// A record can extend above its slot at rest. Do not treat this overflow as scrolled rows.
-@available(iOS 26, *)
-private struct ArtworkEdge: ViewModifier {
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
         content
+            .withoutNativeTopEdge()
             .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.contentInsets.top > 1
+                geometry.contentOffset.y + geometry.contentInsets.top > 0
             } action: { _, value in scrolled = value }
-            .scrollEdgeEffectHidden(!scrolled, for: .top)
+            .safeAreaPadding(.top, extraHeight)
+            .overlay {
+                if scrolled {
+                    GeometryReader { proxy in
+                        let outside = min(160, max(0, proxy.frame(in: .global).minY))
+                        let edge = max(outside, proxy.safeAreaInsets.top) + extraHeight
+                        ProgressiveBlur(covered: edge)
+                            .offset(y: -outside)
+                    }
+                    .allowsHitTesting(false)
+                }
+            }
     }
 }
-#endif
 
 extension View {
     @ViewBuilder
-    func navigationTopEdge(artworkInset: CGFloat? = nil) -> some View {
+    func withoutNativeTopEdge() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            // The navigation bar contributes its own inset except on a full-bleed portrait.
-            self.safeAreaPadding(.top, artworkInset ?? 0)
-                .scrollEdgeEffectStyle(.soft, for: .top)
+            scrollEdgeEffectHidden(true, for: .top)
         } else {
-            modifier(LegacyScrollEdge(extraHeight: artworkInset ?? 0))
+            self
         }
         #else
-        modifier(LegacyScrollEdge(extraHeight: artworkInset ?? 0))
+        self
         #endif
     }
 
-    /// The system bar is the sole source of both the inset and the variable blur on iOS 26.
-    @ViewBuilder
-    func floatingTopBar<Bar: View>(height: CGFloat = 52, overArtwork: Bool = false, @ViewBuilder _ bar: () -> Bar) -> some View {
-        let title = bar().frame(height: height)
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            let scroll = self.safeAreaBar(edge: .top, spacing: 0) { title }
-                .scrollEdgeEffectStyle(.soft, for: .top)
-            if overArtwork {
-                scroll.modifier(ArtworkEdge())
-            } else {
-                scroll
-            }
-        } else {
-            modifier(LegacyScrollEdge(extraHeight: height)).overlay(alignment: .top) { title }
-        }
-        #else
-        modifier(LegacyScrollEdge(extraHeight: height)).overlay(alignment: .top) { title }
-        #endif
+    func navigationTopEdge(artworkInset: CGFloat? = nil) -> some View {
+        modifier(ScrollEdge(extraHeight: artworkInset ?? 0))
+    }
+
+    func floatingTopBar<Bar: View>(height: CGFloat = 52, @ViewBuilder _ bar: () -> Bar) -> some View {
+        modifier(ScrollEdge(extraHeight: height))
+            .overlay(alignment: .top) { bar().frame(height: height) }
     }
 }

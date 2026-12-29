@@ -7,7 +7,8 @@
 #
 # The Apple frameworks are small hand-written stubs in %LOCALAPPDATA%\sone-ios-dev\stubs. An API that is new to
 # the project has to be added there first, with the signature from Apple's documentation.
-param([switch]$Quick, [switch]$Tests)
+# Add -StudioPreview to check the original Debug flags. The gallery now includes Studio in both builds.
+param([switch]$Quick, [switch]$Tests, [switch]$StudioPreview)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
@@ -63,6 +64,9 @@ function Initialize-Toolchain {
 }
 
 function Start-Swift([string[]]$arguments, [string]$directory, [string]$log) {
+    if ($StudioPreview -and ($arguments -contains 'Sone' -or $arguments -contains 'SoneTests')) {
+        $arguments += @('-D', 'DEBUG', '-D', 'SONE_STUDIO_PREVIEW')
+    }
     $quoted = $arguments | ForEach-Object { if ($_ -match '\s') { "`"$_`"" } else { $_ } }
     $process = Start-Process swiftc -ArgumentList $quoted -WorkingDirectory $directory -NoNewWindow -PassThru `
         -RedirectStandardError $log -RedirectStandardOutput "$log.out"
@@ -281,16 +285,20 @@ function Test-Wallpapers {
     }
     $code = [IO.File]::ReadAllText("$root\Sone\Core\Theme\Wallpaper.swift")
     $names = @([regex]::Matches($code, '"((?:wallpaper|swiss|scrapbook)-[a-z\-]+|block[A-Z][a-z]+)"') | ForEach-Object { $_.Groups[1].Value })
-    if ($names.Count -ne 5) { $problems += 'Expected five Blockworld scenes' }
+    if ($names.Count -ne 4) { $problems += 'Expected four Blockwelt source images' }
     $studio = @([regex]::Matches($code, '"(studio-[a-z-]+)-\\\(theme\)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-    if ($studio.Count -ne 9 -or -not $code.Contains('"studio-aqua-live-meadow"')) {
-        $problems += 'Expected nine theme pairs and the shared meadow'
-    }
-    $names += 'studio-aqua-live-meadow'
+    $singles = @([regex]::Matches($code, '"(studio-[a-z-]+)"') | ForEach-Object { $_.Groups[1].Value })
+    if ($studio.Count -ne 2 -or $singles.Count -ne 4) { $problems += 'Expected two theme pairs and four shared backdrops' }
+    $names += $singles
     foreach ($name in $studio) {
         $names += "$name-dark", "$name-light"
     }
-    if ($files.Count -ne 24) { $problems += 'Expected exactly 24 shipped wallpaper assets' }
+    $motion = [IO.File]::ReadAllText("$root\Sone\Core\Theme\WallpaperLoops.swift")
+    $loops = @([regex]::Matches($motion, '"(loop-[a-z]+)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    if ($loops.Count -ne 4) { $problems += 'Expected four motion wallpapers' }
+    $loops | Where-Object { $files.Name -cnotcontains "$_.mp4" } | ForEach-Object { $problems += "$_.mp4 is missing" }
+    $names += $loops
+    if ($files.Count -ne 20) { $problems += 'Expected twelve wallpapers and four loops with matching posters' }
     $names = @($names | Sort-Object -Unique)
     $names | Where-Object { $files.Name -cnotcontains "$_.jpg" } | ForEach-Object { $problems += "$_.jpg is missing" }
     $files | Where-Object { $names -cnotcontains $_.BaseName } | ForEach-Object { $problems += "$($_.Name) is not used" }
@@ -422,9 +430,18 @@ function Test-Project {
         'settings/base/IPHONEOS_DEPLOYMENT_TARGET' = '18.0'
         'targets/Sone/type' = 'application'
         'targets/Sone/platform' = 'iOS'
+        'targets/Sone/settings/configs/Debug/SWIFT_ACTIVE_COMPILATION_CONDITIONS' = '$(inherited) DEBUG SONE_STUDIO_PREVIEW'
+        'schemes/Sone/run/config' = 'Debug'
+        'schemes/Sone/archive/config' = 'Release'
     }
     foreach ($path in $expected.Keys) {
         if ($values[$path] -ne $expected[$path]) { $problems += "$path is '$($values[$path])', not $($expected[$path])" }
+    }
+    foreach ($path in $values.Keys) {
+        if ($path -match '/(base|configs/Release)/(SWIFT_ACTIVE_COMPILATION_CONDITIONS|OTHER_SWIFT_FLAGS)$' -and
+            $values[$path] -match '\b(DEBUG|SONE_STUDIO_PREVIEW)\b') {
+            $problems += "$path sets debug-only flags outside Debug"
+        }
     }
     if ($values.ContainsKey('packages')) { $problems += 'packages: the project has no Swift packages' }
     Write-Result "project.yml, $number lines" $problems

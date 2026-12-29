@@ -83,18 +83,30 @@ private struct StartTiles: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 GlassGroup(spacing: 0) {
-                    LazyVGrid(columns: CardGrid.columns, spacing: design == .scrapbook ? 3 : (design == .blockworld ? 7 : Metrics.gap)) {
-                        PaperForEach(tiles) { tile in
-                            card(tile)
-                                .buttonStyle(.pressable)
-                                .contextMenu { StartPinButton(tile.pin.target) }
-                                .accessibilityHint(tile.isPinned ? localization[.pinned] : "")
+                    let gap: CGFloat = design == .scrapbook ? 3 : (design == .blockworld ? 7 : Metrics.gap)
+                    VStack(spacing: gap) {
+                        ForEach(0..<((tiles.count + 1) / 2), id: \.self) { row in
+                            HStack(spacing: Metrics.gap) {
+                                ForEach(0..<min(2, tiles.count - row * 2), id: \.self) { column in
+                                    let index = row * 2 + column
+                                    shortcut(tiles[index]).environment(\.paperIndex, index)
+                                }
+                            }
                         }
                     }
                     .animation(Motion.smooth, value: tiles)
                 }
             }
         }
+    }
+
+    @ViewBuilder
+    private func shortcut(_ tile: StartPinStore.Tile) -> some View {
+        card(tile)
+            .buttonStyle(.pressable)
+            .frame(maxWidth: .infinity)
+            .contextMenu { StartPinButton(tile.pin.target) }
+            .accessibilityHint(tile.isPinned ? localization[.pinned] : "")
     }
 
     @ViewBuilder

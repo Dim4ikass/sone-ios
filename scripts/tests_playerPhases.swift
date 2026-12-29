@@ -33,6 +33,11 @@ private func testSeekHandle() {
     let handle = SeekHandle(fraction: 0.75, isCurved: false)
     let hit = handle.target(in: rail)
     check(hit.contains(CGPoint(x: 240, y: 16)) && !hit.contains(CGPoint(x: 160, y: 16)), "seek only at playhead")
+    check(handle.accepts(CGPoint(x: 262, y: 16), in: rail), "seek: 22pt fingertip radius")
+    check(!handle.accepts(CGPoint(x: 263, y: 16), in: rail), "seek: rail outside thumb ignores drag")
+    check(!handle.accepts(CGPoint(x: 260, y: 30), in: rail), "seek: round hit area rejects diagonal corners")
+    check(ThemeManager.trackSampleKey(id: "a", source: "bc") != ThemeManager.trackSampleKey(id: "ab", source: "c"),
+          "art cache: track and source form an unambiguous key")
     check(handle.position(CGSize(width: 6, height: 15), width: 320) == 0.75, "vertical motion does not seek")
     check(handle.position(CGSize(width: 3, height: 0), width: 320) == 0.75, "tap jitter does not seek")
     check(handle.position(CGSize(width: -80, height: 0), width: 320) == 0.5, "seek backwards from pickup")
@@ -45,6 +50,7 @@ private func testSeekHandle() {
     let end = SilkArc(side: 320, landscape: false).point(0.65)
     let shift = CGSize(width: end.x - start.x, height: end.y - start.y)
     check(silk.target(in: square).contains(start) && !silk.target(in: square).contains(end), "Silk playhead hit area")
+    check(silk.accepts(start, in: square) && !silk.accepts(end, in: square), "Silk: seek must start at the thumb")
     check(abs(silk.position(shift, width: 320) - 0.65) < 0.0001, "Silk drag follows arc")
 }
 

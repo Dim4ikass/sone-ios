@@ -1,3 +1,4 @@
+import ImageIO
 import UIKit
 
 struct WallpaperPhoto: Equatable {
@@ -43,15 +44,24 @@ enum WallpaperPhotoStore {
         .appending(path: "Wallpaper", directoryHint: .isDirectory)
         .appending(path: "photo.jpg", directoryHint: .notDirectory)
 
-    /// Enough for the largest iPhone screen, with a reserve for zooming in.
-    private static let longSide: CGFloat = 3200
+    /// Ask UIKit once, before the background task. The image is never decoded at camera resolution.
+    @MainActor static var screenLimit: Int {
+        let edges = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen.nativeBounds }
+        return max(1, Int(edges.map { max($0.width, $0.height) }.max() ?? 2800))
+    }
 
-    /// What the user picked, upright and in the size in which it is kept.
-    static func open(_ data: Data) throws -> UIImage {
-        guard let image = UIImage(data: data)?.downscaled(toLongSide: longSide) else {
+    static func open(_ data: Data, limit: Int = 3200) throws -> UIImage {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: limit
+        ]
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             throw CocoaError(.fileReadCorruptFile)
         }
-        return image
+        return UIImage(cgImage: image)
     }
 
     static func save(_ image: UIImage) throws -> WallpaperPhoto {
@@ -64,10 +74,10 @@ enum WallpaperPhotoStore {
         return makePhoto(image)
     }
 
-    static func load() -> WallpaperPhoto? {
+    static func load(limit: Int) -> WallpaperPhoto? {
         guard
             let data = try? Data(contentsOf: fileURL),
-            let image = UIImage(data: data)?.downscaled(toLongSide: longSide)
+            let image = try? open(data, limit: limit)
         else { return nil }
         return makePhoto(image)
     }

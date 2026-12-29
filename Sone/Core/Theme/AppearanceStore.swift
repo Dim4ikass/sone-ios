@@ -29,6 +29,7 @@ final class AppearanceStore: ObservableObject {
         static let design = "settings.design"
         static let wallpaper = "settings.wallpaper"
         static let isAdaptive = "settings.adaptiveWallpaper"
+        static let solid = "settings.opaqueSurfaces"
         static let crop = "settings.wallpaperCrop"
     }
 
@@ -67,6 +68,10 @@ final class AppearanceStore: ObservableObject {
         }
     }
 
+    @Published var solidSurfaces: Bool {
+        didSet { defaults.set(solidSurfaces, forKey: StorageKey.solid) }
+    }
+
     @Published private(set) var photo: WallpaperPhoto?
     /// The part of the photo that is shown.
     @Published private(set) var crop: WallpaperCrop
@@ -95,10 +100,14 @@ final class AppearanceStore: ObservableObject {
         ActiveDesign.shared.style = design
         let stored = defaults.string(forKey: StorageKey.wallpaper).flatMap(Wallpaper.init(rawValue:))
         let wallpaper = stored.flatMap { $0.suits(design) ? $0 : nil } ?? design.defaultWallpaper
+        if defaults.string(forKey: StorageKey.wallpaper) != wallpaper.rawValue {
+            defaults.set(wallpaper.rawValue, forKey: StorageKey.wallpaper)
+        }
+        solidSurfaces = defaults.bool(forKey: StorageKey.solid)
         self.wallpaper = wallpaper
         let resolved = wallpaper.resolvedBlock()
         resolvedWallpaper = resolved
-        isAdaptive = defaults.object(forKey: StorageKey.isAdaptive) as? Bool ?? true
+        isAdaptive = defaults.object(forKey: StorageKey.isAdaptive) as? Bool ?? false
         crop = defaults.data(forKey: StorageKey.crop)
             .flatMap { try? JSONDecoder().decode(WallpaperCrop.self, from: $0) } ?? WallpaperCrop()
         accent = resolved.accent
@@ -172,7 +181,8 @@ final class AppearanceStore: ObservableObject {
 
     func loadPhoto() async {
         guard !isPhotoLoaded else { return }
-        let stored = await Task.detached(priority: .userInitiated) { WallpaperPhotoStore.load() }.value
+        let limit = WallpaperPhotoStore.screenLimit
+        let stored = await Task.detached(priority: .userInitiated) { WallpaperPhotoStore.load(limit: limit) }.value
         // The user may have picked a new one in the meantime.
         guard !isPhotoLoaded else { return }
         isPhotoLoaded = true
@@ -206,7 +216,8 @@ final class AppearanceStore: ObservableObject {
         switchTask?.cancel()
         reset()
         design = .standard
-        isAdaptive = true
+        isAdaptive = false
+        solidSurfaces = false
         setCrop(WallpaperCrop())
     }
 
@@ -225,7 +236,8 @@ final class AppearanceStore: ObservableObject {
     private var paintsCover: Bool { paintsCover(on: wallpaper) }
 
     private func paintsCover(on wallpaper: Wallpaper) -> Bool {
-        isAdaptive && !wallpaper.keepsColors || wallpaper.followsCover
+        // Video and its poster share one tint layer, so playback never covers a recolored still.
+        isAdaptive && wallpaper.loopAsset == nil
     }
 
     private func paint(_ wallpaper: Wallpaper) async -> WallpaperLook.Content {
@@ -234,7 +246,7 @@ final class AppearanceStore: ObservableObject {
             wallpaper: scene,
             photo: photo,
             isDark: isDark,
-            smoothing: scene.design == .blockworld ? .off : .light,
+            smoothing: scene.design == .blockworld || scene.needsTone ? .off : .light,
             tones: paintsCover(on: wallpaper) ? tones : nil
         ))
     }

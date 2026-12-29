@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The system button for the choice of the output. It is invisible and lies over a view of the app, which
 /// stands for it: only this button may open the system list.
-private struct RoutePicker: UIViewRepresentable {
+struct RoutePicker: UIViewRepresentable {
     func makeUIView(context: Context) -> AVRoutePickerView {
         let view = AVRoutePickerView()
         view.tintColor = .clear

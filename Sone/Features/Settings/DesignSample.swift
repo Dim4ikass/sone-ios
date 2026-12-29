@@ -216,7 +216,7 @@ struct DesignSample: View {
             if design == .blockworld {
                 Image(index == 0 ? "blockIsland" : "blockBlossom").resizable().scaledToFill()
             } else {
-                WallpaperPreview(wallpaper: index == 0 ? .glassLive : .standard, isDark: index == 0)
+                WallpaperPreview(wallpaper: index == 0 ? .loopSilk : .standard, isDark: index == 0)
                     .overlay { Image(systemName: index == 0 ? "sun.max.fill" : "moon.fill")
                         .font(.system(size: side * 0.24)).foregroundStyle(.white) }
             }

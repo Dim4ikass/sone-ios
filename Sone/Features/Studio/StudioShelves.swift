@@ -1,0 +1,156 @@
+import SwiftUI
+
+struct StudioShelf<Content: View>: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    let title: L10nKey
+    var route: AppRoute? = nil
+    @ViewBuilder let content: () -> Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Text(localization[title]).font(.headline.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 0)
+                if let route {
+                    NavigationLink(value: route) {
+                        Text(localization[.showAll]).font(.caption.weight(.semibold))
+                            .foregroundStyle(Studio.secondary).frame(minHeight: 44)
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+            .padding(.horizontal, Studio.margin)
+            .frame(minHeight: 44)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 20) { content() }
+                    .padding(.horizontal, 18)
+            }
+        }
+    }
+}
+
+struct StudioCard<Art: View>: View {
+    let title: String
+    let detail: String
+    var small = false
+    @ViewBuilder let art: () -> Art
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            art().aspectRatio(1, contentMode: .fit)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: title).font(.caption.weight(.semibold)).lineLimit(1)
+                if !detail.isEmpty {
+                    Text(verbatim: detail).font(.caption)
+                        .foregroundStyle(Studio.secondary).lineLimit(small ? 1 : 2)
+                }
+            }
+            .multilineTextAlignment(.leading)
+        }
+        .containerRelativeFrame(.horizontal) { width, _ in
+            small ? min(112, max(84, width * 0.234)) : min(180, max(132, width * 0.37))
+        }
+        .contentShape(Rectangle())
+    }
+}
+
+struct StudioTrackShelf: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.engine) private var audio
+    let title: L10nKey
+    let route: AppRoute
+    let tracks: [Track]
+    var small = false
+
+    var body: some View {
+        StudioShelf(title: title, route: route) {
+            ForEach(Array(tracks.prefix(16))) { track in
+                Button { audio?.play(track, in: tracks) } label: {
+                    StudioCard(title: track.title, detail: localization.artist(of: track), small: small) {
+                        StudioCover(track: track, size: small ? .row : .card)
+                    }
+                }
+                .buttonStyle(.pressable)
+                .studioHold(track: track)
+            }
+        }
+    }
+}
+
+struct StudioPlaylistShelf: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var library: LibraryStore
+    let all: Bool
+
+    var body: some View {
+        let lists = library.data.playlists
+        if all {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 135, maximum: 224), spacing: 16)], spacing: 18) {
+                ForEach(lists) { list in
+                    NavigationLink(value: AppRoute.playlist(list.id)) {
+                        StudioRow(title: list.title, subtitle: count(list), grid: true) {
+                            StudioPlaylistArt(list: list, radius: 4, size: .card)
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                    .studioHold(list: list)
+                }
+            }
+            .padding(.horizontal, Studio.margin)
+        } else {
+            StudioShelf(title: .playlists, route: .category(.playlists)) {
+                ForEach(Array(lists.prefix(16))) { list in
+                    NavigationLink(value: AppRoute.playlist(list.id)) {
+                        StudioCard(title: list.title, detail: count(list)) {
+                            StudioPlaylistArt(list: list, radius: 4, size: .card)
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                    .studioHold(list: list)
+                }
+            }
+        }
+    }
+
+    private func count(_ list: LibraryPlaylist) -> String {
+        String(format: localization[.trackCount], list.entries.count)
+    }
+
+}
+
+struct StudioFollowingShelves: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
+
+    @ViewBuilder var body: some View {
+        let artists = recommendations.subscriptions
+        if !artists.isEmpty {
+            StudioShelf(title: .followedArtists) {
+                ForEach(artists) { artist in
+                    NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name, deezerID: artist.deezerID))) {
+                        StudioCard(title: artist.name, detail: localization[.studioArtist]) {
+                            StudioCover(track: .picture(artist.cover, seed: artist.name), size: .card)
+                                .clipShape(Circle())
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+            let keys = Set(artists.map(\.key)), ids = Set(artists.compactMap(\.deezerID))
+            let releases = recommendations.releases.lazy.filter {
+                keys.contains(Credits.key($0.artist)) || $0.artistID.map(ids.contains) == true
+            }.prefix(16)
+            if !releases.isEmpty {
+                StudioShelf(title: .newReleases, route: .releases) {
+                    ForEach(Array(releases)) { item in
+                        FollowedReleaseLink(item: item) {
+                            StudioCard(title: item.release.title, detail: item.artist) {
+                                StudioCover(track: .picture(item.release.cover, seed: item.release.title), size: .card)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -181,11 +181,7 @@ struct ToneTable {
         let range: (UInt32, UInt32)
         switch wallpaper {
         case .standard: range = isDark ? (0x071325, 0x53769C) : (0xAECAF0, 0xECF8FF)
-        case .glassLive: range = isDark ? (0x0D1523, 0x515E72) : (0xC0CCD6, 0xFFFCF6)
-        case .scrapbookPaper: range = isDark ? (0x1D1815, 0x705D50) : (0xB69678, 0xFFF9E8)
-        case .scrapbookLive: range = isDark ? (0x07192E, 0x477499) : (0x91B1C4, 0xF5F5E9)
-        case .silkIce: range = isDark ? (0x210818, 0xB44464) : (0xE399AA, 0xFFF0DE)
-        case .silkLive: range = isDark ? (0x1B0E11, 0xAC6741) : (0xDB9F80, 0xFFEED9)
+        case .scrapbookJournal, .scrapbookCollage: range = isDark ? (0x1D1815, 0x705D50) : (0xB69678, 0xFFF9E8)
         default: return nil
         }
         return (RGB(range.0), RGB(range.1))

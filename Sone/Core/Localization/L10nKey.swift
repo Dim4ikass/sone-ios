@@ -144,6 +144,46 @@ enum L10nKey: String, CaseIterable {
 
     // Settings
     case appearanceSection
+    case shellInterface
+    case shellClassic
+    case shellStudio
+    case shellPreview
+    case shellConfirm
+    case shellSaveFailed
+    case studioNext
+    case studioTransferHint
+    case studioExportFile
+    case studioExportHint
+    case studioQueueAll
+    case studioQueueEnd
+    case studioQueueClear
+    case studioMinutes
+    case studioWeek
+    case studioMonth
+    case studioTopArtist
+    case studioTopTrack
+    case studioSearchSettings
+    case studioResetFilters
+    case studioData
+    case studioPlayback
+    case studioLook
+    case studioProfileHint
+    case studioLibraryFirst
+    case studioQueue
+    case studioMusic
+    case studioGrid
+    case studioList
+    case studioArtist
+    case studioFolder
+    case studioOrderAZ
+    case studioOrderZA
+    case studioSearchLibrary
+    case studioAlbums
+    case studioForYou
+    case studioLive
+    case studioDiscover
+    case studioLibraryLabel
+    case studioPrompt
     case theme
     case themeDark
     case themeLight
@@ -359,16 +399,22 @@ enum L10nKey: String, CaseIterable {
     case profileLocal
 
     // Wallpapers and library layout
-    case wallpaperScrapbookLive
     case wallpaperVoxelLive
-    case wallpaperSilkLive
-    case wallpaperNeonLive
     case wallpaperAeroLive
+    case wallpaperLoopSilk
+    case wallpaperLoopAurora
+    case wallpaperLoopSakura
+    case wallpaperJournal
+    case wallpaperCollage
+    case wallpaperLagoon
+    case wallpaperDuo
+    case surfaceChoice
+    case surfaceTransparent
+    case surfaceSolid
+    case replaceWallpaperPhoto
+    case wallpaperLoopKoi
+    case studioDesignHint
     case wallpaperStandard
-    case wallpaperWaves
-    case wallpaperLiquidSilk
-    case wallpaperGeometry
-    case wallpaperAurora
     case wallpaperPaper
     case wallpaperAdaptive
     case wallpaperAdaptiveHint
@@ -563,14 +609,9 @@ enum L10nKey: String, CaseIterable {
     case designNext
     case designPrevious
     case newFinds
-    case wallpaperSilkIce
     case wallpaperSilkGold
     case wallpaperNeonMono
     case wallpaperNeonRuby
-    case wallpaperAeroMeadow
-    case wallpaperAeroOcean
-    case wallpaperMilkPetal
-    case wallpaperMilkPearl
     case eqPrecision
     case designBlockworld
     case designBlockworldHint
@@ -579,7 +620,6 @@ enum L10nKey: String, CaseIterable {
     case wallpaperBlockCave
     case wallpaperBlockCherry
     case wallpaperBlockSnow
-    case wallpaperBlockLava
     case myFlow
     case blockClicks
     case blockMorning
@@ -588,16 +628,7 @@ enum L10nKey: String, CaseIterable {
     case blockNight
     case designScrapbook
     case designScrapbookHint
-    case wallpaperAuraAmber
-    case wallpaperAuraSilver
-    case wallpaperAuraSunset
-    case wallpaperAuraCover
-    case wallpaperSwissGrid
-    case wallpaperSwissMono
-    case wallpaperSwissWaves
-    case wallpaperScrapbookPaper
     case wallpaperScrapbookPine
-    case wallpaperScrapbookCity
     case whatsNew
     case whatsNewDone
     case newAura

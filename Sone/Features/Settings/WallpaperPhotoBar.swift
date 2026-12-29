@@ -20,10 +20,11 @@ struct WallpaperPhotoBar: View {
     }
 
     var body: some View {
-        LensBar(items: [Action.choose, .reset], selection: place, height: 56, onSelect: select) { action, _ in
+        let hasPhoto = appearance.photo != nil
+        LensBar(items: hasPhoto ? [Action.choose, .reset] : [Action.choose], selection: place, height: 56, onSelect: select) { action, _ in
             Label(
-                localization[action == .choose ? .choosePhoto : .wallpaperReset],
-                systemImage: action == .choose ? "photo" : "arrow.uturn.backward"
+                localization[action == .choose ? (hasPhoto ? .replaceWallpaperPhoto : .choosePhoto) : .wallpaperReset],
+                systemImage: action == .choose ? "photo" : "trash"
             )
             .font(.footnote.weight(.semibold))
             .foregroundStyle(action == .choose ? AnyShapeStyle(.primary) : AnyShapeStyle(.red))

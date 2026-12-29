@@ -2,6 +2,7 @@ import SwiftUI
 
 /// What lies below the content of a surface. Liquid Glass adds its lens on top of it, see `GlassSurface`.
 struct SurfaceFill<S: InsettableShape>: View {
+    @Environment(\.solidSurfaces) private var solidSurfaces
     @Environment(\.appDesign) private var design
     @Environment(\.designGlow) private var glow
     @Environment(\.colorScheme) private var colorScheme
@@ -20,50 +21,54 @@ struct SurfaceFill<S: InsettableShape>: View {
         let isDark = colorScheme == .dark
         let palette = design.tokens.palette(isDark: isDark)
         let tone = palette.surface.color.opacity(isDense ? palette.denseOpacity : palette.opacity)
-        switch design {
-        case .liquidGlass:
-            ZStack {
-                if isFrosted { shape.fill(isDense ? Material.regular : Material.ultraThin) }
-                // A card is only a touch lighter than the wallpaper, a bar has a color of its own.
-                shape.fill(isDense ? tone : Color.white.opacity(palette.opacity))
-            }
-        case .neon:
-            shape.fill(tone)
-        case .silk, .milk, .aero:
-            ZStack {
-                if isDense && isFrosted && !isLong { shape.fill(Material.ultraThin) }
-                shape.fill(tone)
-                if design == .aero {
-                    shape.fill(LinearGradient(stops: [
-                        .init(color: .white.opacity(isDark ? 0.17 : 0.48), location: 0),
-                        .init(color: .white.opacity(0.04), location: 0.32),
-                        .init(color: .clear, location: 0.6),
-                        .init(color: RGB(0x5DDDF5).color.opacity(0.08), location: 1)
-                    ], startPoint: .top, endPoint: .bottom))
-                } else {
-                    shape.fill(LinearGradient(colors: [.white.opacity(design == .milk ? 0.19 : 0.09),
-                                                        .clear, glow.opacity(0.09)],
-                                              startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)))
+        if solidSurfaces {
+            shape.fill(palette.surface.color)
+        } else {
+            switch design {
+            case .liquidGlass:
+                ZStack {
+                    if isFrosted { shape.fill(isDense ? Material.regular : Material.ultraThin) }
+                    // A card is only a touch lighter than the wallpaper, a bar has a color of its own.
+                    shape.fill(isDense ? tone : Color.white.opacity(palette.opacity))
                 }
-            }
-        case .aura:
-            ZStack(alignment: .top) {
-                // Only the few bars above scrolling content blur it. A card is matt enough without, and cheap to scroll.
-                if isDense { shape.fill(Material.regular) }
+            case .neon:
                 shape.fill(tone)
-                glowing(isDark: isDark).frame(maxHeight: Self.glowHeight)
-            }
-            .clipShape(shape)
-        case .blockworld:
-            BlockPanel().clipShape(shape)
-        case .swiss:
-            shape.fill(tone)
-        case .scrapbook:
-            if isLong {
-                shape.fill(tone).background { DrawnShadow(shape: shape, strength: isDark ? 0.28 : 0.12) }
-            } else {
+            case .silk, .milk, .aero:
+                ZStack {
+                    if isDense && isFrosted && !isLong { shape.fill(Material.ultraThin) }
+                    shape.fill(tone)
+                    if design == .aero {
+                        shape.fill(LinearGradient(stops: [
+                            .init(color: .white.opacity(isDark ? 0.17 : 0.48), location: 0),
+                            .init(color: .white.opacity(0.04), location: 0.32),
+                            .init(color: .clear, location: 0.6),
+                            .init(color: RGB(0x5DDDF5).color.opacity(0.08), location: 1)
+                        ], startPoint: .top, endPoint: .bottom))
+                    } else {
+                        shape.fill(LinearGradient(colors: [.white.opacity(design == .milk ? 0.19 : 0.09),
+                                                            .clear, glow.opacity(0.09)],
+                                                  startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)))
+                    }
+                }
+            case .aura:
+                ZStack(alignment: .top) {
+                    // Only the few bars above scrolling content blur it. A card is matt enough without, and cheap to scroll.
+                    if isDense { shape.fill(Material.regular) }
+                    shape.fill(tone)
+                    glowing(isDark: isDark).frame(maxHeight: Self.glowHeight)
+                }
+                .clipShape(shape)
+            case .blockworld:
+                BlockPanel().clipShape(shape)
+            case .swiss:
                 shape.fill(tone)
-                    .shadow(color: .black.opacity(isDark ? 0.28 : 0.12), radius: 5, y: 2)
+            case .scrapbook:
+                if isLong {
+                    shape.fill(tone).background { DrawnShadow(shape: shape, strength: isDark ? 0.28 : 0.12) }
+                } else {
+                    shape.fill(tone)
+                        .shadow(color: .black.opacity(isDark ? 0.28 : 0.12), radius: 5, y: 2)
+                }
             }
         }
     }
@@ -133,9 +138,11 @@ struct SurfaceEdge<S: InsettableShape>: View {
         let tokens = design.tokens
         Group {
             switch design {
-            case .liquidGlass, .milk, .silk, .aero:
+            case .liquidGlass, .neon:
+                EmptyView()
+            case .milk, .silk, .aero:
                 shape.strokeBorder(light(isDark: isDark), lineWidth: isDense ? 1 : tokens.lineWidth)
-            case .neon, .aura, .swiss, .scrapbook, .blockworld:
+            case .aura, .swiss, .scrapbook, .blockworld:
                 shape.strokeBorder(tokens.palette(isDark: isDark).edge, lineWidth: tokens.lineWidth)
             }
         }

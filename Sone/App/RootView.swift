@@ -9,6 +9,9 @@ struct RootView: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
+
+    @StateObject private var choice = InterfaceChoice()
+
     /// Kept, but not observed here: they change with every step of the finger.
     @State private var pager = TabPager()
     @State private var drawer = DrawerPull()
@@ -29,7 +32,7 @@ struct RootView: View {
 
     private var library: LibraryStore { container.library }
 
-    var body: some View {
+    private var classic: some View {
         ZStack {
             ZStack {
                 TabPages(pager: pager, drawer: drawer)
@@ -58,14 +61,59 @@ struct RootView: View {
         .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented, isLinkOpen: $isSyncQuestionPresented))
         .tint(theme.accent(for: colorScheme))
         .modifier(DesignRoot())
+        .onChange(of: colorScheme, initial: true) { _, scheme in container.appearance.show(scheme) }
+    }
+
+    @ViewBuilder private var surface: some View {
+
+        if choice.mode == .studio {
+            ZStack {
+                StudioRoot()
+                    .environment(\.visualsPaused, car.isPresented)
+                    .accessibilityHidden(car.isPresented)
+                CarModeLayer()
+                ToastLayer()
+            }
+            .duplicateQuestions()
+            .sheet(item: $router.quickAdd) { page in
+                StudioCreate(page: page).tint(Studio.green)
+            }
+            .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented, isLinkOpen: $isSyncQuestionPresented))
+            .environmentObject(choice)
+            .environment(\.colorScheme, .dark)
+        } else {
+            classic.environmentObject(choice)
+        }
+
+    }
+
+    var body: some View {
+        surface
+
+        .onChange(of: choice.mode) { _, mode in
+            if mode == .studio {
+                // Drop any half-finished gestures without changing the route or transport.
+                pager = TabPager()
+                drawer = DrawerPull()
+                sheet = PlayerSheet()
+            }
+            applyAppearance()
+        }
+        .alert(localization[.shellSaveFailed], isPresented: $choice.saveFailed) {
+            Button(localization[.ok], role: .cancel) {}
+        }
+
         .environment(\.locale, localization.locale)
-        .onAppear { theme.applyAppearance() }
+        .onAppear { applyAppearance() }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            // Opening Control Center should keep the display awake in driving mode.
+            if phase != .inactive { car.setActive(phase == .active) }
+        }
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            theme.applyAppearance()
+            applyAppearance()
             Task { await container.didBecomeActive() }
         }
-        .onChange(of: colorScheme, initial: true) { _, scheme in container.appearance.show(scheme) }
         .onAppear { container.launch() }
         .onOpenURL(perform: open)
         .confirmationDialog(
@@ -83,6 +131,18 @@ struct RootView: View {
         .alert(openedMessage, isPresented: $isMessagePresented) {
             Button(localization[.ok], role: .cancel) {}
         }
+    }
+
+    private func applyAppearance() {
+
+        if choice.mode == .studio {
+            for case let scene as UIWindowScene in UIApplication.shared.connectedScenes {
+                for window in scene.windows { window.overrideUserInterfaceStyle = .dark }
+            }
+            return
+        }
+
+        theme.applyAppearance()
     }
 
     /// A link for the sync, or a file that was tapped in the Files app: a backup, or a CSV or ZIP from Exportify.

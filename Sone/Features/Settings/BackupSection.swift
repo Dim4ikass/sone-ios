@@ -14,6 +14,8 @@ struct BackupSection: View {
     let isExporting: Bool
     let isSaved: Bool
     let export: () -> Void
+    /// Studio links to these rows directly from its settings list.
+    var includesTools = true
 
     @EnvironmentObject private var reset: DataResetService
     @State private var isResetQuestionPresented = false
@@ -30,12 +32,14 @@ struct BackupSection: View {
             } else if let result = library.summary {
                 Text(localization.summary(of: result)).font(.footnote).monospacedDigit()
             }
-            Divider().padding(.vertical, 4)
-            StorageSection()
-            Divider().padding(.vertical, 4)
-            hiddenRecommendations
-            Divider().padding(.vertical, 4)
-            DiagnosticsSection()
+            if includesTools {
+                Divider().padding(.vertical, 4)
+                StorageSection()
+                Divider().padding(.vertical, 4)
+                hiddenRecommendations
+                Divider().padding(.vertical, 4)
+                DiagnosticsSection()
+            }
             Divider().padding(.vertical, 4)
             resetButton
         }
@@ -51,7 +55,7 @@ struct BackupSection: View {
     private var transferBar: some View {
         LensBar(
             items: [Action.load, .save], selection: isExporting ? .save : .load, height: 56,
-            isEnabled: { _ in !library.isBusy && !isExporting }, onSelect: select
+            isEnabled: { _ in !library.isBusy && !library.isImporting && !reset.isRunning && !isExporting }, onSelect: select
         ) { action, isMarked in
             Label(
                 localization[action == .load ? .importBackup : .exportBackup],

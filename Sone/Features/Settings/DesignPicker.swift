@@ -5,18 +5,22 @@ struct DesignPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var choice: InterfaceChoice
     @State private var browsing = false
 
     var body: some View {
-        let design = appearance.chosenDesign
+        let design: AppDesignStyle? = choice.mode == .studio ? nil : appearance.chosenDesign
         Button { browsing = true } label: {
             HStack(spacing: 10) {
-                DesignPreview(design: design, isMini: true)
+                Group {
+                    if let design { DesignPreview(design: design, isMini: true) }
+                    else { StudioSwatch() }
+                }
                     .frame(width: 50, height: 44)
                     .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 Text(localization[.design]).font(.subheadline.weight(.semibold))
                 Spacer(minLength: 0)
-                Text(localization[design.titleKey])
+                Text(localization[design?.titleKey ?? .shellStudio])
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
@@ -35,6 +39,10 @@ struct DesignPicker: View {
 private struct DesignGallery: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
+    @EnvironmentObject private var choice: InterfaceChoice
+    @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var reset: DataResetService
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var scheme
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -42,11 +50,15 @@ private struct DesignGallery: View {
     @State private var dark: Bool
     @State private var page: L10nKey = .home
 
-    private let designs = AppDesignStyle.allCases
-    private var selected: AppDesignStyle { designs[index] }
+    private let designs = GalleryBounds.choices
+    private var selected: AppDesignStyle? { designs[index] }
 
-    init(design: AppDesignStyle, dark: Bool) {
-        _index = State(initialValue: AppDesignStyle.allCases.firstIndex(of: design) ?? 0)
+    private var blocked: Bool {
+        library.isBusy || library.isImporting || library.duplicateQuestion != nil || reset.isRunning
+    }
+
+    init(design: AppDesignStyle?, dark: Bool) {
+        _index = State(initialValue: GalleryBounds.choices.firstIndex(of: design) ?? 0)
         _dark = State(initialValue: dark)
     }
 
@@ -63,8 +75,14 @@ private struct DesignGallery: View {
                 Spacer(minLength: 4)
                 lighting
                 Button {
-                    appearance.choose(selected, animated: !reduced)
+                    guard !blocked else { return }
                     dismiss()
+                    if let selected {
+                        appearance.choose(selected, animated: !reduced)
+                        choice.select(.classic, router: router)
+                    } else {
+                        choice.select(.studio, router: router)
+                    }
                 } label: {
                     Text(localization[.designApply])
                         .font(.subheadline.weight(.semibold))
@@ -73,6 +91,7 @@ private struct DesignGallery: View {
                         .foregroundStyle(scheme == .dark ? Color.black : Color.white)
                         .background { Capsule().fill(Color.primary) }
                 }
+                .disabled(blocked)
             }
             .padding(.horizontal, 20)
             .padding(.top, 18)
@@ -89,7 +108,7 @@ private struct DesignGallery: View {
                     .padding(.horizontal, 20)
                     GalleryCarousel(index: $index, page: page, dark: dark)
                     swatches
-                    Text(localization[selected.hintKey])
+                    Text(localization[selected?.hintKey ?? .studioDesignHint])
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
@@ -99,7 +118,7 @@ private struct DesignGallery: View {
             }
         }
         .background {
-            RadialGradient(colors: [selected.defaultWallpaper.accent.color.opacity(0.30), .clear],
+            RadialGradient(colors: [(selected?.defaultWallpaper.accent.color ?? Studio.green).opacity(0.30), .clear],
                            center: .center, startRadius: 40, endRadius: 370)
             .allowsHitTesting(false)
         }
@@ -108,7 +127,7 @@ private struct DesignGallery: View {
     }
 
     @ViewBuilder private var lighting: some View {
-        if selected != .blockworld {
+        if let selected, selected != .blockworld {
             Button { dark.toggle() } label: {
                 Image(systemName: dark ? "moon.fill" : "sun.max.fill")
                     .frame(width: 44, height: 44)
@@ -121,7 +140,7 @@ private struct DesignGallery: View {
     }
 
     private var heading: some View {
-        Text(localization[selected.titleKey])
+        Text(localization[selected?.titleKey ?? .shellStudio])
             .font(.title2.weight(.bold))
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
@@ -135,8 +154,12 @@ private struct DesignGallery: View {
                     // Only slide adjacent cards. A distant swatch must not fly through unrelated designs.
                     withAnimation(reduced || abs(item - index) > 1 ? nil : Motion.smooth) { index = item }
                 } label: {
-                    WallpaperPreview(wallpaper: style.defaultWallpaper.resolvedBlock(),
-                                     isDark: style == .blockworld || dark, flattenScene: true)
+                    Group {
+                        if let style {
+                            WallpaperPreview(wallpaper: style.defaultWallpaper.resolvedBlock(),
+                                             isDark: style == .blockworld || dark, flattenScene: true)
+                        } else { StudioSwatch() }
+                    }
                         .frame(width: 32, height: 32)
                         .clipShape(Circle())
                         .overlay {
@@ -149,7 +172,7 @@ private struct DesignGallery: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
-                .accessibilityLabel(localization[style.titleKey])
+                .accessibilityLabel(localization[style?.titleKey ?? .shellStudio])
                 .accessibilityAddTraits(item == index ? .isSelected : [])
             }
         }
@@ -163,7 +186,7 @@ private struct GalleryCarousel: View {
     @Binding var index: Int
     let page: L10nKey
     let dark: Bool
-    private let designs = AppDesignStyle.allCases
+    private let designs = GalleryBounds.choices
     @State private var drag: CGFloat = 0
 
     var body: some View {
@@ -177,7 +200,10 @@ private struct GalleryCarousel: View {
                     if abs(step) <= 2 {
                         let shift = CGFloat(step) * stride + drag
                         let distance = min(1, abs(shift) / max(1, stride))
-                        DesignSample(design: designs[item], page: page, dark: dark)
+                        Group {
+                            if let style = designs[item] { DesignSample(design: style, page: page, dark: dark) }
+                            else { StudioDesignSample(page: page) }
+                        }
                             .scaleEffect(scale * (reduced ? 1 : 1 - distance * 0.065))
                             .opacity(1 - Double(distance) * 0.45)
                             .offset(x: shift)
@@ -213,8 +239,11 @@ private struct GalleryCarousel: View {
 }
 
 enum GalleryBounds {
+    // The local Studio shell is independent of the six synced wallpaper designs.
+    static let choices: [AppDesignStyle?] = AppDesignStyle.allCases.map { Optional($0) } + [nil]
+
     static func destination(_ index: Int, step: Int) -> Int {
-        min(AppDesignStyle.allCases.count - 1, max(0, index + step))
+        min(choices.count - 1, max(0, index + step))
     }
 
     static func drag(_ x: CGFloat, stride: CGFloat, index: Int) -> CGFloat {

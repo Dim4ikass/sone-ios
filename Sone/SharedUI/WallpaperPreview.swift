@@ -30,6 +30,9 @@ struct WallpaperPreview: View {
         } else {
             WallpaperTile(wallpaper: wallpaper, isDark: isDark)
                 .id(wallpaper.id + (isDark ? ".dark" : ".light"))
+                .overlay {
+                    if wallpaper.loopAsset != nil { wallpaper.loopVeil(dark: isDark) }
+                }
         }
     }
 }

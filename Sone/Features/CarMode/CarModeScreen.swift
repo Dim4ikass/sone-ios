@@ -1,20 +1,14 @@
 import SwiftUI
 
-/// Shows the driving mode above the player, and tells it when the app comes to the screen or leaves it.
+/// Shows the driving mode above the player. RootView owns scene changes across interface switches.
 struct CarModeLayer: View {
     @EnvironmentObject private var car: CarModeController
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
-        // The stack is there even without a screen in it, so the changes of the phase always arrive.
         ZStack {
             if car.isPresented { CarModeScreen().transition(.opacity) }
         }
         .animation(Motion.smooth, value: car.isPresented)
-        .onChange(of: scenePhase, initial: true) { _, phase in
-            // The control center only makes the app inactive, the display stays awake under it.
-            if phase != .inactive { car.setActive(phase == .active) }
-        }
     }
 }
 

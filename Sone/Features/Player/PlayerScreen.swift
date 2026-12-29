@@ -78,6 +78,7 @@ struct PlayerScreen: View {
                         .padding(.bottom, 24 + insets.bottom)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
+                        .background { FeedMomentum() }
                     }
                     .scrollIndicators(.hidden)
                     .modifier(PlayerScrollEdge(enabled: usesScrollHeader, top: insets.top, header: playerHeader))

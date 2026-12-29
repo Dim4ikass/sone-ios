@@ -69,19 +69,7 @@ enum AppDesignStyle: String, CaseIterable, Identifiable {
     }
 
     /// Shown when the current wallpaper belongs to another design.
-    var defaultWallpaper: Wallpaper {
-        switch self {
-        case .liquidGlass: return .standard
-        case .silk: return .silkIce
-        case .neon: return .neonMono
-        case .aero: return .aeroMeadow
-        case .milk: return .milkPetal
-        case .aura: return .auraAmber
-        case .swiss: return .swissGrid
-        case .blockworld: return .blockAuto
-        case .scrapbook: return .scrapbookPaper
-        }
-    }
+    var defaultWallpaper: Wallpaper { Wallpaper.presets(for: self)[0] }
 
     var tokens: DesignTokens {
         switch self {
@@ -113,11 +101,20 @@ private struct AppDesignKey: EnvironmentKey {
     static let defaultValue = AppDesignStyle.standard
 }
 
+private struct SolidSurfacesKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 private struct DesignGlowKey: EnvironmentKey {
     static let defaultValue = Color.gray
 }
 
 extension EnvironmentValues {
+    var solidSurfaces: Bool {
+        get { self[SolidSurfacesKey.self] }
+        set { self[SolidSurfacesKey.self] = newValue }
+    }
+
     /// For surfaces. A preview can show another design than the rest of the app.
     var appDesign: AppDesignStyle {
         get { self[AppDesignKey.self] }
@@ -142,7 +139,8 @@ struct DesignRoot: ViewModifier {
     func body(content: Content) -> some View {
         content
             .environment(\.appDesign, appearance.design)
-            .environment(\.blockNightPalette, appearance.resolvedWallpaper == .blockCave || appearance.resolvedWallpaper == .blockSnow)
+            .environment(\.solidSurfaces, appearance.solidSurfaces)
+            .environment(\.blockNightPalette, appearance.resolvedWallpaper == .blockCave || appearance.resolvedWallpaper == .voxelLive)
             .onChange(of: appearance.design, initial: true) { _, _ in theme.applyAppearance() }
             .task(id: appearance.wallpaper == .blockAuto && phase == .active) {
                 if phase == .active && appearance.wallpaper == .blockAuto { await appearance.followBlockClock() }

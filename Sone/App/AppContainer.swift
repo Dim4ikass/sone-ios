@@ -223,12 +223,13 @@ final class AppContainer: ObservableObject {
         coverTask?.cancel()
         // The colors belong to the station then.
         guard !isRadioShown else { return }
-        guard let track, let key = track.coverName ?? track.coverURL else {
+        guard let track, let source = track.coverName ?? track.coverURL else {
             theme.clearCover()
             return
         }
+        let key = ThemeManager.trackSampleKey(id: track.id, source: source)
         // The previous colors stay until the new ones are known, otherwise the player would flash.
-        theme.awaitCover()
+        theme.awaitCover(key: key)
         coverTask = Task { [weak self, audio] in
             await audio.waitForSkips()
             guard !Task.isCancelled else { return }

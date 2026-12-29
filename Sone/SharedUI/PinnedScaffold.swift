@@ -17,7 +17,7 @@ struct PinnedScaffold<Content: View>: View {
 
     var body: some View {
         ScrollView {
-            ScreenStack { content }
+            ScreenStack { content }.background { FeedMomentum() }
         }
         .dismissesKeyboard()
         // The stack begins with this gap.

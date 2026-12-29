@@ -215,6 +215,7 @@ struct LEDClock: View {
 struct StudioMeter: View {
     let fraction: Double
     let isAero: Bool
+    var isHeld = false
 
     var body: some View {
         GeometryReader { geo in
@@ -249,6 +250,7 @@ struct StudioMeter: View {
                     }
                 }
                 .frame(width: thumb, height: isAero ? 17 : thumb)
+                .scaleEffect(isHeld ? 1.24 : 1)
                 .shadow(color: .black.opacity(0.28), radius: 3, y: 1)
                 .offset(x: progress - thumb / 2)
             }

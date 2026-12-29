@@ -27,7 +27,7 @@ struct ScreenScaffold<Content: View>: View {
 
     private var scroll: some View {
         ScrollView {
-            ScreenStack { content }
+            ScreenStack { content }.background { FeedMomentum() }
         }
         .dismissesKeyboard()
     }
@@ -51,7 +51,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
 
     private var tabScroll: some View {
         ScrollView {
-            ScreenStack { content }
+            ScreenStack { content }.background { FeedMomentum() }
         }
         .dismissesKeyboard()
     }
@@ -68,7 +68,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
         .clearsBars()
         .tabEntrance()
         .background {
-            AppBackground()
+            AppBackground(allowsVideo: true)
                 .modifier(StillBackground(tab: tab))
         }
         .navigationTitle(title)

@@ -69,7 +69,6 @@ struct BlockJukebox: ViewModifier {
         case Wallpaper.blockCave.accent: return RGB(0x503E75).color
         case Wallpaper.blockCherry.accent: return RGB(0x994B71).color
         case Wallpaper.blockSnow.accent: return RGB(0x557597).color
-        case Wallpaper.blockLava.accent: return RGB(0x8B3824).color
         default: return RGB(0x83502E).color
         }
     }

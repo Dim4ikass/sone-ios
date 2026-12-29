@@ -25,9 +25,9 @@ struct SeekBar: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
+        TimelineView(.animation(minimumInterval: 0.1, paused: isScrubbing || !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
             let duration = audio.duration
-            let time = scrub.map { $0.fraction * duration } ?? audio.currentTime
+            let time = scrub?.anchor == StudioAnchor(audio.queue) ? (scrub?.fraction ?? 0) * duration : audio.currentTime
 
             let spoken = SeekAccessibility(label: localization[.playbackPosition],
                                            value: "\(time.playbackText) / \(duration.playbackText)",
@@ -63,7 +63,7 @@ struct SeekBar: View {
             }
             .modifier(spoken)
         }
-        .sensoryFeedback(.selection, trigger: audio.seekCount)
+        .sensoryFeedback(.impact(weight: .light), trigger: isScrubbing) { _, active in active }
     }
 
     private func stamp(_ value: String, arc: SilkArc, at fraction: Double) -> some View {
@@ -94,7 +94,7 @@ struct SeekBar: View {
                 } else if design == .neon {
                     NeonMeter(fraction: fraction)
                 } else if design == .aero || design == .milk {
-                    StudioMeter(fraction: fraction, isAero: design == .aero)
+                    StudioMeter(fraction: fraction, isAero: design == .aero, isHeld: isScrubbing)
                 } else if design == .blockworld {
                     BlockMeter(fraction: fraction)
                 } else if tokens.hasScales {
@@ -109,33 +109,52 @@ struct SeekBar: View {
                 }
             }
             .frame(maxHeight: .infinity)
+            .overlay {
+                if diameter == nil && design != .aero && design != .milk {
+                    Circle().fill(.primary)
+                        .frame(width: 12, height: 12)
+                        .scaleEffect(isScrubbing ? 1.4 : 1)
+                        .position(x: fraction * width, y: geometry.size.height / 2)
+                        .allowsHitTesting(false)
+                }
+            }
             // Only the playhead can start a seek. The rest of the rail stays available to scrolling.
             .contentShape(handle)
             .gesture(
                 DragGesture(minimumDistance: SeekHandle.threshold)
                     .updating($scrub) { value, state, _ in
+                        guard !visualsPaused, scenePhase == .active, audio.duration > 0 else { return }
                         let initial = state?.initial ?? handle
-                        guard initial.target(in: bounds).contains(value.startLocation) else { return }
-                        state = SeekDrag(initial: initial, fraction: initial.position(value.translation, width: width))
+                        let anchor = state?.anchor ?? StudioAnchor(audio.queue)
+                        guard initial.accepts(value.startLocation, in: bounds),
+                              anchor == StudioAnchor(audio.queue) else { return }
+                        state = SeekDrag(initial: initial, anchor: anchor,
+                                         fraction: initial.position(value.translation, width: width))
                     }
                     .onEnded { value in
-                        guard audio.duration > 0 else { return }
-                        let initial = scrub?.initial ?? handle
-                        guard initial.target(in: bounds).contains(value.startLocation) else { return }
-                        let target = initial.position(value.translation, width: width)
-                        guard target != initial.fraction else { return }
-                        audio.seek(to: target * audio.duration)
+                        guard !visualsPaused, scenePhase == .active, let scrub,
+                              scrub.initial.accepts(value.startLocation, in: bounds),
+                              let time = scrub.time(value.translation, width: width, duration: audio.duration,
+                                                    queue: audio.queue) else { return }
+                        audio.seek(to: time)
                     }
             )
         }
-        .frame(width: diameter, height: diameter ?? (design.isStudio ? 44 : 32))
+        .frame(width: diameter, height: diameter ?? 44)
         .animation(reduceMotion ? nil : Motion.snappy, value: isScrubbing)
     }
 }
 
-private struct SeekDrag: Equatable {
+struct SeekDrag: Equatable {
     let initial: SeekHandle
+    let anchor: StudioAnchor
     let fraction: Double
+
+    func time(_ translation: CGSize, width: CGFloat, duration: Double, queue: PlaybackQueue) -> Double? {
+        let share = initial.position(translation, width: width)
+        guard share != initial.fraction else { return nil }
+        return StudioMotion.seek(share, duration: duration, started: anchor, queue: queue)
+    }
 }
 
 /// Keep the initial finger offset instead of jumping to the edge of the hit target.
@@ -157,6 +176,11 @@ struct SeekHandle: Shape, Equatable {
         let size = CGFloat(44)
         return CGRect(x: rect.minX + center.x - size / 2, y: rect.minY + center.y - size / 2,
                       width: size, height: size)
+    }
+
+    nonisolated func accepts(_ point: CGPoint, in bounds: CGRect) -> Bool {
+        let hit = target(in: bounds)
+        return hypot(point.x - hit.midX, point.y - hit.midY) <= hit.width / 2
     }
 
     nonisolated func position(_ translation: CGSize, width: CGFloat) -> Double {

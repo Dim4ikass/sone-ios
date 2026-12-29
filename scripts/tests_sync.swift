@@ -438,7 +438,7 @@ private func testThemeMigration(_ folder: URL) async throws {
     check(AppDesignStyle(stored: "blockworld") == .blockworld && AppDesignStyle.blockworld.defaultWallpaper == .blockAuto,
           "Blockworld: restore style with automatic background")
     let worlds = Wallpaper.presets(for: .blockworld)
-    check(worlds.count == 3 && worlds.allSatisfy { $0.keepsColors && !$0.suits(.scrapbook) }
+    check(worlds.count == 3 && worlds.allSatisfy { $0.suits(.blockworld) && !$0.suits(.scrapbook) }
           && Wallpaper.photo.suits(.blockworld), "Blockworld: isolated landscapes, custom photo supported")
     var utc = Calendar(identifier: .gregorian)
     utc.timeZone = TimeZone(secondsFromGMT: 0)!
@@ -477,19 +477,40 @@ private func testThemeMigration(_ folder: URL) async throws {
     let store = AppearanceStore(defaults: defaults)
     check(store.design == .silk && defaults.string(forKey: "settings.design") == "silk",
           "theme: stored neumorphism opens Silk on iOS")
-    check(!Wallpaper.silkIce.keepsColors && !Wallpaper.silkGold.keepsColors && Wallpaper.neonMono.keepsColors,
-          "theme: Silk permits artwork tint while Neon retains its palette")
+    check(store.wallpaper == .loopAurora && defaults.string(forKey: "settings.wallpaper") == "loopAurora",
+          "theme: first Silk preset is persisted")
+    store.solidSurfaces = true
+    store.isAdaptive = true
+    let restored = AppearanceStore(defaults: defaults)
+    check(restored.isAdaptive && restored.solidSurfaces, "surface and adaptive color choices persist")
+    store.solidSurfaces = false
+    store.isAdaptive = false
+    let reverted = AppearanceStore(defaults: defaults)
+    check(!reverted.isAdaptive && !reverted.solidSurfaces, "both settings can be disabled")
     let choices = AppDesignStyle.allCases
     check(choices.count == 6 && Set(choices).count == 6 && !choices.contains(.swiss) && !choices.contains(.aura),
           "gallery: exactly six current designs")
     check(choices.first == .liquidGlass && choices.last == .neon && !choices.contains(.milk), "gallery: merged look")
-    check(GalleryBounds.destination(0, step: -1) == 0 && GalleryBounds.destination(5, step: 1) == 5, "gallery: hard stops")
+    check(GalleryBounds.destination(0, step: -1) == 0 && GalleryBounds.destination(6, step: 1) == 6, "gallery: hard stops")
+    check(GalleryBounds.destination(5, step: 1) == 6 && GalleryBounds.choices[6] == nil, "gallery: studio follows six classic designs")
+    check(GalleryBounds.choices.compactMap { $0 } == AppDesignStyle.allCases, "gallery: original order retained")
     check(GalleryBounds.destination(3, step: -1) == 2 && GalleryBounds.destination(3, step: 1) == 4, "gallery: neighbors")
-    check(GalleryBounds.drag(80, stride: 100, index: 0) == 8 && GalleryBounds.drag(-80, stride: 100, index: 5) == -8, "gallery: edge resistance")
+    check(GalleryBounds.drag(80, stride: 100, index: 0) == 8 && GalleryBounds.drag(-80, stride: 100, index: 6) == -8, "gallery: edge resistance")
     defaults.set("milk", forKey: "settings.design")
     defaults.set("milkPetal", forKey: "settings.wallpaper")
     let hybrid = AppearanceStore(defaults: defaults)
-    check(hybrid.design == .neon && hybrid.wallpaper == .neonMono, "theme: Milk opens Neon Glass")
+    check(hybrid.design == .neon && hybrid.wallpaper == .loopSakura, "theme: Milk opens Neon Glass")
+    for design in choices {
+        defaults.set(design.rawValue, forKey: "settings.design")
+        defaults.set("retired-preset", forKey: "settings.wallpaper")
+        let migrated = AppearanceStore(defaults: defaults)
+        check(migrated.wallpaper == design.defaultWallpaper &&
+              defaults.string(forKey: "settings.wallpaper") == design.defaultWallpaper.rawValue,
+              "theme: removed wallpaper is repaired on disk for \(design)")
+        defaults.set("photo", forKey: "settings.wallpaper")
+        let own = AppearanceStore(defaults: defaults)
+        check(own.wallpaper == .photo, "theme: own photo survives migration for \(design)")
+    }
     for choice in choices {
         check(AppDesignStyle(stored: choice.rawValue) == choice && choice.defaultWallpaper.design == choice
               && Wallpaper.presets(for: choice).contains(choice.defaultWallpaper) && Wallpaper.photo.suits(choice),

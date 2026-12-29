@@ -2,6 +2,7 @@ import SwiftUI
 
 /// Original 5x7 lettering. Keep the localized string intact for VoiceOver and for text that needs more room.
 struct BlockTitle: View {
+    @Environment(\.colorScheme) private var scheme
     @ScaledMetric(relativeTo: .body) private var scale: CGFloat = 1
     let text: String
     let size: CGFloat
@@ -22,7 +23,8 @@ struct BlockTitle: View {
                 ViewThatFits(in: .horizontal) {
                     letters.fill(Color.primary)
                         .frame(width: height * CGFloat(letters.columns) / 7, height: height)
-                        .shadow(color: .black.opacity(0.55), radius: 0, x: 1, y: 2)
+                        .shadow(color: scheme == .light ? .white.opacity(0.35) : .black.opacity(0.55),
+                                radius: 0, x: 1, y: 2)
                     fallback
                 }
             } else {

@@ -41,14 +41,6 @@ struct WallpaperPicker: View {
                 columnCount = count
             }
 
-            // Block landscapes keep their own colors and crisp pixels. User photos retain both controls.
-            if appearance.wallpaper.design != .blockworld {
-                HintedToggle(
-                    title: localization[.wallpaperAdaptive],
-                    hint: localization[.wallpaperAdaptiveHint],
-                    isOn: $appearance.isAdaptive
-                )
-            }
             WallpaperPhotoBar { isPickerPresented = true }
         }
         .photosPicker(isPresented: $isPickerPresented, selection: $pickedItem, matching: .images)
@@ -94,8 +86,8 @@ struct WallpaperPicker: View {
             tile(for: wallpaper) {
                 WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark, flattenScene: true)
                     .overlay(alignment: .topTrailing) {
-                        if wallpaper.liveBase != nil {
-                            WallpaperMotion(wallpaper: wallpaper)
+                        if wallpaper.isAnimated {
+                            if wallpaper.loopAsset == nil { WallpaperMotion(wallpaper: wallpaper) }
                             Image(systemName: "play.circle.fill")
                                 .foregroundStyle(Color.white)
                                 .background { Circle().fill(Color.black.opacity(0.56)) }
@@ -158,7 +150,8 @@ struct WallpaperPicker: View {
                 isErrorPresented = true
                 return
             }
-            let image = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.open(data) }.value
+            let limit = WallpaperPhotoStore.screenLimit
+            let image = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.open(data, limit: limit) }.value
             await pause
             cropping = PhotoToCrop(image: image)
         } catch {

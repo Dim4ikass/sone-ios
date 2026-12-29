@@ -13,6 +13,8 @@ struct CoverView: View {
     var onFailure: ((String) -> Void)? = nil
 
     var edgeFocus: ArtworkFocus? = nil
+    /// During an interactive transition, reuse decoded artwork until the player settles.
+    var deferLoading = false
 
     @State private var held = HeldImage()
     @State private var arrivals = 0
@@ -56,7 +58,9 @@ struct CoverView: View {
                 if cornerRadius > 0 { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
             }
             .accessibilityHidden(true)
-            .task(id: track?.coverKey) { await load() }
+            .task(id: deferLoading ? nil : track?.coverKey) {
+                if !deferLoading { await load() }
+            }
             .onDisappear { held.release() }
     }
 

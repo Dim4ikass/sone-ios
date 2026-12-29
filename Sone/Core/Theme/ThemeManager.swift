@@ -24,8 +24,9 @@ final class ThemeManager: ObservableObject {
     private var coverTask: Task<Void, Never>?
     /// Somebody who flips through a list does not need the colors of every cover on the way.
     private static let calm = Duration.milliseconds(150)
-    /// Every cover is measured only once per launch.
+    /// Keep only compact color samples. Never retain the decoded bitmaps here.
     private var samples: [String: ColorSampler.Result] = [:]
+    private var sampleOrder: [String] = []
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -60,24 +61,35 @@ final class ThemeManager: ObservableObject {
         }
     }
 
-    /// The track has changed, but its cover is still on the way. Colors that were due for the last one are not needed.
-    func awaitCover() { coverTask?.cancel() }
+    nonisolated static func trackSampleKey(id: String, source: String) -> String {
+        "track \(id.utf8.count):\(id)\(source)"
+    }
+
+    /// A known color can be displayed before the large artwork finishes loading.
+    func awaitCover(key: String) {
+        coverTask?.cancel()
+        if let known = samples[key] { show(known) }
+    }
 
     /// Takes the colors from the artwork, away from the main thread.
     /// - Parameter key: Names the picture, so that its colors can be found again.
     func updateCover(_ artwork: UIImage, key: String) {
         coverTask?.cancel()
+        if let known = samples[key] {
+            show(known)
+            return
+        }
         coverTask = Task { [weak self] in
             // The first cover has nothing to wait for.
             if self?.cover != nil { try? await Task.sleep(for: Self.calm) }
             guard !Task.isCancelled else { return }
-            if let known = self?.samples[key] {
-                self?.show(known)
-                return
-            }
             let sample = await Task.detached(priority: .utility) { ColorSampler.sample(artwork) }.value
             guard !Task.isCancelled, let self else { return }
-            samples[key] = sample
+            if let sample {
+                if sampleOrder.count >= 64 { samples.removeValue(forKey: sampleOrder.removeFirst()) }
+                sampleOrder.append(key)
+                samples[key] = sample
+            }
             show(sample)
         }
     }

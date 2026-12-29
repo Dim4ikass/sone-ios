@@ -22,6 +22,9 @@ enum AppRoute: Hashable {
     case explore(ExploreTopic)
     case genre(DeezerGenre)
     case onlinePlaylist(DeezerPlaylist)
+    case studioStation(RadioStation)
+    case studioRadio(StudioRadioSeed)
+    case studioPreference(StudioPreference)
 }
 
 /// Where the sheet behind "+" starts.

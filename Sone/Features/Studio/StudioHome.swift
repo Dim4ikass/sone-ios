@@ -1,0 +1,237 @@
+import SwiftUI
+
+/// A shortcut can be recent without becoming a seventh synced pin.
+enum StudioShortcut: Identifiable {
+    case favorites, playlist(LibraryPlaylist), station(RadioStation), album(LibraryAlbum), mix(Mix), track(Track)
+
+    var id: String {
+        switch self {
+        case .favorites: return StartPin(.favorites).id
+        case .playlist(let list): return Pin(list).id
+        case .album(let album): return Pin(album).id
+        case .station(let station): return StartPin(.station(station)).id
+        case .mix(let mix): return "mix\n" + mix.id.rawValue
+        case .track(let track): return "track\n" + track.id
+        }
+    }
+
+    static func tiles(pins: [StartPin], resume: [HomeResumeItem], playlists: [LibraryPlaylist],
+                      recent: [Track], mixes: [Mix]) -> [Self] {
+        var seen = Set<String>(), result: [Self] = []
+        func add(_ item: Self) {
+            if result.count < 8, seen.insert(item.id).inserted { result.append(item) }
+        }
+        func playlist(_ id: String) {
+            if let list = playlists.first(where: { $0.id == id }) { add(.playlist(list)) }
+        }
+        for pin in pins.prefix(StartPinStore.limit) {
+            switch pin.target {
+            case .favorites: add(.favorites)
+            case .playlist(let id): playlist(id)
+            case .station(let station): add(.station(station))
+            }
+        }
+        for item in resume.prefix(8) {
+            switch item.kind {
+            case .playlist(let id): playlist(id)
+            case .album(let album): add(.album(album))
+            }
+        }
+        for track in recent.prefix(2) { add(.track(track)) }
+        for mix in mixes where !mix.tracks.isEmpty { add(.mix(mix)) }
+        for track in recent.prefix(8) { add(.track(track)) }
+        return result
+    }
+}
+
+struct StudioHome: View {
+    enum Section: Hashable { case all, music, following, playlists }
+
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var recommendations: RecommendationStore
+    @EnvironmentObject private var stats: ListeningStatsService
+    @EnvironmentObject private var history: PlayHistory
+    @State private var loadedHistory: Int?
+    @EnvironmentObject private var pins: StartPinStore
+    @EnvironmentObject private var catalog: StudioCatalog
+    @Environment(\.visualsPaused) private var paused
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.barHeight) private var barHeight
+    @State private var section = Section.music
+    @State private var change = 0
+    @ObservedObject private var resume = HomeResumeStore.shared
+    let jump: Int
+
+    private var active: Bool { !paused && phase == .active && router.isAtFirstScreen }
+    private var follows: Bool { !recommendations.subscriptions.isEmpty }
+    private var playlists: [LibraryPlaylist] { library.data.playlists }
+
+    var body: some View {
+        StudioScroll(jump: jump + change) {
+            HStack(spacing: 6) {
+                StudioAvatar()
+                StudioHomeFilters(section: $section)
+            }
+            .padding(.leading, 10)
+            .padding(.top, 8)
+        } content: {
+            LazyVStack(alignment: .leading, spacing: 16) {
+                if section == .music || section == .all {
+                    shortcuts
+                    if section == .all { StudioLiveShelf() }
+                    music
+                }
+                if section == .following || section == .all { StudioFollowingShelves() }
+                if section == .playlists {
+                    if playlists.isEmpty {
+                        StudioPill(title: .createPlaylist, selected: true) { router.quickAdd = .create }
+                            .padding(.horizontal, Studio.margin)
+                    } else { StudioPlaylistShelf(all: true) }
+                }
+                if section == .following && !follows {
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(localization[.followHint]).foregroundStyle(Studio.secondary)
+                        StudioPill(title: .search, selected: true) { router.select(.search) }
+                    }
+                    .padding(Studio.margin)
+                }
+            }
+            .padding(.top, 4)
+            .padding(.bottom, barHeight + 20)
+        }
+        .onChange(of: section) { _, _ in change += 1 }
+        .task(id: active ? history.revision : nil) {
+            let revision = history.revision
+            guard active, loadedHistory != revision else { return }
+            await resume.load()
+            if !Task.isCancelled { await stats.loadRecent() }
+            if !Task.isCancelled { loadedHistory = revision }
+        }
+        .refreshable { await refresh() }
+    }
+
+    private func refresh() async {
+        guard active else { return }
+        library.retryCovers()
+        await resume.load()
+        await stats.loadRecent()
+        await recommendations.refresh(force: true)
+    }
+
+    @ViewBuilder private var shortcuts: some View {
+        let tiles = StudioShortcut.tiles(pins: pins.pins, resume: resume.items, playlists: playlists,
+                                         recent: stats.recent, mixes: recommendations.mixes)
+        if !tiles.isEmpty {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
+                ForEach(tiles) { StudioHomeTile(tile: $0) }
+            }
+            .padding(.horizontal, Studio.margin)
+        }
+    }
+
+    @ViewBuilder private var music: some View {
+        let seeds = stats.recent.isEmpty ? Array(library.tracks.prefix(16)) : stats.recent
+        let mixes = recommendations.mixes.filter { !$0.tracks.isEmpty }
+        StudioArtistStations(seeds: seeds)
+        if !mixes.isEmpty {
+            StudioShelf(title: .mixes) {
+                ForEach(mixes) { mix in
+                    NavigationLink(value: AppRoute.mix(mix.kind)) {
+                        StudioCard(title: localization[mix.kind.titleKey],
+                                   detail: mix.tracks.prefix(3).compactMap(\.artist).joined(separator: ", ")) {
+                            ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: 4, size: .card)
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+        }
+        if !seeds.isEmpty {
+            StudioTrackShelf(title: stats.recent.isEmpty ? .recentlyAdded : .recents,
+                             route: stats.recent.isEmpty ? .category(.songs) : .recents, tracks: seeds, small: true)
+        }
+        if !playlists.isEmpty { StudioPlaylistShelf(all: false) }
+        if let mix = mixes.first(where: { $0.kind == .releases }) ?? mixes.first {
+            StudioTrackShelf(title: .studioForYou, route: .mix(mix.kind), tracks: mix.tracks)
+        }
+        if let seed = seeds.first { StudioRadioCard(seed: seed) }
+        if let albums = catalog.snapshot?.favorites, !albums.isEmpty {
+            StudioShelf(title: .studioAlbums) {
+                ForEach(albums) { album in
+                    NavigationLink(value: AppRoute.album(album)) {
+                        StudioCard(title: album.title, detail: album.artist) {
+                            ArtCover(art: CoverArt(library.cover(ofSongs: album.trackIDs)), cornerRadius: 4, size: .card)
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                    .studioHold(album: album)
+                }
+            }
+        }
+        if seeds.isEmpty && playlists.isEmpty && mixes.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                Text(localization[.libraryEmptyTitle]).font(.headline.weight(.bold))
+                Text(localization[.libraryEmptyText]).foregroundStyle(Studio.secondary)
+                Button(localization[.quickAdd]) { router.quickAdd = .menu }.frame(minHeight: 44)
+            }
+            .padding(Studio.margin)
+        }
+    }
+}
+
+private struct StudioHomeTile: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var stats: ListeningStatsService
+    @Environment(\.engine) private var audio
+    let tile: StudioShortcut
+
+    @ViewBuilder var body: some View {
+        Group {
+            switch tile {
+            case .favorites:
+                NavigationLink(value: AppRoute.category(.favorites)) {
+                    card(localization[.favorites]) { StudioFavoriteArt() }
+                }
+                .contextMenu { StartPinButton(.favorites) }
+            case .playlist(let list):
+                NavigationLink(value: AppRoute.playlist(list.id)) {
+                    card(list.title) { StudioPlaylistArt(list: list, radius: 0) }
+                }
+                .studioHold(list: list)
+            case .station(let station):
+                NavigationLink(value: AppRoute.studioStation(station)) {
+                    card(station.name) { StationLogo(station: station, cornerRadius: 0, size: .row) }
+                }
+                .studioHold(station: station)
+            case .album(let album):
+                NavigationLink(value: AppRoute.album(album)) {
+                    card(album.title) { ArtCover(art: CoverArt(library.cover(ofSongs: album.trackIDs)), cornerRadius: 0, size: .row) }
+                }
+                .studioHold(album: album)
+            case .mix(let mix):
+                NavigationLink(value: AppRoute.mix(mix.kind)) {
+                    card(localization[mix.kind.titleKey]) { ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: 0, size: .row) }
+                }
+            case .track(let song):
+                Button { audio?.play(song, in: stats.recent) } label: {
+                    card(song.title) { StudioCover(track: song) }
+                }
+                .studioHold(track: song)
+            }
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private func card<Art: View>(_ title: String, @ViewBuilder art: () -> Art) -> some View {
+        HStack(spacing: 8) {
+            art().frame(width: 48, height: 48)
+            Text(verbatim: title).font(.footnote.weight(.bold)).lineLimit(2).multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+        }
+        .background { Studio.surface }
+        .clipShape(RoundedRectangle(cornerRadius: 4))
+    }
+}

@@ -106,10 +106,16 @@ struct TabBar: View {
             }
             .foregroundStyle(ink(isMarked))
         case .add:
-            Image(systemName: design == .aero ? "plus.square" : "plus")
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(ink(isMarked))
-                .accessibilityLabel(localization[.quickAdd])
+            VStack(spacing: 3) {
+                Image(systemName: design == .aero ? "plus.square" : "plus")
+                    .font(.system(size: 20, weight: .semibold))
+                    .frame(height: 22)
+                Text(localization[.create])
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .foregroundStyle(ink(isMarked))
+            .accessibilityLabel(localization[.quickAdd])
         }
     }
 }

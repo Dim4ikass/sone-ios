@@ -1,0 +1,147 @@
+import SwiftUI
+
+struct StudioDrawer: View {
+    @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var profile: UserProfileStore
+    @EnvironmentObject private var updates: UpdatesService
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var offset: CGFloat = 0
+    @State private var editing = false
+
+    var body: some View {
+        GeometryReader { proxy in
+            if router.isDrawerOpen {
+                let width = min(420, proxy.size.width * 0.9)
+                Color.black.opacity(0.55 * Double(1 + offset / max(width, 1)))
+                    .ignoresSafeArea()
+                    .onTapGesture(perform: close)
+                    .accessibilityElement()
+                    .accessibilityLabel(localization[.closeMenu])
+                    .accessibilityAddTraits(.isButton)
+                    .transition(.opacity)
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 0) {
+                        Button { editing = true } label: {
+                            HStack(spacing: 12) {
+                                StudioPortrait(size: 48)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(profile.name.isEmpty ? localization[.myProfile] : profile.name)
+                                        .font(.body.weight(.bold)).lineLimit(2)
+                                    Text(localization[profile.name.isEmpty ? .editProfile : .myProfile])
+                                        .font(.caption).foregroundStyle(Studio.secondary)
+                                }
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Studio.secondary)
+                            }
+                            .padding(8)
+                            .background(RGB(0x252525).color, in: RoundedRectangle(cornerRadius: 8))
+                            .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityHint(localization[.editProfile])
+                        .padding(.horizontal, 8).padding(.bottom, 8)
+                        row(.stats, "chart.xyaxis.line") { open(.stats) }
+                        row(.recents, "clock.arrow.circlepath") { open(.recents) }
+                        row(.updates, "megaphone") { open(.updates) }
+                            .accessibilityValue(updates.unreadCount > 0 ? String(format: localization[.updatesUnread], updates.unreadCount) : "")
+                        row(.settings, "gearshape") { open(.settings) }
+                    }
+                    .padding(.vertical, 20)
+                }
+                .frame(width: width)
+                .background { RGB(0x1C1C1C).color.ignoresSafeArea() }
+                .offset(x: offset)
+                .gesture(DirectionalPan(
+                    axis: .horizontal,
+                    canBegin: { value, _ in value.velocity.x < 0 && StudioMotion.horizontal(value.velocity) },
+                    onChange: { offset = max(-width, min(0, $0.translation.x)) },
+                    onEnd: { end in
+                        if let end, Motion.projected(offset, velocity: end.velocity.x) < -width / 3 {
+                            close()
+                        } else {
+                            withAnimation(reduced ? nil : Motion.snappy) { offset = 0 }
+                        }
+                    }
+                ))
+                .transition(reduced ? .opacity : .move(edge: .leading))
+                .onDisappear { offset = 0 }
+                .accessibilityAction(.escape, close)
+                .sheet(isPresented: $editing) { StudioProfileEditor() }
+            }
+        }
+        .allowsHitTesting(router.isDrawerOpen)
+    }
+
+    private func row(_ key: L10nKey, _ symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                StudioIcon(symbol: symbol)
+                Text(localization[key]).font(.subheadline.weight(.medium)).multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if key == .updates && updates.unreadCount > 0 {
+                    Circle().fill(Studio.green).frame(width: 8, height: 8)
+                }
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: 48)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+    }
+
+    private func close() { router.isDrawerOpen = false }
+
+    private func open(_ route: AppRoute) {
+        close()
+        router.open(route)
+    }
+}
+
+/// Restored menu routes from the previous interface still need their own close action.
+struct StudioMenu: View {
+    @EnvironmentObject private var router: AppRouter
+    let route: AppRoute
+
+    var body: some View {
+        NavigationStack(path: $router.menuPath) {
+            RouteView(route: route)
+                .toolbar {
+                    ToolbarItem(placement: .topBarLeading) {
+                        StudioButton(symbol: "chevron.left", title: .back) { router.closeMenuScreen() }
+                    }
+                }
+                .navigationDestination(for: AppRoute.self) { target in StudioCollectionRoute(route: target) }
+        }
+        .modifier(StudioBackEdge(enabled: router.menuPath.isEmpty) { router.closeMenuScreen() })
+    }
+}
+
+/// Only for root overlays. Deeper destinations keep their own native interactive back gesture.
+private struct StudioBackEdge: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var offset: CGFloat = 0
+    let enabled: Bool
+    let close: () -> Void
+
+    init(enabled: Bool, close: @escaping () -> Void) {
+        self.enabled = enabled
+        self.close = close
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .offset(x: reduced ? 0 : offset)
+            .gesture(DirectionalPan(
+                axis: .horizontal,
+                canBegin: { value, _ in
+                    enabled && value.screenStart.x <= 24 && value.velocity.x > 0 && StudioMotion.horizontal(value.velocity)
+                },
+                onChange: { value in offset = max(0, value.translation.x) },
+                onEnd: { value in
+                    if let value, enabled, Motion.projected(offset, velocity: value.velocity.x) > 90 { close() }
+                    withAnimation(reduced ? nil : Motion.snappy) { offset = 0 }
+                }
+            ))
+    }
+}

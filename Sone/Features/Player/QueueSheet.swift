@@ -64,26 +64,8 @@ struct QueueSheet: View {
         let bar: Bar
 
         func body(content: Content) -> some View {
-            #if compiler(>=6.2)
-            if #available(iOS 26, *) {
-                content.safeAreaBar(edge: .top, spacing: 0) { bar }
-                    .scrollEdgeEffectStyle(.soft, for: .top)
-            } else {
-                legacy(content)
-            }
-            #else
-            legacy(content)
-            #endif
-        }
-
-        private func legacy(_ content: Content) -> some View {
-            content.safeAreaInset(edge: .top, spacing: 0) {
-                bar.background {
-                    GeometryReader { proxy in
-                        TopEdgeBlur(strength: 1, edge: proxy.size.height)
-                    }
-                    .allowsHitTesting(false)
-                }
+            content.withoutNativeTopEdge().safeAreaInset(edge: .top, spacing: 0) {
+                bar.background { HeaderBlur() }
             }
         }
     }

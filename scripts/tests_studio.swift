@@ -1,0 +1,108 @@
+import Foundation
+
+@MainActor
+func testStudio() {
+    let router = AppRouter()
+    router.open(.recents)
+    router.select(.search)
+    router.open(.category(.artists))
+    router.select(.library)
+    router.open(.playlist("a"))
+    router.quickAdd = .menu
+    check(router.tab == .library && router[path: .library] == [.playlist("a")], "Studio: create overlays current tab")
+    router.quickAdd = nil
+    router.select(.search)
+    check(router[path: .search] == [.category(.artists)], "Studio: tab resumes its own detail")
+    router.select(.search)
+    check(router.isAtFirstScreen && router[path: .home] == [.recents] && router[path: .library] == [.playlist("a")],
+          "Studio: second tap pops only the selected tab")
+    router.isPlayerPresented = true
+    router.open(.playlist("b"))
+    check(!router.isPlayerPresented && router[path: .search] == [.playlist("b")], "Studio: player link opens selected stack")
+
+    let portrait = StudioLayout(width: 402, height: 874, top: 62, bottom: 34)
+    check(!portrait.landscape && portrait.cover == 354 && abs(portrait.above - 52) < 1 &&
+          abs(portrait.below - 70) < 1, "Studio: cover and spacing at reference size")
+    let compact = StudioLayout(width: 320, height: 568, top: 20, bottom: 0)
+    check(compact.above == 0 && compact.below == 0 && compact.cover <= 272, "Studio: short screen sheds gaps first")
+    let wide = StudioLayout(width: 790, height: 402, top: 0, bottom: 20)
+    check(wide.landscape && wide.cover <= 318, "Studio: landscape cover fits alongside transport")
+
+    func pan(_ x: CGFloat = 0, _ y: CGFloat = 0, vx: CGFloat = 0, vy: CGFloat = 0) -> PanValue {
+        PanValue(start: .zero, screenStart: .zero, translation: CGPoint(x: x, y: y), velocity: CGPoint(x: vx, y: vy))
+    }
+    let diagonal = CGPoint(x: 110, y: 100)
+    check(!StudioMotion.horizontal(diagonal) && !StudioMotion.vertical(diagonal), "Studio: diagonal has no owner")
+    check(StudioMotion.horizontal(CGPoint(x: -125, y: 100)), "Studio: horizontal threshold")
+    check(StudioMotion.vertical(CGPoint(x: -80, y: 110)), "Studio: vertical threshold")
+    check(!StudioMotion.opens(nil) && !StudioMotion.opens(pan(0, -39)), "Studio: cancelled or short lift")
+    check(StudioMotion.opens(pan(0, -40)) && StudioMotion.opens(pan(0, -12, vy: -200)), "Studio: drag and flick open")
+    check(!StudioMotion.closes(99, height: 400, velocity: 0) && StudioMotion.closes(100, height: 400, velocity: 0),
+          "Studio: quarter-height dismissal")
+    check(StudioMotion.closes(20, height: 400, velocity: 400) && !StudioMotion.closes(120, height: 400, velocity: -400),
+          "Studio: projected dismissal respects a reversed drag")
+
+    var queue = PlaybackQueue()
+    let one = song(1, cover: nil)
+    let two = song(2, cover: nil)
+    queue.start([one, one, two], at: 0)
+    let first = StudioAnchor(queue)
+    check(StudioMotion.neighbor(-1, in: queue) == nil && StudioMotion.neighbor(1, in: queue) == one,
+          "Studio: only the real next occurrence at the start")
+    check(StudioMotion.step(nil, started: first, queue: queue) == 0, "Studio: a cancelled swipe does not skip")
+    check(StudioMotion.step(pan(100), started: first, queue: queue) == 0, "Studio: no previous item at the start")
+    check(StudioMotion.step(pan(-80), started: first, queue: queue) == 0, "Studio: short cover swipe")
+    check(StudioMotion.step(pan(-81), started: first, queue: queue) == 1, "Studio: left swipe means next")
+    check(StudioMotion.step(pan(-20, vx: -350), started: first, queue: queue) == 1, "Studio: left flick means next")
+    check(StudioMotion.seek(0.5, duration: 180, started: first, queue: queue) == 90, "Studio: seek maps to duration")
+    let thumb = SeekHandle(fraction: 0.25, isCurved: false)
+    let drag = SeekDrag(initial: thumb, anchor: first, fraction: 0.25)
+    let shift = CGSize(width: 80, height: 0)
+    check(drag.time(.zero, width: 320, duration: 180, queue: queue) == nil, "seek: ignore tap even inside thumb")
+    check(drag.time(shift, width: 320, duration: 180, queue: queue) == 90, "seek: drag retains pickup offset")
+    check(StudioMotion.seek(-1, duration: 180, started: first, queue: queue) == 0 &&
+          StudioMotion.seek(2, duration: 180, started: first, queue: queue) == 180, "Studio: clamp the seek")
+    check(StudioMotion.seek(.nan, duration: 180, started: first, queue: queue) == nil &&
+          StudioMotion.seek(0.5, duration: 0, started: first, queue: queue) == nil, "Studio: reject invalid seek")
+    queue.move(to: 1)
+    check(drag.time(shift, width: 320, duration: 180, queue: queue) == nil, "seek: changed queue cancels drag")
+    check(StudioMotion.step(pan(-120), started: first, queue: queue) == 0 &&
+          StudioMotion.seek(0.5, duration: 180, started: first, queue: queue) == nil,
+          "Studio: automatic transition to a duplicate invalidates both gestures")
+    let second = StudioAnchor(queue)
+    check(StudioMotion.neighbor(-1, in: queue) == one && StudioMotion.neighbor(1, in: queue) == two,
+          "Studio: the mini title and cover preview use the same neighbors")
+    check(StudioMotion.step(pan(100), started: second, queue: queue) == -1, "Studio: right swipe means previous")
+    queue.append(song(3, cover: nil))
+    check(StudioMotion.step(pan(-120), started: second, queue: queue) == 0, "Studio: queue edit invalidates swipe")
+    queue.move(to: 3)
+    check(StudioMotion.step(pan(-120), started: StudioAnchor(queue), queue: queue) == 0, "Studio: no skip past last")
+    let last = StudioAnchor(queue)
+    check(StudioMotion.neighbor(1, in: queue) == nil, "Studio: no art past the end")
+    queue.repeatMode = .all
+    check(StudioMotion.step(pan(-120), started: last, queue: queue) == 0,
+          "Studio: repeat change during drag invalidates the old preview")
+    check(StudioMotion.neighbor(1, in: queue) == one, "Studio: next preview wraps with repeat")
+    let shuffled = PlaybackQueue(list: [one, two, song(3, cover: nil)], positions: [2, 0, 1],
+                                 current: 0, shuffle: .smart, repeatMode: .one)
+    check(StudioMotion.neighbor(-1, in: shuffled)?.id == "3" && StudioMotion.neighbor(1, in: shuffled) == two,
+          "Studio: smart shuffle preview follows manual transport during repeat one")
+    queue.start([one], at: 0)
+    check(StudioMotion.neighbor(1, in: queue) == nil && StudioMotion.step(pan(-120), started: StudioAnchor(queue), queue: queue) == 0,
+          "Studio: a single item is not its own adjacent cover")
+    queue.clear()
+    check(StudioMotion.neighbor(1, in: queue) == nil && StudioMotion.neighbor(-1, in: queue) == nil,
+          "Studio: clearing the queue releases all preview slots")
+
+    let lift = StudioLift()
+    lift.travel = 700
+    lift.pull(pan(0, -160), fromMini: true)
+    router.isPlayerPresented = true
+    lift.dismissIfEmpty(track: one, live: false, router: router)
+    lift.dismissIfEmpty(track: nil, live: true, router: router)
+    check(lift.mounted && router.isPlayerPresented, "Studio: a track or live radio keeps the player available")
+    lift.dismissIfEmpty(track: nil, live: false, router: router)
+    lift.release(pan(0, -160), fromMini: true, router: router, reduced: false)
+    check(!lift.mounted && !lift.opening && !router.isPlayerPresented && lift.sheet.closure == 1,
+          "Studio: losing the source during a lift dismisses it and ignores late release")
+}

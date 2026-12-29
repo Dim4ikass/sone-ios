@@ -24,6 +24,11 @@ struct RouteView: View {
         case .explore(let topic): ExploreTopicScreen(topic: topic)
         case .genre(let genre): GenreScreen(genre: genre)
         case .onlinePlaylist(let playlist): OnlinePlaylistScreen(playlist: playlist)
+        case .studioStation: CategoryScreen(category: .radio)
+        case .studioPreference: SettingsScreen()
+        case .studioRadio(let seed):
+            if let artist = seed.artist { ArtistScreen(link: artist) }
+            else { CategoryScreen(category: .songs) }
         }
     }
 }

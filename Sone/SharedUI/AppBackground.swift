@@ -3,18 +3,20 @@ import SwiftUI
 /// The one background behind every screen: the wallpaper, on request in the colors of the current cover. All screens
 /// show the same picture, so a change of the tab leaves it untouched.
 struct AppBackground: View {
+    var allowsVideo = false
+
     var body: some View {
-        WallpaperView()
+        WallpaperView(allowsVideo: allowsVideo)
             .ignoresSafeArea()
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
 }
 
-/// Behind the player and the lyrics: a slowly moving gradient in the colors of the cover, whatever the settings say.
-/// Without a cover the wallpaper is shown.
+/// Keep the selected wallpaper when adaptation is disabled.
 struct PlayerBackdrop: View {
     @EnvironmentObject private var theme: ThemeManager
+    @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
@@ -24,7 +26,9 @@ struct PlayerBackdrop: View {
     var body: some View {
         let isDark = colorScheme == .dark
         Group {
-            if design == .blockworld {
+            if !appearance.isAdaptive {
+                WallpaperView(allowsVideo: true)
+            } else if design == .blockworld {
                 WallpaperView()
                     .overlay {
                         LinearGradient(
