@@ -9,11 +9,15 @@ extension AudioEngineManager {
         guard let item = loaded else { return }
         onWillPlay?()
         waitsForSimilar = false
-        haltVoices()
-
-        if case .stream(let decoder, _) = item.source.content, primedPosition != basePosition {
-            prime(decoder)
-            return
+        // A transport pause leaves the node at the next sample. Seeking, changing
+        // tracks and hardware interruptions all invalidate that schedule.
+        let retained = state == .paused && voice?.item === item ? voice : nil
+        if retained == nil {
+            haltVoices()
+            if case .stream(let decoder, _) = item.source.content, primedPosition != basePosition {
+                prime(decoder)
+                return
+            }
         }
         primedPosition = nil
 
@@ -23,7 +27,7 @@ extension AudioEngineManager {
             fail(.session, because: error)
             return
         }
-        let deck = graph.deck(for: item.source.format)
+        let deck = retained?.deck ?? graph.deck(for: item.source.format)
         do {
             graph.connect(deck, format: item.source.format)
             try graph.start(sampleRate: session.outputInfo.sampleRate)
@@ -32,11 +36,14 @@ extension AudioEngineManager {
             return
         }
 
-        let voice = Voice(item, on: deck, start: basePosition, level: level(of: item))
-        schedule(voice)
-        deck.volume = voice.level
+        if retained == nil {
+            let voice = Voice(item, on: deck, start: basePosition, level: level(of: item))
+            schedule(voice)
+            deck.volume = voice.level
+            self.voice = voice
+        }
         deck.play()
-        self.voice = voice
+        outgoing?.voice.deck.play()
         outputInfo = session.outputInfo
         state = .playing
         beginListening()
@@ -55,9 +62,23 @@ extension AudioEngineManager {
 
     /// Silences everything and remembers the position.
     func suspend(as newState: PlaybackState) {
-        basePosition = currentTime
+        if newState == .paused, graph.isRunning, let voice {
+            monitor?.cancel()
+            monitor = nil
+            voice.deck.pause()
+            outgoing?.voice.deck.pause()
+            // A second deck scheduled against absolute host time would start
+            // too early after the pause. Re-arm it from the cached next track.
+            if let transition, transition.voice.deck !== voice.deck {
+                transition.voice.halt()
+                self.transition = nil
+            }
+            basePosition = currentTime
+        } else {
+            basePosition = currentTime
+            haltVoices()
+        }
         saveListening()
-        haltVoices()
         state = newState
         updateNowPlaying()
     }
@@ -75,7 +96,10 @@ extension AudioEngineManager {
     }
 
     func didFinish(_ finished: Voice) {
-        guard finished === voice, state == .playing else { return }
+        guard finished === voice else { return }
+        // A last-sample callback may already be on the main queue at pause.
+        if state == .paused { haltVoices(); return }
+        guard state == .playing else { return }
         if transition != nil {
             advance()
         } else {

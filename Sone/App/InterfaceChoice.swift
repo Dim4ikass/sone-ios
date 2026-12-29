@@ -33,20 +33,23 @@ final class InterfaceChoice: ObservableObject {
             saveFailed = true
             return
         }
-        // Keep the selected tab and its independent path, dismiss only the settings overlay.
+        // Settings live in the active tab in Studio and above it in classic.
+        // Transfer the visible branch, leaving every other tab's history alone.
         if next == .studio {
             router.isDrawerOpen = false
-            if router.menuRoot?.isSettings == true { router.closeMenuScreen() }
-        }
-        if next == .classic {
-            // Studio presents preferences in a tab. Classic owns them in its profile layer.
-            for tab in AppTab.allCases {
-                let path = router[path: tab]
-                if let index = path.firstIndex(where: { $0.isSettings }) {
-                    router[path: tab] = Array(path.prefix(index))
-                }
+            if let root = router.menuRoot, root.isSettings {
+                let path = router[path: router.tab]
+                let start = path.firstIndex(where: { $0.isSettings }) ?? path.endIndex
+                router[path: router.tab] = Array(path.prefix(start)) + [root] + router.menuPath
+                router.closeMenuScreen()
             }
-            if router.menuRoot == nil { router.openMenuScreen(.settings(.appearance)) }
+        } else if router.menuRoot == nil {
+            let path = router[path: router.tab]
+            if let start = path.firstIndex(where: { $0.isSettings }) {
+                router[path: router.tab] = Array(path.prefix(start))
+                router.openMenuScreen(path[start])
+                router.menuPath = Array(path.dropFirst(start + 1))
+            }
         }
         mode = next
     }

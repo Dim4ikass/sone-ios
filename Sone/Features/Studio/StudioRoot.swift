@@ -7,7 +7,8 @@ struct StudioRoot: View {
     @StateObject private var lift = StudioLift()
     @StateObject private var catalog = StudioCatalog()
     @StateObject private var tints = StudioTints()
-    @State private var barHeight: CGFloat = 57
+    @State private var barHeight: CGFloat = TabBar.height
+    @State private var barDrop: CGFloat = 0
 
     private var obscured: Bool {
         covered || router.menuRoot != nil || router.isDrawerOpen || router.quickAdd != nil
@@ -15,7 +16,8 @@ struct StudioRoot: View {
 
     var body: some View {
         ZStack {
-            StudioTabs(barHeight: $barHeight)
+            StudioTabs(barHeight: $barHeight, barDrop: barDrop)
+                .onGeometryChange(for: CGFloat.self) { TabBar.drop(for: $0.safeAreaInsets.bottom) } action: { barDrop = $0 }
                 .environment(\.visualsPaused, obscured || lift.settled)
                 .accessibilityHidden(obscured || lift.mounted)
                 .allowsHitTesting(!obscured && !router.isPlayerPresented)
@@ -25,7 +27,7 @@ struct StudioRoot: View {
                 StudioMenu(route: route)
                     .accessibilityHidden(lift.mounted)
             }
-            StudioPlayerLayer(barHeight: barHeight)
+            StudioPlayerLayer(barHeight: barHeight - barDrop)
                 .environment(\.visualsPaused, covered || router.quickAdd != nil)
         }
         .studioTrackMenus()
@@ -48,6 +50,7 @@ private struct StudioTabs: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.visualsPaused) private var covered
     @Binding var barHeight: CGFloat
+    let barDrop: CGFloat
     @State private var visited: Set<AppTab> = []
     @State private var jumps: [AppTab: Int] = [:]
 
@@ -59,10 +62,9 @@ private struct StudioTabs: View {
         }
         .background { StudioCatalogLoader() }
         .environment(\.barHeight, barHeight)
-        .overlay(alignment: .bottom) {
-            VStack(spacing: 6) {
+        .overlay {
+            VStack(spacing: TabBar.spacing) {
                 StudioMini()
-                    .padding(.horizontal, 8)
                     .opacity(lift.mounted ? 0 : 1)
                 HStack(spacing: 0) {
                     ForEach(AppTab.allCases, id: \.self) { tab in
@@ -72,11 +74,14 @@ private struct StudioTabs: View {
                 }
                 .accessibilityAddTraits(.isTabBar)
                 .background(Studio.background.opacity(reduceTransparency ? 1 : 0.94), in: Capsule())
-                .padding(.horizontal, 8)
                 .opacity(lift.mounted ? 0 : 1)
                 .animation(reduced ? nil : .easeOut(duration: 0.1), value: lift.mounted)
             }
+            .padding(.horizontal, TabBar.margin)
+            .frame(maxWidth: TabBar.maxWidth)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
+            .padding(.bottom, -barDrop)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .opacity(router.menuRoot != nil ? 0 : 1)
             .ignoresSafeArea(.keyboard, edges: .bottom)
         }
@@ -113,7 +118,7 @@ private struct StudioTabs: View {
                 Text(title).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(selected ? Color.white : Studio.secondary)
-            .frame(maxWidth: .infinity, minHeight: 57)
+            .frame(maxWidth: .infinity, minHeight: TabBar.height)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)

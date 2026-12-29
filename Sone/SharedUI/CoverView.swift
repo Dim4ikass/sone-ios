@@ -20,6 +20,12 @@ struct CoverView: View {
     @State private var arrivals = 0
     @State private var failedKey: String?
 
+    private struct Request: Equatable {
+        let key: String?
+        let address: String?
+        let size: CoverImageCache.Size
+    }
+
     /// Somebody who races through a long list or the queue does not ask the network for every cover on the way.
     private static let pause = Duration.milliseconds(80)
     /// Waits before every attempt, in seconds. Without a connection the first one fails at once.
@@ -58,7 +64,7 @@ struct CoverView: View {
                 if cornerRadius > 0 { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
             }
             .accessibilityHidden(true)
-            .task(id: deferLoading ? nil : track?.coverKey) {
+            .task(id: deferLoading ? nil : Request(key: track?.coverKey, address: track?.coverURL, size: size)) {
                 if !deferLoading { await load() }
             }
             .onDisappear { held.release() }
@@ -75,15 +81,24 @@ struct CoverView: View {
     }
 
     private func load() async {
-        guard let track, let key = track.coverKey, !track.hasCachedArtwork(size) else { return }
+        guard let track, let key = track.coverKey else { return }
         for wait in Self.waits {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled else { return }
-            let image = await track.loadArtwork(size, pause: showsProgress ? .zero : Self.pause)
+            // A sibling may have finished the same album between body and this task.
+            // A memory hit must still replace an already rendered skeleton.
+            let image: UIImage?
+            if track.hasCachedArtwork(size), let cached = track.cachedArtwork(size) {
+                image = cached
+            } else {
+                image = await track.loadArtwork(size, pause: size == .row && !showsProgress ? Self.pause : .zero)
+            }
             guard !Task.isCancelled else { return }
             if let image {
-                held.hold(image, for: key)
-                arrivals += 1
+                if held.image(for: key) !== image {
+                    held.hold(image, for: key)
+                    arrivals += 1
+                }
                 return
             }
             failedKey = key

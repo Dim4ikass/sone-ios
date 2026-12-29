@@ -18,16 +18,18 @@ enum CoverAddress {
         guard let site = site(of: address) else { return [address] }
         let wanted: [String]
         switch (site, size) {
-        case (.deezer, .row): wanted = [resized(address, deezer: "250x250")]
+        case (.deezer, .row): wanted = [resized(address, deezer: "250x250"), resized(address, deezer: "500x500")]
         case (.spotify, .row): wanted = [resized(address, spotify: "00001e02")]
         case (.soundcloud, .row): wanted = [resized(address, soundcloud: "t300x300")]
         case (.youtube, .row): wanted = [resized(address, youtube: "mqdefault")]
-        case (.deezer, .card): wanted = [resized(address, deezer: "500x500")]
+        case (.deezer, .card): wanted = [resized(address, deezer: "500x500"), resized(address, deezer: "250x250")]
+        case (.deezer, .full): wanted = [best(address), resized(address, deezer: "500x500")]
         // Only videos in HD have the first one.
         case (.youtube, .full): wanted = [resized(address, youtube: "maxresdefault"), best(address)]
         case (_, .card), (_, .full): wanted = [best(address)]
         }
-        return wanted + (wanted.contains(address) ? [] : [address])
+        var seen = Set<String>()
+        return (wanted + [address]).filter { seen.insert($0).inserted }
     }
 
     /// YouTube puts a wide picture into a 4:3 frame with black bars above and below.

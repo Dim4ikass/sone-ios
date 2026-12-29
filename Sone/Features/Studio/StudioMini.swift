@@ -11,7 +11,7 @@ struct StudioMini: View {
     var body: some View {
         if !car.isPresented {
             if let resume = sync.resume, MiniPlayer.canOffer(audio: audio.state, radio: radio.state) {
-                ResumeOffer(resume: resume, padding: 8, coverSide: 40)
+                ResumeOffer(resume: resume, padding: 8, coverSide: 44)
                     .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
             } else if radio.station != nil || audio.currentTrack != nil {
                 HStack(spacing: 0) {
@@ -21,7 +21,7 @@ struct StudioMini: View {
                     StudioPlay(large: false)
                 }
                 .padding(.horizontal, 8)
-                .frame(minHeight: 56)
+                .frame(minHeight: TabBar.height)
                 .background(StudioPalette.color(theme.coverTones, at: 0.335), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .bottom) {
                     if radio.station == nil, audio.duration > 0 {
@@ -77,7 +77,7 @@ private struct StudioMiniTitle: View {
 
     private func label<Art: View>(_ title: String, _ detail: String, @ViewBuilder art: () -> Art) -> some View {
         HStack(spacing: 8) {
-            art().frame(width: 40, height: 40)
+            art().frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title).font(.caption.weight(.semibold))
                 Text(detail).font(.caption).foregroundStyle(Color.white.opacity(0.78))

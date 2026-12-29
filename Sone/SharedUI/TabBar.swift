@@ -34,7 +34,14 @@ struct TabBar: View {
     /// Width of the bars with their margin at both sides, for iPads.
     static let maxWidth: CGFloat = 560
     static let margin: CGFloat = Metrics.gap
-    private static let height: CGFloat = 60
+    static let height: CGFloat = 60
+    static let spacing: CGFloat = 8
+
+    // Leave room for the home indicator and keep the original position on flat screens.
+    nonisolated static func drop(for bottomInset: CGFloat) -> CGFloat {
+        min(15, max(0, bottomInset - 19))
+    }
+
     private static let items = AppTab.allCases.map { Item.tab($0) } + [.add]
 
     init(pager: TabPager) {

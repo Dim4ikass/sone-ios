@@ -6,7 +6,9 @@ struct DesignPicker: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var choice: InterfaceChoice
+    @EnvironmentObject private var router: AppRouter
     @State private var browsing = false
+    @State private var pendingMode: InterfaceChoice.Mode?
 
     var body: some View {
         let design: AppDesignStyle? = choice.mode == .studio ? nil : appearance.chosenDesign
@@ -28,19 +30,25 @@ struct DesignPicker: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
-        .sheet(isPresented: $browsing) {
-            DesignGallery(design: design, dark: scheme == .dark)
+        .sheet(isPresented: $browsing, onDismiss: applyMode) {
+            DesignGallery(design: design, dark: scheme == .dark, pendingMode: $pendingMode)
                 .presentationDragIndicator(.visible)
                 .presentationBackground(Material.regular)
         }
+    }
+
+    // Let the gallery finish dismissing before replacing its presenting hierarchy.
+    private func applyMode() {
+        guard let mode = pendingMode else { return }
+        pendingMode = nil
+        choice.select(mode, router: router)
     }
 }
 
 private struct DesignGallery: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
-    @EnvironmentObject private var choice: InterfaceChoice
-    @EnvironmentObject private var router: AppRouter
+    @Binding private var pendingMode: InterfaceChoice.Mode?
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var reset: DataResetService
     @Environment(\.dismiss) private var dismiss
@@ -57,7 +65,8 @@ private struct DesignGallery: View {
         library.isBusy || library.isImporting || library.duplicateQuestion != nil || reset.isRunning
     }
 
-    init(design: AppDesignStyle?, dark: Bool) {
+    init(design: AppDesignStyle?, dark: Bool, pendingMode: Binding<InterfaceChoice.Mode?>) {
+        _pendingMode = pendingMode
         _index = State(initialValue: GalleryBounds.choices.firstIndex(of: design) ?? 0)
         _dark = State(initialValue: dark)
     }
@@ -76,13 +85,11 @@ private struct DesignGallery: View {
                 lighting
                 Button {
                     guard !blocked else { return }
-                    dismiss()
                     if let selected {
                         appearance.choose(selected, animated: !reduced)
-                        choice.select(.classic, router: router)
-                    } else {
-                        choice.select(.studio, router: router)
                     }
+                    pendingMode = selected == nil ? .studio : .classic
+                    dismiss()
                 } label: {
                     Text(localization[.designApply])
                         .font(.subheadline.weight(.semibold))

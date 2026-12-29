@@ -85,7 +85,7 @@ final class AudioEngineManager: ObservableObject {
     var loaded: LoadedTrack? {
         didSet { primedPosition = nil }
     }
-    /// The current track while it sounds.
+    /// The current track while playing or paused with its buffers retained.
     var voice: Voice?
     /// Position of the current track while it does not sound.
     var basePosition: TimeInterval = 0
@@ -209,11 +209,13 @@ final class AudioEngineManager: ObservableObject {
     }
 
     func seek(to time: TimeInterval) {
-        // A track of the last launch has a position before its audio is opened.
-        guard loaded != nil || (state == .paused && currentTrack != nil) else { return }
-        basePosition = min(max(0, time), duration)
+        // Loading and restored tracks can have a seek target before they have a source.
+        guard currentTrack != nil, !waitsForSimilar,
+              let target = state.seekTarget(time, duration: duration, hasSource: loaded != nil) else { return }
+        if state == .paused, voice != nil { haltVoices() }
+        basePosition = target
         seekCount += 1
-        if isActive {
+        if isActive && loaded != nil {
             start()
         } else {
             updateNowPlaying()

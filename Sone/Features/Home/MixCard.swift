@@ -1,5 +1,27 @@
 import SwiftUI
 
+/// Start the first screenful before the lazy vertical stack creates the discovery row.
+struct HomeArt: ViewModifier {
+    @EnvironmentObject private var recommendations: RecommendationStore
+    @Environment(\.isActiveTab) private var active
+    let enabled: Bool
+
+    func body(content: Content) -> some View {
+        let tracks = enabled && active ? recommendations.mixes.first { $0.kind == .releases }?.tracks : nil
+        let first = Array((tracks ?? []).prefix(4))
+        return content.task(id: first) {
+            var seen = Set<String>()
+            let missing = first.filter { track in
+                guard let key = track.coverKey, !track.hasCachedArtwork(.card) else { return false }
+                return seen.insert(key).inserted
+            }
+            _ = try? await missing.concurrentMap(limit: 2) { track in
+                await track.loadArtwork(.card) != nil
+            }
+        }
+    }
+}
+
 /// The Flow control and ordinary mixes share the same baseline, crop and caption.
 struct MixCard: View {
     @Environment(\.appDesign) private var design

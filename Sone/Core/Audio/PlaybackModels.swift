@@ -8,6 +8,11 @@ enum PlaybackState: Equatable {
     /// Another app or a call took the audio session. Playback resumes by itself if iOS allows it.
     case interrupted
     case failed(PlaybackError)
+
+    func seekTarget(_ time: TimeInterval, duration: TimeInterval, hasSource: Bool) -> TimeInterval? {
+        guard time.isFinite, hasSource || self == .paused || self == .preparing else { return nil }
+        return min(max(0, time), max(0, duration))
+    }
 }
 
 enum PlaybackError: Error, Equatable {

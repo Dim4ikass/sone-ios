@@ -67,6 +67,22 @@ private final class Picture {}
 
 private func testPictures() {
     typealias Size = CoverImageCache.Size
+    let hash = "0123456789abcdef0123456789abcdef"
+    let medium = "https://cdn-images.dzcdn.net/images/cover/\(hash)/250x250-000000-80-0-0.jpg"
+    let big = medium.replacingOccurrences(of: "250x250", with: "500x500")
+    let empty = medium.replacingOccurrences(of: hash, with: "")
+    check(CoverAddress.candidates(big, for: .card) == [big, medium] &&
+          CoverAddress.candidates(medium, for: .row) == [medium, big], "covers: independent fallback sizes without duplicates")
+    check(!RemoteCovers.isAllowed(empty), "covers: no request for a missing Deezer image ID")
+    func album(_ json: String) -> String? {
+        guard let row = try? JSON(Data(json.utf8)) else { return nil }
+        return Deezer.albumCover(row)
+    }
+    check(album(#"{"cover_medium":"\#(empty)","cover_big":"\#(big)"}"#) == big,
+          "covers: unusable default does not hide alternative release artwork")
+    check(album(#"{"md5_image":"\#(hash)"}"#) == medium &&
+          album(#"{"md5_image":"../invalid","cover_big":"https://example.com/art"}"#) == nil,
+          "covers: only a complete image ID can supply the missing cover")
     check(ImageMemory.cost(width: 192, height: 192) == 147_456 && ImageMemory.cost(width: 800, height: 450) == 1_440_000
         && ImageMemory.cost(width: -1, height: 5) == 0, "pictures: four bytes for every pixel")
     check(ImageMemory.smallLimit / ImageMemory.cost(width: 192, height: 192) >= 150, "pictures: many screens of rows fit into the memory")

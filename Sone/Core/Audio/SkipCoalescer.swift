@@ -49,7 +49,7 @@ extension AudioEngineManager {
             guard !Task.isCancelled, let self else { return }
             skipTask = nil
             // Pause may have been pressed in the meantime.
-            load(track, starts: startsWhenReady)
+            load(track, at: basePosition, starts: startsWhenReady)
         }
         loadTask?.cancel()
         waitsForSimilar = false

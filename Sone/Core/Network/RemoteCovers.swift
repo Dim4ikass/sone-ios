@@ -7,7 +7,9 @@ enum RemoteCovers {
 
     /// Only the image servers of the known sources. A backup may contain any address.
     static func isAllowed(_ address: String) -> Bool {
-        guard let url = URL(string: address), url.scheme == "https", let host = url.host?.lowercased() else { return false }
+        guard let url = URL(string: address), url.scheme == "https", let host = url.host?.lowercased(),
+              !url.path.isEmpty, url.path != "/", !url.path.contains("/cover//"), !url.path.contains("/artist//")
+        else { return false }
         return hosts.contains(where: host.hasSuffix)
     }
 
@@ -60,9 +62,12 @@ enum RemoteCovers {
 
     private static func download(_ address: String, _ size: CoverImageCache.Size) async -> UIImage? {
         for candidate in CoverAddress.candidates(address, for: size) {
-            guard !Task.isCancelled, let url = URL(string: candidate) else { return nil }
-            guard let data = try? await HTTP.data(URLRequest(url: url)), data.count < sizeLimit, !Task.isCancelled else { continue }
-            let image = await Task.detached(priority: .utility) {
+            guard !Task.isCancelled else { return nil }
+            guard let url = URL(string: candidate) else { continue }
+            var request = URLRequest(url: url)
+            request.timeoutInterval = 5
+            guard let data = try? await HTTP.data(request), data.count < sizeLimit, !Task.isCancelled else { continue }
+            let image = await Task.detached(priority: .userInitiated) {
                 CoverImageCache.save(data, for: address, size, isLetterboxed: CoverAddress.isLetterboxed(candidate))
             }.value
             if let image { return image }

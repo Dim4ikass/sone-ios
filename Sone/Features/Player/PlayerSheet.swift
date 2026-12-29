@@ -21,6 +21,9 @@ enum SheetMotion {
     /// A flick up means "stay", however far the sheet has been pulled.
     private static let openingVelocity: CGFloat = -300
 
+    /// Only round the exposed edge. The lower corners stay below the viewport.
+    static func cornerRadius(offset: CGFloat) -> CGFloat { min(24, max(0, offset)) }
+
     /// Keep a full-bleed rectangle throughout the gesture, including spring overshoot.
     static func translation(_ closure: CGFloat, height: CGFloat) -> CGFloat {
         min(1, max(0, closure)) * height
@@ -75,6 +78,7 @@ struct SheetPlace: ViewModifier, Animatable {
         // The spring runs a little past its end, which must not leave a gap below the player.
         let offset = fades ? 0 : SheetMotion.translation(closure, height: height)
         content
+            .clipShape(RoundedRectangle(cornerRadius: SheetMotion.cornerRadius(offset: offset), style: .continuous))
             .offset(y: offset)
             .opacity(fades ? min(1, max(0, 1 - closure)) : 1)
     }

@@ -186,7 +186,7 @@ extension AudioEngineManager {
             // A node cannot drop only the last of its files.
             self.transition = nil
             basePosition = currentTime
-            start()
+            if state == .playing { start() } else { haltVoices() }
         } else {
             transition.voice.halt()
             self.transition = nil

@@ -9,8 +9,7 @@ struct SeekBar: View {
     @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var scenePhase
 
-    /// Resets itself when the system cancels the gesture.
-    @GestureState private var scrub: SeekDrag? = nil
+    @State private var scrub: SeekDrag?
 
     private var isScrubbing: Bool { scrub != nil }
     /// Edge of the cover slot for the curved rail of Silk portrait, which lies over the whole slot. Nil for a
@@ -118,81 +117,10 @@ struct SeekBar: View {
                         .allowsHitTesting(false)
                 }
             }
-            // Only the playhead can start a seek. The rest of the rail stays available to scrolling.
-            .contentShape(handle)
-            .gesture(
-                DragGesture(minimumDistance: SeekHandle.threshold)
-                    .updating($scrub) { value, state, _ in
-                        guard !visualsPaused, scenePhase == .active, audio.duration > 0 else { return }
-                        let initial = state?.initial ?? handle
-                        let anchor = state?.anchor ?? StudioAnchor(audio.queue)
-                        guard initial.accepts(value.startLocation, in: bounds),
-                              anchor == StudioAnchor(audio.queue) else { return }
-                        state = SeekDrag(initial: initial, anchor: anchor,
-                                         fraction: initial.position(value.translation, width: width))
-                    }
-                    .onEnded { value in
-                        guard !visualsPaused, scenePhase == .active, let scrub,
-                              scrub.initial.accepts(value.startLocation, in: bounds),
-                              let time = scrub.time(value.translation, width: width, duration: audio.duration,
-                                                    queue: audio.queue) else { return }
-                        audio.seek(to: time)
-                    }
-            )
+            .modifier(SeekGesture(handle: handle, bounds: bounds, scrub: $scrub))
         }
         .frame(width: diameter, height: diameter ?? 44)
         .animation(reduceMotion ? nil : Motion.snappy, value: isScrubbing)
-    }
-}
-
-struct SeekDrag: Equatable {
-    let initial: SeekHandle
-    let anchor: StudioAnchor
-    let fraction: Double
-
-    func time(_ translation: CGSize, width: CGFloat, duration: Double, queue: PlaybackQueue) -> Double? {
-        let share = initial.position(translation, width: width)
-        guard share != initial.fraction else { return nil }
-        return StudioMotion.seek(share, duration: duration, started: anchor, queue: queue)
-    }
-}
-
-/// Keep the initial finger offset instead of jumping to the edge of the hit target.
-struct SeekHandle: Shape, Equatable {
-    nonisolated static let threshold: CGFloat = 4
-    let fraction: Double
-    let isCurved: Bool
-    var landscape = false
-
-    nonisolated func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.addRect(target(in: rect))
-        return path
-    }
-
-    nonisolated func target(in rect: CGRect) -> CGRect {
-        let center = isCurved ? SilkArc(side: rect.width, landscape: landscape).point(fraction)
-                              : CGPoint(x: rect.width * fraction, y: rect.height / 2)
-        let size = CGFloat(44)
-        return CGRect(x: rect.minX + center.x - size / 2, y: rect.minY + center.y - size / 2,
-                      width: size, height: size)
-    }
-
-    nonisolated func accepts(_ point: CGPoint, in bounds: CGRect) -> Bool {
-        let hit = target(in: bounds)
-        return hypot(point.x - hit.midX, point.y - hit.midY) <= hit.width / 2
-    }
-
-    nonisolated func position(_ translation: CGSize, width: CGFloat) -> Double {
-        guard width > 0 else { return fraction }
-        if isCurved {
-            guard hypot(translation.width, translation.height) >= Self.threshold else { return fraction }
-            let origin = SilkArc(side: width, landscape: landscape).point(fraction)
-            let point = CGPoint(x: origin.x + translation.width, y: origin.y + translation.height)
-            return SilkArc(side: width, landscape: landscape).fraction(at: point)
-        }
-        guard abs(translation.width) >= Self.threshold, abs(translation.width) >= abs(translation.height) else { return fraction }
-        return min(1, max(0, fraction + Double(translation.width / width)))
     }
 }
 

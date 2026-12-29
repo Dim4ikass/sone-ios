@@ -100,6 +100,7 @@ struct StudioHome: View {
             .padding(.top, 4)
             .padding(.bottom, 20)
         }
+        .modifier(HomeArt(enabled: active && (section == .music || section == .all)))
         .onChange(of: section) { _, _ in change += 1 }
         .task(id: active ? history.revision : nil) {
             let revision = history.revision

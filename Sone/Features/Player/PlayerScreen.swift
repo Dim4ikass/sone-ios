@@ -23,8 +23,6 @@ struct PlayerScreen: View {
     @State private var coverFocus = false
     @State private var page: URL?
     @StateObject private var lyrics = LyricsModel()
-    @Environment(\.visualsPaused) private var visualsPaused
-    @State private var detailsReady = false
 
     static let pausedScale: CGFloat = 0.9
     private static let titleChange: TimeInterval = 0.16
@@ -41,8 +39,9 @@ struct PlayerScreen: View {
                     PlayerFocus(model: lyrics, size: geometry.size, bottom: insets.bottom, coverOnly: coverFocus,
                                 artwork: { cover(side: $0) }, services: { services })
                 } else {
+                    let spacing: CGFloat = design == .blockworld || design.isStudio ? 16 : 22
                     ScrollView {
-                        VStack(spacing: design == .blockworld || design.isStudio ? 16 : 22) {
+                        VStack(spacing: spacing) {
                             let header = usesScrollHeader ? insets.top + PlayerHeader.barHeight : 0
                             let side = PlayerSpacing.coverSide(width: geometry.size.width, height: geometry.size.height - header - insets.bottom, design: design)
                             let extra = PlayerSpacing.extra(height: geometry.size.height - insets.bottom,
@@ -61,13 +60,14 @@ struct PlayerScreen: View {
                                 transport.padding(.top, extra * 0.4)
                                 services
                             }
-                            if detailsReady {
-                                if audio.currentTrack != nil {
-                                    LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
-                                        isLyricsPresented = true
-                                    }
-                                    .padding(.top, 24)
+                            // Reserve the entire lyrics card on the first frame, even on a cache miss.
+                            if audio.currentTrack != nil {
+                                LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
+                                    isLyricsPresented = true
                                 }
+                                .padding(.top, 24)
+                            }
+                            LazyVStack(spacing: spacing) {
                                 EngineStatusView().padding(Metrics.margin).glassPanel()
                                 if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
                             }
@@ -86,10 +86,6 @@ struct PlayerScreen: View {
             }
         }
         .tint(theme.accent(for: colorScheme))
-        // Mount the lower cards after the first opening. Keep their state during interrupted dismissals.
-        .onChange(of: visualsPaused, initial: true) { _, paused in
-            if !paused { detailsReady = true }
-        }
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             guard !isPresented else { return }
             // Focus is discarded with the sheet after the closing animation.
@@ -98,8 +94,7 @@ struct PlayerScreen: View {
             isQueuePresented = false
             isSpeedPresented = false
         }
-        .task(id: detailsReady ? LyricsModel.Request(track: audio.currentTrack?.id, attempt: lyrics.attempt) : nil) {
-            guard detailsReady else { return }
+        .task(id: LyricsModel.Request(track: audio.currentTrack?.id, attempt: lyrics.attempt)) {
             lyrics.clear()
             await audio.waitForSkips()
             if !Task.isCancelled { await lyrics.load(for: audio.currentTrack) }

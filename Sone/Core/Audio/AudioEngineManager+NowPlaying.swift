@@ -95,6 +95,8 @@ extension AudioEngineManager {
         case .interruptionBegan:
             if state == .playing {
                 suspend(as: .interrupted)
+            } else if state == .paused {
+                haltVoices()
             } else if state == .preparing {
                 pause()
             } else if state == .failed(.session) {
@@ -108,6 +110,7 @@ extension AudioEngineManager {
 
         case .outputLost:
             pause()
+            haltVoices()
             outputInfo = session.outputInfo
 
         case .outputChanged:

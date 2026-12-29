@@ -29,8 +29,7 @@ struct TabPages: View {
         }
         .environment(\.barHeight, barHeight)
         .onGeometryChange(for: CGFloat.self) { geometry in
-            // Leave room for the home indicator and keep the original position on flat screens.
-            min(15, max(0, geometry.safeAreaInsets.bottom - 19))
+            TabBar.drop(for: geometry.safeAreaInsets.bottom)
         } action: { drop in
             barDrop = drop
         }
@@ -76,7 +75,7 @@ struct TabPages: View {
     }
 
     private var bars: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: TabBar.spacing) {
             MiniPlayer(isCovered: router.menuRoot != nil)
             TabBar(pager: pager)
         }

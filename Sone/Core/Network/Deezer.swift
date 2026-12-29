@@ -134,7 +134,7 @@ enum Deezer {
         // Unknown dates arrive as zeros.
         let date = row["release_date"].string.flatMap { $0.count == 10 && !$0.hasPrefix("0000") ? $0 : nil }
         return DeezerRelease(
-            id: id, title: title, cover: row["cover_medium"].string, date: date, type: row["record_type"].string ?? "album"
+            id: id, title: title, cover: albumCover(row), date: date, type: row["record_type"].string ?? "album"
         )
     }
 
@@ -180,7 +180,16 @@ enum Deezer {
     }
 
     static func song(_ row: JSON, album: JSON) -> DeezerSong? {
-        song(row, title: album["title"].string, cover: album["cover_medium"].string, date: album["release_date"].string)
+        song(row, title: album["title"].string, cover: albumCover(album), date: album["release_date"].string)
+    }
+
+    /// Some album and track responses omit the medium picture or contain an empty image ID.
+    static func albumCover(_ row: JSON) -> String? {
+        for field in ["cover_medium", "cover_big", "cover_xl", "cover_small", "cover"] {
+            if let address = row[field].string, RemoteCovers.isAllowed(address) { return address }
+        }
+        guard let id = row["md5_image"].string, id.utf8.count == 32, id.allSatisfy(\.isHexDigit) else { return nil }
+        return "https://cdn-images.dzcdn.net/images/cover/\(id)/250x250-000000-80-0-0.jpg"
     }
 
     private static func song(_ row: JSON, title album: String?, cover: String?, date: String?) -> DeezerSong? {
@@ -188,7 +197,7 @@ enum Deezer {
               let duration = row["duration"].int, duration >= 0
         else { return nil }
         return DeezerSong(
-            id: id, artist: artist, title: title, album: album ?? title, cover: cover, duration: duration, date: date
+            id: id, artist: artist, title: title, album: album ?? title, cover: cover ?? albumCover(row), duration: duration, date: date
         )
     }
 }

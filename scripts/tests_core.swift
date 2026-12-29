@@ -14,6 +14,32 @@ func testCore() async throws {
     testReplacements()
     testAutoCache()
     testTransitions()
+    try await testPausedDeck()
+}
+
+// The Windows player-node stub has no render clock. Exercise the fallback used
+// while hardware is paused, including a stream whose source is still opening.
+@MainActor
+private func testPausedDeck() async throws {
+    let deck = PlaybackDeck(bus: 0)
+    deck.play()
+    try await Task.sleep(for: .milliseconds(2))
+    deck.pause()
+    let position = deck.elapsed
+    try await Task.sleep(for: .milliseconds(2))
+    check(position > 0 && deck.elapsed == position, "pause: elapsed stays frozen without a render clock")
+    deck.play()
+    check(deck.elapsed >= position, "resume: deck keeps the paused sample position")
+    deck.pause()
+    check(deck.elapsed >= position, "pause: a second pause keeps the same timeline")
+    check(PlaybackState.preparing.seekTarget(129, duration: 261, hasSource: false) == 129,
+          "seek: keep a pending target while opening the network source")
+    check(PlaybackState.preparing.seekTarget(151, duration: 261, hasSource: true) == 151,
+          "seek: new target while priming buffers")
+    check(PlaybackState.paused.seekTarget(300, duration: 261, hasSource: false) == 261,
+          "seek: a restored track stays within duration")
+    check(PlaybackState.playing.seekTarget(.nan, duration: 261, hasSource: true) == nil,
+          "seek: never pass a non-finite target to Core Audio")
 }
 
 // MARK: - Diagnostic log

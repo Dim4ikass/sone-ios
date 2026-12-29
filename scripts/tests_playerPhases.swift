@@ -3,6 +3,10 @@ import Foundation
 func testPlayerPhases() {
     testSilkVinyl()
     testSeekHandle()
+    check(SheetMotion.cornerRadius(offset: -5) == 0 && SheetMotion.cornerRadius(offset: 0) == 0,
+          "sheet: flat when settled or overshooting")
+    check(SheetMotion.cornerRadius(offset: 7) == 7 && SheetMotion.cornerRadius(offset: 100) == 24,
+          "sheet: only exposed corners round while moving")
     for height: CGFloat in [568, 667, 844, 874, 932] {
         check(PlayerSpacing.neonTitle(height: height) == height * 0.56, "Neon title below midpoint")
     }

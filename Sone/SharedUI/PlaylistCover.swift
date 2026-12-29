@@ -103,11 +103,10 @@ private struct OwnCover: View {
             }
         }
         .animation(Motion.cover, value: picture == nil)
-        .task(id: path) {
-            guard ImageMemory.image(path, size) == nil else { return }
+        .task(id: "\(size.rawValue) \(path)") {
             let (path, size) = (path, size)
             let image = await Task.detached(priority: .userInitiated) { PlaylistCoverStore.image(path, size) }.value
-            guard !Task.isCancelled, let image else { return }
+            guard !Task.isCancelled, let image, held.image(for: path) !== image else { return }
             held.hold(image, for: path)
             arrivals += 1
         }

@@ -19,22 +19,22 @@ HeadphoneTransfer HeadphoneRoute{update}{.chosen.current accountChanged …}+~Co
 InterfaceChoice{.showsStudioWallpaper.mode …}
 MenuLayer
 PlayerOrientation PlayerRotationPolicy;{applicationWillTerminate application update}
-RootView 181
+RootView 183
 RouteView
 SoneApp
 TabPager{.shift.neighbor begin catchPages drag end place}+~Tab{neighbor}TabPagePlace;StillBackground
 TabPages
 
 ## Core/Audio
-~EngineManager 252{.state.currentTrack play restore …}
+~EngineManager 254{.state.currentTrack play restore …}
 +Autoplay{playRadio setAutoplay requestSimilar …}
 +Crossfade 195{startMonitor advance disarm}
 +Loading{loadCurrent load prime streamDidRunDry}
-+NowPlaying 155{updateNowPlaying beginListening …}
-+Playback 184{start schedule suspend haltVoices …}
++NowPlaying 158{updateNowPlaying beginListening …}
++Playback 208{start schedule suspend haltVoices …}
 +Queue{jump playNext enqueue moveInQueue …}
 +Recovery{recover}
-~Graph 239 PlaybackDeck{.volume.elapsed play halt}{.isRunning observeSignal stop rebuild …}
+~Graph 249 PlaybackDeck{.volume.elapsed play pause halt}{.isRunning observeSignal stop rebuild …}
 ~Importer{copyIntoSandbox}
 ~SessionController 152 BluetoothDevice;{.onEvent.outputInfo activate deactivate}
 ~StreamCache 242 actor{open file loadedFile keep storedKeys …}
@@ -61,7 +61,7 @@ OfflineStorage 208 actor{file contains size files storedKeys key …}+DB{downloa
 PlayableSource{.duration.fileURL}~SourceLoader{load}
 PlaybackFocus{.trackID.isPlaying}PlayHistory{.revision didChange}ImportMeter{.progress}DownloadMeter{.shares set advance}+EnvironmentValues{.engine.libraryActions}+View{historyTask}
 PlaybackMemory{place save savedAt queue}+PlaybackQueue{.memory}
-PlaybackModels PlaybackState;PlaybackError;~Platform;SourceInfo;OutputInfo;…
+PlaybackModels PlaybackState{seekTarget}PlaybackError;~Platform;SourceInfo;OutputInfo;TrackPresentation;…
 PlaybackPreferences PlaybackSpeed{rate}StreamQuality;{.autoplays.speed reset}
 PlaybackQueue 215 ShuffleMode;RepeatMode;{start move select setShuffle apply remove …}
 ScreenAwake{set}
@@ -72,7 +72,7 @@ SmartShuffle{order weight arrange primaryArtist}
 SoundSettings EqualizerCurve{groups gain setGain}EqualizerPreset;EqualizerSettings;PlaybackEnhancements{crossfade}
 SoundStore 184{.equalizer.enhancements load stopSaving …}+Comparable{clamped}
 StorageUsage{measure clear}
-StreamDecoder 206{.progress.failure open prime start halt}
+StreamDecoder 211{.progress.failure open prime start halt}
 Track OnlineReference;{cachedArtwork hasCachedArtwork loadArtwork}
 TransitionTiming{fade levels isTimeToOpen end}
 Voice LoadedTrack;{.position.duration schedule halt}ListeningSession
@@ -114,7 +114,7 @@ ArtistProfiles ArtistProfile;actor{profile}
 CoverAddress{best candidates isLetterboxed}
 CoverFinder CoverlessSong;{cover}+DB{songsWithoutCover saveCovers}
 CoverImageCache{Size{covering}image cached decoded …}
-Deezer 203 DeezerArtist;DeezerRelease;DeezerSong;DeezerCatalog;{get rows artist artistID related catalog …}+DeezerSong{.track}
+Deezer 212 DeezerArtist;DeezerRelease;DeezerSong;DeezerCatalog;{get rows artist artistID related catalog …}+DeezerSong{.track}
 ExportifyCSV{tracks}
 FragmentedAudio 278{defaults fragment index}
 HTTP 156 OnlineFailure;{data exchange destination json bytes url}JSON;+Sequence{concurrentMap}
@@ -199,7 +199,7 @@ BlockTitle
 BlockWeather
 CoverArt +Track{.coverKey}
 CoverShelf 169 CoverCard;CardGrid;CompactCard;+Track{picture}
-CoverView 154 CoverSkeleton;ArtworkFocus
+CoverView 169 CoverSkeleton;ArtworkFocus
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue;+UIView{.usesSidewaysTouches.isScrolledToTop}
@@ -251,8 +251,8 @@ BlockFlow ~Flow
 ~ResumeQueries +DB{recentlyPlayedPlaylists}
 ~ResumeShelf +View{recordsHomeResume}
 ~ResumeStore{.items}
-~Screen 273 ~Refresh
-MixCard
+~Screen 274 ~Refresh
+MixCard ~Art
 MixLook
 MixMotif MixFinish
 MixPrint
@@ -308,15 +308,16 @@ MiniPlayer 252
 PlaybackControls 220 PlayPauseButton;SkipButton;LikeButton;ShuffleButton;RepeatButton;ModeIcon
 ~Artwork 254 ~Transport
 ~Focus
-~Header 187 +EnvironmentValues{.closePlayer}~Frame;~ScrollEdge;~Spacing
+~Header 193 +EnvironmentValues{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
 ~Layer
 ~Meters 260 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;StudioMeter
-~Screen 278
+~Screen 273
 ~Sheet{.closure}SheetMotion;MovingPlayer;SheetPlace;BehindPlayer
 QueueSheet 172
 ResumeOffer
 RoutePicker OutputPill
-SeekBar 275 SeekDrag;SeekHandle;+TimeInterval{.playbackText}
+SeekBar 203 +TimeInterval{.playbackText}
+SeekGesture SeekDrag;SeekHandle
 SilkPlayer SilkLandscape
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
@@ -382,7 +383,7 @@ BackupSection
 ConnectQueue
 ConnectSheet 244
 CrossfadeCurvePicker
-DesignPicker 254 GalleryBounds
+DesignPicker 261 GalleryBounds
 DesignSample 238
 DiagnosticsSection
 LibraryDataSettings
@@ -416,7 +417,7 @@ WallpaperPicker 185
 ~Explore 221 +ExploreService{loadStudioOverview}~ExploreGenre;~ExploreArtists;~ExploreTracks
 ~ExploreLibrary 156 ~ExplorePlaylists
 ~ExploreRadio 198 ~ExploreStation
-~Home 236 ~Shortcut
+~Home 237 ~Shortcut
 ~HomeFilters
 ~HomeRadio 181 ~LiveShelf;~ArtistStations;~RadioCard
 ~Library 234 ~LibraryRow
@@ -425,7 +426,7 @@ WallpaperPicker 185
 ~Motion 170 ~Anchor;~Lift{.mounted.settled}~PlayerLayer
 ~Panel 166 +View{studioPanel studioTrackMenus studioHold}~ActionRow;~ActionLabel;~ActionHeader;~ListMenuButton;…
 ~PlaybackPanel
-~Player 219 ~Layout;~Sheet
+~Player 220 ~Layout;~Sheet
 ~Profile 164 +~{.panel}~ProfileDestination;~ProfilePage
 ~ProfileEditor
 ~Progress

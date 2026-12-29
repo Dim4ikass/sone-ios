@@ -89,6 +89,7 @@ private func testInterfaceChoice() {
     check(InterfaceChoice(defaults: defaults).mode == .classic, "interface: wrong type means classic")
 
     let router = AppRouter()
+    router[path: .library] = [.settings(.language)]
     router.select(.search)
     router.open(.playlist("test"))
     router.openMenuScreen(.settings(.appearance))
@@ -98,12 +99,12 @@ private func testInterfaceChoice() {
         defaults.set("photo", forKey: "settings.wallpaper")
         choice.select(.studio, router: router)
         check(router.menuRoot == nil && !router.isDrawerOpen && router.tab == .search &&
-              router[path: .search] == [.playlist("test")], "interface: \(design) opens the current tab at its route")
+              router[path: .search] == [.playlist("test"), .settings(.appearance)],
+              "interface: \(design) stays in appearance on the current tab")
         check(choice.mode == .studio && defaults.string(forKey: key) == "studio", "interface: \(design) enters Studio")
         check(InterfaceChoice(defaults: defaults).mode == .studio, "interface: \(design) relaunches into Studio")
-        router.open(.settings(.appearance))
-        check(router.menuRoot == nil && router[path: .search].last == .settings(.appearance),
-              "studio: settings preserve the tab and mini-player")
+        choice.select(.studio, router: router)
+        check(router[path: .search].count == 2, "studio: applying twice does not duplicate settings")
         choice.select(.classic, router: router)
         check(defaults.string(forKey: key) == "classic" && InterfaceChoice(defaults: defaults).mode == .classic,
               "interface: \(design) relaunches into Sone")
@@ -111,7 +112,18 @@ private func testInterfaceChoice() {
               "interface: \(design) and wallpaper stay intact")
         check(router.tab == .search && router[path: .search] == [.playlist("test")] && router.menuRoot == .settings(.appearance),
               "interface: \(design) retains paths and settings")
+        check(router[path: .library] == [.settings(.language)], "interface: a hidden tab keeps its history")
     }
+
+    router.closeMenuScreen()
+    router.openMenuScreen(.settings(.playback))
+    router.open(.equalizer)
+    choice.select(.studio, router: router)
+    check(router[path: .search] == [.playlist("test"), .settings(.playback), .equalizer],
+          "interface: Studio receives the entire settings branch")
+    choice.select(.classic, router: router)
+    check(router.menuRoot == .settings(.playback) && router.menuPath == [.equalizer] &&
+          router[path: .search] == [.playlist("test")], "interface: classic restores the visible subpage")
 
     defaults.set("studio", forKey: key)
     let relaunched = InterfaceChoice(defaults: defaults)
@@ -119,7 +131,8 @@ private func testInterfaceChoice() {
     relaunched.select(.studio, router: fresh)
     check(fresh.menuRoot == nil, "interface: tapping the selected option is a no-op")
     relaunched.select(.classic, router: fresh)
-    check(fresh.menuRoot == .settings(.appearance) && fresh.tab == .home, "interface: back after relaunch opens Sone settings")
+    check(fresh.menuRoot == nil && fresh.tab == .home && fresh.isAtFirstScreen,
+          "interface: changing modes outside settings does not present them")
 }
 
 private func testHeadphoneRoutes() {

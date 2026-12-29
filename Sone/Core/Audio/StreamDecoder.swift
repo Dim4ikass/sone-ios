@@ -92,7 +92,11 @@ final class StreamDecoder: @unchecked Sendable {
     // MARK: - Control
 
     /// Decodes the first buffers from `time` on.
+    @MainActor
     func prime(at time: TimeInterval) async throws {
+        // Claim the run in transport order. A cancelled seek must never
+        // supersede a later one while hopping to the decoder queue.
+        try Task.checkCancellation()
         let run = beginRun()
         try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
             queue.async {
@@ -126,6 +130,7 @@ final class StreamDecoder: @unchecked Sendable {
     // MARK: - Decoding, on `queue`
 
     private func fill(from time: TimeInterval, run: Int) throws {
+        guard lock.withLock({ self.run == run }) else { throw CancellationError() }
         primed = []
         guard ExtAudioFileSeek(reader, Int64(time * format.sampleRate)) == noErr else {
             throw PlaybackError.unreadableSource

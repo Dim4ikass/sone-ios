@@ -17,8 +17,6 @@ struct PlayerHeader: View {
     @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.closePlayer) private var closePlayer
-    @Environment(\.appDesign) private var design
-    @Environment(\.colorScheme) private var scheme
 
     /// The room that a floating header takes, without the safe area. Both headings fit into it, so the page does not
     /// move when a radio stream begins.
@@ -44,8 +42,7 @@ struct PlayerHeader: View {
                         .frame(width: 38, height: 5)
                     if radioTitle == nil {
                         Text(title).font(.subheadline.weight(.semibold))
-                            .shadow(color: design == .silk ? (scheme == .dark ? Color.black : Color.white).opacity(0.75) : .clear,
-                                    radius: 2, y: 1)
+                            .modifier(PlayerTitle())
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -91,6 +88,15 @@ struct PlayerHeader: View {
         } else {
             content
         }
+    }
+}
+
+/// Contrast only under the title, leaving the cover and header layout untouched.
+struct PlayerTitle: ViewModifier {
+    func body(content: Content) -> some View {
+        content.foregroundStyle(Color.white)
+            .padding(.horizontal, 10)
+            .background { Capsule().fill(Color.black.opacity(0.58)).padding(.vertical, -3) }
     }
 }
 

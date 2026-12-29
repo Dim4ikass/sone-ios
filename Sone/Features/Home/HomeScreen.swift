@@ -21,7 +21,7 @@ struct HomeScreen: View {
                     case .pins: StartGrid().id(refreshCount)
                     case .resume: HomeResumeShelf(store: .shared)
                     case .mixes: HomeMixes()
-                    case .finds: HomeFinds()
+                    case .finds: HomeFinds().id(refreshCount)
                     case .releases: HomeReleases()
                     case .recent: HomeRecents()
                     case .charts: HomeTrends()
@@ -34,6 +34,7 @@ struct HomeScreen: View {
                 }
                 .buttonStyle(.pressable)
             }
+            .modifier(HomeArt(enabled: layout[shows: .finds]))
         }
         .sheet(isPresented: $editing) { HomeLayoutEditor(layout: $layout) }
     }

@@ -9,6 +9,7 @@ final class PlaybackDeck {
     fileprivate(set) var format: AVAudioFormat?
     /// For the time without a render clock: a moment of the wall clock and what the deck had played by then.
     private var anchor: (moment: TimeInterval, elapsed: TimeInterval) = (0, 0)
+    private var pausedAt: TimeInterval?
     /// Seconds of the track in one second of the wall clock.
     fileprivate var rate = 1.0 {
         willSet { anchor = (ProcessInfo.processInfo.systemUptime, elapsed) }
@@ -20,7 +21,14 @@ final class PlaybackDeck {
 
     func play() {
         node.play()
-        anchor = (ProcessInfo.processInfo.systemUptime, 0)
+        anchor = (ProcessInfo.processInfo.systemUptime, pausedAt ?? 0)
+        pausedAt = nil
+    }
+
+    /// Keep the scheduled file segment or PCM buffers and freeze the backup clock.
+    func pause() {
+        pausedAt = elapsed
+        node.pause()
     }
 
     /// Starts at the moment when the clock of another deck shows `time`. The audio hardware keeps the
@@ -48,13 +56,15 @@ final class PlaybackDeck {
 
     /// Empties the node, which also releases its files and buffers.
     func halt() {
+        pausedAt = nil
         if format != nil { node.stop() }
     }
 
     /// Seconds of the track since the start, at any speed. The render clock is exact, but it is gone once the engine has been
     /// stopped by the system. The wall clock covers that case.
     var elapsed: TimeInterval {
-        max(0, renderedTime?.elapsed ?? anchor.elapsed + (ProcessInfo.processInfo.systemUptime - anchor.moment) * rate)
+        if let pausedAt { return pausedAt }
+        return max(0, renderedTime?.elapsed ?? anchor.elapsed + (ProcessInfo.processInfo.systemUptime - anchor.moment) * rate)
     }
 
     private var renderedTime: (moment: AVAudioTime, elapsed: TimeInterval)? {

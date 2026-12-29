@@ -38,15 +38,16 @@ enum CoverImageCache {
     /// Before there were two sizes.
     private static let oldDirectory = URL.cachesDirectory.appendingPathComponent("RemoteCovers", isDirectory: true)
     private static let diskLimit = 300 * 1024 * 1024
+    private static let writer = DispatchQueue(label: "sone.cover-cache", qos: .utility)
 
     /// From memory, or decoded from the disk. A small size is also made from a larger one: a row or a quarter of a collage
     /// never decodes more pixels than it shows. Not for the main thread, see `cached`.
     static func image(_ address: String, _ size: Size) -> UIImage? {
         if let hit = ImageMemory.image(address, size) { return hit }
-        guard let image = UIImage(contentsOfFile: file(address, size).path).map(decoded) ?? shrunk(address, size) else {
-            return nil
-        }
+        let stored = UIImage(contentsOfFile: file(address, size).path).map(decoded)
+        guard let image = stored ?? shrunk(address, size) else { return nil }
         ImageMemory.keep(image, address, size)
+        if stored == nil { persist(image, address, size) }
         return image
     }
 
@@ -71,8 +72,7 @@ enum CoverImageCache {
     static func save(_ data: Data, for address: String, _ size: Size, isLetterboxed: Bool) -> UIImage? {
         guard let image = image(data, side: size.rawValue, isLetterboxed: isLetterboxed) else { return nil }
         ImageMemory.keep(image, address, size)
-        try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
-        try? image.jpegData(compressionQuality: 0.85)?.write(to: file(address, size), options: .atomic)
+        persist(image, address, size)
         return image
     }
 
@@ -103,12 +103,17 @@ enum CoverImageCache {
 
     private static func shrunk(_ address: String, _ size: Size) -> UIImage? {
         let larger = size.sharp.dropFirst().lazy.map { file(address, $0) }.first { FileManager.default.fileExists(atPath: $0.path) }
-        guard let larger, let image = thumbnail(of: larger, size) else { return nil }
-        let target = file(address, size)
-        Task.detached(priority: .utility) {
-            try? image.jpegData(compressionQuality: 0.85)?.write(to: target, options: .atomic)
+        guard let larger else { return nil }
+        return thumbnail(of: larger, size)
+    }
+
+    /// Publish decoded pixels first. A fast scroll must not retain an unbounded queue of images.
+    private static func persist(_ image: UIImage, _ address: String, _ size: Size) {
+        writer.async { [weak image] in
+            guard let image, ImageMemory.image(address, size) === image else { return }
+            try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            try? image.jpegData(compressionQuality: 0.85)?.write(to: file(address, size), options: .atomic)
         }
-        return image
     }
 
     private static func image(_ data: Data, side: Int, isLetterboxed: Bool) -> UIImage? {

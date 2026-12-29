@@ -63,7 +63,7 @@ struct StudioPlayer: View {
                             .padding(.bottom, layout.below)
                         controls
                     }
-                    if radio.station == nil, let track = audio.currentTrack, lift.entered {
+                    if radio.station == nil, let track = audio.currentTrack {
                         StudioDetails(track: track, sheet: $sheet)
                             .padding(.horizontal, 16)
                             .padding(.top, 4)
@@ -110,6 +110,7 @@ struct StudioPlayer: View {
             StudioButton(symbol: "chevron.down", title: .closePlayer, action: close)
             Text(context)
                 .font(.caption.weight(.bold)).lineLimit(1)
+                .modifier(PlayerTitle())
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
             StudioButton(symbol: "ellipsis", title: .more) { sheet = .menu }
@@ -159,7 +160,7 @@ struct StudioPlayer: View {
             StationLogo(station: station, cornerRadius: 4, size: .full).frame(width: side, height: side)
         } else if let track = audio.currentTrack {
             StudioSwipe(track: track) { visible in
-                StudioCover(track: visible, size: .full, deferLoading: !lift.entered)
+                StudioCover(track: visible, size: .full)
                     .frame(width: side, height: side)
             }
             .accessibilityElement(children: .ignore)

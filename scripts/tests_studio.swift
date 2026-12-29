@@ -60,6 +60,16 @@ func testStudio() {
     let shift = CGSize(width: 80, height: 0)
     check(drag.time(.zero, width: 320, duration: 180, queue: queue) == nil, "seek: ignore tap even inside thumb")
     check(drag.time(shift, width: 320, duration: 180, queue: queue) == 90, "seek: drag retains pickup offset")
+    // The preview must survive until release, even when the playback clock advances under it.
+    var preview: SeekDrag? = SeekDrag(initial: SeekHandle(fraction: 13.0 / 261, isCurved: false),
+                                      anchor: first, fraction: 151.0 / 261)
+    let target = SeekDrag.finish(&preview, pan(138), width: 261, duration: 261, queue: queue)
+    check(abs((target ?? 0) - 151) < 0.001 && preview == nil, "seek: 0:13 to 2:31 is committed on release")
+    check(SeekDrag.finish(&preview, pan(138), width: 261, duration: 261, queue: queue) == nil,
+          "seek: release cannot be applied twice")
+    preview = drag
+    check(SeekDrag.finish(&preview, nil, width: 320, duration: 180, queue: queue) == nil && preview == nil,
+          "seek: interruption clears the preview without a seek")
     check(StudioMotion.seek(-1, duration: 180, started: first, queue: queue) == 0 &&
           StudioMotion.seek(2, duration: 180, started: first, queue: queue) == 180, "Studio: clamp the seek")
     check(StudioMotion.seek(.nan, duration: 180, started: first, queue: queue) == nil &&

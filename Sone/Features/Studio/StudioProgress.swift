@@ -49,9 +49,6 @@ struct StudioProgress: View {
             }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: scrub != nil) { _, grabbed in grabbed }
-        .onChange(of: phase) { _, value in if value != .active { scrub = nil } }
-        .onChange(of: paused) { _, value in if value { scrub = nil } }
-        .onDisappear { scrub = nil }
     }
 
     private func rail(_ share: Double, height: CGFloat) -> some View {
@@ -76,31 +73,7 @@ struct StudioProgress: View {
                     .offset(x: share * width - 6)
             }
             .frame(height: 44)
-            .contentShape(handle)
-            .gesture(DirectionalPan(
-                axis: .horizontal, isExclusive: true,
-                canBegin: { value, _ in
-                    !paused && phase == .active && audio.duration > 0 &&
-                    handle.accepts(value.start, in: bounds) && StudioMotion.horizontal(value.velocity)
-                },
-                onChange: { value in
-                    guard !paused && phase == .active else { return }
-                    let initial = scrub?.initial ?? handle
-                    let anchor = scrub?.anchor ?? StudioAnchor(audio.queue)
-                    guard anchor == StudioAnchor(audio.queue) else { return }
-                    let shift = CGSize(width: value.translation.x, height: value.translation.y)
-                    scrub = SeekDrag(initial: initial, anchor: anchor, fraction: initial.position(shift, width: width))
-                },
-                onEnd: { value in
-                    let drag = scrub
-                    scrub = nil
-                    guard !paused, phase == .active, let value, let drag else { return }
-                    let shift = CGSize(width: value.translation.x, height: value.translation.y)
-                    guard let time = drag.time(shift, width: width, duration: audio.duration, queue: audio.queue)
-                    else { return }
-                    audio.seek(to: time)
-                }
-            ))
+            .modifier(SeekGesture(handle: handle, bounds: bounds, scrub: $scrub))
         }
         .frame(height: 44)
     }
