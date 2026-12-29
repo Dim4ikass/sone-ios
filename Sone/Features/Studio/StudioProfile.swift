@@ -55,7 +55,7 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
         }
         .scrollDismissesKeyboard(.immediately)
         .background {
-            if settingsSymbol != nil { StudioBackdrop(isSettings: true) }
+            if settingsSymbol != nil { StudioBackdrop() }
             else { Studio.background.ignoresSafeArea() }
         }
     }

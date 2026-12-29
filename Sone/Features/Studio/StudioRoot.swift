@@ -37,7 +37,7 @@ struct StudioRoot: View {
         .foregroundStyle(Color.white)
         .tint(Studio.green)
         .background { Studio.background.ignoresSafeArea() }
-        .animation(reduced ? nil : .easeInOut(duration: router.isDrawerOpen ? 0.21 : 0.25), value: router.isDrawerOpen)
+        .animation(reduced ? nil : Motion.smooth, value: router.isDrawerOpen)
     }
 }
 

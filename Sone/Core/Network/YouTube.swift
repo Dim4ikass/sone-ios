@@ -51,6 +51,8 @@ actor YouTube {
 
     /// Anonymous identity that YouTube expects with every request. Lives only in memory.
     private var visitor: (id: String, date: Date)?
+    /// The client that delivered last. The ones before it would most likely refuse again.
+    var preferred = 0
 
     private init() {}
 
@@ -190,6 +192,9 @@ actor YouTube {
         if let visitor { request.setValue(visitor, forHTTPHeaderField: "X-Goog-Visitor-Id") }
         return try JSON(await HTTP.data(request))
     }
+
+    /// Gets the visitor and opens the connection, so that the first tap on a song does not wait for either.
+    func warm() async { _ = try? await visitorID() }
 
     private func visitorID() async throws -> String? {
         if let visitor, Date().timeIntervalSince(visitor.date) < 1800 { return visitor.id }

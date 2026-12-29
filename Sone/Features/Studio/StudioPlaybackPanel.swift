@@ -33,7 +33,7 @@ private struct StudioSpeed: View {
                 preset(1, .speedNormal)
                 preset(1.25, .speedSpedUp)
             }
-            .animation(reduced ? nil : .easeInOut(duration: 0.16), value: playback.rate)
+            .animation(reduced ? nil : Motion.snappy, value: playback.rate)
             Text(localization.speed(playback.rate)).font(.title2.weight(.bold))
                 .monospacedDigit().frame(maxWidth: .infinity).accessibilityHidden(true)
             Slider(value: $playback.rate, in: PlaybackSpeed.range, step: PlaybackSpeed.step) {

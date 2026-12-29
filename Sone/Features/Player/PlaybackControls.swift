@@ -116,7 +116,7 @@ struct LikeButton: View {
                                 .opacity(isBeating ? 0.25 : 0)
                         }
                 } animation: { isBeating in
-                    isBeating ? .spring(response: 0.16, dampingFraction: 0.8) : .spring(response: 0.36, dampingFraction: 0.5)
+                    isBeating ? .spring(response: 0.16, dampingFraction: 1) : Motion.bouncy
                 }
                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                 .contentShape(Circle())

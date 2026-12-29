@@ -242,7 +242,11 @@ final class AppContainer: ObservableObject {
             } else {
                 theme.clearCover()
             }
-            // The next steps through the queue then find their covers in memory.
+            // The next steps through the queue then find their covers in memory, the nearest two in full size.
+            for neighbor in neighbors.prefix(2) where !Task.isCancelled && neighbor.cachedArtwork(.full) == nil {
+                guard NetworkStatus.shared.isUnmeteredWiFi else { break }
+                _ = await neighbor.loadArtwork(.full)
+            }
             for neighbor in neighbors where !Task.isCancelled && neighbor.cachedArtwork(.row) == nil {
                 _ = await neighbor.loadArtwork(.row)
             }

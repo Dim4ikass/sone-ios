@@ -142,7 +142,7 @@ struct StudioPlay: View {
                 .background(large ? Color.white : Color.clear, in: Circle())
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PressableButtonStyle(scale: 0.96, spring: .easeOut(duration: 0.11)))
+        .buttonStyle(PressableButtonStyle(scale: 0.96, spring: Motion.press))
         .accessibilityLabel(localization[active ? .pause : .play])
     }
 }

@@ -1,164 +1,141 @@
 import SwiftUI
 
-/// A live, variable-radius filter on iOS 18. The central portion of a screen never
-/// needs to be sampled. Keep the entire height of the controls fully defocused.
-private struct ProgressiveBlur: View {
+/// What lies between a floating header and the content that scrolls below it: a blur whose radius grows towards the
+/// top of the display, and a trace of shade that keeps the title readable on a bright cover.
+/// Everything behind the header is fully blurred. The transition only starts below its lower edge.
+private struct HeaderBackdrop: View {
     @Environment(\.accessibilityReduceTransparency) private var reduced
     @Environment(\.colorScheme) private var scheme
-    let covered: CGFloat
     let reach: CGFloat
 
+    private static let ramp = (0...8).map { step in
+        (location: CGFloat(step) / 8, weight: Double(EdgeRamp.weight(1 - CGFloat(step) / 8)))
+    }
+
     var body: some View {
-        Group {
-            if reduced {
-                (scheme == .dark ? Color.black : Color.white)
-                    .mask { fade }
-            } else {
-                #if os(iOS)
-                VariableBackdrop(reach: reach)
-                #else
-                Color.clear
-                #endif
-            }
+        ZStack {
+            if !reduced { VariableBackdrop(reach: reach) }
+            shade.opacity(Double(EdgeRamp.strength(at: reach)))
         }
-        .frame(height: covered + reach)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
-    private var fade: LinearGradient {
-        LinearGradient(stops: [
-            .init(color: .black, location: 0),
-            .init(color: .black, location: covered / max(1, covered + reach)),
-            .init(color: .clear, location: 1)
-        ], startPoint: .top, endPoint: .bottom)
+    private var shade: some View {
+        let isDark = scheme == .dark
+        let color = isDark ? Color.black : Color.white
+        let alpha = reduced ? 1 : (isDark ? 0.24 : 0.32)
+        return VStack(spacing: 0) {
+            color.opacity(alpha)
+            LinearGradient(
+                stops: Self.ramp.map { Gradient.Stop(color: color.opacity(alpha * $0.weight), location: $0.location) },
+                startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: reach)
+            Color.clear.frame(height: EdgeRamp.length - reach)
+        }
     }
 }
 
-/// Only the top edge samples the live view. Clamp before publishing the offset
-/// so scrolling beyond the reach of the feather never rebuilds the backdrop.
-private struct LegacyTopEdge: ViewModifier {
-    let extraHeight: CGFloat
-    let includesInset: Bool
+/// The bar owns its backdrop, so both always share one lower edge, wherever a page, a panel or a moving player puts it.
+private struct FloatingHeader<Bar: View>: ViewModifier {
+    let travel: CGFloat
+    let bar: Bar
     @State private var reach: CGFloat = 0
 
-    init(extraHeight: CGFloat, includesInset: Bool) {
-        self.extraHeight = extraHeight
-        self.includesInset = includesInset
+    init(travel: CGFloat, bar: Bar) {
+        self.travel = travel
+        self.bar = bar
     }
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                EdgeRamp.reach(fromStart: geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, value in reach = value }
-            .overlay {
-                GeometryReader { proxy in
-                    // A moving player already includes the status inset. Never let
-                    // its global position enlarge the effect during dismissal.
-                    let origin = max(0, proxy.frame(in: .global).minY)
-                    let outside = includesInset || origin > 134 ? 0 : origin
-                    let coveredTop = includesInset ? extraHeight : max(proxy.safeAreaInsets.top, outside + extraHeight)
-                    if reach > 0 {
-                        ProgressiveBlur(covered: coveredTop, reach: reach)
-                            .offset(y: -outside)
-                    }
+            .hidesSystemEdges()
+            .modifier(EdgeDistance(reach: $reach))
+            .safeAreaPadding(.top, travel)
+            .safeAreaInset(edge: .top, spacing: 0) {
+                bar.background {
+                    HeaderBackdrop(reach: reach)
+                        .padding(.bottom, -EdgeRamp.length)
+                        .ignoresSafeArea(edges: .top)
                 }
-                .allowsHitTesting(false)
             }
     }
 }
 
-/// A queue, speed sheet or similar panel owns its header's intrinsic height.
-private struct MeasuredBar<Bar: View>: ViewModifier {
-    let bar: Bar
-    @State private var height: CGFloat = 0
+/// Ends with the first rows below the header, so a long list never publishes its offset.
+private struct EdgeDistance: ViewModifier {
+    @Binding var reach: CGFloat
 
-    init(bar: Bar) { self.bar = bar }
+    func body(content: Content) -> some View {
+        content.onScrollGeometryChange(for: CGFloat.self) { geometry in
+            EdgeRamp.step(fromStart: geometry.contentOffset.y + geometry.contentInsets.top)
+        } action: { _, value in reach = value }
+    }
+}
+
+/// iOS 18 has no edge effect of its own for a list that begins below other controls.
+private struct PanelEdge: ViewModifier {
+    @State private var reach: CGFloat = 0
+
+    init() {}
 
     func body(content: Content) -> some View {
         content
-            .modifier(LegacyTopEdge(extraHeight: height, includesInset: true))
-            .safeAreaInset(edge: .top, spacing: 0) {
-                bar.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+            .modifier(EdgeDistance(reach: $reach))
+            .overlay(alignment: .top) {
+                HeaderBackdrop(reach: reach).frame(height: EdgeRamp.length + 1)
             }
     }
 }
 
 extension View {
-    #if compiler(>=6.2)
-    @available(iOS 26, *)
-    private func nativeTopEdge() -> some View {
-        scrollEdgeEffectStyle(.soft, for: .top)
-            .scrollEdgeEffectHidden(true, for: .bottom)
-    }
-    #endif
-
+    /// The soft edge of iOS 26 leaves text readable behind a large title. Two effects on top of each other would
+    /// also show where each of them ends.
     @ViewBuilder
-    func navigationTopEdge(artworkInset: CGFloat? = nil) -> some View {
+    fileprivate func hidesSystemEdges() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            nativeTopEdge()
-                .safeAreaPadding(.top, artworkInset ?? 0)
+            scrollEdgeEffectHidden(true, for: .all)
         } else {
-            modifier(LegacyTopEdge(extraHeight: artworkInset ?? 0, includesInset: false))
-                .safeAreaPadding(.top, artworkInset ?? 0)
+            self
         }
         #else
-        modifier(LegacyTopEdge(extraHeight: artworkInset ?? 0, includesInset: false))
-            .safeAreaPadding(.top, artworkInset ?? 0)
+        self
         #endif
+    }
+
+    /// For screens with the navigation bar of the system. `artworkInset` is the height of the bars where a picture
+    /// begins at the very top of the display.
+    func navigationTopEdge(artworkInset: CGFloat? = nil) -> some View {
+        modifier(FloatingHeader(travel: 0, bar: Color.clear.frame(height: artworkInset ?? 1).allowsHitTesting(false)))
     }
 
     /// Keep a collapsing header's total content inset constant as the visible bar shrinks.
-    @ViewBuilder
-    func floatingTopBar<Bar: View>(height: CGFloat = 52, travel: CGFloat = 0, includesInset: Bool = false,
+    func floatingTopBar<Bar: View>(height: CGFloat = 52, travel: CGFloat = 0,
                                    @ViewBuilder _ bar: () -> Bar) -> some View {
-        let visible = max(0, height - travel)
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            nativeTopEdge()
-                .safeAreaPadding(.top, travel)
-                .safeAreaBar(edge: .top, spacing: 0) { bar().frame(height: visible) }
-        } else {
-            modifier(LegacyTopEdge(extraHeight: visible, includesInset: includesInset))
-                .safeAreaPadding(.top, height)
-                .overlay(alignment: .top) { bar().frame(height: visible) }
-        }
-        #else
-        modifier(LegacyTopEdge(extraHeight: visible, includesInset: includesInset))
-            .safeAreaPadding(.top, height)
-            .overlay(alignment: .top) { bar().frame(height: visible) }
-        #endif
+        modifier(FloatingHeader(travel: travel, bar: bar().frame(height: max(0, height - travel))))
     }
 
-    @ViewBuilder
+    /// The header of a panel, as high as its content.
     func queueTopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            nativeTopEdge()
-                .safeAreaBar(edge: .top, spacing: 0) { bar() }
-        } else {
-            modifier(MeasuredBar(bar: bar()))
-        }
-        #else
-        modifier(MeasuredBar(bar: bar()))
-        #endif
+        modifier(FloatingHeader(travel: 0, bar: bar()))
     }
 
-    /// For scroll regions inside a sheet, drawer, or vertically stacked controls.
-    /// Their global origin is not the height of a navigation bar.
+    /// For lists inside a sheet, drawer, or below other controls. No text lies above them, so the system's own
+    /// soft edge is enough.
     @ViewBuilder
     func sheetScrollEdges() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            nativeTopEdge()
+            scrollEdgeEffectStyle(.soft, for: .top)
+                .scrollEdgeEffectHidden(true, for: .bottom)
                 .safeAreaBar(edge: .top, spacing: 0) { Color.clear.frame(height: 1).allowsHitTesting(false) }
         } else {
-            modifier(LegacyTopEdge(extraHeight: 0, includesInset: true))
+            modifier(PanelEdge())
         }
         #else
-        modifier(LegacyTopEdge(extraHeight: 0, includesInset: true))
+        modifier(PanelEdge())
         #endif
     }
 }

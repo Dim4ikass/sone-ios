@@ -25,9 +25,7 @@ struct WallpaperPhotoBar: View {
 
     var body: some View {
         let coral = RGB(scheme == .dark ? 0xFF8980 : 0xB6322B).color
-        let custom = choice.mode == .studio
-            ? choice.showsStudioWallpaper
-            : appearance.wallpaper != appearance.design.defaultWallpaper
+        let custom = choice.mode == .classic && appearance.wallpaper != appearance.design.defaultWallpaper
         let canReset = appearance.photo != nil || custom
         LensBar(items: [Action.choose, .reset], selection: place, height: 56,
                 isEnabled: { $0 == .choose || canReset }, onSelect: select) { action, _ in
@@ -50,9 +48,14 @@ struct WallpaperPhotoBar: View {
             Button(localization[.wallpaperResetConfirm], role: .destructive) {
                 // Never remove a photo that arrived after the confirmation appeared.
                 guard appearance.photo?.id == resetPhotoID else { return }
-                if resetPhotoID != nil { appearance.reset() }
-                else { appearance.wallpaper = appearance.design.defaultWallpaper }
-                if choice.mode == .studio { choice.showsStudioWallpaper = false }
+                if choice.mode == .studio {
+                    choice.showsStudioPhoto = false
+                    appearance.removePhoto()
+                } else if resetPhotoID != nil {
+                    appearance.reset()
+                } else {
+                    appearance.wallpaper = appearance.design.defaultWallpaper
+                }
             }
         } message: {
             if resetPhotoID != nil { Text(localization[.wallpaperResetText]) }

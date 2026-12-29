@@ -4,6 +4,10 @@ func testWallMotion() {
     let distances: [CGFloat] = [-10, 0, 0.5, 1, 5, 43, 44, 80, 900]
     check(distances.map { EdgeRamp.reach(fromStart: $0) } == [0, 0, 0.5, 1, 5, 43, 44, 44, 44],
           "top edge: grow from the first movement and stay stable beyond 44 points")
+    check([0, 0.2, 2, 3, 43.5, 300].map { EdgeRamp.step(fromStart: $0) } == [0, 2, 2, 4, 44, 44],
+          "top edge: the first movement counts, later ones never rebuild the filter")
+    check(EdgeRamp.strength(at: 0) == 0 && EdgeRamp.strength(at: 8) == 0.5 && EdgeRamp.strength(at: 16) == 1
+          && EdgeRamp.strength(at: EdgeRamp.length) == 1, "top blur: full radius before a row reaches the title")
     let curve = (0...100).map { EdgeRamp.weight(CGFloat($0) / 100) }
     check(EdgeRamp.weight(-1) == 0 && curve.first == 0 && curve.last == 1 && EdgeRamp.weight(2) == 1,
           "top blur: sharp at entry and saturated under header controls")

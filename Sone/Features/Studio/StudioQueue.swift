@@ -166,7 +166,7 @@ struct StudioQueue: View {
 
     private func move(_ source: IndexSet, to target: Int, _ plan: StudioQueuePlan) {
         guard let (places, destination) = plan.move(source, to: target, in: audio.queue) else { return }
-        withAnimation(reduced ? nil : .easeInOut(duration: 0.21)) {
+        withAnimation(reduced ? nil : Motion.smooth) {
             audio.moveInQueue(from: places, to: destination)
         }
     }

@@ -122,7 +122,7 @@ struct StudioTransfer: View {
                 Text(localization[.importPlaylistHint]).font(.footnote).foregroundStyle(Studio.secondary)
             }
             row("doc.zipper", .studioExportFile, .studioExportHint, expanded: guide) {
-                withAnimation(reduced ? nil : .easeInOut(duration: 0.16)) { guide.toggle() }
+                withAnimation(reduced ? nil : Motion.snappy) { guide.toggle() }
             }
             if guide {
                 Text(localization[.spotifyGuide]).font(.footnote).foregroundStyle(Studio.secondary)

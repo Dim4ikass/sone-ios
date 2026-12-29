@@ -24,7 +24,7 @@ struct TrackTurn<Content: View>: View {
             switch self {
             case .text(let duration): return .easeOut(duration: duration)
             case .thumbnail: return .easeOut(duration: 0.14)
-            case .page: return .easeOut(duration: 0.22)
+            case .page: return Motion.smooth
             }
         }
     }

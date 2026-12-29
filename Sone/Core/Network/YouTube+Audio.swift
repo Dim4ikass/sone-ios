@@ -25,10 +25,16 @@ extension YouTube {
     /// Asks one client after the other until the link of one works.
     func audio(_ id: String, quality: StreamQuality) async throws -> RemoteAudio {
         var failure: Error = OnlineFailure.unavailable
-        for client in Self.clients.indices {
+        let first = preferred
+        for step in Self.clients.indices {
+            let client = (first + step) % Self.clients.count
             do {
-                return try await audio(id, client: client, quality: quality)
+                let audio = try await audio(id, client: client, quality: quality)
+                preferred = client
+                return audio
             } catch let error as OnlineFailure {
+                // Every further request would only make the pause longer.
+                if error == .rateLimited { throw error }
                 failure = error
             }
         }
@@ -48,8 +54,10 @@ extension YouTube {
                 audio.origin = .youtube(id: id, client: next, itag: itag)
                 audio.parts[0].url = link.url
                 audio.requestHeaders = ["User-Agent": Self.clients[next].userAgent]
+                preferred = next
                 return audio
             } catch let error as OnlineFailure {
+                if error == .rateLimited { throw error }
                 failure = error
             }
         }

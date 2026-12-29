@@ -22,7 +22,7 @@ extension Strings {
         .recentsEmpty: "Hier erscheinen die Titel, die du gehört hast.",
 
         // Library
-        .studioPlainBackground: "Schwarzen Hintergrund wiederherstellen",
+        .studioPlainBackground: "Schwarz",
         .emptyArtistsHint: "Folge einem Künstler, damit er hier erscheint.",
         .emptyAlbumsHint: "Tippe auf das Herz auf der Albumseite.",
         .likeAlbum: "Album zu Favoriten hinzufügen",

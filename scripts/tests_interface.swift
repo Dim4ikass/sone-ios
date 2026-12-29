@@ -88,6 +88,15 @@ private func testInterfaceChoice() {
     defaults.set(Data([0]), forKey: key)
     check(InterfaceChoice(defaults: defaults).mode == .classic, "interface: wrong type means classic")
 
+    // An older version kept one switch for all wallpapers.
+    defaults.set(true, forKey: "ui.studio.wallpaper")
+    defaults.set("liquidZinc", forKey: "settings.wallpaper")
+    check(!InterfaceChoice(defaults: defaults).showsStudioPhoto, "studio: a classic wallpaper no longer shows")
+    defaults.set("photo", forKey: "settings.wallpaper")
+    check(InterfaceChoice(defaults: defaults).showsStudioPhoto, "studio: the photo of an older version stays")
+    InterfaceChoice(defaults: defaults).showsStudioPhoto = false
+    check(!InterfaceChoice(defaults: defaults).showsStudioPhoto, "studio: the black canvas is remembered")
+
     let router = AppRouter()
     router[path: .library] = [.settings(.language)]
     router.select(.search)

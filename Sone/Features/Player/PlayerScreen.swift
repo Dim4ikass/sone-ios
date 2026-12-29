@@ -20,6 +20,7 @@ struct PlayerScreen: View {
     @State private var isQueuePresented = false
     @State private var isSpeedPresented = false
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.visualsPaused) private var paused
     @State private var coverFocus = false
     @State private var page: URL?
     @StateObject private var lyrics = LyricsModel()
@@ -86,6 +87,8 @@ struct PlayerScreen: View {
             }
         }
         .tint(theme.accent(for: colorScheme))
+        // The lyrics cover everything. Queue and speed leave the upper half of the player in sight.
+        .environment(\.visualsPaused, paused || isLyricsPresented)
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             guard !isPresented else { return }
             // Focus is discarded with the sheet after the closing animation.

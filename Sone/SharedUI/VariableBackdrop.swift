@@ -2,105 +2,167 @@ import SwiftUI
 import UIKit
 
 /// A continuous ease-in in radius space, with zero slope at both ends.
-/// 0, 1, 2, 4, 8, 16, 28 are optical radii, never opacity stops.
+/// The weights are optical radii, never the opacity of one flat blur.
 enum EdgeRamp {
-    static func reach(fromStart distance: CGFloat) -> CGFloat { min(44, max(0, distance)) }
+    /// The transition below a header, once the content has moved that far.
+    static let length: CGFloat = 44
+    static let radius: CGFloat = 28
+
+    static func reach(fromStart distance: CGFloat) -> CGFloat { min(length, max(0, distance)) }
+
+    /// Two points are finer than the eye can follow and keep the number of filters for one scroll small.
+    static func step(fromStart distance: CGFloat) -> CGFloat {
+        (reach(fromStart: distance) / 2).rounded(.up) * 2
+    }
 
     static func weight(_ t: CGFloat) -> CGFloat {
-        let x = min(1, max(0, t))
-        let eased = x * x * (3 - 2 * x)
+        let eased = smooth(t)
         return eased * eased
+    }
+
+    /// The first rows only touch the empty margin of the header. Reaching the full radius over that way
+    /// keeps a detailed wallpaper behind the title from changing at once.
+    static func strength(at reach: CGFloat) -> CGFloat { smooth(reach / 16) }
+
+    private static func smooth(_ t: CGFloat) -> CGFloat {
+        let x = min(1, max(0, t))
+        return x * x * (3 - 2 * x)
     }
 }
 
-#if os(iOS)
-/// The 18.x renderer needs a real backdrop, including native lists, sliders
-/// and materials. A SwiftUI layerEffect cannot rasterize UIKit controls.
-/// Keep the non-public Core Animation filter out of the native iOS 26 path.
+/// Blurs the live view below it, at the full radius behind the header and down to nothing over `reach`.
+/// The view always keeps `EdgeRamp.length` below the header, so scrolling never changes its layout.
+///
+/// Only a real backdrop sees native lists, sliders, videos and materials. The filter is not public. Without it the
+/// view falls back to a feathered system material.
 struct VariableBackdrop: UIViewRepresentable {
     let reach: CGFloat
 
-    func makeUIView(context: Context) -> Surface {
-        let surface = Surface(effect: UIBlurEffect(style: .systemUltraThinMaterial))
-        surface.isUserInteractionEnabled = false
-        return surface
-    }
+    func makeUIView(context: Context) -> Surface { Surface(frame: .zero) }
 
-    func updateUIView(_ surface: Surface, context: Context) {
-        surface.configure(reach: reach)
-    }
+    func updateUIView(_ surface: Surface, context: Context) { surface.reach = reach }
 
-    final class Surface: UIVisualEffectView {
-        private var reach: CGFloat = 0
-        private var lastSize: CGSize = .zero
-        private weak var configuredBackdrop: CALayer?
-        private var retainedFilter: NSObject?
+    final class Surface: UIView {
+        private let effectView = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
+        private weak var installed: NSObject?
+        private var installedHeight: CGFloat = 0
+        private var isStale = true
 
-        func configure(reach: CGFloat) {
-            guard self.reach != reach else { return }
-            self.reach = reach
-            lastSize = .zero
-            setNeedsLayout()
+        var reach: CGFloat = 0 {
+            didSet {
+                guard reach != oldValue else { return }
+                isStale = true
+                setNeedsLayout()
+            }
+        }
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            isUserInteractionEnabled = false
+            isHidden = true
+            addSubview(effectView)
+            // UIKit rebuilds the material with its own filters when the appearance changes.
+            registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: Surface, _: UITraitCollection) in
+                view.rebuild()
+            }
+        }
+
+        required init?(coder: NSCoder) { nil }
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            rebuild()
         }
 
         override func layoutSubviews() {
             super.layoutSubviews()
-            guard bounds.height > 0, reach > 0 else { return }
-            let backdrop = subviews.first?.layer
-            if lastSize == bounds.size, configuredBackdrop === backdrop {
-                guard let backdrop, let retainedFilter else { return }
-                if (backdrop.filters?.first as? NSObject) !== retainedFilter {
-                    backdrop.filters = [retainedFilter]
-                }
-                return
-            }
-            lastSize = bounds.size
-            configuredBackdrop = backdrop
-            let factory = NSSelectorFromString("filterWithType:")
-            guard let backdrop, let type = NSClassFromString("CAFilter") as? NSObject.Type,
-                  type.responds(to: factory),
-                  let filter = type.perform(factory, with: "variableBlur")?.takeUnretainedValue() as? NSObject,
-                  let maskImage = rampImage() else {
-                // A missing private capability must still leave a feathered system material.
-                let feather = UIView(frame: bounds)
-                let fade = CAGradientLayer()
-                fade.frame = feather.bounds
-                fade.startPoint = CGPoint(x: 0.5, y: 0)
-                fade.endPoint = CGPoint(x: 0.5, y: 1)
-                fade.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
-                fade.locations = [0, NSNumber(value: Double(max(0, 1 - reach / bounds.height))), 1]
-                feather.layer.addSublayer(fade)
-                mask = feather
-                retainedFilter = nil
-                return
-            }
-            if mask != nil { mask = nil }
-            filter.setValue(28.0, forKey: "inputRadius")
-            filter.setValue(maskImage, forKey: "inputMaskImage")
-            filter.setValue(true, forKey: "inputNormalizeEdges")
-            retainedFilter = filter
-            backdrop.filters = [filter]
-            // The filter already samples the live view. A material tint above it
-            // would create a visible rectangle at the end of the ramp.
-            for tint in subviews.dropFirst() { tint.alpha = 0 }
+            // At the start of a list nothing is sampled at all.
+            isHidden = reach <= 0
+            guard reach > 0, bounds.height > EdgeRamp.length else { return }
+            if effectView.frame != bounds { effectView.frame = bounds }
+            install()
         }
 
-        private func rampImage() -> CGImage? {
-            // Eight identical columns stretch across the width. Generate once per
-            // layout size, independent of scrolling and video playback.
-            let rows = max(2, Int((bounds.height * traitCollection.displayScale).rounded(.up)))
-            let format = UIGraphicsImageRendererFormat()
-            format.scale = 1
-            let size = CGSize(width: 8, height: CGFloat(rows))
-            return UIGraphicsImageRenderer(size: size, format: format).image { context in
-                for row in 0..<rows {
-                    let distance = CGFloat(rows - 1 - row) / CGFloat(rows - 1)
-                    let weight = EdgeRamp.weight(distance * bounds.height / reach)
-                    UIColor(white: 0, alpha: weight).setFill()
-                    context.fill(CGRect(x: 0, y: CGFloat(row), width: 8, height: 1))
-                }
-            }.cgImage
+        private func rebuild() {
+            isStale = true
+            setNeedsLayout()
+        }
+
+        private func install() {
+            guard let backdrop = effectView.subviews.last(where: {
+                NSStringFromClass(type(of: $0)).lowercased().contains("backdrop")
+            }) else { return feather() }
+            let isCurrent = installed != nil && (backdrop.layer.filters?.first as? NSObject) === installed
+            guard isStale || !isCurrent || installedHeight != bounds.height else { return }
+            // A filter that is in use ignores new values, so every step gets a new one.
+            guard let filter = Self.makeFilter(),
+                  let ramp = RampImages.image(height: bounds.height, reach: reach) else { return feather() }
+            filter.setValue(EdgeRamp.radius * EdgeRamp.strength(at: reach), forKey: "inputRadius")
+            filter.setValue(ramp, forKey: "inputMaskImage")
+            filter.setValue(true, forKey: "inputNormalizeEdges")
+            backdrop.layer.filters = [filter]
+            // Fewer pixels to blur. Coarser copies show steps where the ramp ends.
+            backdrop.layer.setValue(0.75, forKey: "scale")
+            effectView.mask = nil
+            // The tint of the material would end in a visible line.
+            for view in effectView.subviews where view !== backdrop { view.isHidden = true }
+            installed = filter
+            installedHeight = bounds.height
+            isStale = false
+        }
+
+        private static func makeFilter() -> NSObject? {
+            let factory = NSSelectorFromString("filterWithType:")
+            guard let type = NSClassFromString("CAFilter") as? NSObject.Type, type.responds(to: factory) else { return nil }
+            return type.perform(factory, with: "variableBlur")?.takeUnretainedValue() as? NSObject
+        }
+
+        private func feather() {
+            let fade = CAGradientLayer()
+            fade.frame = bounds
+            fade.colors = [UIColor.black.cgColor, UIColor.black.cgColor, UIColor.clear.cgColor]
+            let start = bounds.height - EdgeRamp.length
+            fade.locations = [0, NSNumber(value: Double(start / bounds.height)),
+                              NSNumber(value: Double((start + reach) / bounds.height))]
+            let view = UIView(frame: bounds)
+            view.layer.addSublayer(fade)
+            effectView.mask = view
+            installed = nil
+            isStale = false
         }
     }
 }
-#endif
+
+/// The alpha of a ramp is the share of the radius at that height. Every header needs the same few pictures again
+/// with each scroll from the top.
+@MainActor
+private enum RampImages {
+    private struct Key: Hashable {
+        let height: Int
+        let reach: Int
+    }
+
+    private static var stored: [Key: CGImage] = [:]
+
+    static func image(height: CGFloat, reach: CGFloat) -> CGImage? {
+        let key = Key(height: Int(height.rounded(.up)), reach: Int(reach.rounded(.up)))
+        if let image = stored[key] { return image }
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        // One row for each point. The filter interpolates between them.
+        let size = CGSize(width: 4, height: CGFloat(key.height))
+        let end = CGFloat(key.height) - EdgeRamp.length + CGFloat(key.reach)
+        let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            for row in 0..<key.height {
+                let weight = EdgeRamp.weight((end - CGFloat(row) - 0.5) / CGFloat(max(1, key.reach)))
+                guard weight > 0 else { break }
+                UIColor(white: 0, alpha: weight).setFill()
+                context.fill(CGRect(x: 0, y: CGFloat(row), width: 4, height: 1))
+            }
+        }.cgImage
+        // Rotation and large text add a few heights. Nothing worth keeping for good.
+        if stored.count > 200 { stored.removeAll() }
+        stored[key] = image
+        return image
+    }
+}

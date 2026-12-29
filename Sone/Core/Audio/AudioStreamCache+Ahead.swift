@@ -2,6 +2,9 @@ import Foundation
 
 /// Loads tracks that nobody waits for.
 extension AudioStreamCache {
+    /// Nobody waits for the first piece here, and every request costs radio time.
+    private static let aheadSize: Int64 = 512 * 1024
+
     /// Returns when the whole track is on disk. Every track that is played now goes first.
     func cacheAhead(_ track: Track) async throws {
         try prepare()
@@ -17,7 +20,7 @@ extension AudioStreamCache {
         var start: Int64 = 0
         while start < audio.size {
             try await waitForStreams()
-            let end = min(start + GrowingFile.pieceSize, audio.size)
+            let end = min(start + Self.aheadSize, audio.size)
             try handle.write(contentsOf: try await audio.load(start..<end))
             start = end
         }

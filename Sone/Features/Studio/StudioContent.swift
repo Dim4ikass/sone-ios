@@ -17,23 +17,25 @@ struct StudioContent: View {
     }
 }
 
-/// Studio keeps its dark canvas until a wallpaper is chosen in its own settings.
+/// Studio keeps its black canvas until a photo is chosen in its own settings.
 struct StudioBackdrop: View {
     @EnvironmentObject private var choice: InterfaceChoice
     @EnvironmentObject private var appearance: AppearanceStore
-    @EnvironmentObject private var router: AppRouter
-    var isSettings = false
 
     var body: some View {
-        Studio.background.ignoresSafeArea()
+        Studio.background
             .overlay {
-                if choice.showsStudioWallpaper {
-                    AppBackground(allowsVideo: isSettings || router.isAtFirstScreen)
-                        .overlay { Color.black.opacity(0.55).ignoresSafeArea() }
-                        .onAppear { appearance.show(.dark) }
+                if choice.showsStudioPhoto, let photo = appearance.photo {
+                    CroppedPhoto(image: photo.image, crop: appearance.crop)
+                        .blur(radius: appearance.wallpaperBlurred ? 16 : 0, opaque: true)
+                        .clipped()
+                        // White text stays readable on any photo.
+                        .overlay { Color.black.opacity(0.78) }
                 }
             }
+            .ignoresSafeArea()
             .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 

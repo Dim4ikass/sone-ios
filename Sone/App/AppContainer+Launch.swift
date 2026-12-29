@@ -20,6 +20,8 @@ extension AppContainer {
         _ = await (photo, avatar)
 
         try? await Task.sleep(for: Self.pause)
+        // Beside the rest, so that a first tap on a song finds it done and a slow server holds up nothing.
+        async let streams: Void = warmStreams()
         await library.reload()
         await downloads.synchronize()
         await sync.wake()
@@ -27,14 +29,23 @@ extension AppContainer {
         await updates.checkVersion()
         isAwake = true
         autoCache.wake()
+        await streams
         await Task.detached(priority: .background) { CoverImageCache.trim() }.value
+    }
+
+    /// Only for a library that streams. Whoever has just files asks nobody.
+    private func warmStreams() async {
+        guard library.tracks.contains(where: { $0.site != nil }) else { return }
+        await YouTube.shared.warm()
     }
 
     /// The app is back on the screen. At the launch `launch` does the same in its own order.
     func didBecomeActive() async {
         guard isAwake else { return }
         sync.setActive(true)
+        async let streams: Void = warmStreams()
         await recommendations.refresh()
         await updates.checkVersion()
+        await streams
     }
 }

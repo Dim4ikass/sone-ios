@@ -93,6 +93,8 @@ final class AudioEngineManager: ObservableObject {
     var primedPosition: TimeInterval?
 
     var next: NextTrack?
+    /// The track that is loaded to the disk long before its turn, see `cacheNext`.
+    var ahead: (track: Track.ID, task: Task<Void, Never>)?
     var transition: Transition?
     /// The previous track during a crossfade.
     var outgoing: (voice: Voice, fade: TimeInterval, curve: CrossfadeCurve)?

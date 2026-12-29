@@ -7,13 +7,10 @@ final class InterfaceChoice: ObservableObject {
     enum Mode: String { case classic, studio }
 
     private static let key = "ui.shell.v1"
-    private static let wallpaperKey = "ui.studio.wallpaper"
-    @Published var showsStudioWallpaper: Bool {
-        didSet { defaults.set(showsStudioWallpaper, forKey: Self.wallpaperKey) }
-    }
-
-    func enableStudioWallpaper() {
-        if mode == .studio && !showsStudioWallpaper { showsStudioWallpaper = true }
+    private static let photoKey = "ui.studio.photo"
+    /// Studio only knows its black canvas and the user's photo. The wallpapers belong to the classic designs.
+    @Published var showsStudioPhoto: Bool {
+        didSet { defaults.set(showsStudioPhoto, forKey: Self.photoKey) }
     }
 
     private let defaults: UserDefaults
@@ -22,7 +19,9 @@ final class InterfaceChoice: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        showsStudioWallpaper = defaults.bool(forKey: Self.wallpaperKey)
+        // Before, Studio showed the wallpaper of the classic design. Of those only a photo stays.
+        showsStudioPhoto = defaults.object(forKey: Self.photoKey) as? Bool
+            ?? (defaults.bool(forKey: "ui.studio.wallpaper") && defaults.string(forKey: "settings.wallpaper") == "photo")
         mode = defaults.string(forKey: Self.key).flatMap(Mode.init(rawValue:)) ?? .classic
     }
 

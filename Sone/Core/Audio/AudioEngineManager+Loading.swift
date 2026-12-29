@@ -17,6 +17,8 @@ extension AudioEngineManager {
         skipTask?.cancel()
         skipTask = nil
         loadTask?.cancel()
+        ahead?.task.cancel()
+        ahead = nil
         waitsForSimilar = false
         endListening()
         haltVoices()
@@ -34,10 +36,10 @@ extension AudioEngineManager {
         loadTask = Task { [weak self] in
             await AudioStreamCache.shared.keep([track])
             // A known gain applies from the first sample. Without normalization nothing waits for the
-            // database, which may be busy with a scan.
-            var gain: Double?
-            if isMeasured { gain = await LoudnessMeter.storedGain(of: track) }
+            // database, which may be busy with a scan. Both answers are on their way at the same time.
+            async let known: Double? = isMeasured ? await LoudnessMeter.storedGain(of: track) : nil
             let result = await Result { try await AudioSourceLoader.load(track) }
+            let gain = await known
             guard !Task.isCancelled else { return }
             switch result {
             case .success(let source): self?.finishLoading(LoadedTrack(track: track, source: source, gain: gain))

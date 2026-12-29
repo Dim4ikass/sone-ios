@@ -131,6 +131,6 @@ struct StudioCreate: View {
         naming = false
         UIApplication.shared.endEditing()
         failed = false
-        withAnimation(reduced ? nil : .easeInOut(duration: 0.26)) { page = next }
+        withAnimation(reduced ? nil : Motion.smooth) { page = next }
     }
 }

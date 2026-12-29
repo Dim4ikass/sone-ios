@@ -37,6 +37,7 @@ extension AudioEngineManager {
         if voice.position - voice.start > 3 { limits.didPlay() }
         if voice.position > 5 { requestSimilar() }
         if transition == nil { prepareNext(behind: voice) }
+        cacheNext(behind: voice)
         if let transition {
             let left = transition.time - voice.position
             if left <= 0 {
@@ -71,6 +72,17 @@ extension AudioEngineManager {
         outgoing.voice.halt()
         self.outgoing = nil
         return isGliding
+    }
+
+    /// Over free Wi-Fi the next track comes to the disk while the current one still plays. A tap on "next" then opens a file.
+    /// Whoever hurries through the queue loads nothing, and a track that is played always goes first.
+    private func cacheNext(behind voice: Voice) {
+        guard voice.position - voice.start > 8, let place = queue.skipTarget else { return }
+        let track = queue[place]
+        guard ahead?.track != track.id, track.id != voice.item.track.id, track.site != nil else { return }
+        guard NetworkStatus.shared.isUnmeteredWiFi, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        ahead?.task.cancel()
+        ahead = (track.id, Task(priority: .utility) { try? await AudioStreamCache.shared.cacheAhead(track) })
     }
 
     private func prepareNext(behind voice: Voice) {

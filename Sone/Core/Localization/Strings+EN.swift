@@ -24,7 +24,7 @@ extension Strings {
         .recentsEmpty: "Tracks you have played will appear here.",
 
         // Library
-        .studioPlainBackground: "Use plain black background",
+        .studioPlainBackground: "Black",
         .emptyArtistsHint: "Follow an artist to see them here.",
         .emptyAlbumsHint: "Tap the heart on an album page to see it here.",
         .likeAlbum: "Like album",

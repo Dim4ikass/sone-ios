@@ -1,7 +1,8 @@
 import PhotosUI
 import SwiftUI
 
-/// Presets of the design, the user's photo, how both are painted, and the buttons for another photo and for the way back.
+/// Presets of the design, the user's photo, and the buttons for another photo and for the way back. Studio offers its
+/// black canvas instead of the presets.
 struct WallpaperPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
@@ -25,7 +26,7 @@ struct WallpaperPicker: View {
                 ForEach(0..<rows.count, id: \.self) { index in
                     let row = rows[index]
                     HStack(alignment: .top, spacing: Metrics.gap) {
-                        ForEach(row) { wallpaper in
+                        ForEach(row, id: \.self) { wallpaper in
                             tileView(for: wallpaper)
                         }
                         if row.count < columnCount {
@@ -43,11 +44,6 @@ struct WallpaperPicker: View {
             }
 
             WallpaperPhotoBar { isPickerPresented = true }
-            if choice.mode == .studio && choice.showsStudioWallpaper {
-                Button(localization[.studioPlainBackground]) { choice.showsStudioWallpaper = false }
-                    .font(.subheadline.weight(.medium))
-                    .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
-            }
         }
         .photosPicker(isPresented: $isPickerPresented, selection: $pickedItem, matching: .images)
         .onChange(of: pickedItem) { _, item in
@@ -68,8 +64,9 @@ struct WallpaperPicker: View {
 
     // MARK: - Tiles
 
-    private var wallpaperRows: [[Wallpaper]] {
-        var items = Wallpaper.presets(for: appearance.design)
+    /// Nil stands for the black canvas of Studio.
+    private var wallpaperRows: [[Wallpaper?]] {
+        var items: [Wallpaper?] = choice.mode == .studio ? [nil] : Wallpaper.presets(for: appearance.design)
         if appearance.photo != nil { items.append(.photo) }
         let step = max(1, columnCount)
         return stride(from: 0, to: items.count, by: step).map {
@@ -83,12 +80,12 @@ struct WallpaperPicker: View {
     }
 
     @ViewBuilder
-    private func tileView(for wallpaper: Wallpaper) -> some View {
+    private func tileView(for wallpaper: Wallpaper?) -> some View {
         if wallpaper == .photo, let photo = appearance.photo {
             tile(for: .photo) {
                 WallpaperPhotoPreview(photo: photo, crop: appearance.crop, isDark: colorScheme == .dark)
             }
-        } else {
+        } else if let wallpaper {
             tile(for: wallpaper) {
                 WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark, flattenScene: true)
                     .overlay(alignment: .topTrailing) {
@@ -102,14 +99,21 @@ struct WallpaperPicker: View {
                         }
                     }
             }
+        } else {
+            tile(for: nil) { Studio.background }
         }
     }
 
+    private func isShown(_ wallpaper: Wallpaper?) -> Bool {
+        guard choice.mode == .studio else { return appearance.wallpaper == wallpaper }
+        return (wallpaper == .photo) == (choice.showsStudioPhoto && appearance.photo != nil)
+    }
+
     private func tile<Preview: View>(
-        for wallpaper: Wallpaper,
+        for wallpaper: Wallpaper?,
         @ViewBuilder preview: () -> Preview
     ) -> some View {
-        let isSelected = appearance.wallpaper == wallpaper && (choice.mode == .classic || choice.showsStudioWallpaper)
+        let isSelected = isShown(wallpaper)
         let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
 
         return Button {
@@ -125,7 +129,7 @@ struct WallpaperPicker: View {
                             lineWidth: isSelected ? 3 : 1
                         )
                     }
-                Text(localization[wallpaper.titleKey])
+                Text(localization[wallpaper?.titleKey ?? .studioPlainBackground])
                     .font(.caption.weight(isSelected ? .semibold : .regular))
                     .fontDesign(.default)
                     .lineLimit(1)
@@ -138,12 +142,12 @@ struct WallpaperPicker: View {
     }
 
     /// A second tap on the photo leads to its crop.
-    private func choose(_ wallpaper: Wallpaper) {
-        if wallpaper == .photo, appearance.wallpaper == .photo, let photo = appearance.photo,
-           choice.mode == .classic || choice.showsStudioWallpaper {
+    private func choose(_ wallpaper: Wallpaper?) {
+        if wallpaper == .photo, isShown(.photo), let photo = appearance.photo {
             cropping = PhotoToCrop(image: photo.image, crop: appearance.crop, isCurrent: true)
-        } else {
-            choice.enableStudioWallpaper()
+        } else if choice.mode == .studio {
+            choice.showsStudioPhoto = wallpaper == .photo
+        } else if let wallpaper {
             appearance.wallpaper = wallpaper
         }
     }
@@ -175,8 +179,9 @@ struct WallpaperPicker: View {
         }
         Task {
             do {
-                try await appearance.setPhoto(photo.image, crop: crop)
-                choice.enableStudioWallpaper()
+                let isStudio = choice.mode == .studio
+                try await appearance.setPhoto(photo.image, crop: crop, isWallpaper: !isStudio)
+                if isStudio { choice.showsStudioPhoto = true }
             } catch {
                 isErrorPresented = true
             }

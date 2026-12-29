@@ -5,7 +5,7 @@ gen_index.py: File(+Part) ≥150 lines, ~ folder, {.props methods}.
 ARCHITECTURE.md · Core/Localization/L10nKey.swift (703) · Strings+RU/DE/EN.swift
 
 ## App
-~Container 251{show}
+~Container 255{show}
 +Background{connectRepairs connectAutoCache}
 +Launch{launch didBecomeActive}
 +Radio{connectRadio connectCar showRadio}
@@ -16,19 +16,19 @@ ARCHITECTURE.md · Core/Localization/L10nKey.swift (703) · Strings+RU/DE/EN.swi
 DataResetService{.isRunning run}
 DrawerLayer DrawerPull{.progress.isMoving begin move release}
 HeadphoneTransfer HeadphoneRoute{update}{.chosen.current accountChanged …}+~Container{connectHeadphones}
-InterfaceChoice{.showsStudioWallpaper.mode …}
+InterfaceChoice{.showsStudioPhoto.mode select}
 MenuLayer
 PlayerOrientation PlayerRotationPolicy;{applicationWillTerminate application update}
-RootView 183
+RootView 181
 RouteView
 SoneApp
-TabPager{.shift.neighbor begin catchPages drag end place}+~Tab{neighbor}TabPagePlace;StillBackground
+TabPager{.shift.neighbor begin catchPages drag …}+~Tab{neighbor}TabPagePlace;StillBackground
 TabPages
 
 ## Core/Audio
-~EngineManager 254{.state.currentTrack play restore …}
+~EngineManager 256{.state.currentTrack play restore …}
 +Autoplay{playRadio setAutoplay requestSimilar …}
-+Crossfade 195{startMonitor advance disarm}
++Crossfade 207{startMonitor advance disarm}
 +Loading{loadCurrent load prime streamDidRunDry}
 +NowPlaying 158{updateNowPlaying beginListening …}
 +Playback 208{start schedule suspend haltVoices …}
@@ -48,14 +48,14 @@ ImportReport ImportTarget;ProfileImportResult;+PlaylistImportResult{adding}
 LibraryStore 279{.data.isBusy loadStored reload …}
 +Covers{fillCovers retryCovers}
 +Duplicates DuplicateQuestion;{offer answer removeReviewed}
-+Folders{folder playlists createFolder renameFolder …}
++Folders{folder playlists createFolder …}
 +Import 278{importPlaylist importList importProfile …}
 +Playlists{playlist createPlaylist renamePlaylist …}
 ListOrder{arrange}+LibraryStore{arrange}
 LiveRadioPlayer 219{.station.state play restore …}
 LoudnessMeter{gain storedGain}
 NowPlayingController 164{.onCommand.onBroadcastCommand update …}
-OfflineDownloadManager 202{.active.failed download networkDidChange …}
+OfflineDownloadManager 202{.active.failed download …}
 OfflineQuota{fits isFull stored save}OfflineQuotaExceeded;OfflineClaims{check claim release}
 OfflineStorage 208 actor{file contains size files storedKeys key …}+DB{downloads saveDownload removeDownload …}
 PlayableSource{.duration.fileURL}~SourceLoader{load}
@@ -63,7 +63,7 @@ PlaybackFocus{.trackID.isPlaying}PlayHistory{.revision didChange}ImportMeter{.pr
 PlaybackMemory{place save savedAt queue}+PlaybackQueue{.memory}
 PlaybackModels PlaybackState{seekTarget}PlaybackError;~Platform;SourceInfo;OutputInfo;TrackPresentation;…
 PlaybackPreferences PlaybackSpeed{rate}StreamQuality;{.autoplays.speed reset}
-PlaybackQueue 215 ShuffleMode;RepeatMode;{start move select setShuffle apply remove …}
+PlaybackQueue 215 ShuffleMode;RepeatMode;{start move select setShuffle apply …}
 ScreenAwake{set}
 SignalEnvelope{measure attach publish read}
 SkipCoalescer{tap}+~EngineManager{.isSkipping skip waitForSkips}
@@ -81,7 +81,7 @@ Voice LoadedTrack;{.position.duration schedule halt}ListeningSession
 AlbumLikes +DB{transferAlbumLikes likedAlbums setLike}
 BackupExporter{clear create name}BackupDocument
 BackupImporter 193 +UTType{.soneBackup}ImportSummary;{isBackup load}+DB{merge}
-LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums followedArtists albums artists …}
+LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums followedArtists albums …}
 LibraryRepository 231 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot toggleFavorite …}
 LocalLibraryScanner 174 CoverCache{image save clear}ScannedAudio;{url scan}+DB{fileIndex synchronize}
 OnlineLibrary 179 +DB{.trackColumns track tracks store insert …}
@@ -94,7 +94,7 @@ SQLite 164 LibraryFailure;{script rows transaction version check migrate}actor L
 SmartPlaylists SmartPlaylist;+DB{songs}
 
 ## Core/Diagnostics
-DiagnosticLog{.count add flush clear report export text …}
+DiagnosticLog{.count add flush clear report export …}
 LogBuffer LogEntry;{append}+LogBuffer{encode}
 
 ## Core/Import
@@ -121,11 +121,11 @@ HTTP 156 OnlineFailure;{data exchange destination json bytes url}JSON;+Sequence{
 ImageMemory{cost image keep remove clear}ByteCache{value keep remove clear}HeldImage{image hold release}
 LinkRepair RepairLimits{mayRepair maySkip didPlay}{isBroken candidates}actor LinkRepairer{repair}
 Lyrics 155 LRCLIB{lyrics}LyricLine;LyricsParser{lines activeLine}LyricsLoader{lines lyrics}
-~Status{.isCellular.isUnmeteredWiFi setQualities onChange}
+~Status{.isCellular.isUnmeteredWiFi …}
 OnlineSearch{tracks search}
 OnlineTrack OnlineSite
 PlaylistImporter 215 ImportedPlaylist;ImportSource;PlaylistImportFailure;ImportedProfile;{isCSV isZip load profile read playlist}Spotify{playlist}
-PlaylistLink 174{isLink resolve isSpotifyID isSpotifyProfile}
+PlaylistLink 174{isLink resolve isSpotifyID …}
 RadioBrowserService RadioStation;{stations}
 ReleaseDates actor{date}
 RemoteAudio{bytes load renewed}
@@ -138,8 +138,8 @@ SoundCloud actor{search playlist get}
 +Audio 185{formats audio renew}
 StationLogos{stored cached load}
 Wikipedia 172 Biography;{biography parseIntroduction}
-YouTube 207 actor{search published playlist single isID …}
-+Audio{audio renew}
+YouTube 212 actor{search published playlist single isID …}
++Audio 155{audio renew}
 +Mix{mix}
 
 ## Core/Recommendations
@@ -165,15 +165,16 @@ ConnectTransfer 174 ConnectTrack{valid key}+DB{connectQueue}{automatic take send
 +Link 278{link}
 ~Local 197 ~Resume;+RadioStation{syncValue}+~Local.Resume{.maxTracks syncValue}+~Resume{playbackQueue keys}~Hash{hex}
 ~Protocol 218 ~Entity;~Item;~Value{encode number optional}~JSON;~Failure;~Server;~Batch{split}
-~Service 275{.account.status pause wake setActive pull …}
+~Service 275{.account.status pause wake setActive …}
 
 ## Core/Theme
 AppDesignStyle 171 ActiveDesign{.tokens}+EnvironmentValues{.appDesign.designGlow}DesignRoot;ControlShape{inset}
 Appearance
-AppearanceStore 276 WallpaperLook;{.chosenDesign.design choose …}
+AppearanceStore 280{.chosenDesign.design choose …}
 ColorSampler{sample}
 CoverTones ToneCurve{color}
 DesignSurface 213 SurfaceFill;AeroChrome;SurfaceEdge;PrintFrame;SheetBackdrop
+DesignSwitch{run}
 DesignTokens 179{palette}
 GlassSurface 205 SurfaceTone{rgb}GlassGroup;+View{glassSheet glassSurface glassPanel …}
 LCH{turn}
@@ -185,7 +186,7 @@ UIImage+Downscale{downscaled squared}
 Wallpaper 173{presets suits resolvedBlock picture …}WallpaperScene{repainted}
 WallpaperCrop{frame}WallpaperSmoothing
 WallpaperLoops +Wallpaper{.loopAsset.loopAccent}
-WallpaperPainter 210 actor{paint}
+WallpaperPainter 229 WallpaperLook;actor{paint}
 WallpaperPhotoStore WallpaperPhoto{Tone{apply}tone}{open save load delete}
 WallpaperPixels 223 PixelPlane{soften}BrightnessLevels;ToneTable{middle}wallpaperByte
 WallpaperThumbnails{cached load clear}
@@ -226,10 +227,10 @@ SettingControls ValueSlider;HintedToggle;TransitionControls
 StateViews EmptyStateView;LoadingRows
 TabBar
 Toast ToastCenter{.toast}ToastLayer
-TopEdgeBlur 164 +View{navigationTopEdge floatingTopBar …}
+TopEdgeBlur +View{navigationTopEdge floatingTopBar …}
 TrackMenu 176 TrackMenuExtras;DislikeButton
 TrackRow
-VariableBackdrop EdgeRamp
+VariableBackdrop 168 EdgeRamp
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes WallpaperSceneView
 WallpaperVideo 152 +Wallpaper{loopVeil}WallpaperAnimation
@@ -311,7 +312,7 @@ PlaybackControls 220 PlayPauseButton;SkipButton;LikeButton;ShuffleButton;RepeatB
 ~Header 193 +EnvironmentValues{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
 ~Layer
 ~Meters 260 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;StudioMeter
-~Screen 273
+~Screen 276
 ~Sheet{.closure}SheetMotion;MovingPlayer;SheetPlace;BehindPlayer
 QueueSheet 172
 ResumeOffer
@@ -383,7 +384,7 @@ BackupSection
 ConnectQueue
 ConnectSheet 244
 CrossfadeCurvePicker
-DesignPicker 261 GalleryBounds
+DesignPicker 259 GalleryBounds
 DesignSample 238
 DiagnosticsSection
 LibraryDataSettings
@@ -398,7 +399,7 @@ StorageSection
 StudioDesignSample 162 StudioSwatch
 SyncSection 256 SyncLinkQuestion
 WallpaperPhotoBar
-WallpaperPicker 185
+WallpaperPicker 190
 
 ## Features/Studio
 ~Artist ~ArtistActions
@@ -410,10 +411,10 @@ WallpaperPicker 185
 ~CollectionSongs ~CollectionRows;~CollectionSave
 ~CollectionView 250
 ~Components ~;~Icon;~Cover;~Button;~Palette;~Scroll
-~Content 223 ~Backdrop;~Avatar;~Portrait;~Pill;~Field;…
+~Content 225 ~Backdrop;~Avatar;~Portrait;~Pill;~Field;…
 ~Create
 ~Details 161 ~TrackTitle;~Share;~Lyrics
-~Drawer 161 ~Menu
+~Drawer 162 ~Menu
 ~Explore 221 +ExploreService{loadStudioOverview}~ExploreGenre;~ExploreArtists;~ExploreTracks
 ~ExploreLibrary 156 ~ExplorePlaylists
 ~ExploreRadio 198 ~ExploreStation

@@ -1,5 +1,24 @@
 import UIKit
 
+/// What `WallpaperView` shows. Pictures are finished here, so that drawing them costs nothing.
+struct WallpaperLook: Equatable {
+    enum Content {
+        case picture(UIImage)
+        /// The user's photo. The view shows the part that was chosen, see `WallpaperCrop`.
+        case photo(UIImage)
+        case scene(WallpaperScene)
+        case color(RGB)
+    }
+
+    /// Changes with every new look and starts the cross-fade.
+    let id: Int
+    let content: Content
+    /// Belongs to a new design and arrives with it, below the pictures of `DesignSwitch`.
+    var isOfDesign = false
+
+    static func == (left: WallpaperLook, right: WallpaperLook) -> Bool { left.id == right.id }
+}
+
 /// Paints the wallpaper away from the main thread: softens its grain and, on request, repaints it in the colors of a
 /// cover. The picture itself stays recognizable, no gradient ever covers it.
 actor WallpaperPainter {

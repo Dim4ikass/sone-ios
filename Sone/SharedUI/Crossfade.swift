@@ -11,7 +11,7 @@ struct Crossfade<Value: Equatable, Content: View>: View {
     }
 
     private let value: Value
-    private let animation: (Value) -> Animation
+    private let animation: (Value) -> Animation?
     private let content: (Value) -> Content
 
     @Environment(\.accessibilityReduceMotion) private var reduced
@@ -19,9 +19,9 @@ struct Crossfade<Value: Equatable, Content: View>: View {
     /// What has to be on top in the end.
     @State private var target: Value
 
-    /// - Parameter animation: For the way to the given value.
+    /// - Parameter animation: For the way to the given value. Nil shows it at once.
     init(
-        _ value: Value, animation: @escaping (Value) -> Animation = { _ in Motion.backdrop },
+        _ value: Value, animation: @escaping (Value) -> Animation? = { _ in Motion.backdrop },
         @ViewBuilder content: @escaping (Value) -> Content
     ) {
         self.value = value

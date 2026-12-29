@@ -4,7 +4,8 @@ import Foundation
 ///
 /// `@unchecked Sendable`: `condition` guards all mutable state.
 final class GrowingFile: @unchecked Sendable {
-    static let pieceSize: Int64 = 512 * 1024
+    /// The first sound waits for one whole piece, so it is small: sixteen seconds of music.
+    static let pieceSize: Int64 = 256 * 1024
 
     let url: URL
     let size: Int64

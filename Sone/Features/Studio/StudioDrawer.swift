@@ -67,7 +67,8 @@ struct StudioDrawer: View {
                         if let end, Motion.projected(offset, velocity: end.velocity.x) < -width / 3 {
                             close()
                         } else {
-                            withAnimation(reduced ? nil : Motion.snappy) { offset = 0 }
+                            let back = Motion.release(velocity: end?.velocity.x ?? 0, distance: -offset)
+                            withAnimation(reduced ? nil : back) { offset = 0 }
                         }
                     }
                 ))

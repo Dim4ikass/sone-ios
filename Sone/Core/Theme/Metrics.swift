@@ -34,8 +34,8 @@ enum Motion {
     static let smooth = Animation.spring(response: 0.42, dampingFraction: 1)
     /// The full-screen player on its way up and down.
     static let sheet = Animation.spring(response: 0.42, dampingFraction: 1)
-    /// A button of the player that gives way below the finger.
-    static let press = Animation.spring(response: 0.26, dampingFraction: 0.6)
+    /// A button of the player that gives way below the finger. A finger on glass carries no momentum, so nothing swings.
+    static let press = Animation.spring(response: 0.26, dampingFraction: 1)
     /// Things that were set in motion by hand: a dropped row, a like.
     static let bouncy = Animation.spring(response: 0.42, dampingFraction: 0.74)
     /// Pictures that arrive late.
@@ -44,8 +44,6 @@ enum Motion {
     static let cover = Animation.easeOut(duration: 0.2)
     /// Slower than everything else, because the whole screen changes its color.
     static let backdrop = Animation.easeInOut(duration: 0.55)
-    /// The change of the design. Short, because the whole app changes, and the same for all of its parts.
-    static let design = Animation.easeInOut(duration: 0.22)
     static let lyrics = Animation.spring(response: 0.6, dampingFraction: 1)
     /// Chases the finger closely enough to feel attached to it.
     static let follow = Animation.interactiveSpring(response: 0.18, dampingFraction: 0.86)

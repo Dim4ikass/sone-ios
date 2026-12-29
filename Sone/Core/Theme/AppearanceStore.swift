@@ -2,25 +2,6 @@ import Combine
 import SwiftUI
 import UIKit
 
-/// What `WallpaperView` shows. Pictures are finished here, so that drawing them costs nothing.
-struct WallpaperLook: Equatable {
-    enum Content {
-        case picture(UIImage)
-        /// The user's photo. The view shows the part that was chosen, see `WallpaperCrop`.
-        case photo(UIImage)
-        case scene(WallpaperScene)
-        case color(RGB)
-    }
-
-    /// Changes with every new look and starts the cross-fade.
-    let id: Int
-    let content: Content
-    /// Belongs to a new design and arrives together with it.
-    var isOfDesign = false
-
-    static func == (left: WallpaperLook, right: WallpaperLook) -> Bool { left.id == right.id }
-}
-
 /// The design of the app and its background: a wallpaper of this design or a photo, on request in the colors of the
 /// current cover.
 @MainActor
@@ -87,6 +68,8 @@ final class AppearanceStore: ObservableObject {
     private var renderTask: Task<Void, Never>?
     private var switchTask: Task<Void, Never>?
     private var isSwitching = false
+    /// While pictures of the old design lie over the app, nothing has to fade.
+    private var isCovered = false
     private var isPhotoLoaded = false
 
     init(defaults: UserDefaults = .standard) {
@@ -123,29 +106,44 @@ final class AppearanceStore: ObservableObject {
 
     // MARK: - Design
 
-    /// Paints the wallpaper of the design first. Then surfaces, type and background change in one short step. Of several
-    /// quick taps only the last one counts.
-    func choose(_ selection: AppDesignStyle, animated: Bool = true) {
-        let style = selection.available
-        guard style != chosenDesign else { return }
+    /// The only way to another design. Its wallpaper is painted first. Then everything changes in one step below a
+    /// picture of the old look, see `DesignSwitch`. Of several quick taps only the last one counts.
+    /// - Parameters:
+    ///   - selection: Nil keeps the design, for the way to Studio.
+    ///   - close: Lets go of the gallery.
+    ///   - change: What belongs to the same step, such as the way out of Studio.
+    func choose(_ selection: AppDesignStyle?, close: @escaping () -> Void = {}, change: (() -> Void)? = nil) {
+        let style = selection?.available ?? design
+        guard change != nil || style != chosenDesign else { return }
         chosenDesign = style
         switchTask?.cancel()
         // Back to the design that is still shown.
-        guard style != design else { return }
+        guard change != nil || style != design else { return }
         let next = wallpaper.suits(style) ? wallpaper : style.defaultWallpaper
         switchTask = Task { [weak self] in
-            guard let content = await self?.paint(next), !Task.isCancelled, let self else { return }
-            // What is being painted for the last design would come too late.
-            renderTask?.cancel()
-            withAnimation(animated ? Motion.design : nil) {
-                self.isSwitching = true
-                self.design = style
-                self.isSwitching = false
+            guard let self else { return }
+            let content = style == design ? nil : await paint(next)
+            guard !Task.isCancelled else { return }
+            isCovered = true
+            await DesignSwitch.run(close: close) {
+                if let content { self.show(style, content: content) }
+                change?()
+            } settle: {
+                await self.renderTask?.value
             }
-            // Without the photo the background keeps its color, `loadPhoto` paints it.
-            if next == .photo, photo == nil { return }
-            look = WallpaperLook(id: look.id + 1, content: content, isOfDesign: true)
+            isCovered = false
         }
+    }
+
+    private func show(_ style: AppDesignStyle, content: WallpaperLook.Content) {
+        // What is being painted for the last design would come too late.
+        renderTask?.cancel()
+        isSwitching = true
+        design = style
+        isSwitching = false
+        // Without the photo the background keeps its color, `loadPhoto` paints it.
+        if wallpaper == .photo, photo == nil { return }
+        look = WallpaperLook(id: look.id + 1, content: content, isOfDesign: true)
     }
 
     // MARK: - Input
@@ -198,11 +196,12 @@ final class AppearanceStore: ObservableObject {
         if stored == nil { wallpaper = design.defaultWallpaper } else { photoChanged() }
     }
 
-    func setPhoto(_ image: UIImage, crop: WallpaperCrop) async throws {
+    /// - Parameter isWallpaper: False for Studio, which leaves the wallpaper of the classic design alone.
+    func setPhoto(_ image: UIImage, crop: WallpaperCrop, isWallpaper: Bool = true) async throws {
         photo = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.save(image) }.value
         isPhotoLoaded = true
         setCrop(crop)
-        if wallpaper == .photo { photoChanged() } else { wallpaper = .photo }
+        if wallpaper == .photo { photoChanged() } else if isWallpaper { wallpaper = .photo }
     }
 
     func setCrop(_ crop: WallpaperCrop) {
@@ -212,10 +211,15 @@ final class AppearanceStore: ObservableObject {
 
     /// Back to the default wallpaper of the design. The photo is deleted.
     func reset() {
+        removePhoto()
+        wallpaper = design.defaultWallpaper
+    }
+
+    func removePhoto() {
         WallpaperPhotoStore.delete()
         isPhotoLoaded = true
         photo = nil
-        wallpaper = design.defaultWallpaper
+        if wallpaper == .photo { wallpaper = design.defaultWallpaper }
     }
 
     /// Everything as after installing.
@@ -270,7 +274,7 @@ final class AppearanceStore: ObservableObject {
             if wallpaper == .photo, photo == nil { return }
             let content = await paint(wallpaper)
             guard !Task.isCancelled else { return }
-            look = WallpaperLook(id: look.id + 1, content: content)
+            look = WallpaperLook(id: look.id + 1, content: content, isOfDesign: isCovered)
         }
     }
 }

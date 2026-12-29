@@ -9,7 +9,6 @@ struct RootView: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.accessibilityReduceMotion) private var reduced
 
     @StateObject private var choice = InterfaceChoice()
 
@@ -82,16 +81,15 @@ struct RootView: View {
             .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented, isLinkOpen: $isSyncQuestionPresented))
             .environmentObject(choice)
             .environment(\.colorScheme, .dark)
-            .transition(.opacity)
         } else {
-            classic.environmentObject(choice).transition(.opacity)
+            classic.environmentObject(choice)
         }
 
     }
 
     var body: some View {
+        // `DesignSwitch` covers the change. Two shells that fade through each other would show both layouts.
         ZStack { surface }
-        .animation(reduced ? nil : Motion.design, value: choice.mode)
         .onChange(of: choice.mode) { _, mode in
             if mode == .studio {
                 // Drop any half-finished gestures without changing the route or transport.

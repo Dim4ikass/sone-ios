@@ -13,7 +13,7 @@ struct WallpaperView: View {
     var allowsVideo = false
 
     var body: some View {
-        Crossfade(appearance.look, animation: { $0.isOfDesign ? Motion.design : Motion.backdrop }) { look in
+        Crossfade(appearance.look, animation: { $0.isOfDesign ? nil : Motion.backdrop }) { look in
             WallpaperContentView(content: look.content, crop: appearance.crop)
         }
         // Only the artwork goes through this pass. Overlaid controls and subsequent

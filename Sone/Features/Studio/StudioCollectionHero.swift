@@ -229,7 +229,7 @@ struct StudioCollectionWash: View {
                 guard !Task.isCancelled else { return }
                 if let sample { tints.keep(sample, for: key) }
                 if tones != sample {
-                    withAnimation(reduced ? nil : .easeInOut(duration: 0.2)) { tones = sample }
+                    withAnimation(reduced ? nil : Motion.cover) { tones = sample }
                 }
             }
     }

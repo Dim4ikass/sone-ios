@@ -138,7 +138,7 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.floatingTopBar(height: top + PlayerHeader.barHeight, includesInset: true) { bar }
+            content.floatingTopBar(height: top + PlayerHeader.barHeight) { bar }
         } else {
             content.sheetScrollEdges()
         }
