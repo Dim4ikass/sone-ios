@@ -18,25 +18,25 @@ struct SoundSection: View {
                         .foregroundStyle(.secondary)
                 }
                 .lineLimit(1)
-                .padding(.horizontal, Metrics.margin)
-                .frame(minHeight: 50)
-                .insetSurface(in: ControlShape())
+                .frame(minHeight: 32)
                 .contentShape(ControlShape())
             }
             .buttonStyle(.pressable(haptic: true))
+            .settingsCard()
 
             HintedToggle(
                 title: localization[.normalization],
                 hint: localization[.normalizationHint],
                 isOn: $sound.isNormalizationOn
             )
-            Divider()
-            TransitionControls()
-            CrossfadeCurvePicker()
-            Divider()
+            .settingsCard()
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                TransitionControls()
+                CrossfadeCurvePicker()
+            }
+            .settingsCard()
             PlaybackSettings()
-            Divider()
-            CarModeSettings()
+            CarModeSettings().settingsCard()
             if sound.hasSaveFailed {
                 Text(localization[.soundSaveFailed]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
             }

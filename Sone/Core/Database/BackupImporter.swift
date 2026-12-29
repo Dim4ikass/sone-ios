@@ -165,6 +165,7 @@ extension LibraryDatabase {
             INSERT OR REPLACE INTO main.settings(key,value) SELECT '\(Self.notePrefix)'||m.local_id,s.value
               FROM incoming.settings s JOIN list_map m ON s.key='\(Self.notePrefix)'||m.old;
             """)
+            try Self.transferAlbumLikes(db, importing: true)
             // Reject incomplete mappings even if the input omitted SQLite constraints.
             guard try db.rows("""
             SELECT 1 WHERE (SELECT count(*) FROM incoming.playlist_tracks) !=

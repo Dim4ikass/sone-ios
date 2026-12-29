@@ -30,7 +30,6 @@ struct StorageSection: View {
             .padding(.horizontal, Metrics.margin)
             .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
             Text(localization[.storageHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
-            AutoCacheSettings()
         }
         .animation(Motion.smooth, value: usage)
         // Again after every download and every reset.

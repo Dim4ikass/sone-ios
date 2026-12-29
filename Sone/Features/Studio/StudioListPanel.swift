@@ -59,10 +59,11 @@ struct StudioAlbumPanel: View {
     var body: some View {
         StudioScroll {
             StudioActionHeader(title: album.title, subtitle: album.artist) {
-                ArtCover(art: CoverArt(library.cover(ofSongs: album.trackIDs)), cornerRadius: 4, size: .row)
+                ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 4, size: .row)
             }
         } content: {
             VStack(spacing: 0) {
+                AlbumHeart(album: album)
                 StudioLibraryPin(pin: Pin(album))
                 if !album.trackIDs.isEmpty {
                     StudioActionRow(symbol: "text.badge.plus", title: .addToPlaylist) { choosing = true }

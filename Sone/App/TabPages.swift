@@ -41,10 +41,6 @@ struct TabPages: View {
             pager.width = max(1, width)
         }
         .overlay {
-            // The end of a list must not mix with the title of the track and the names of the tabs.
-            BarFade(barHeight: barHeight)
-        }
-        .overlay {
             bars
                 .padding(.bottom, -barDrop)
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)

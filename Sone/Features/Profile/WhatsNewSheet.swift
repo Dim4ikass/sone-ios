@@ -97,7 +97,7 @@ struct WhatsNewSheet: View {
         VStack(alignment: .leading, spacing: ActiveDesign.tokens.hasRules ? 14 : 22) {
             ForEach(WhatsNew.allCases) { item in
                 if ActiveDesign.tokens.hasRules { Rectangle().fill(Color.primary.opacity(0.3)).frame(height: 1) }
-                row(item)
+                WhatsNewRow(item: item)
                 if item == .aura { preview }
             }
         }
@@ -114,7 +114,27 @@ struct WhatsNewSheet: View {
             .frame(maxWidth: .infinity)
     }
 
-    private func row(_ item: WhatsNew) -> some View {
+    private var doneBar: some View {
+        Button { dismiss() } label: {
+            Text(localization[.whatsNewDone])
+                .font(.headline)
+                .foregroundStyle(theme.onAccent(for: colorScheme))
+                .frame(maxWidth: .infinity, minHeight: 50)
+                .background(theme.accent(for: colorScheme), in: ControlShape())
+                .contentShape(ControlShape())
+        }
+        .buttonStyle(.pressable(haptic: true))
+        .padding(.horizontal, Self.margin)
+        .padding(.vertical, 12)
+        .background { BarBackdrop(edge: .bottom).ignoresSafeArea(edges: .bottom) }
+    }
+}
+
+struct WhatsNewRow: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    let item: WhatsNew
+
+    var body: some View {
         HStack(spacing: 16) {
             Image(systemName: item.symbolName)
                 .font(.system(size: 22, weight: ActiveDesign.tokens.hasRules ? .bold : .regular))
@@ -131,21 +151,6 @@ struct WhatsNewSheet: View {
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .combine)
-    }
-
-    private var doneBar: some View {
-        Button { dismiss() } label: {
-            Text(localization[.whatsNewDone])
-                .font(.headline)
-                .foregroundStyle(theme.onAccent(for: colorScheme))
-                .frame(maxWidth: .infinity, minHeight: 50)
-                .background(theme.accent(for: colorScheme), in: ControlShape())
-                .contentShape(ControlShape())
-        }
-        .buttonStyle(.pressable(haptic: true))
-        .padding(.horizontal, Self.margin)
-        .padding(.vertical, 12)
-        .background { BarBackdrop(edge: .bottom).ignoresSafeArea(edges: .bottom) }
     }
 }
 

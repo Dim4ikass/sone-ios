@@ -37,8 +37,8 @@ func testStudioPages() {
     check(router[path: .home].isEmpty && router.isAtFirstScreen, "Studio: retap dismisses both radio detail types")
 
     let lists = (0..<8).map { LibraryPlaylist(id: String($0), title: "Mix \($0)", entries: []) }
-    let album = LibraryAlbum(id: "0", title: "Dämmerung", artist: "Nord", trackIDs: ["a"])
-    let artist = LibraryArtist(id: "0", name: "Nord", trackIDs: ["c"])
+    let album = LibraryAlbum(id: "dämmerung\nnord", title: "Dämmerung", artist: "Nord", trackIDs: ["a"])
+    let artist = LibraryArtist(id: "nord", name: "Nord", trackIDs: ["c"])
     let pins = lists.map { StartPin(.playlist($0.id)) }
     let recents = [HomeResumeItem(kind: .playlist("1"), playedAt: 8),
                    HomeResumeItem(kind: .album(album), playedAt: 6)]
@@ -58,14 +58,30 @@ func testStudioPages() {
     data.downloads = ["b"]
     data.folders = [PlaylistFolder(id: "0", title: "Mix folder")]
     data.favorites = ["a"]
-    let catalog = StudioCatalog.Snapshot(revision: 1, artists: [artist], albums: [album], favorites: [album],
+    var subscriptions: [Subscription] = []
+    let catalog = StudioCatalog.Snapshot(revision: 1, artists: [artist], albums: [album],
                                          search: SearchIndex(artists: [artist], albums: [album]))
     let selected = [Pin(lists[4]), Pin(album), Pin(artist), Pin(lists[2])]
     func page(_ category: LibraryCategory? = nil, query: String = "", reversed: Bool = false) -> StudioLibraryEntry.Page {
         let request = StudioLibraryEntry.Request(revision: 1, catalog: 1, filter: category, query: query,
-                                                 reversed: reversed, pins: selected, language: .en)
+                                                 reversed: reversed, pins: selected, subscriptions: subscriptions, language: .en)
         return StudioLibraryEntry.page(request, data: data, catalog: catalog, labels: AppLanguage.en.strings)
     }
+    check(page(.artists).entries.isEmpty && page(.albums).entries.isEmpty &&
+          !page().entries.contains { $0.filter == .artists || $0.filter == .albums },
+          "Studio: a liked track, old pins and stale catalog cannot create subscriptions or album hearts")
+    check(SmartPlaylist.allCases == [.top, .forgotten], "Library: only listening-based smart playlists")
+    check(!Pin(album).belongs(to: data, subscriptions: []) && !Pin(artist).belongs(to: data, subscriptions: []),
+          "Library: hidden pins cannot bypass membership")
+    subscriptions = [Subscription(key: "elsewhere", name: "Elsewhere", deezerID: 8, cover: nil)]
+    check(page(.artists).entries.map(\.title) == ["Elsewhere"] && page(.albums).entries.isEmpty,
+          "Studio: follow without a matching local track")
+    subscriptions = [Subscription(key: artist.id, name: artist.name, deezerID: 8, cover: nil)]
+    data.likedAlbums[album.id] = album
+    check(LibraryArtist.followed(subscriptions, in: [artist]).first?.trackIDs == ["c"],
+          "Library: subscriptions reuse matching local tracks")
+    check(LibraryAlbum.liked([:], in: [album]).isEmpty && LibraryAlbum.liked(data.likedAlbums, in: [album]) == [album],
+          "Library: only explicit album hearts include local albums")
     let mixed = page()
     check(mixed.entries.prefix(4).map(\.id) == selected.map(\.id) &&
           page(reversed: true).entries.prefix(4).map(\.id) == selected.map(\.id), "Studio: pins precede both sort orders")

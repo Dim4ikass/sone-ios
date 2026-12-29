@@ -7,6 +7,7 @@ final class NowPlayingController {
     enum Command {
         case play
         case pause
+        case stop
         case togglePlayPause
         case next
         case previous
@@ -41,7 +42,7 @@ final class NowPlayingController {
     var onBroadcastCommand: ((Command) -> Void)?
 
     /// The tracks have to wait: a station has the lock screen.
-    private var isBroadcast = false
+    private(set) var isBroadcast = false
 
     private let commandCenter = MPRemoteCommandCenter.shared()
     private let infoCenter = MPNowPlayingInfoCenter.default()
@@ -51,6 +52,7 @@ final class NowPlayingController {
     init() {
         register(commandCenter.playCommand) { _ in .play }
         register(commandCenter.pauseCommand) { _ in .pause }
+        register(commandCenter.stopCommand) { _ in .stop }
         register(commandCenter.togglePlayPauseCommand) { _ in .togglePlayPause }
         register(commandCenter.nextTrackCommand) { _ in .next }
         register(commandCenter.previousTrackCommand) { _ in .previous }

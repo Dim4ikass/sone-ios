@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Keep transfer state alive until the document picker has actually dismissed.
-struct StudioData: View {
+struct LibraryDataSettings: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var reset: DataResetService
     @State private var importing = false
@@ -13,8 +13,7 @@ struct StudioData: View {
     private var busy: Bool { library.isBusy || library.isImporting || exporting || reset.isRunning }
 
     var body: some View {
-        BackupSection(isImporterPresented: $importing, isExporting: exporting, isSaved: saved, export: export, includesTools: false)
-        .disabled(busy)
+        BackupSection(isImporterPresented: $importing, isExporting: exporting, isSaved: saved, export: export)
         .fileImporter(isPresented: $importing, allowedContentTypes: BackupImporter.contentTypes) { result in
             if case .failure(let error) = result, (error as? CocoaError)?.code == .userCancelled { return }
             saved = false

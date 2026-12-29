@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Import and export of the library, what it takes on the device, and the diagnostic log. `SettingsScreen` shows the file dialogs.
+/// Library tools. LibraryDataSettings owns both file dialogs.
 struct BackupSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
@@ -14,34 +14,30 @@ struct BackupSection: View {
     let isExporting: Bool
     let isSaved: Bool
     let export: () -> Void
-    /// Studio links to these rows directly from its settings list.
-    var includesTools = true
-
     @EnvironmentObject private var reset: DataResetService
     @State private var isResetQuestionPresented = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Metrics.gap) {
-            Text(localization[.backupHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
-            transferBar
-            if library.isBusy { ProgressView() }
-            if let failure = library.backupError {
-                Text(localization[failure]).font(.footnote)
-            } else if isSaved {
-                Text(localization[.backupExported]).font(.footnote)
-            } else if let result = library.summary {
-                Text(localization.summary(of: result)).font(.footnote).monospacedDigit()
+        VStack(alignment: .leading, spacing: Metrics.margin) {
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                Text(localization[.studioData]).font(.headline)
+                Text(localization[.backupHint]).font(.footnote).foregroundStyle(.secondary)
+                transferBar
+                if library.isBusy { ProgressView() }
+                if let failure = library.backupError {
+                    Text(localization[failure]).font(.footnote)
+                } else if isSaved {
+                    Text(localization[.backupExported]).font(.footnote)
+                } else if let result = library.summary {
+                    Text(localization.summary(of: result)).font(.footnote).monospacedDigit()
+                }
             }
-            if includesTools {
-                Divider().padding(.vertical, 4)
-                StorageSection()
-                Divider().padding(.vertical, 4)
-                hiddenRecommendations
-                Divider().padding(.vertical, 4)
-                DiagnosticsSection()
-            }
-            Divider().padding(.vertical, 4)
-            resetButton
+            .settingsCard()
+            StorageSection().settingsCard()
+            AutoCacheSettings().settingsCard()
+            hiddenRecommendations.settingsCard()
+            DiagnosticsSection().settingsCard()
+            resetButton.settingsCard()
         }
         .alert(localization[.resetAllQuestion], isPresented: $isResetQuestionPresented) {
             Button(localization[.cancel], role: .cancel) {}
@@ -124,7 +120,7 @@ struct BackupSection: View {
                 .contentShape(ControlShape())
             }
             .buttonStyle(.pressable(haptic: true))
-            .disabled(reset.isRunning)
+            .disabled(reset.isRunning || library.isBusy || library.isImporting || isExporting)
             Text(localization[.resetAllHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
         }
     }

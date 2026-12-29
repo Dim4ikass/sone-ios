@@ -22,8 +22,13 @@ struct ProfileDrawerView: View {
                     row(.recents, symbolName: "clock.fill", route: .recents)
                     divider
                     row(.updates, symbolName: "bell.fill", route: .updates, count: updates.unreadCount)
-                    divider
-                    row(.settings, symbolName: "gearshape.fill", route: .settings)
+                }
+                .glassPanel()
+                VStack(spacing: 0) {
+                    ForEach(SettingsPage.allCases) { page in
+                        if page != .appearance { divider }
+                        row(page.title, symbolName: page.symbol, route: .settings(page))
+                    }
                 }
                 .glassPanel()
             }
@@ -83,7 +88,8 @@ struct ProfileDrawerView: View {
                     .foregroundStyle(.tint)
                     .frame(width: 28)
                 Text(localization[title])
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
+                    .lineLimit(2)
                     .minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
                 if count > 0 {

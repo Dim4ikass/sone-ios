@@ -7,22 +7,25 @@ struct PlaybackSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.margin) {
-            SleepTimerMenu()
+            SleepTimerMenu().settingsCard()
             HintedToggle(
                 title: localization[.autoplay],
                 hint: localization[.autoplayHint],
                 isOn: $playback.autoplays
             )
-            Divider()
-            quality(.qualityWiFi, $playback.wifiQuality)
-            quality(.qualityCellular, $playback.cellularQuality)
-            Text(localization[.qualityHint]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82))
-            Divider()
+            .settingsCard()
+            VStack(alignment: .leading, spacing: Metrics.margin) {
+                quality(.qualityWiFi, $playback.wifiQuality)
+                quality(.qualityCellular, $playback.cellularQuality)
+                Text(localization[.qualityHint]).font(.footnote).foregroundStyle(.secondary)
+            }
+            .settingsCard()
             HintedToggle(
                 title: localization[.downloadsOnlyWiFi],
                 hint: localization[.downloadsOnlyWiFiHint],
                 isOn: $playback.downloadsOnlyOnWiFi
             )
+            .settingsCard()
         }
     }
 

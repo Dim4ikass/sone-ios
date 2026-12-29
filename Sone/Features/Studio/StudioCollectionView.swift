@@ -168,6 +168,8 @@ struct StudioCollectionView<Extra: View>: View {
         HStack(spacing: 4) {
             if let artist = model.artist, model.artistPage {
                 StudioArtistActions(link: artist, cover: model.picture?.coverURL)
+            } else if let album = model.album {
+                AlbumHeart(album: album)
             } else if let remote = model.remote {
                 StudioCollectionSave(playlist: remote)
             } else if model.list != nil {

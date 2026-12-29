@@ -9,7 +9,7 @@ struct RouteView: View {
         case .stats: StatsScreen()
         case .recents: RecentsScreen()
         case .updates: UpdatesScreen()
-        case .settings: SettingsScreen()
+        case .settings(let page): SettingsScreen(page: page)
         case .equalizer: EqualizerScreen()
         case .dislikes: DislikesScreen()
         case .releases: ReleaseFeedScreen()
@@ -25,7 +25,6 @@ struct RouteView: View {
         case .genre(let genre): GenreScreen(genre: genre)
         case .onlinePlaylist(let playlist): OnlinePlaylistScreen(playlist: playlist)
         case .studioStation: CategoryScreen(category: .radio)
-        case .studioPreference: SettingsScreen()
         case .studioRadio(let seed):
             if let artist = seed.artist { ArtistScreen(link: artist) }
             else { CategoryScreen(category: .songs) }

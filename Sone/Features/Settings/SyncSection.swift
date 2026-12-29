@@ -9,7 +9,7 @@ struct SyncSection: View {
             if let account = sync.account {
                 SyncProfile(account: account).transition(.opacity)
             } else {
-                SyncForm().transition(.opacity)
+                SyncForm().settingsCard().transition(.opacity)
             }
         }
         .animation(Motion.smooth, value: sync.account == nil)
@@ -115,42 +115,42 @@ private struct SyncProfile: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
-            HStack(spacing: Metrics.gap) {
-                Image(systemName: symbolName)
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(.tint)
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 32)
-                    .accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(verbatim: account.name).font(.headline).lineLimit(1)
-                    Text(localization[status]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82)).contentTransition(.opacity)
+            VStack(alignment: .leading, spacing: Metrics.gap) {
+                HStack(spacing: Metrics.gap) {
+                    Image(systemName: symbolName)
+                        .font(.system(size: 20, weight: .semibold))
+                        .foregroundStyle(.tint)
+                        .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 32)
+                        .accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: account.name).font(.headline).lineLimit(1)
+                        Text(localization[status]).font(.footnote).foregroundStyle(Color.primary.opacity(0.82)).contentTransition(.opacity)
+                    }
+                    Spacer(minLength: 0)
+                    if sync.status == .syncing { ProgressView() }
                 }
-                Spacer(minLength: 0)
-                if sync.status == .syncing { ProgressView() }
-            }
-            .accessibilityElement(children: .combine)
-            if let date = account.lastSync {
-                Text(String(format: localization[.syncLast], text(date)))
-                    .font(.footnote)
-                    .foregroundStyle(Color.primary.opacity(0.82))
-                    .monospacedDigit()
-            }
-            VStack(spacing: 0) {
-                if !account.isRevoked {
-                    Button { showingRemote = true } label: { row(.remoteTitle, symbolName: "desktopcomputer") }
-                    HeadphoneSettings()
-                    Divider()
+                .accessibilityElement(children: .combine)
+                if let date = account.lastSync {
+                    Text(String(format: localization[.syncLast], text(date)))
+                        .font(.footnote)
+                        .foregroundStyle(Color.primary.opacity(0.82))
+                        .monospacedDigit()
                 }
-                Button { Task { await sync.syncNow() } } label: { row(.syncNow, symbolName: "arrow.triangle.2.circlepath") }
-                    .disabled(sync.status == .syncing)
-                Divider()
-                Button { isQuestionPresented = true } label: { row(.syncDisconnect, symbolName: "icloud.slash") }
             }
-            .buttonStyle(.pressable(haptic: true))
-            .padding(.horizontal, Metrics.margin)
-            .insetSurface(in: RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous))
+            .settingsCard()
+            if !account.isRevoked {
+                Button { showingRemote = true } label: { row(.remoteTitle, symbolName: "desktopcomputer") }
+                    .settingsCard()
+                HeadphoneSettings().settingsCard()
+            }
+            Button { Task { await sync.syncNow() } } label: { row(.syncNow, symbolName: "arrow.triangle.2.circlepath") }
+                .disabled(sync.status == .syncing)
+                .settingsCard()
+            Button { isQuestionPresented = true } label: { row(.syncDisconnect, symbolName: "icloud.slash") }
+                .settingsCard()
         }
+        .buttonStyle(.pressable(haptic: true))
         .animation(Motion.smooth, value: sync.status)
         .sheet(isPresented: $showingRemote) { ConnectSheet(account: account) }
         .alert(localization[.syncDisconnectQuestion], isPresented: $isQuestionPresented) {

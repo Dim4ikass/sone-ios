@@ -2,6 +2,14 @@ import Foundation
 
 /// The player comes back as it was left: the same queue, the same second, but silent until somebody presses play.
 extension AppContainer {
+    /// Keep the last playable queue. Teardown must not overwrite it with an empty one.
+    func endPlaybackForTermination() {
+        rememberPlayback()
+        isPlaybackRestored = false
+        radio.stop()
+        audio.stop()
+    }
+
     func connectMemory() {
         // Pause, another track, a jump, shuffle and repeat all change the engine. The values follow right after the call.
         audio.objectWillChange.sink { [weak self] _ in self?.rememberSoon() }.store(in: &cancellables)

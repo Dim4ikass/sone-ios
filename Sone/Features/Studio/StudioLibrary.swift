@@ -6,6 +6,7 @@ struct StudioLibrary: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var pins: PinStore
     @EnvironmentObject private var catalog: StudioCatalog
+    @EnvironmentObject private var recommendations: RecommendationStore
     @Environment(\.visualsPaused) private var paused
     @Environment(\.barHeight) private var barHeight
     @Environment(\.scenePhase) private var phase
@@ -23,7 +24,7 @@ struct StudioLibrary: View {
     private var request: StudioLibraryEntry.Request? {
         guard !paused && phase == .active && router.isAtFirstScreen else { return nil }
         return .init(revision: library.revision, catalog: catalog.snapshot?.revision, filter: filter,
-                     query: query, reversed: reversed, pins: pins.pins, language: localization.language)
+                     query: query, reversed: reversed, pins: pins.pins, subscriptions: recommendations.subscriptions, language: localization.language)
     }
 
     var body: some View {
@@ -55,7 +56,8 @@ struct StudioLibrary: View {
         } content: {
             LazyVStack(alignment: .leading, spacing: 0) {
                 order
-                if filter == nil && query.isEmpty && library.data.playlists.isEmpty && library.data.items.isEmpty {
+                if filter == nil && query.isEmpty && library.data.playlists.isEmpty && library.data.items.isEmpty
+                    && recommendations.subscriptions.isEmpty && library.data.likedAlbums.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text(localization[.studioLibraryFirst]).font(.headline.weight(.bold)).accessibilityAddTraits(.isHeader)
                         HStack(spacing: 8) {
@@ -67,7 +69,7 @@ struct StudioLibrary: View {
                 }
                 if catalog.failed {
                     Button(localization[.tryAgain]) {
-                        Task { await catalog.load(library.revision, favorites: library.data.favorites) }
+                        Task { await catalog.load(library.revision, likes: library.data.likedAlbums) }
                     }
                     .frame(minHeight: 44)
                 }
@@ -75,7 +77,7 @@ struct StudioLibrary: View {
                     if answered != request || (catalog.snapshot == nil && !catalog.failed) {
                         ProgressView().frame(maxWidth: .infinity, minHeight: 80)
                     } else {
-                        Text(localization[query.isEmpty ? .categoryEmpty : .searchEmptyTitle])
+                        Text(localization[emptyHint])
                             .font(.subheadline).foregroundStyle(Studio.secondary)
                         if filter != nil || !query.isEmpty {
                             Button(localization[.studioResetFilters]) {
@@ -113,6 +115,13 @@ struct StudioLibrary: View {
             page = result
             answered = request
         }
+    }
+
+    private var emptyHint: L10nKey {
+        if !query.isEmpty { return .searchEmptyTitle }
+        if filter == .artists { return .emptyArtistsHint }
+        if filter == .albums { return .emptyAlbumsHint }
+        return .categoryEmpty
     }
 
     private var filters: some View {
@@ -192,8 +201,8 @@ struct StudioLibraryRow: View {
         case .category(let category): router.open(.category(category))
         case .smart(let smart): router.open(.smartPlaylist(smart))
         case .folder(let folder): router.open(.folder(folder.id))
-        case .artist(let artist): router.open(.artist(ArtistLink(name: artist.name)))
-        case .album(let album): router.open(.album(album))
+        case .artist(let artist): router.open(.artist(ArtistLink(name: artist.name, deezerID: artist.deezerID)))
+        case .album(let album): router.open(album.route)
         case .playlist(let list): router.open(.playlist(list.id))
         case .track(let track): audio?.play(track, in: queue)
         }
@@ -207,10 +216,10 @@ struct StudioLibraryRow: View {
         case .smart(let item): icon(item.symbolName)
         case .folder: icon("folder.fill")
         case .artist(let artist):
-            ArtCover(art: CoverArt(library.cover(ofSongs: artist.trackIDs)), cornerRadius: 0, size: size)
+            ArtCover(art: CoverArt(library.portrait(of: artist)), cornerRadius: 0, size: size)
                 .clipShape(Circle())
         case .album(let album):
-            ArtCover(art: CoverArt(library.cover(ofSongs: album.trackIDs)), cornerRadius: 4, size: size)
+            ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 4, size: size)
         case .playlist(let list): StudioPlaylistArt(list: list, radius: 4, size: size)
         case .track(let track): StudioCover(track: track, size: size)
         }

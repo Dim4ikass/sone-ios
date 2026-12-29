@@ -149,7 +149,7 @@ struct StudioHome: View {
             }
         }
         if !seeds.isEmpty {
-            StudioTrackShelf(title: stats.recent.isEmpty ? .recentlyAdded : .recents,
+            StudioTrackShelf(title: stats.recent.isEmpty ? .categorySongs : .recents,
                              route: stats.recent.isEmpty ? .category(.songs) : .recents, tracks: seeds, small: true)
         }
         if !playlists.isEmpty { StudioPlaylistShelf(all: false) }
@@ -157,12 +157,12 @@ struct StudioHome: View {
             StudioTrackShelf(title: .studioForYou, route: .mix(mix.kind), tracks: mix.tracks)
         }
         if let seed = seeds.first { StudioRadioCard(seed: seed) }
-        if let albums = catalog.snapshot?.favorites, !albums.isEmpty {
+        if let albums = catalog.snapshot?.albums, !albums.isEmpty, !library.data.likedAlbums.isEmpty {
             StudioShelf(title: .studioAlbums) {
-                ForEach(albums) { album in
-                    NavigationLink(value: AppRoute.album(album)) {
+                ForEach(Array(albums.prefix(16))) { album in
+                    NavigationLink(value: album.route) {
                         StudioCard(title: album.title, detail: album.artist) {
-                            ArtCover(art: CoverArt(library.cover(ofSongs: album.trackIDs)), cornerRadius: 4, size: .card)
+                            ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 4, size: .card)
                         }
                     }
                     .buttonStyle(.pressable)
@@ -170,7 +170,7 @@ struct StudioHome: View {
                 }
             }
         }
-        if seeds.isEmpty && playlists.isEmpty && mixes.isEmpty {
+        if seeds.isEmpty && playlists.isEmpty && mixes.isEmpty && library.data.likedAlbums.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
                 Text(localization[.libraryEmptyTitle]).font(.headline.weight(.bold))
                 Text(localization[.libraryEmptyText]).foregroundStyle(Studio.secondary)
@@ -207,8 +207,8 @@ private struct StudioHomeTile: View {
                 }
                 .studioHold(station: station)
             case .album(let album):
-                NavigationLink(value: AppRoute.album(album)) {
-                    card(album.title) { ArtCover(art: CoverArt(library.cover(ofSongs: album.trackIDs)), cornerRadius: 0, size: .row) }
+                NavigationLink(value: album.route) {
+                    card(album.title) { ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 0, size: .row) }
                 }
                 .studioHold(album: album)
             case .mix(let mix):

@@ -12,8 +12,28 @@ struct StudioContent: View {
             case .library: StudioLibrary(jump: jump)
             }
         }
-        .background { Studio.background.ignoresSafeArea() }
+        .background { StudioBackdrop() }
         .scrollDismissesKeyboard(.immediately)
+    }
+}
+
+/// Studio keeps its dark canvas until a wallpaper is chosen in its own settings.
+struct StudioBackdrop: View {
+    @EnvironmentObject private var choice: InterfaceChoice
+    @EnvironmentObject private var appearance: AppearanceStore
+    @EnvironmentObject private var router: AppRouter
+    var isSettings = false
+
+    var body: some View {
+        Studio.background.ignoresSafeArea()
+            .overlay {
+                if choice.showsStudioWallpaper {
+                    AppBackground(allowsVideo: isSettings || router.isAtFirstScreen)
+                        .overlay { Color.black.opacity(0.55).ignoresSafeArea() }
+                        .onAppear { appearance.show(.dark) }
+                }
+            }
+            .allowsHitTesting(false)
     }
 }
 

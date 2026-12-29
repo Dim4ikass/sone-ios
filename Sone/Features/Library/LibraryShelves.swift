@@ -2,21 +2,25 @@ import SwiftUI
 
 /// Pins something or takes the pin away, for context menus.
 struct PinButton: View {
+    @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var pins: PinStore
+    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var toasts: ToastCenter
 
     let pin: Pin
 
     var body: some View {
         let isPinned = pins.contains(pin)
-        Button(action: toggle) {
-            Label(localization[isPinned ? .unpin : .pin], systemImage: isPinned ? "pin.slash" : "pin")
+        if pin.belongs(to: library.data, subscriptions: recommendations.subscriptions) {
+            Button(action: toggle) {
+                Label(localization[isPinned ? .unpin : .pin], systemImage: isPinned ? "pin.slash" : "pin")
+            }
         }
     }
 
     private func toggle() {
-        switch pins.toggle(pin) {
+        switch pins.toggle(pin, data: library.data, subscriptions: recommendations.subscriptions) {
         case .pinned: toasts.show(localization[.pinned], symbolName: "pin.fill")
         case .unpinned: toasts.show(localization[.unpinned], symbolName: "pin.slash.fill")
         case .full:
@@ -30,6 +34,7 @@ struct PinnedSection: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var pins: PinStore
+    @EnvironmentObject private var recommendations: RecommendationStore
 
     /// Songs of the pinned albums and artists, by the ID of the pin.
     @State private var songs: [String: [String]] = [:]
@@ -40,7 +45,7 @@ struct PinnedSection: View {
     }
 
     var body: some View {
-        let shown = pins.pins.filter { $0.kind != .playlist || library.playlist($0.key) != nil }
+        let shown = pins.pins.filter { $0.belongs(to: library.data, subscriptions: recommendations.subscriptions) }
         Group {
             if !shown.isEmpty {
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.gap) {
@@ -52,15 +57,17 @@ struct PinnedSection: View {
             }
         }
         .animation(Motion.smooth, value: shown.map(\.id))
-        .task(id: Request(pins: pins.pins, songs: library.data.items.count)) { await load() }
+        .task(id: Request(pins: pins.pins, songs: library.revision)) { await load() }
     }
 
     private func card(_ pin: Pin) -> some View {
         let list = pin.kind == .playlist ? library.playlist(pin.key) : nil
         let ids = songs[pin.id] ?? []
+        let album = pin.kind == .album ? library.data.likedAlbums[pin.key] : nil
+        let image = album?.release.map { Track.picture($0.cover, seed: $0.title) } ?? library.cover(ofSongs: ids)
         return NavigationLink(value: route(of: pin, ids)) {
             CompactCard(
-                art: list.map { library.art(of: $0) } ?? CoverArt(library.cover(ofSongs: ids)),
+                art: list.map { library.art(of: $0) } ?? CoverArt(image),
                 title: list?.title ?? pin.title
             )
             .overlay(alignment: .topTrailing) { PinBadge() }
@@ -72,7 +79,9 @@ struct PinnedSection: View {
     private func route(of pin: Pin, _ ids: [String]) -> AppRoute {
         switch pin.kind {
         case .playlist: return .playlist(pin.key)
-        case .album: return .album(LibraryAlbum(id: pin.key, title: pin.title, artist: pin.subtitle, trackIDs: ids))
+        case .album:
+            if let album = library.data.likedAlbums[pin.key], album.release != nil { return album.route }
+            return .album(LibraryAlbum(id: pin.key, title: pin.title, artist: pin.subtitle, trackIDs: ids))
         case .artist: return .artist(ArtistLink(name: pin.title))
         }
     }

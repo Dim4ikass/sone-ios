@@ -19,14 +19,13 @@ struct MenuLayer: View {
         ZStack {
             if let root = router.menuRoot {
                 // It would lie over the switches and the backup at the end of the settings.
-                let hasPlayer = root != .settings
+                let hasPlayer = !root.isSettings
                 NavigationStack(path: $router.menuPath) {
                     RouteView(route: root)
                         .toolbar { ToolbarItem(placement: .topBarLeading) { backButton } }
                         .navigationDestination(for: AppRoute.self) { route in RouteView(route: route) }
                 }
                 .environment(\.barHeight, hasPlayer ? barHeight : 0)
-                .overlay { if hasPlayer, barHeight > Self.barMargin { BarFade(barHeight: barHeight) } }
                 .overlay {
                     if hasPlayer {
                         miniPlayer

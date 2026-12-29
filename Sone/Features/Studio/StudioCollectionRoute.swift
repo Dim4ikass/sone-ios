@@ -15,7 +15,7 @@ struct StudioCollectionRoute: View {
         case .genre(let genre): StudioExploreGenre(genre: genre)
         case .studioStation(let station): StudioExploreStation(station: station).id(station.logo)
         case .studioRadio(let seed): StudioSeedPage(seed: seed)
-        case .settings, .stats, .updates, .recents, .studioPreference:
+        case .settings, .stats, .updates, .recents:
             StudioProfileDestination(route: route)
         default: RouteView(route: route)
         }
@@ -54,7 +54,7 @@ private struct StudioLocalCollection: View {
         case .album(let album):
             StudioCollectionView(StudioCollectionData(
                 title: album.title, artist: album.artist.isEmpty ? nil : ArtistLink(name: album.artist),
-                picture: library.cover(ofSongs: album.trackIDs), pin: Pin(album), ids: album.trackIDs
+                picture: library.picture(of: album), pin: Pin(album), album: album, ids: album.trackIDs
             ))
             .recordsHomeResume(of: album)
         case .smartPlaylist(let list):
@@ -112,7 +112,8 @@ private struct StudioRemoteCollection: View {
         case .release(let release, let artist):
             return StudioCollectionData(
                 title: release.title, description: localization.details(of: release), artist: ArtistLink(name: artist),
-                picture: .picture(release.cover, seed: release.title), tracks: tracks
+                picture: .picture(release.cover, seed: release.title),
+                album: LibraryAlbum(release: release, artist: artist), tracks: tracks
             )
         case .onlinePlaylist(let list):
             return StudioCollectionData(

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct ArtistsScreen: View {
+    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -17,18 +18,18 @@ struct ArtistsScreen: View {
                     return order.arrange(artists, matching: text, age: { ages.newest(of: $0.trackIDs) }) { ($0.name, "") }
                 }
                 if artists.isEmpty {
-                    EmptyCategory(symbolName: "music.mic")
+                    EmptyCategory(symbolName: "music.mic", hint: .emptyArtistsHint)
                 } else {
                     ListTools(text: $text, order: $order, orders: [.title, .newest, .oldest])
                     if shown.isEmpty { NothingFound() }
                 }
                 LazyVStack(spacing: 0) {
                     ForEach(shown) { artist in
-                        NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name))) {
+                        NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name, deezerID: artist.deezerID))) {
                             CatalogRow(
-                                art: CoverArt(library.cover(ofSongs: artist.trackIDs)),
+                                art: CoverArt(library.portrait(of: artist)),
                                 title: artist.name,
-                                subtitle: String(format: localization[.trackCount], artist.trackIDs.count),
+                                subtitle: localization[.following],
                                 isRound: true
                             )
                         }
@@ -41,9 +42,17 @@ struct ArtistsScreen: View {
                 LoadingRows()
             }
         }
-        .task(id: library.data.items.count) {
-            artists = (try? await LibraryDatabase.shared.artists()) ?? artists ?? []
+        .task(id: Request(revision: library.revision, subscriptions: recommendations.subscriptions)) {
+            let result = try? await LibraryDatabase.shared.followedArtists(recommendations.subscriptions)
+            guard !Task.isCancelled else { return }
+            memo = Memo()
+            artists = result ?? []
         }
+    }
+
+    private struct Request: Equatable {
+        let revision: Int
+        let subscriptions: [Subscription]
     }
 }
 
@@ -66,16 +75,16 @@ struct AlbumsScreen: View {
                     }
                 }
                 if albums.isEmpty {
-                    EmptyCategory(symbolName: "square.stack")
+                    EmptyCategory(symbolName: "square.stack", hint: .emptyAlbumsHint)
                 } else {
                     ListTools(text: $text, order: $order, orders: [.title, .artist, .newest, .oldest])
                     if shown.isEmpty { NothingFound() }
                 }
                 LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
                     PaperForEach(shown) { album in
-                        NavigationLink(value: AppRoute.album(album)) {
+                        NavigationLink(value: album.route) {
                             CoverCard(
-                                track: library.cover(ofSongs: album.trackIDs),
+                                track: library.picture(of: album),
                                 title: album.title,
                                 subtitle: album.artist,
                                 width: nil
@@ -89,8 +98,11 @@ struct AlbumsScreen: View {
                 LoadingRows()
             }
         }
-        .task(id: library.data.items.count) {
-            albums = (try? await LibraryDatabase.shared.albums()) ?? albums ?? []
+        .task(id: library.revision) {
+            let result = try? await LibraryDatabase.shared.likedAlbums(library.data.likedAlbums)
+            guard !Task.isCancelled else { return }
+            memo = Memo()
+            albums = result ?? []
         }
     }
 }
@@ -123,9 +135,10 @@ private struct EmptyCategory: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     let symbolName: String
+    let hint: L10nKey
 
     var body: some View {
-        EmptyStateView(symbolName: symbolName, title: localization[.emptyList], text: localization[.categoryEmpty])
+        EmptyStateView(symbolName: symbolName, title: localization[.emptyList], text: localization[hint])
     }
 }
 

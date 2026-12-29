@@ -10,7 +10,10 @@ extension AudioEngineManager {
     }
 
     func load(_ track: Track, at position: TimeInterval = 0, starts: Bool = true) {
-        if starts { onWillPlay?() }
+        if starts {
+            stoppedBySystem = false
+            onWillPlay?()
+        }
         skipTask?.cancel()
         skipTask = nil
         loadTask?.cancel()

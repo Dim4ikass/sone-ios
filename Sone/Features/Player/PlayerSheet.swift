@@ -13,10 +13,6 @@ final class PlayerSheet: ObservableObject {
 
 /// The numbers of the sheet, without any view.
 enum SheetMotion {
-    /// Radius of the upper corners as soon as the sheet has left the edge of the display.
-    static let cornerRadius: CGFloat = 36
-    /// Way on which the corners get round.
-    private static let cornerDistance: CGFloat = 96
     /// The app behind the open player stays still at full size and only dims smoothly.
     static let backdropDim: CGFloat = 0.4
 
@@ -25,9 +21,9 @@ enum SheetMotion {
     /// A flick up means "stay", however far the sheet has been pulled.
     private static let openingVelocity: CGFloat = -300
 
-    /// `offset` is the way in points from the open player.
-    static func corner(at offset: CGFloat) -> CGFloat {
-        cornerRadius * min(1, max(0, offset / cornerDistance))
+    /// Keep a full-bleed rectangle throughout the gesture, including spring overshoot.
+    static func translation(_ closure: CGFloat, height: CGFloat) -> CGFloat {
+        min(1, max(0, closure)) * height
     }
 
     static func dim(at closure: CGFloat) -> CGFloat {
@@ -53,7 +49,7 @@ struct MovingPlayer: ViewModifier {
     }
 }
 
-/// Moves the player. Offset and mask are all that changes, its layout is made once.
+/// One translation for the backdrop, header and body, with no animated clipping mask.
 struct SheetPlace: ViewModifier, Animatable {
     private var closure: CGFloat
     private let height: CGFloat
@@ -77,10 +73,8 @@ struct SheetPlace: ViewModifier, Animatable {
         // Record the actual interpolated position without a second animatable modifier.
         let _ = live.value = closure
         // The spring runs a little past its end, which must not leave a gap below the player.
-        let offset = fades ? 0 : max(0, closure) * height
-        let corner = SheetMotion.corner(at: offset)
+        let offset = fades ? 0 : SheetMotion.translation(closure, height: height)
         content
-            .clipShape(UnevenRoundedRectangle(topLeadingRadius: corner, topTrailingRadius: corner, style: .continuous))
             .offset(y: offset)
             .opacity(fades ? min(1, max(0, 1 - closure)) : 1)
     }

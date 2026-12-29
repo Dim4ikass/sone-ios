@@ -60,6 +60,8 @@ struct StudioCollectionPanel: View {
 }
 
 struct StudioLibraryPin: View {
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var recommendations: RecommendationStore
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var pins: PinStore
     @EnvironmentObject private var localization: LocalizationManager
@@ -68,13 +70,15 @@ struct StudioLibraryPin: View {
 
     var body: some View {
         let saved = pins.contains(pin)
-        return StudioActionRow(symbol: saved ? "pin.slash" : "pin", title: saved ? .unpin : .pin) {
-            dismiss()
-            switch pins.toggle(pin) {
-            case .pinned: toasts.show(localization[.pinned], symbolName: "pin.fill")
-            case .unpinned: toasts.show(localization[.unpinned], symbolName: "pin.slash.fill")
-            case .full:
-                toasts.show(String(format: localization[.pinLimit], PinStore.limit), symbolName: "exclamationmark.circle.fill")
+        if saved || pin.belongs(to: library.data, subscriptions: recommendations.subscriptions) {
+            StudioActionRow(symbol: saved ? "pin.slash" : "pin", title: saved ? .unpin : .pin) {
+                dismiss()
+                switch pins.toggle(pin, data: library.data, subscriptions: recommendations.subscriptions) {
+                case .pinned: toasts.show(localization[.pinned], symbolName: "pin.fill")
+                case .unpinned: toasts.show(localization[.unpinned], symbolName: "pin.slash.fill")
+                case .full:
+                    toasts.show(String(format: localization[.pinLimit], PinStore.limit), symbolName: "exclamationmark.circle.fill")
+                }
             }
         }
     }

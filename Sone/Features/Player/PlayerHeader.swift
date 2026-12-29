@@ -53,7 +53,8 @@ struct PlayerHeader: View {
                 .padding(.bottom, radioTitle == nil ? 8 : 0)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.pressable)
+            // Do not spring the title back to full size while the whole sheet moves.
+            .buttonStyle(PressableButtonStyle(scale: 1))
             .accessibilityLabel(localization[.closePlayer])
 
             if let radioTitle {
@@ -131,7 +132,7 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.floatingTopBar(height: top + PlayerHeader.barHeight) { bar }
+            content.floatingTopBar(height: top + PlayerHeader.barHeight, includesInset: true) { bar }
         } else {
             content
         }

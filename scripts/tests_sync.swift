@@ -22,6 +22,7 @@ func testSync() async throws {
     try await testSyncPlaylists(folder)
     try await testSyncStores(folder)
     try await testSyncPrivacy(folder)
+    try await testAlbumBackup(folder)
     try await testSyncSpeed(folder)
     try await testSyncService(folder)
     try await testSyncPolling(folder)
@@ -553,12 +554,81 @@ private func testThemeMigration(_ folder: URL) async throws {
         let backup = try SQLite(backupURL.path)
         try backup.migrate()
         try backup.rows("INSERT OR REPLACE INTO settings(key,value) VALUES('design','neumorphism')")
+        try backup.rows("INSERT INTO settings(key,value) VALUES(?,?)", [
+            "liked_album:deezer:42", #"{"title":"Test","artist":"Nord","deezerId":42,"type":"album"}"#
+        ])
+        try backup.rows("INSERT INTO settings(key,value) VALUES('liked_album:deezer:99','{}')")
         try backup.script("PRAGMA wal_checkpoint(TRUNCATE); PRAGMA journal_mode=DELETE")
     }
     let target = LibraryDatabase(folder: folder.appendingPathComponent("backup-target", isDirectory: true))
     _ = try await target.merge(backupURL)
     let imported = try await target.storedDesign()
     check(imported == .aura, "theme: backup setting neumorphism maps to aura")
+    let release = DeezerRelease(id: 42, title: "Test", cover: nil, date: nil, type: "album")
+    let remote = LibraryAlbum(release: release, artist: "Nord")
+    let likes = try await target.likedAlbums()
+    check(likes == [remote.id: remote], "library: a remote album survives backup import, malformed data is ignored")
+    try await target.setLike(remote, liked: false)
+    let local = LibraryAlbum(id: "test\nnord", title: "Test", artist: "Nord", trackIDs: ["1", "2"])
+    try await target.setLike(local, liked: true)
+    let snapshot = try await target.snapshot()
+    check(snapshot.likedAlbums.count == 1 && snapshot.likedAlbums[local.id]?.trackIDs == [] && snapshot.favorites.isEmpty,
+          "library: album likes are independent of track IDs and favorites")
+    try await target.setLike(local, liked: false)
+    let empty = try await target.likedAlbums()
+    check(empty.isEmpty, "library: removing an album heart survives a database reload")
+}
+
+private func testAlbumBackup(_ folder: URL) async throws {
+    let source = SyncDevice("album-source", folder, SyncCloud())
+    let prefix = "https://e-cdns-images.dzcdn.net/images/cover/0123456789abcdef0123456789abcdef/"
+    let original = prefix + "500x500-000000-80-0-0.jpg?discard-this#fragment"
+    let canonical = prefix + "250x250-000000-80-0-0.jpg"
+    let other = original.replacingOccurrences(of: "e-cdns-images", with: "cdn-images")
+    let covers = [original, other, "https://images.example/discard-this", "file:///discard-this",
+                  original.replacingOccurrences(of: ".net/", with: ".net.example/"),
+                  original.replacingOccurrences(of: "cover/", with: "artist/")]
+    for (index, address) in covers.enumerated() {
+        let id = index + 1
+        let json = #"{"title":"Test","artist":"Nord","deezerId":\#(id),"coverUrl":"\#(address)"}"#
+        try await source.rows("INSERT INTO settings(key,value) VALUES(?,?)", ["liked_album:deezer:\(id)", json])
+    }
+    try await source.rows("INSERT INTO settings(key,value) VALUES(?,?)", [
+        "liked_album:local:test\nnord", #"{"title":"Test","artist":"Nord","coverUrl":"file:///discard-this"}"#
+    ])
+    try await source.rows("INSERT INTO settings(key,value) VALUES('liked_album:deezer:9','discard-this')")
+    try await source.rows("""
+    INSERT INTO tracks(source,file_path,title,artist,album,duration_sec,format,added_at)
+    VALUES('local','ios:Documents/sample.m4a','Song','Nord','Test',42,'m4a',1)
+    """)
+    let before = try await source.values("SELECT * FROM tracks")
+    let originals = try await source.values("SELECT key,value FROM settings WHERE key GLOB 'liked_album:*' ORDER BY key")
+    let visible = try await source.library.likedAlbums()
+    check(visible["deezer:1"]?.release?.cover == canonical &&
+          visible["deezer:2"]?.release?.cover == canonical.replacingOccurrences(of: "e-cdns-images", with: "cdn-images") &&
+          visible.values.compactMap { $0.release?.cover }.count == 2, "album likes: restrict covers to public Deezer paths")
+    let file = try await BackupExporter.create(from: source.library)
+    defer { BackupExporter.clear() }
+    let bytes = try Data(contentsOf: file)
+    check(bytes.range(of: Data("discard-this".utf8)) == nil && bytes.range(of: Data("fragment".utf8)) == nil,
+          "album likes: no private URL, query, fragment or malformed record in the exported file")
+    let after = try await source.values("SELECT * FROM tracks")
+    let stored = try await source.values("SELECT key,value FROM settings WHERE key GLOB 'liked_album:*' ORDER BY key")
+    check(before == after && originals == stored, "album likes: export leaves source tracks and metadata unchanged")
+    // A copy produced elsewhere may still carry an arbitrary URL or a malformed row.
+    do {
+        let copy = try SQLite(file.path)
+        try copy.rows("UPDATE settings SET value=? WHERE key='liked_album:deezer:3'", [
+            #"{"title":"Test","artist":"Nord","deezerId":3,"coverUrl":"https://images.example/discard-this"}"#
+        ])
+        try copy.rows("INSERT INTO settings(key,value) VALUES('liked_album:deezer:9','discard-this')")
+    }
+    let target = SyncDevice("album-restored", folder, SyncCloud())
+    _ = try await target.library.merge(file)
+    let transferred = try await target.values("SELECT value FROM settings WHERE key GLOB 'liked_album:*'")
+    check(!transferred.contains { $0.contains("discard-this") }, "album likes: unsafe values never enter the target database")
+    let restored = try await target.library.likedAlbums()
+    check(restored == visible && restored.count == covers.count + 1, "album likes: local and online hearts survive export and import")
 }
 
 // MARK: - Token and speed

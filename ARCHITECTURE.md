@@ -86,11 +86,11 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ### Core/Database — SQLite
 - `SQLite` — обёртка, актор `LibraryDatabase` и миграции; `001.sql`…`007.sql` — миграции по порядку
-- `LibraryRepository`, `PlaylistRepository`, `OnlineLibrary` — запросы; `LibraryCatalog` — альбомы и исполнители
+- `LibraryRepository`, `PlaylistRepository`, `OnlineLibrary` — запросы; `LibraryCatalog` — альбомы и исполнители. `AlbumLikes` хранит явные отметки альбомов в settings.
 - `PlaylistFolders` — папки; `PlaylistDuplicates` — та же запись или та же песня из другого источника (`SongPrint`)
 - `PlaylistDetails` — описание (`settings`, ключ `playlist_note:<id>`) и путь своей обложки; `PlaylistCoverStore` — её файлы
   (`Application Support/PlaylistCovers`, в базе `ios:<имя>`, в бэкап сами картинки не входят)
-- `SmartPlaylists` — «Топ месяца», «Недавно добавленные», «Давно не слушал»: только запросы, в базе не хранятся
+- `SmartPlaylists` — «Топ месяца», «Давно не слушал»: только запросы, в базе не хранятся
 - `LocalLibraryScanner` — метаданные и обложки файлов; `BackupImporter`, `BackupExporter` — `.sonebackup`
 
 #### Схема v7 (`PRAGMA user_version`)
@@ -194,14 +194,14 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 
 ## SharedUI — общие компоненты
 - `PinnedScaffold` — рамка экрана с плавающей шапкой без подложки (настройки): контент начинается под ней и прокручивается до края экрана;
-  `TopEdgeBlur` — общий `ProgressiveBlur` для шапок, шторок и нижних панелей. Один материал с нелинейной маской закрывает весь ряд кнопок и системную область. На iOS 26 системный эффект под маской отключён. `BarBackdrop` — подложка панели во всю ширину.
+  `TopEdgeBlur` — системный мягкий край и `safeAreaBar` на iOS 26, на iOS 18 — материалы с плавными масками под верхним рядом кнопок. `BarBackdrop` — подложка панели во всю ширину.
 - `SharedUI/FeedMomentum` настраивает замедление ближайшей вертикальной ленты в UIKit. Горизонтальные карусели используют обычную физику.
 - `WindowSafeArea` — отступы окна и строки состояния из `UIWindowScene`. В `fullScreenCover` на отступ SwiftUI не полагаться: он бывает 0
 - `ScreenScaffold` — рамка экрана и `SectionView`; `ScreenEnvironment` — активная вкладка, отступы, скрытие клавиатуры
 - `SectionCard` — `listCard()` для списков. Сетки и карусели не получают общей рамки.
 - `AppBackground`, `WallpaperView` — фон. `WallpaperScenes` рисует плавный градиент либо два ровных цвета. `Crossfade` отвечает за смену изображений.
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
-- `EdgeFade` — `BarFade` под нижними панелями, `fadesAtSides` по краям каруселей. `TopEdgeBlur` размывает верхний край при прокрутке до самого низа заголовка и кнопок. Плавный переход к чёткому контенту начинается ниже них. Вкладки и настройки используют один `floatingTopBar`. [Перенос на Android и ПК](docs/UI_PARITY.md).
+- `EdgeFade` — `fadesAtSides` по краям каруселей. Вкладки и настройки используют общий `floatingTopBar`. Нижние панели оформляют только собственные границы.
 - `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
 - `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси
@@ -225,7 +225,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `Radio/` — `RadioScreen` (вход из поиска и категория медиатеки), `RadioStore` — списки, поиск и избранное (`UserDefaults`)
   - `RadioPlayerScreen`, `RadioMiniBar` — плеер и мини-плеер во время эфира; `StationViews` — логотип, `LIVE`, звёздочка, плитка
 - `Library/` — `LibraryScreen`; `LibraryShelves` — закреплённое, `PinButton` и полка умных плейлистов; `PinStore` — до 4 закреплений
-  (`UserDefaults`, в бэкап не входят); `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
+  (`UserDefaults`, в бэкап не входят). `AlbumHeart` ставит и снимает отметку локального альбома или релиза. `LibraryLayoutStore` — порядок категорий; `CategoryScreen` — экран по категории
   - `SongScreens` — избранное, песни, загруженные, альбом; `CatalogScreens` — артисты и альбомы; `SmartPlaylistScreen`
   - `PlaylistsScreen` — папки и плейлисты вне папок; `PlaylistFolderScreen` — папка, её строка и меню; `PlaylistRow` — строка плейлиста;
     `FolderDialogs` — вопросы о папках
@@ -234,7 +234,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `PlaylistEditSheet` — название, описание и обложка; `DuplicateAlert` — вопрос о дубликатах, `duplicateQuestions()` нужен каждой шторке, где добавляют треки
   - `SongCollectionScreen` — общие списки песен с поиском и выбором. `SongSelection` — выбор нескольких треков, `SelectionBar` — `PlaylistPickerSheet`, `DuplicateReview` — проверка совпадений перед удалением из списка; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
-  - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.sheet`; `PlayerSheet` — положение шторки, `SheetMotion` — её числа (скругление и
+  - `PlayerLayer` — слой плеера, жест закрытия, пружина `Motion.sheet`; `PlayerSheet` — положение шторки, `SheetMotion` — её числа (смещение и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать
   - `PlayerScreen`, `MiniPlayer`, `PlayerHeader`, `ResumeOffer` — продолжение с другого устройства в мини-плеере при паузе или пустой очереди
   - `MovingPlayer` и `SheetDim` следят за положением шторки. `PlayerLayer` возобновляет фон после закрытия. `SeekHandle` разрешает перемотку только с текущей позиции. `InteractiveCover` — листание очереди с передачей результата в `TrackTurn`.
@@ -254,7 +254,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `RecentsScreen`, `FeedScreens`, `ReleaseScreen`, `MixScreen`
 - `QuickAdd/` — `QuickAddSheet`, `QuickAddOption` — кнопка меню «+»; `QuickAddImport` — ссылка, CSV, ZIP и XML. Ссылка на профиль Spotify открывает меню Exportify; `SongListImport` — список текстом
   или файлом TXT/M3U; `ImportStatus` — ход, отмена и итог импорта
-- `Settings/` — `SettingsScreen`, `SettingsAccordion`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
+- `Settings/` — `SettingsScreen`, `SettingsPage` (шесть прямых разделов), `SettingsCard`, `LibraryDataSettings`, `AppearanceSection`, `DesignPicker`, `WallpaperPicker`, `WallpaperPhotoBar` (своё фото и сброс с вопросом),
   `PhotoCropScreen` (обои, круглый аватар и квадратная обложка плейлиста), `SoundSection`, `PlaybackSettings` (качество, загрузки), `BackupSection` (импорт и экспорт в одной капсуле, сброс),
   `StorageSection` — «Хранилище» и `AutoCacheSettings`, `OfflineQuotaRow` — выбор лимита загрузок. `Core/Audio/OfflineQuota` — локальное ограничение в ГБ и резервирование места для параллельных загрузок, `DiagnosticsSection` — копирование, экспорт и очистка лога;
   `SyncSection` — подключение и состояние синхронизации, `SyncLinkQuestion` — вопрос перед подключением по ссылке `sone://sync`
@@ -265,8 +265,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   При возврате в обычный интерфейс те же маршруты ведут к радио, исполнителю или списку треков.
   `StudioDrawer` — профиль и меню. Возврат к обычной теме доступен через общую галерею в настройках. `StudioComponents` — цвета, значки, обложка и заголовок с размытием.
   `StudioHomeFilters` объединяет четыре раздела с перемещаемой подложкой. На узком экране доступна горизонтальная прокрутка.
-  `StudioProfile` отвечает за маршруты, историю и уведомления. Для смены имени и фото `StudioProfileEditor` открывает общий `ProfileEditSheet`. `StudioData` использует общую `BackupSection` без дублирования ссылок на отдельные экраны.
-  `StudioPreferences` открывает общие `AppearanceSection`, `SoundSection`, `StorageSection`, `DiagnosticsSection` и `SyncSection`. Поиск и быстрые действия остаются доступны. В Studio тёмный фон фиксирован. Настройка плотности поверхностей доступна во всех стилях.
+  `StudioProfile` отвечает за маршруты, историю и уведомления. Для смены имени и фото `StudioProfileEditor` открывает общий `ProfileEditSheet`.
+  `StudioDrawer` открывает шесть общих экранов `SettingsScreen` и позволяет искать параметры. `StudioBackdrop` в `StudioContent` показывает выбранный фон под тёмной палитрой Studio.
   `StudioStats` — два столбца статистики за 7, 30 дней или всё время, рейтинги и предварительный просмотр перед отправкой.
   `StudioCreate` — создание плейлистов и ввод списка через SongListImport. `StudioTransfer` — выбор аудиофайлов,
   ссылки и чтение CSV, ZIP и XML вне главного потока, выбор списков до начала импорта через LibraryStore.

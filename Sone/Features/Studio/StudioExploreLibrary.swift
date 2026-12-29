@@ -36,6 +36,7 @@ private struct StudioExploreCatalog: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var pins: PinStore
     @EnvironmentObject private var catalog: StudioCatalog
+    @EnvironmentObject private var recommendations: RecommendationStore
     @Environment(\.visualsPaused) private var paused
     @Environment(\.scenePhase) private var phase
     @State private var text = ""
@@ -47,13 +48,14 @@ private struct StudioExploreCatalog: View {
         let active = !paused && phase == .active
         let request = StudioLibraryEntry.Request(
             revision: library.revision, catalog: catalog.snapshot?.revision, filter: category,
-            query: text, reversed: false, pins: pins.pins, language: localization.language
+            query: text, reversed: false, pins: pins.pins, subscriptions: recommendations.subscriptions, language: localization.language
         )
         return StudioExplorePage(title: localization[category.titleKey]) {
             StudioField(text: $text, prompt: .filterPrompt)
             if let page {
                 if page.entries.isEmpty {
-                    Text(localization[text.isEmpty ? .categoryEmpty : .searchEmptyTitle]).foregroundStyle(Studio.secondary)
+                    let hint: L10nKey = category == .artists ? .emptyArtistsHint : .emptyAlbumsHint
+                    Text(localization[text.isEmpty ? hint : .searchEmptyTitle]).foregroundStyle(Studio.secondary)
                 }
                 LazyVStack(spacing: 0) {
                     ForEach(page.entries) { item in
@@ -64,13 +66,13 @@ private struct StudioExploreCatalog: View {
                     }
                 }
             } else if catalog.failed {
-                Button(localization[.tryAgain]) { Task { await catalog.load(library.revision, favorites: library.data.favorites) } }
+                Button(localization[.tryAgain]) { Task { await catalog.load(library.revision, likes: library.data.likedAlbums) } }
             } else {
                 ProgressView()
             }
         }
         .task(id: active ? library.revision : nil) {
-            if active { await catalog.load(library.revision, favorites: library.data.favorites) }
+            if active { await catalog.load(library.revision, likes: library.data.likedAlbums) }
         }
         .task(id: active ? request : nil) {
             guard active, answered != request, let snapshot = catalog.snapshot else { return }

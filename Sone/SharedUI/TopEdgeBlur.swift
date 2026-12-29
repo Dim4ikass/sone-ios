@@ -1,70 +1,55 @@
 import SwiftUI
 
-/// A single GPU-backed material over the live backdrop. The full-strength region includes
-/// every control and the system inset. Only the extension toward the content tapers.
-struct ProgressiveBlur: View {
+/// iOS 18: sample the live backdrop only under the controls. Both masks have zero
+/// slope at their ends. The outer, lighter material reaches further into the list.
+private struct ProgressiveBlur: View {
     @Environment(\.accessibilityReduceTransparency) private var reduced
     @Environment(\.colorScheme) private var scheme
     let covered: CGFloat
-    var bottom = false
-    var reach: CGFloat = 28
-    var tint: Color?
 
     var body: some View {
-        let surface = tint ?? (scheme == .dark ? Color.black : Color.white)
-        let depth = max(0, covered) + reach
-        let edge = max(0, covered) / max(1, depth)
-        let tail = 1 - edge
-        Group {
+        ZStack(alignment: .top) {
             if reduced {
-                surface
+                (scheme == .dark ? Color.black : Color.white)
+                    .frame(height: covered + 30).mask { fade(30) }
             } else {
-                Rectangle()
-                    .fill(bottom ? Material.ultraThin : Material.regular)
-                    .overlay { surface.opacity(tint == nil ? 0.045 : 0.27) }
+                Rectangle().fill(Material.ultraThin)
+                    .frame(height: covered + 36).mask { fade(36) }
+                Rectangle().fill(Material.ultraThin)
+                    .frame(height: covered + 18).mask { fade(18) }
             }
-        }
-        .frame(height: depth)
-        .mask {
-            LinearGradient(stops: [
-                .init(color: .black, location: 0),
-                .init(color: .black, location: edge),
-                .init(color: .black.opacity(0.984), location: edge + tail * 0.125),
-                .init(color: .black.opacity(0.896), location: edge + tail * 0.25),
-                .init(color: .black.opacity(0.725), location: edge + tail * 0.375),
-                .init(color: .black.opacity(0.500), location: edge + tail * 0.50),
-                .init(color: .black.opacity(0.275), location: edge + tail * 0.625),
-                .init(color: .black.opacity(0.104), location: edge + tail * 0.75),
-                .init(color: .black.opacity(0.016), location: edge + tail * 0.875),
-                .init(color: .clear, location: 1)
-            ], startPoint: bottom ? .bottom : .top, endPoint: bottom ? .top : .bottom)
         }
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
-}
 
-/// For a bar already measured by its parent, including sheets that start below the status area.
-struct HeaderBlur: View {
-    var tint: Color?
-
-    var body: some View {
-        GeometryReader { proxy in
-            let outside = min(100, max(0, proxy.frame(in: .global).minY))
-            ProgressiveBlur(covered: outside + proxy.size.height, tint: tint)
-                .offset(y: -outside)
-        }
-        .allowsHitTesting(false)
+    private func fade(_ reach: CGFloat) -> LinearGradient {
+        let start = covered / max(1, covered + reach)
+        let tail = 1 - start
+        return LinearGradient(stops: [
+            .init(color: .black, location: 0),
+            .init(color: .black, location: start),
+            .init(color: .black.opacity(0.984), location: start + tail * 0.125),
+            .init(color: .black.opacity(0.896), location: start + tail * 0.25),
+            .init(color: .black.opacity(0.725), location: start + tail * 0.375),
+            .init(color: .black.opacity(0.500), location: start + tail * 0.50),
+            .init(color: .black.opacity(0.275), location: start + tail * 0.625),
+            .init(color: .black.opacity(0.104), location: start + tail * 0.75),
+            .init(color: .black.opacity(0.016), location: start + tail * 0.875),
+            .init(color: .clear, location: 1)
+        ], startPoint: .top, endPoint: .bottom)
     }
 }
 
-private struct ScrollEdge: ViewModifier {
+/// A moving player already includes the status inset. Its screen position must
+/// never add to the blur height during an interactive dismissal.
+private struct LegacyEdge: ViewModifier {
     let extraHeight: CGFloat
+    let includesInset: Bool
     @State private var scrolled = false
 
     func body(content: Content) -> some View {
         content
-            .withoutNativeTopEdge()
             .onScrollGeometryChange(for: Bool.self) { geometry in
                 geometry.contentOffset.y + geometry.contentInsets.top > 0
             } action: { _, value in scrolled = value }
@@ -72,10 +57,9 @@ private struct ScrollEdge: ViewModifier {
             .overlay {
                 if scrolled {
                     GeometryReader { proxy in
-                        let outside = min(160, max(0, proxy.frame(in: .global).minY))
-                        let edge = max(outside, proxy.safeAreaInsets.top) + extraHeight
-                        ProgressiveBlur(covered: edge)
-                            .offset(y: -outside)
+                        let outside = includesInset ? 0 : min(160, max(0, proxy.frame(in: .global).minY))
+                        let inset = includesInset ? 0 : max(outside, proxy.safeAreaInsets.top)
+                        ProgressiveBlur(covered: inset + extraHeight).offset(y: -outside)
                     }
                     .allowsHitTesting(false)
                 }
@@ -85,24 +69,66 @@ private struct ScrollEdge: ViewModifier {
 
 extension View {
     @ViewBuilder
-    func withoutNativeTopEdge() -> some View {
+    func navigationTopEdge(artworkInset: CGFloat? = nil) -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {
-            scrollEdgeEffectHidden(true, for: .top)
+            scrollEdgeEffectStyle(.soft, for: .top)
+                .scrollEdgeEffectHidden(true, for: .bottom)
+                .safeAreaPadding(.top, artworkInset ?? 0)
         } else {
-            self
+            modifier(LegacyEdge(extraHeight: artworkInset ?? 0, includesInset: false))
         }
         #else
-        self
+        modifier(LegacyEdge(extraHeight: artworkInset ?? 0, includesInset: false))
         #endif
     }
 
-    func navigationTopEdge(artworkInset: CGFloat? = nil) -> some View {
-        modifier(ScrollEdge(extraHeight: artworkInset ?? 0))
+    /// Keep a collapsing header's total content inset constant as the visible bar shrinks.
+    @ViewBuilder
+    func floatingTopBar<Bar: View>(height: CGFloat = 52, travel: CGFloat = 0, includesInset: Bool = false,
+                                   @ViewBuilder _ bar: () -> Bar) -> some View {
+        let visible = max(0, height - travel)
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.soft, for: .top)
+                .scrollEdgeEffectHidden(true, for: .bottom)
+                .safeAreaPadding(.top, travel)
+                .safeAreaBar(edge: .top, spacing: 0) { bar().frame(height: visible) }
+        } else {
+            modifier(LegacyEdge(extraHeight: visible, includesInset: includesInset))
+                .safeAreaPadding(.top, travel)
+                .overlay(alignment: .top) { bar().frame(height: visible) }
+        }
+        #else
+        modifier(LegacyEdge(extraHeight: visible, includesInset: includesInset))
+            .safeAreaPadding(.top, travel)
+            .overlay(alignment: .top) { bar().frame(height: visible) }
+        #endif
     }
 
-    func floatingTopBar<Bar: View>(height: CGFloat = 52, @ViewBuilder _ bar: () -> Bar) -> some View {
-        modifier(ScrollEdge(extraHeight: height))
-            .overlay(alignment: .top) { bar().frame(height: height) }
+    @ViewBuilder
+    func queueTopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            scrollEdgeEffectStyle(.soft, for: .top)
+                .safeAreaBar(edge: .top, spacing: 0) { bar() }
+        } else {
+            legacyQueueBar(bar)
+        }
+        #else
+        legacyQueueBar(bar)
+        #endif
+    }
+
+    private func legacyQueueBar<Bar: View>(_ bar: () -> Bar) -> some View {
+        safeAreaInset(edge: .top, spacing: 0) {
+            bar().background {
+                GeometryReader { proxy in
+                    let outside = min(100, max(0, proxy.frame(in: .global).minY))
+                    ProgressiveBlur(covered: outside + proxy.size.height).offset(y: -outside)
+                }
+                .allowsHitTesting(false)
+            }
+        }
     }
 }

@@ -9,7 +9,8 @@ enum AppTab: Hashable, CaseIterable {
 
 /// Every screen that can be opened on top of a tab, see `RouteView`.
 enum AppRoute: Hashable {
-    case stats, recents, updates, settings
+    case stats, recents, updates
+    case settings(SettingsPage)
     case equalizer, dislikes, releases
     case mix(MixKind)
     case playlist(String)
@@ -24,7 +25,11 @@ enum AppRoute: Hashable {
     case onlinePlaylist(DeezerPlaylist)
     case studioStation(RadioStation)
     case studioRadio(StudioRadioSeed)
-    case studioPreference(StudioPreference)
+
+    var isSettings: Bool {
+        if case .settings = self { return true }
+        return false
+    }
 }
 
 /// Where the sheet behind "+" starts.
@@ -41,6 +46,8 @@ final class AppRouter: ObservableObject {
     /// What is open on top of each tab. A tab keeps its place while another one is shown.
     @Published private var paths: [AppTab: [AppRoute]] = [:]
     @Published var isPlayerPresented = false
+    /// Orientation and the background follow completed presentations, not the tap that starts one.
+    @Published var playerHasEntered = false
     @Published var isDrawerOpen = false
     @Published var quickAdd: QuickAddPage?
     /// The screen that was opened from the menu of the profile. It covers the tabs together with their bar.

@@ -20,7 +20,11 @@ enum L10nKey: String, CaseIterable {
     case homePlaylistsHint
     case recents
     case recentsEmpty
-    case recentlyAdded
+    case studioPlainBackground
+    case emptyArtistsHint
+    case emptyAlbumsHint
+    case likeAlbum
+    case unlikeAlbum
 
     // Library
     case categoryEmpty
@@ -583,7 +587,6 @@ enum L10nKey: String, CaseIterable {
     case smartPlaylists
     case smartTop
     case smartTopHint
-    case smartRecentHint
     case smartForgotten
     case smartForgottenHint
 

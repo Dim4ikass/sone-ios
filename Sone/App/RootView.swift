@@ -36,13 +36,13 @@ struct RootView: View {
         ZStack {
             ZStack {
                 TabPages(pager: pager, drawer: drawer)
-                    .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.isPlayerPresented)
+                    .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.playerHasEntered)
                     .accessibilityHidden(router.isDrawerOpen || router.menuRoot != nil || router.isPlayerPresented)
                 DrawerLayer(pull: drawer)
-                    .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.isPlayerPresented)
+                    .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.playerHasEntered)
                     .accessibilityHidden(router.menuRoot != nil)
                 MenuLayer()
-                    .environment(\.visualsPaused, car.isPresented || router.isPlayerPresented)
+                    .environment(\.visualsPaused, car.isPresented || router.playerHasEntered)
                     .accessibilityHidden(router.isPlayerPresented)
             }
             .modifier(BehindPlayer(sheet: sheet))

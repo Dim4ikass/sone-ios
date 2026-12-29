@@ -10,7 +10,6 @@ struct StudioQueue: View {
     @State private var removing: StudioQueuePlan.Entry?
     @State private var pending: StudioQueueKey?
     @State private var confirming = false
-    @State private var scrolled = false
 
     var body: some View {
         let key = StudioQueueKey(audio.queue)
@@ -36,11 +35,7 @@ struct StudioQueue: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .onScrollGeometryChange(for: Bool.self) { $0.contentOffset.y + $0.contentInsets.top > 0 }
-            action: { _, value in scrolled = value }
-        .safeAreaInset(edge: .top, spacing: 0) {
-            header.background { if scrolled { HeaderBlur(tint: Studio.background) } }
-        }
+        .queueTopBar { header }
         .studioPanel()
         .task(id: key) {
             let queue = audio.queue

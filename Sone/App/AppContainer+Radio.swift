@@ -7,17 +7,21 @@ extension AppContainer {
         radio.activate = { [audio] in try audio.session.activate() }
         // The queue stays where it is.
         radio.onWillPlay = { [audio] in audio.pause() }
-        audio.onWillPlay = { [radio] in radio.stop() }
-        audio.onSessionEvent = { [weak self, radio, car] event in
-            radio.handle(event)
-            car.outputDidChange()
+        audio.onWillPlay = { [weak radio] in radio?.stop() }
+        audio.onSessionEvent = { [weak self] event in
+            self?.radio.handle(event)
+            self?.car.outputDidChange()
             self?.headphones.handle(event)
         }
         radio.onChange = { [weak self] in self?.showRadio() }
-        audio.nowPlaying.onBroadcastCommand = { [radio] command in
+        audio.nowPlaying.onBroadcastCommand = { [weak audio, weak radio] command in
+            guard let radio else { return }
             switch command {
             case .play: radio.resume()
             case .pause: radio.pause()
+            case .stop:
+                radio.stop()
+                audio?.stop(keepingQueue: true)
             case .togglePlayPause: radio.togglePlayPause()
             case .next, .previous, .seek, .setRepeat, .setShuffle: break
             }

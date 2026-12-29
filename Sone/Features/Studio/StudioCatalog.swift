@@ -28,14 +28,13 @@ final class StudioCatalog: ObservableObject {
         let revision: Int
         let artists: [LibraryArtist]
         let albums: [LibraryAlbum]
-        let favorites: [LibraryAlbum]
         let search: SearchIndex
     }
 
     @Published private(set) var snapshot: Snapshot?
     @Published private(set) var failed = false
 
-    func load(_ revision: Int, favorites: [String]) async {
+    func load(_ revision: Int, likes: [String: LibraryAlbum]) async {
         guard snapshot?.revision != revision else { return }
         failed = false
         do {
@@ -45,10 +44,8 @@ final class StudioCatalog: ObservableObject {
             let artists = try await LibraryDatabase.shared.artists()
             try Task.checkCancellation()
             let next = await Task.detached(priority: .userInitiated) {
-                let ids = Set(favorites)
-                let loved: [LibraryAlbum] = ids.isEmpty ? [] : Array(albums.lazy.filter { !ids.isDisjoint(with: $0.trackIDs) }.prefix(16))
-                return Snapshot(revision: revision, artists: artists, albums: albums, favorites: loved,
-                                search: SearchIndex(artists: artists, albums: albums))
+                Snapshot(revision: revision, artists: artists, albums: LibraryAlbum.liked(likes, in: albums),
+                         search: SearchIndex(artists: artists, albums: albums))
             }.value
             if !Task.isCancelled { snapshot = next }
         } catch {
@@ -69,12 +66,12 @@ struct StudioCatalogLoader: View {
     var body: some View {
         let visible = !paused && phase == .active && router.isAtFirstScreen
         let needed = router.tab == .library || (router.tab == .search && !search.query.isEmpty)
-            || (router.tab == .home && !library.data.favorites.isEmpty)
+            || (router.tab == .home && !library.data.likedAlbums.isEmpty)
         let revision = visible && needed ? library.revision : nil
         Color.clear
             .allowsHitTesting(false)
             .task(id: revision) {
-                if let revision { await catalog.load(revision, favorites: library.data.favorites) }
+                if let revision { await catalog.load(revision, likes: library.data.likedAlbums) }
             }
     }
 }
@@ -99,6 +96,7 @@ struct StudioLibraryEntry: Identifiable {
         let query: String
         let reversed: Bool
         let pins: [Pin]
+        let subscriptions: [Subscription]
         let language: AppLanguage
     }
 
@@ -156,7 +154,7 @@ struct StudioLibraryEntry: Identifiable {
             }
         }
         if request.filter == .artists || request.filter == nil {
-            for artist in catalog?.artists ?? [] {
+            for artist in LibraryArtist.followed(request.subscriptions, in: catalog?.artists ?? []) {
                 if Task.isCancelled { return Page() }
                 let pin = Pin(artist)
                 add(Self(id: pin.id, title: artist.name, detail: text(.studioArtist), target: .artist(artist),
@@ -164,7 +162,7 @@ struct StudioLibraryEntry: Identifiable {
             }
         }
         if request.filter == .albums || request.filter == nil {
-            for album in catalog?.albums ?? [] {
+            for album in catalog?.albums ?? [] where data.likedAlbums[album.id] != nil {
                 if Task.isCancelled { return Page() }
                 let pin = Pin(album)
                 let detail = [text(.resumeRowAlbum), album.artist].filter { !$0.isEmpty }.joined(separator: " · ")

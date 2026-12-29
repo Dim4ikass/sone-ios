@@ -8,6 +8,7 @@ struct StudioDrawer: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var offset: CGFloat = 0
     @State private var editing = false
+    @State private var query = ""
 
     var body: some View {
         GeometryReader { proxy in
@@ -45,7 +46,12 @@ struct StudioDrawer: View {
                         row(.recents, "clock.arrow.circlepath") { open(.recents) }
                         row(.updates, "megaphone") { open(.updates) }
                             .accessibilityValue(updates.unreadCount > 0 ? String(format: localization[.updatesUnread], updates.unreadCount) : "")
-                        row(.settings, "gearshape") { open(.settings) }
+                        Divider().padding(.horizontal, 16).padding(.vertical, 8)
+                        ForEach(SettingsPage.allCases.filter { $0.matches(query, language: localization.language) }) { page in
+                            row(page.title, page.symbol) { open(.settings(page)) }
+                        }
+                        StudioField(text: $query, prompt: .studioSearchSettings)
+                            .padding(.horizontal, 16).padding(.top, 8)
                     }
                     .padding(.vertical, 20)
                 }
@@ -65,7 +71,7 @@ struct StudioDrawer: View {
                     }
                 ))
                 .transition(reduced ? .opacity : .move(edge: .leading))
-                .onDisappear { offset = 0 }
+                .onDisappear { offset = 0; query = "" }
                 .accessibilityAction(.escape, close)
                 .sheet(isPresented: $editing) { StudioProfileEditor() }
             }

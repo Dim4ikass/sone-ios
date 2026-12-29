@@ -5,12 +5,15 @@ import SwiftUI
 struct PinnedScaffold<Content: View>: View {
     @EnvironmentObject private var localization: LocalizationManager
 
+    @ScaledMetric(relativeTo: .title2) private var settingsHeight: CGFloat = 60
     private let title: String
+    private let symbol: String?
     private let onBack: () -> Void
     private let content: Content
 
-    init(title: String, onBack: @escaping () -> Void, @ViewBuilder content: () -> Content) {
+    init(title: String, symbol: String? = nil, onBack: @escaping () -> Void, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.symbol = symbol
         self.onBack = onBack
         self.content = content()
     }
@@ -21,7 +24,7 @@ struct PinnedScaffold<Content: View>: View {
         }
         .dismissesKeyboard()
         // The stack begins with this gap.
-        .floatingTopBar { bar }
+        .floatingTopBar(height: symbol == nil ? 52 : max(52, settingsHeight)) { bar }
         .clearsBars()
         .tabEntrance()
         .background { AppBackground() }
@@ -30,9 +33,13 @@ struct PinnedScaffold<Content: View>: View {
     }
 
     private var bar: some View {
-        Text(title)
-            .font(.headline.weight(ActiveDesign.tokens.titleWeight))
-            .lineLimit(1)
+        HStack(spacing: 8) {
+            if let symbol { Image(systemName: symbol).foregroundStyle(.tint).accessibilityHidden(true) }
+            Text(title)
+                .font(symbol == nil ? .headline.weight(ActiveDesign.tokens.titleWeight) : .title2.weight(.bold))
+                .multilineTextAlignment(.center)
+        }
+            .lineLimit(symbol == nil ? 1 : 2)
             .minimumScaleFactor(0.7)
             .accessibilityAddTraits(.isHeader)
             // As much room on both sides as the button takes on one.

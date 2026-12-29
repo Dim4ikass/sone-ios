@@ -64,9 +64,7 @@ struct QueueSheet: View {
         let bar: Bar
 
         func body(content: Content) -> some View {
-            content.withoutNativeTopEdge().safeAreaInset(edge: .top, spacing: 0) {
-                bar.background { HeaderBlur() }
-            }
+            content.queueTopBar { bar }
         }
     }
 

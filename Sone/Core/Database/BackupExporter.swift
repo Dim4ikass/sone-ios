@@ -36,6 +36,7 @@ enum BackupExporter {
     private static func prepare(_ file: URL) throws {
         let copy = try SQLite(file.path)
         try copy.transaction {
+            try LibraryDatabase.transferAlbumLikes(copy, importing: false)
             // Imported Windows paths get back their old form. An empty `modified` makes the scanner of either
             // version read the tags and the cover again, because covers do not travel with a backup. Neither do the
             // loudness gains, Windows brings its tracks to another level. The journal of the sync belongs to this device.

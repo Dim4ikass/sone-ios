@@ -87,6 +87,7 @@ struct AlbumScreen: View {
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
+            AlbumHeart(album: album)
         }
     }
 }

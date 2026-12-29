@@ -1,17 +1,15 @@
 import SwiftUI
 
-/// What is pinned, the categories in the order of the user, and below them computed playlists and the newest songs.
+/// Pins, categories and playlists based on listening history.
 struct LibraryScreen: View {
     @Environment(\.appDesign) private var design
-    @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
 
     @State private var isEditing = false
     @State private var isDragging = false
-
-    private static let recentLimit = 40
 
     var body: some View {
         TabScaffold(.library, title: localization[.library]) {
@@ -28,7 +26,10 @@ struct LibraryScreen: View {
             }
             if !isEditing {
                 SmartShelf().transition(.opacity)
-                recentlyAdded.transition(.opacity)
+                if library.tracks.isEmpty && library.data.playlists.isEmpty
+                    && recommendations.subscriptions.isEmpty && library.data.likedAlbums.isEmpty {
+                    emptyLibrary
+                }
             }
         }
         .scrollDisabled(isDragging)
@@ -78,45 +79,23 @@ struct LibraryScreen: View {
         .accessibilityLabel(localization[title])
     }
 
-    // MARK: - Recently added
-
-    private var recentlyAdded: some View {
-        SectionView(localization[.recentlyAdded]) {
-            if library.tracks.isEmpty {
-                if library.isBusy {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 140)
-                } else {
-                    VStack(spacing: 0) {
-                        EmptyStateView(
-                            symbolName: "music.note",
-                            title: localization[.libraryEmptyTitle],
-                            text: localization[.libraryEmptyText]
-                        )
-                        AccentButton(title: localization[.importMusic], symbolName: "plus") {
-                            router.quickAdd = .load
-                        }
-                        .padding(.bottom, 24)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .glassPanel()
+    @ViewBuilder private var emptyLibrary: some View {
+        if library.isBusy {
+            ProgressView().frame(maxWidth: .infinity, minHeight: 140)
+        } else {
+            VStack(spacing: 0) {
+                EmptyStateView(
+                    symbolName: "music.note",
+                    title: localization[.libraryEmptyTitle],
+                    text: localization[.libraryEmptyText]
+                )
+                AccentButton(title: localization[.importMusic], symbolName: "plus") {
+                    router.quickAdd = .load
                 }
-            } else {
-                let tracks = Array(library.tracks.prefix(Self.recentLimit))
-                LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
-                    PaperForEach(tracks) { track in
-                        Button { audio?.play(track, in: tracks) } label: {
-                            CoverCard(
-                                track: track,
-                                title: localization.title(of: track),
-                                subtitle: localization.artist(of: track),
-                                width: nil
-                            )
-                        }
-                        .buttonStyle(.pressable)
-                        .contextMenu { TrackMenu(track: track) }
-                    }
-                }
+                .padding(.bottom, 24)
             }
+            .frame(maxWidth: .infinity)
+            .glassPanel()
         }
     }
 }

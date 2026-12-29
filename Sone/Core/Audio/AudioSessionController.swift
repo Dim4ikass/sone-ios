@@ -42,6 +42,10 @@ final class AudioSessionController {
         hadExternalOutput = hasExternalOutput
     }
 
+    func deactivate() {
+        try? session.setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
     var outputInfo: OutputInfo {
         OutputInfo(
             kind: outputKind,

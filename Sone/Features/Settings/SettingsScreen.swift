@@ -2,75 +2,55 @@ import SwiftUI
 
 struct SettingsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
-    @Environment(\.libraryActions) private var library
     @EnvironmentObject private var router: AppRouter
-    @State private var pickingBackup = false
-    @State private var backup: BackupDocument?
-    /// From the tap until the dialog of the system is closed.
-    @State private var isExporting = false
-    @State private var isExporterPresented = false
-    @State private var isBackupSaved = false
+    @EnvironmentObject private var choice: InterfaceChoice
+
+    let page: SettingsPage
 
     var body: some View {
-        PinnedScaffold(title: localization[.settings], onBack: close) {
-            VStack(spacing: Metrics.gap) {
-                SettingsAccordion(title: localization[.appearanceSection], symbolName: "paintpalette", startsOpen: true) {
-                    AppearanceSection()
-                }
-                SettingsAccordion(title: localization[.soundSection], symbolName: "speaker.wave.2") {
-                    SoundSection()
-                }
-                SettingsAccordion(title: localization[.backupSection], symbolName: "externaldrive") {
-                    BackupSection(
-                        isImporterPresented: $pickingBackup, isExporting: isExporting, isSaved: isBackupSaved, export: export
-                    )
-                }
-                SettingsAccordion(title: localization[.syncSection], symbolName: "arrow.triangle.2.circlepath.icloud") {
-                    SyncSection()
-                }
-                WhatsNewButton()
+        if choice.mode == .studio {
+            StudioProfilePage(title: page.title, settingsSymbol: page.symbol) { EmptyView() } content: {
+                controls.padding(.horizontal, Studio.margin)
             }
+        } else {
+            PinnedScaffold(title: localization[page.title], symbol: page.symbol, onBack: close) {
+                controls
+            }
+        }
+    }
 
-            Text(verbatim: "Sone · \(localization[.version]) \(AppVersion.installed?.version ?? "–")")
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.horizontal, 18)
-                .frame(minHeight: 36)
-                .glassSurface(in: ControlShape())
-                .frame(maxWidth: .infinity)
-        }
-        .fileImporter(isPresented: $pickingBackup, allowedContentTypes: BackupImporter.contentTypes) { result in
-            // Closing the picker without a file is not a failed import.
-            if case .failure(let error) = result, (error as? CocoaError)?.code == .userCancelled { return }
-            isBackupSaved = false
-            Task { await library?.restore(result) }
-        }
-        .fileExporter(
-            isPresented: $isExporterPresented,
-            document: backup,
-            contentType: .soneBackup,
-            defaultFilename: backup?.file.lastPathComponent
-        ) { result in
-            if case .success = result { isBackupSaved = true }
-            backup = nil
-        }
-        // Without a file `fileExporter` reports nothing, but it always takes back this value.
-        .onChange(of: isExporterPresented) { _, isPresented in
-            if !isPresented { isExporting = false }
+    private var controls: some View {
+        VStack(alignment: .leading, spacing: Metrics.margin) {
+            switch page {
+            case .appearance: AppearanceSection()
+            case .language:
+                LensPicker(title: localization[.language], selection: $localization.language,
+                           items: Array(AppLanguage.allCases)) { $0.nativeName }
+                    .settingsCard()
+            case .playback: SoundSection()
+            case .library:
+                Button { router.quickAdd = .load } label: {
+                    Label(localization[.importMusic], systemImage: "square.and.arrow.down")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .settingsCard()
+                LibraryDataSettings()
+            case .sync: SyncSection()
+            case .news:
+                Text(verbatim: "Sone · \(localization[.version]) \(AppVersion.installed?.version ?? "–")")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.secondary)
+                ForEach(WhatsNew.allCases) { item in
+                    WhatsNewRow(item: item).settingsCard()
+                }
+            }
         }
     }
 
     private func close() {
         withAnimation(Motion.smooth) { router.closeMenuScreen() }
-    }
-
-    private func export() {
-        isBackupSaved = false
-        isExporting = true
-        Task {
-            backup = await library?.makeBackup()
-            isExporterPresented = backup != nil
-            if backup == nil { isExporting = false }
-        }
     }
 }

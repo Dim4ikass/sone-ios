@@ -7,7 +7,7 @@ func testInterface() {
     testStudio()
     testStudioPages()
     testStudioDetails()
-    testStudioPreferences()
+    testSettingsPages()
     testStudioTransfer()
     testSongChoice()
     testChosenOrder()
@@ -42,19 +42,22 @@ private func testStudioTransfer() {
 }
 
 @MainActor
-private func testStudioPreferences() {
+private func testSettingsPages() {
     let languages: [AppLanguage] = [.en, .de, .ru]
-    let all = StudioPreference.allCases
+    let all = SettingsPage.allCases
+    check(all == [.appearance, .language, .playback, .library, .sync, .news],
+          "settings: both profile drawers expose the same six destinations")
+    check(Set(all.map { $0.symbol }).count == 6, "settings: each page has a distinct icon")
     for language in languages {
         let labels = language.strings
-        let names = Set(all.compactMap { labels[$0.labels.1] })
+        let names = Set(all.compactMap { labels[$0.title] })
         check(names.count == all.count, "studio: unique settings in \(language)")
         for item in all {
-            let query = labels[item.labels.1] ?? ""
+            let query = labels[item.title] ?? ""
             check(item.matches(query.uppercased(), language: language), "studio: local setting \(item)")
             check(!item.matches("___zzzznotasettingsname", language: language), "studio: absent setting")
         }
-        check(StudioPreference.playback.matches(labels[.equalizer] ?? "", language: language),
+        check(SettingsPage.playback.matches(labels[.equalizer] ?? "", language: language),
               "studio: search includes playback features")
     }
     check(StatsPeriod.week.studioLabel == .studioWeek && StatsPeriod.month.studioLabel == .studioMonth &&
@@ -78,7 +81,7 @@ private func testInterfaceChoice() {
     let router = AppRouter()
     router.select(.search)
     router.open(.playlist("test"))
-    router.openMenuScreen(.settings)
+    router.openMenuScreen(.settings(.appearance))
     let choice = InterfaceChoice(defaults: defaults)
     for design in ["liquidGlass", "aero", "neon", "scrapbook", "silk", "blockworld"] {
         defaults.set(design, forKey: "settings.design")
@@ -88,16 +91,15 @@ private func testInterfaceChoice() {
               router[path: .search] == [.playlist("test")], "interface: \(design) opens the current tab at its route")
         check(choice.mode == .studio && defaults.string(forKey: key) == "studio", "interface: \(design) enters Studio")
         check(InterfaceChoice(defaults: defaults).mode == .studio, "interface: \(design) relaunches into Studio")
-        router.open(.settings)
-        router.open(.studioPreference(.appearance))
-        check(router.menuRoot == nil && router[path: .search].last == .studioPreference(.appearance),
+        router.open(.settings(.appearance))
+        check(router.menuRoot == nil && router[path: .search].last == .settings(.appearance),
               "studio: settings preserve the tab and mini-player")
         choice.select(.classic, router: router)
         check(defaults.string(forKey: key) == "classic" && InterfaceChoice(defaults: defaults).mode == .classic,
               "interface: \(design) relaunches into Sone")
         check(defaults.string(forKey: "settings.design") == design && defaults.string(forKey: "settings.wallpaper") == "photo",
               "interface: \(design) and wallpaper stay intact")
-        check(router.tab == .search && router[path: .search] == [.playlist("test")] && router.menuRoot == .settings,
+        check(router.tab == .search && router[path: .search] == [.playlist("test")] && router.menuRoot == .settings(.appearance),
               "interface: \(design) retains paths and settings")
     }
 
@@ -107,7 +109,7 @@ private func testInterfaceChoice() {
     relaunched.select(.studio, router: fresh)
     check(fresh.menuRoot == nil, "interface: tapping the selected option is a no-op")
     relaunched.select(.classic, router: fresh)
-    check(fresh.menuRoot == .settings && fresh.tab == .home, "interface: back after relaunch opens Sone settings")
+    check(fresh.menuRoot == .settings(.appearance) && fresh.tab == .home, "interface: back after relaunch opens Sone settings")
 }
 
 private func testHeadphoneRoutes() {

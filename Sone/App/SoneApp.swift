@@ -44,6 +44,9 @@ struct SoneApp: App {
                 .environmentObject(container.sync)
                 .environmentObject(container.headphones)
                 .onChange(of: scenePhase, initial: true) { _, phase in
+                    #if os(iOS)
+                    orientation.container = container
+                    #endif
                     container.headphones.setActive(phase == .active)
                 }
                 .onChange(of: scenePhase) { _, phase in

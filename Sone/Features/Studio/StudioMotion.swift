@@ -77,6 +77,7 @@ final class StudioLift: ObservableObject {
         if mounted { mounted = false }
         if settled { settled = false }
         sheet.closure = 1
+        if router.playerHasEntered { router.playerHasEntered = false }
         if router.isPlayerPresented { router.isPlayerPresented = false }
     }
 
@@ -112,11 +113,12 @@ final class StudioLift: ObservableObject {
         let target: CGFloat = open ? 0 : 1
         let movement = Motion.release(velocity: speed, distance: (target - sheet.closure) * travel,
                                       duration: open ? 0.285 : 0.31)
-        withAnimation(reduced ? .easeOut(duration: 0.12) : movement) {
+        withAnimation(reduced ? .easeOut(duration: 0.12) : movement, completionCriteria: .removed) {
             sheet.closure = target
         } completion: {
             guard self.generation == ticket else { return }
             self.entered = open
+            if router.playerHasEntered != open { router.playerHasEntered = open }
             if self.mounted != open { self.mounted = open }
             if self.settled != open { self.settled = open }
             if !open, router.isPlayerPresented { router.isPlayerPresented = false }

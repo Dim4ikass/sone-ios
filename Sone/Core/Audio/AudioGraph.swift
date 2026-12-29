@@ -116,6 +116,10 @@ final class AudioGraph {
 
     var isRunning: Bool { engine.isRunning }
 
+    func stop() {
+        engine.stop()
+    }
+
     /// Needed when the audio hardware changes. All decks are new afterwards.
     func rebuild() {
         decks.forEach { $0.halt() }

@@ -49,11 +49,11 @@ private func testSkips() {
 // MARK: - Sheet of the player
 
 private func testSheet() {
-    check(SheetMotion.corner(at: 0) == 0 && SheetMotion.corner(at: -20) == 0, "sheet: the open player has the corners of the display")
-    check(SheetMotion.corner(at: 48) == 18 && SheetMotion.corner(at: 96) == 36 && SheetMotion.corner(at: 700) == 36,
-          "sheet: the corners get round on the way, up to 36")
-    let steps = stride(from: CGFloat(0), through: 200, by: 5).map(SheetMotion.corner)
-    check(zip(steps, steps.dropFirst()).allSatisfy { $0 <= $1 }, "sheet: the corners never jump back")
+    let steps = (-1...101).map { SheetMotion.translation(CGFloat($0) / 100, height: 900) }
+    check(steps[0] == 0 && steps[1] == 0 && steps[101] == 900 && steps[102] == 900,
+          "sheet: overshoot cannot expose the edge")
+    check(zip(steps, steps.dropFirst()).allSatisfy { $1 >= $0 && $1 - $0 < 9.001 },
+          "sheet: uninterrupted translation through the last frame")
     check(SheetMotion.dim(at: 1) == 0 && SheetMotion.dim(at: -0.1) == SheetMotion.backdropDim
         && abs(SheetMotion.dim(at: 0.5) - SheetMotion.backdropDim / 2) < 0.0001, "sheet: dims smoothly behind the player")
     check(!SheetMotion.closes(offset: 110, velocity: 0) && SheetMotion.closes(offset: 110.5, velocity: 0), "sheet: closes beyond 110 points")

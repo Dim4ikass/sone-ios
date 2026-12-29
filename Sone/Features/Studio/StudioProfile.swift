@@ -10,11 +10,10 @@ struct StudioProfileDestination: View {
     var body: some View {
         Group {
             switch route {
-            case .settings: StudioPreferences()
+            case .settings(let page): SettingsScreen(page: page)
             case .stats: StudioStats()
             case .updates: StudioUpdates()
             case .recents: StudioRecent()
-            case .studioPreference(let item): StudioPreferenceScreen(item: item)
             default: EmptyView()
             }
         }
@@ -28,6 +27,7 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.barHeight) private var bottom
     let title: L10nKey
+    var settingsSymbol: String? = nil
     @ViewBuilder let actions: () -> Actions
     @ViewBuilder let content: () -> Content
 
@@ -36,8 +36,15 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
             HStack(spacing: 8) {
                 StudioButton(symbol: "chevron.left", title: .back) { dismiss() }
                     .background(Studio.surface, in: Circle())
-                Text(localization[title]).font(.subheadline.weight(.bold)).multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+                HStack(spacing: 8) {
+                    if let settingsSymbol {
+                        StudioIcon(symbol: settingsSymbol).foregroundStyle(Studio.green).accessibilityHidden(true)
+                    }
+                    Text(localization[title])
+                        .font(settingsSymbol == nil ? .subheadline.weight(.bold) : .title2.weight(.bold))
+                        .multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
                 ZStack { actions() }
                     .frame(width: 44, height: 44)
             }
@@ -48,7 +55,10 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
                 .padding(.top, 16).padding(.bottom, bottom + 20)
         }
         .scrollDismissesKeyboard(.immediately)
-        .background { Studio.background.ignoresSafeArea() }
+        .background {
+            if settingsSymbol != nil { StudioBackdrop(isSettings: true) }
+            else { Studio.background.ignoresSafeArea() }
+        }
     }
 }
 

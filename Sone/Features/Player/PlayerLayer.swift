@@ -27,10 +27,8 @@ struct PlayerLayer: View {
             ZStack {
                 // It moves by itself, which would cost power behind a closed player.
                 if isMounted {
-                    PlayerSurface(station: radio.station, insets: insets)
+                    PlayerSurface(station: radio.station, insets: insets, pauseControls: covered || !settled)
                         .environment(\.closePlayer, close)
-                        // Pause independent timers while the whole surface moves.
-                        .environment(\.visualsPaused, covered || !settled)
                         .transition(.identity)
                 }
             }
@@ -92,10 +90,11 @@ struct PlayerLayer: View {
         self.isOpen = isOpen
         isMounted = true
         if isOpen { UIApplication.shared.endEditing() }
-        withAnimation(animation) {
+        withAnimation(animation, completionCriteria: .removed) {
             sheet.closure = isOpen ? 0 : 1
         } completion: {
             guard generation == current else { return }
+            if router.playerHasEntered != isOpen { router.playerHasEntered = isOpen }
             if isOpen { settled = true; return }
             isMounted = false
             // Resume the tabs, wallpaper and mini-player only once this sheet is out of sight.
@@ -109,15 +108,19 @@ struct PlayerLayer: View {
 private struct PlayerSurface: View {
     let station: RadioStation?
     let insets: EdgeInsets
+    let pauseControls: Bool
 
     var body: some View {
         ZStack {
             PlayerBackdrop()
-            if let station {
-                RadioPlayerScreen(station: station, insets: insets)
-            } else {
-                PlayerScreen(insets: insets)
+            Group {
+                if let station {
+                    RadioPlayerScreen(station: station, insets: insets)
+                } else {
+                    PlayerScreen(insets: insets)
+                }
             }
+            .environment(\.visualsPaused, pauseControls)
         }
     }
 }

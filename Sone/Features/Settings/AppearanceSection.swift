@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Design, theme, language and wallpaper.
+/// Design, color mode and wallpaper.
 struct AppearanceSection: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var theme: ThemeManager
@@ -9,24 +9,24 @@ struct AppearanceSection: View {
     @Environment(\.appDesign) private var design
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            DesignPicker()
+        VStack(alignment: .leading, spacing: Metrics.margin) {
+            DesignPicker().settingsCard()
             if choiceStore.mode == .classic {
                 if design == .blockworld {
-                    BlockClickSetting()
+                    BlockClickSetting().settingsCard()
                 } else {
                     choice(.theme, selection: $theme.appearance, items: Array(Appearance.allCases)) { localization[$0.titleKey] }
+                        .settingsCard()
                 }
-                choice(.language, selection: $localization.language, items: Array(AppLanguage.allCases)) { $0.nativeName }
             }
+            WallpaperPicker().settingsCard()
             choice(.surfaceChoice, selection: $appearance.solidSurfaces, items: [false, true]) {
                 localization[$0 ? .surfaceSolid : .surfaceTransparent]
             }
-            if choiceStore.mode == .classic {
-                HintedToggle(title: localization[.wallpaperAdaptive], hint: localization[.wallpaperAdaptiveHint],
-                             isOn: $appearance.isAdaptive)
-                WallpaperPicker()
-            }
+            .settingsCard()
+            Toggle(isOn: $appearance.isAdaptive) { Text(localization[.wallpaperAdaptive]) }
+                .settingsCard()
+                .onChange(of: appearance.isAdaptive) { _, _ in choiceStore.enableStudioWallpaper() }
         }
     }
 

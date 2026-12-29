@@ -65,7 +65,6 @@ enum StudioPalette {
 /// One measured row. The filter starts at full strength on the first pixel of underlap.
 struct StudioScroll<Header: View, Content: View>: View {
     @State private var height = Studio.target
-    @State private var scrolled = false
     @State private var travel: CGFloat = 0
     let jump: Int
     let collapse: CGFloat
@@ -85,19 +84,17 @@ struct StudioScroll<Header: View, Content: View>: View {
     var body: some View {
         ScrollViewReader { reader in
             scroll
-                .safeAreaPadding(.top, height)
                 .onScrollGeometryChange(for: CGFloat.self) { geometry in
                     let y = geometry.contentOffset.y + geometry.contentInsets.top
                     // The two hero pages only consume a 48 pt pull or a 250 pt collapse.
                     // Stop delivering geometry changes to SwiftUI on long track lists.
                     return onOffset == nil ? min(max(1, collapse), max(0, y)) : min(250, max(-48, y))
                 } action: { _, y in
-                    if scrolled != (y > 0) { scrolled = y > 0 }
                     let shift = Studio.collapse(y, by: collapse)
                     if travel != shift { travel = shift }
                     onOffset?(y)
                 }
-                .overlay(alignment: .top) {
+                .floatingTopBar(height: height, travel: min(travel, max(0, height - Studio.target))) {
                     header
                         .frame(maxWidth: .infinity, minHeight: Studio.target)
                         .fixedSize(horizontal: false, vertical: true)
@@ -105,20 +102,18 @@ struct StudioScroll<Header: View, Content: View>: View {
                         .offset(y: -travel)
                         .frame(height: collapse > 0 ? max(Studio.target, height - travel) : nil, alignment: .top)
                         .clipped()
-                        .background { if scrolled { HeaderBlur(tint: Studio.background) } }
                 }
                 .onChange(of: jump) { _, _ in reader.scrollTo("studio.top", anchor: .top) }
         }
     }
 
     @ViewBuilder private var scroll: some View {
-        let list = ScrollView {
+        ScrollView {
             VStack(spacing: 0) {
                 Color.clear.frame(height: 0).id("studio.top")
                 content
             }
             .background { FeedMomentum() }
         }
-        list.withoutNativeTopEdge()
     }
 }

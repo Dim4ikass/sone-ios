@@ -16,6 +16,14 @@ struct Pin: Identifiable, Hashable, Codable {
 
     var id: String { kind.rawValue + "\n" + key }
 
+    func belongs(to data: LibrarySnapshot, subscriptions: [Subscription]) -> Bool {
+        switch kind {
+        case .playlist: return data.playlists.contains { $0.id == key }
+        case .album: return data.likedAlbums[key] != nil
+        case .artist: return subscriptions.contains { $0.key == key }
+        }
+    }
+
     /// Only this decides whether two pins mean the same thing, a playlist may get another title.
     static func == (left: Pin, right: Pin) -> Bool { left.id == right.id }
     func hash(into hasher: inout Hasher) { hasher.combine(id) }
@@ -53,12 +61,18 @@ final class PinStore: ObservableObject {
 
     func contains(_ pin: Pin) -> Bool { pins.contains(pin) }
 
-    func toggle(_ pin: Pin) -> Outcome {
+    func toggle(_ pin: Pin, data: LibrarySnapshot, subscriptions: [Subscription]) -> Outcome {
         if let index = pins.firstIndex(of: pin) {
             pins.remove(at: index)
             return .unpinned
         }
-        guard pins.count < Self.limit else { return .full }
+        guard pin.belongs(to: data, subscriptions: subscriptions) else { return .full }
+        // Old pins are hidden until explicitly followed/liked. Do not let them reserve all slots.
+        if pins.count >= Self.limit {
+            let visible = pins.filter { $0.belongs(to: data, subscriptions: subscriptions) }
+            guard visible.count < Self.limit else { return .full }
+            pins = visible
+        }
         pins.append(pin)
         return .pinned
     }

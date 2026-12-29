@@ -77,6 +77,8 @@ final class AudioEngineManager: ObservableObject {
 
     let session = AudioSessionController()
     let nowPlaying = NowPlayingController()
+    // Neither a restored queue nor late artwork represents a new playback session.
+    var stoppedBySystem = false
     let graph = AudioGraph()
     var enhancements = PlaybackEnhancements()
 
@@ -163,6 +165,7 @@ final class AudioEngineManager: ObservableObject {
         guard currentTrack == nil, state == .idle, let track = queue.current else { return }
         radioSource = nil
         self.queue = queue
+        stoppedBySystem = true
         basePosition = track.duration > 0 ? min(max(0, position), track.duration) : max(0, position)
         sourceInfo = SourceInfo(expecting: track)
         currentTrack = track
@@ -175,6 +178,7 @@ final class AudioEngineManager: ObservableObject {
     }
 
     func resume() {
+        stoppedBySystem = false
         switch state {
         case .playing:
             return
@@ -202,26 +206,6 @@ final class AudioEngineManager: ObservableObject {
         case .idle, .paused, .failed:
             return
         }
-    }
-
-    func stop() {
-        skipTask?.cancel()
-        skipTask = nil
-        loadTask?.cancel()
-        shuffleTask?.cancel()
-        endListening()
-        haltVoices()
-        disarm()
-        stopAutoplay()
-        radioSource = nil
-        graph.pause()
-        loaded = nil
-        sourceInfo = SourceInfo()
-        currentTrack = nil
-        queue.clear()
-        basePosition = 0
-        state = .idle
-        nowPlaying.clear()
     }
 
     func seek(to time: TimeInterval) {

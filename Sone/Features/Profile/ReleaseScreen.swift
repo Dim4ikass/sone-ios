@@ -22,6 +22,7 @@ struct ReleaseScreen: View {
                     Text(localization.details(of: release)).font(.footnote).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
+                AlbumHeart(album: LibraryAlbum(release: release, artist: artist))
             }
 
             if let tracks {

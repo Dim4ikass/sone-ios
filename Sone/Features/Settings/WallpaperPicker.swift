@@ -5,6 +5,7 @@ import SwiftUI
 struct WallpaperPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
+    @EnvironmentObject private var choice: InterfaceChoice
     @Environment(\.colorScheme) private var colorScheme
 
     @State private var pickedItem: PhotosPickerItem?
@@ -13,7 +14,7 @@ struct WallpaperPicker: View {
     @State private var isErrorPresented = false
     @State private var columnCount = 3
 
-    private static let minTileWidth: CGFloat = 100
+    private static let minTileWidth: CGFloat = 84
 
     var body: some View {
         let rows = wallpaperRows
@@ -42,6 +43,11 @@ struct WallpaperPicker: View {
             }
 
             WallpaperPhotoBar { isPickerPresented = true }
+            if choice.mode == .studio && choice.showsStudioWallpaper {
+                Button(localization[.studioPlainBackground]) { choice.showsStudioWallpaper = false }
+                    .font(.subheadline.weight(.medium))
+                    .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget)
+            }
         }
         .photosPicker(isPresented: $isPickerPresented, selection: $pickedItem, matching: .images)
         .onChange(of: pickedItem) { _, item in
@@ -103,7 +109,7 @@ struct WallpaperPicker: View {
         for wallpaper: Wallpaper,
         @ViewBuilder preview: () -> Preview
     ) -> some View {
-        let isSelected = appearance.wallpaper == wallpaper
+        let isSelected = appearance.wallpaper == wallpaper && (choice.mode == .classic || choice.showsStudioWallpaper)
         let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
 
         return Button {
@@ -133,9 +139,11 @@ struct WallpaperPicker: View {
 
     /// A second tap on the photo leads to its crop.
     private func choose(_ wallpaper: Wallpaper) {
-        if wallpaper == .photo, appearance.wallpaper == .photo, let photo = appearance.photo {
+        if wallpaper == .photo, appearance.wallpaper == .photo, let photo = appearance.photo,
+           choice.mode == .classic || choice.showsStudioWallpaper {
             cropping = PhotoToCrop(image: photo.image, crop: appearance.crop, isCurrent: true)
         } else {
+            choice.enableStudioWallpaper()
             appearance.wallpaper = wallpaper
         }
     }
@@ -168,6 +176,7 @@ struct WallpaperPicker: View {
         Task {
             do {
                 try await appearance.setPhoto(photo.image, crop: crop)
+                choice.enableStudioWallpaper()
             } catch {
                 isErrorPresented = true
             }

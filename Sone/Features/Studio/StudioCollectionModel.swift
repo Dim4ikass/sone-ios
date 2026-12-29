@@ -9,6 +9,7 @@ struct StudioCollectionData {
     var list: LibraryPlaylist?
     var remote: DeezerPlaylist?
     var pin: Pin?
+    var album: LibraryAlbum?
     var artistPage = false
     var localArtist = false
     var isMix = false

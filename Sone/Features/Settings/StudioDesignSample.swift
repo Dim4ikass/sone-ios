@@ -69,7 +69,7 @@ struct StudioDesignSample: View {
                 .background(Studio.badge, in: Capsule())
             }
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 5) {
-                ForEach([L10nKey.favorites, .mixChill, .recentlyAdded, .mixEnergy], id: \.self) { key in
+                ForEach([L10nKey.favorites, .mixChill, .categoryAlbums, .mixEnergy], id: \.self) { key in
                     HStack(spacing: 5) {
                         cover(key == .favorites || key == .mixEnergy ? 0 : 1, 32)
                         Text(localization[key]).font(.system(size: 9, weight: .medium))
@@ -91,9 +91,9 @@ struct StudioDesignSample: View {
                 Image(systemName: "magnifyingglass")
                 Image(systemName: "plus")
             }
-            ForEach([L10nKey.favorites, .mixDaily, .mixChill, .recentlyAdded, .mixEnergy], id: \.self) { key in
+            ForEach([L10nKey.favorites, .mixDaily, .mixChill, .categoryAlbums, .mixEnergy], id: \.self) { key in
                 HStack {
-                    cover(key == .mixDaily || key == .recentlyAdded ? 1 : 0, 36)
+                    cover(key == .mixDaily || key == .categoryAlbums ? 1 : 0, 36)
                     Text(localization[key])
                 }
             }

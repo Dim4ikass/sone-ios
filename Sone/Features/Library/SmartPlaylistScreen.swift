@@ -4,7 +4,6 @@ extension SmartPlaylist {
     var titleKey: L10nKey {
         switch self {
         case .top: return .smartTop
-        case .recent: return .recentlyAdded
         case .forgotten: return .smartForgotten
         }
     }
@@ -13,7 +12,6 @@ extension SmartPlaylist {
     var hintKey: L10nKey {
         switch self {
         case .top: return .smartTopHint
-        case .recent: return .smartRecentHint
         case .forgotten: return .smartForgottenHint
         }
     }
@@ -21,7 +19,6 @@ extension SmartPlaylist {
     var symbolName: String {
         switch self {
         case .top: return "chart.bar"
-        case .recent: return "clock"
         case .forgotten: return "hourglass"
         }
     }

@@ -2,7 +2,7 @@
 
 gen_index.py: File(+Part) ≥150 lines, ~ folder, {.props methods}.
 { = file type, +Type extension, +DB LibraryDatabase. First 2 props, no private, … more.
-ARCHITECTURE.md · Core/Localization/L10nKey.swift (699) · Strings+RU/DE/EN.swift
+ARCHITECTURE.md · Core/Localization/L10nKey.swift (702) · Strings+RU/DE/EN.swift
 
 ## App
 ~Container 251{show}
@@ -10,15 +10,15 @@ ARCHITECTURE.md · Core/Localization/L10nKey.swift (699) · Strings+RU/DE/EN.swi
 +Launch{launch didBecomeActive}
 +Radio{connectRadio connectCar showRadio}
 +Reset{resetEverything}
-+Resume{connectMemory rememberPlayback}
-+Sync 153{connectSync applyStoredDesign syncInBackground}
++Resume{endPlaybackForTermination connectMemory …}
++Sync 153{connectSync applyStoredDesign …}
 ~Router ~Tab;~Route;QuickAddPage;{.tab.isPlayerPresented select open …}
 DataResetService{.isRunning run}
 DrawerLayer DrawerPull{.progress.isMoving begin move release}
-HeadphoneTransfer HeadphoneRoute{update}{.chosen.current accountChanged chooseCurrent …}+~Container{connectHeadphones}
-InterfaceChoice{.mode.saveFailed select}
+HeadphoneTransfer HeadphoneRoute{update}{.chosen.current accountChanged …}+~Container{connectHeadphones}
+InterfaceChoice{.showsStudioWallpaper.mode …}
 MenuLayer
-PlayerOrientation PlayerRotationPolicy;{application update}
+PlayerOrientation PlayerRotationPolicy;{applicationWillTerminate application update}
 RootView 181
 RouteView
 SoneApp
@@ -26,18 +26,18 @@ TabPager{.shift.neighbor begin catchPages drag end place}+~Tab{neighbor}TabPageP
 TabPages
 
 ## Core/Audio
-~EngineManager 268{.state.currentTrack play restore …}
+~EngineManager 252{.state.currentTrack play restore …}
 +Autoplay{playRadio setAutoplay requestSimilar …}
 +Crossfade 195{startMonitor advance disarm}
 +Loading{loadCurrent load prime streamDidRunDry}
-+NowPlaying{updateNowPlaying beginListening saveListening …}
-+Playback 184{start schedule suspend haltVoices didFinish …}
++NowPlaying 155{updateNowPlaying beginListening …}
++Playback 184{start schedule suspend haltVoices …}
 +Queue{jump playNext enqueue moveInQueue …}
 +Recovery{recover}
-~Graph 235 PlaybackDeck{.volume.elapsed play halt}{.isRunning observeSignal rebuild start pause …}
+~Graph 239 PlaybackDeck{.volume.elapsed play halt}{.isRunning observeSignal stop rebuild …}
 ~Importer{copyIntoSandbox}
-~SessionController BluetoothDevice;{.onEvent.outputInfo activate}
-~StreamCache 242 actor{open file loadedFile keep storedKeys bestFile …}
+~SessionController 152 BluetoothDevice;{.onEvent.outputInfo activate deactivate}
+~StreamCache 242 actor{open file loadedFile keep storedKeys …}
 +Ahead{cacheAhead usedBytes}
 AutoCachePlan{size next}
 AutoCacheService 168{.isOn.source wake networkDidChange …}+DB{favoriteOnlineSongs recentOnlineSongs}
@@ -45,19 +45,19 @@ CrossfadeCurve{saved save}
 DeviceEqualizers{key save clear}
 GrowingFile{.failure range read missingPiece write fail}
 ImportReport ImportTarget;ProfileImportResult;+PlaylistImportResult{adding}
-LibraryStore 279{.data.isBusy loadStored reload importFiles …}
+LibraryStore 279{.data.isBusy loadStored reload …}
 +Covers{fillCovers retryCovers}
 +Duplicates DuplicateQuestion;{offer answer removeReviewed}
 +Folders{folder playlists createFolder renameFolder …}
 +Import 278{importPlaylist importList importProfile …}
 +Playlists{playlist createPlaylist renamePlaylist …}
 ListOrder{arrange}+LibraryStore{arrange}
-LiveRadioPlayer 219{.station.state play restore togglePlayPause …}
+LiveRadioPlayer 219{.station.state play restore …}
 LoudnessMeter{gain storedGain}
-NowPlayingController 162{.onCommand.onBroadcastCommand update …}
+NowPlayingController 164{.onCommand.onBroadcastCommand update …}
 OfflineDownloadManager 202{.active.failed download networkDidChange …}
 OfflineQuota{fits isFull stored save}OfflineQuotaExceeded;OfflineClaims{check claim release}
-OfflineStorage 208 actor{file contains size files storedKeys key save …}+DB{downloads saveDownload removeDownload …}
+OfflineStorage 208 actor{file contains size files storedKeys key …}+DB{downloads saveDownload removeDownload …}
 PlayableSource{.duration.fileURL}~SourceLoader{load}
 PlaybackFocus{.trackID.isPlaying}PlayHistory{.revision didChange}ImportMeter{.progress}DownloadMeter{.shares set advance}+EnvironmentValues{.engine.libraryActions}+View{historyTask}
 PlaybackMemory{place save savedAt queue}+PlaybackQueue{.memory}
@@ -70,7 +70,7 @@ SkipCoalescer{tap}+~EngineManager{.isSkipping skip waitForSkips}
 SleepTimer{.mode.end set trackDidEnd}
 SmartShuffle{order weight arrange primaryArtist}
 SoundSettings EqualizerCurve{groups gain setGain}EqualizerPreset;EqualizerSettings;PlaybackEnhancements{crossfade}
-SoundStore 184{.equalizer.enhancements load stopSaving show …}+Comparable{clamped}
+SoundStore 184{.equalizer.enhancements load stopSaving …}+Comparable{clamped}
 StorageUsage{measure clear}
 StreamDecoder 206{.progress.failure open prime start halt}
 Track OnlineReference;{cachedArtwork hasCachedArtwork loadArtwork}
@@ -78,16 +78,17 @@ TransitionTiming{fade levels isTimeToOpen end}
 Voice LoadedTrack;{.position.duration schedule halt}ListeningSession
 
 ## Core/Database
+AlbumLikes +DB{transferAlbumLikes likedAlbums setLike}
 BackupExporter{clear create name}BackupDocument
-BackupImporter 192 +UTType{.soneBackup}ImportSummary;{isBackup load}+DB{merge}
-LibraryCatalog LibraryAlbum;LibraryArtist;+DB{albums artists page releaseDate}
-LibraryRepository 229 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot toggleFavorite history …}
+BackupImporter 193 +UTType{.soneBackup}ImportSummary;{isBackup load}+DB{merge}
+LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums followedArtists albums artists …}
+LibraryRepository 231 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot toggleFavorite …}
 LocalLibraryScanner 174 CoverCache{image save clear}ScannedAudio;{url scan}+DB{fileIndex synchronize}
 OnlineLibrary 179 +DB{.trackColumns track tracks store insert …}
 PlaylistCoverStore{has image save delete clear}
-PlaylistDetails +DB{.notePrefix.noteLimit playlistNotes saveNote …}
+PlaylistDetails +DB{.notePrefix.noteLimit playlistNotes …}
 PlaylistDuplicates PlaylistMatch;+DB{duplicates playlistMatches removeReviewed}
-PlaylistFolders PlaylistFolder;+DB{folders createFolder renameFolder deleteFolder …}
+PlaylistFolders PlaylistFolder;+DB{folders createFolder renameFolder …}
 PlaylistRepository 159 PlaylistImportResult;+DB{createPlaylist add renamePlaylist …}
 SQLite 164 LibraryFailure;{script rows transaction version check migrate}actor LibraryDatabase{open sync reset}
 SmartPlaylists SmartPlaylist;+DB{songs}
@@ -106,13 +107,13 @@ VKAndTextImporter 212 SongLine;{text songs song vk page}
 
 ## Core/Localization
 AppLanguage
-~Manager{.language.locale title artist summary text …}
+~Manager{.language.locale title artist summary …}
 
 ## Core/Network
 ArtistProfiles ArtistProfile;actor{profile}
 CoverAddress{best candidates isLetterboxed}
 CoverFinder CoverlessSong;{cover}+DB{songsWithoutCover saveCovers}
-CoverImageCache{Size{covering}image cached decoded thumbnail …}
+CoverImageCache{Size{covering}image cached decoded …}
 Deezer 203 DeezerArtist;DeezerRelease;DeezerSong;DeezerCatalog;{get rows artist artistID related catalog …}+DeezerSong{.track}
 ExportifyCSV{tracks}
 FragmentedAudio 278{defaults fragment index}
@@ -137,7 +138,7 @@ SoundCloud actor{search playlist get}
 +Audio 185{formats audio renew}
 StationLogos{stored cached load}
 Wikipedia 172 Biography;{biography parseIntroduction}
-YouTube 207 actor{search published playlist single isID seconds post}
+YouTube 207 actor{search published playlist single isID …}
 +Audio{audio renew}
 +Mix{mix}
 
@@ -152,7 +153,7 @@ Mixes 215 MixKind{number}Mix;MixPicks{select}+MixPicks{load}MixCalendar;+DB{cale
 PlaylistSuggestions 170{load}+DB{playlistTaste finishPlaylistSuggestions}
 RadioService 218{trackRadio artistRadio}+DB{finishRadio songKeys}
 RecommendationStore 256{.mixes.releases isDisliked isFollowed …}
-+Suggestions{reloadDislikes undoDislikes loadSuggestions …}
++Suggestions{reloadDislikes undoDislikes …}
 Subscriptions 208 Subscription;FollowedRelease;WatchedArtist;+DB{subscriptions subscription subscribe …}
 
 ## Core/Sync
@@ -169,19 +170,19 @@ ConnectTransfer 174 ConnectTrack{valid key}+DB{connectQueue}{automatic take send
 ## Core/Theme
 AppDesignStyle 181 ActiveDesign{.tokens}+EnvironmentValues{.solidSurfaces.appDesign}DesignRoot;ControlShape{inset}
 Appearance
-AppearanceStore 266 WallpaperLook;{.chosenDesign.design choose followBlockClock …}
+AppearanceStore 266 WallpaperLook;{.chosenDesign.design choose …}
 ColorSampler{sample}
 CoverTones ToneCurve{color}
 DesignSurface 214 SurfaceFill;AeroChrome;SurfaceEdge;PrintFrame;SheetBackdrop
 DesignTokens 179{palette}
-GlassSurface 179 SurfaceTone{rgb}GlassGroup;+View{glassSheet glassSurface glassPanel insetSurface}
+GlassSurface 179 SurfaceTone{rgb}GlassGroup;+View{glassSheet glassSurface glassPanel …}
 LCH{turn}
 Metrics{innerRadius playShift}Motion{release sheetRelease projected}
 PlaceholderArtwork{clear image}
 RGB{contrast mixed readable}
-~Manager{.appearance.wallpaperAccent applyAppearance …}
+~Manager{.appearance.wallpaperAccent …}
 UIImage+Downscale{downscaled squared}
-Wallpaper 173{presets suits resolvedBlock picture plainColor scene}WallpaperScene{repainted}
+Wallpaper 173{presets suits resolvedBlock picture …}WallpaperScene{repainted}
 WallpaperCrop{frame}WallpaperSmoothing
 WallpaperLoops +Wallpaper{.loopAsset.loopAccent}
 WallpaperPainter 210 actor{paint}
@@ -202,7 +203,7 @@ CoverView 154 CoverSkeleton;ArtworkFocus
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue;+UIView{.usesSidewaysTouches.isScrolledToTop}
-EdgeFade BarFade;+View{fadesAtSides}
+EdgeFade +View{fadesAtSides}
 FeedMomentum
 LensBar 228 LensPicker
 LiveValue +View{reports}
@@ -225,7 +226,7 @@ SettingControls ValueSlider;HintedToggle;TransitionControls
 StateViews EmptyStateView;LoadingRows
 TabBar
 Toast ToastCenter{.toast}ToastLayer
-TopEdgeBlur ProgressiveBlur;HeaderBlur;+View{withoutNativeTopEdge navigationTopEdge …}
+TopEdgeBlur +View{navigationTopEdge floatingTopBar queueTopBar}
 TrackMenu 176 TrackMenuExtras;DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
@@ -259,14 +260,15 @@ StartPinStore StartPin;{.pins}
 
 ## Features/Library
 AddTracksSheet
-CatalogScreens ArtistsScreen;AlbumsScreen;CatalogRow;SongAges;+~Store{.ages}
+AlbumHeart +~Album{.route}+~Store{picture portrait toggleAlbum}
+CatalogScreens 156 ArtistsScreen;AlbumsScreen;CatalogRow;SongAges;+~Store{.ages}
 CategoryScreen
 DuplicateAlert +View{duplicateQuestions}
 DuplicateReview
 FolderDialogs +View{folderDialogs}
 ~LayoutStore ~Category;{.entries}
-~Screen 280
-~Shelves 207 PinButton;PinnedSection;SmartShelf;BlockCategories
+~Screen 259
+~Shelves 216 PinButton;PinnedSection;SmartShelf;BlockCategories
 PinStore Pin;{.pins}
 PlaylistDialogs +View{playlistDialogs}
 PlaylistEditSheet 176
@@ -305,12 +307,12 @@ MiniPlayer 252
 PlaybackControls 220 PlayPauseButton;SkipButton;LikeButton;ShuffleButton;RepeatButton;ModeIcon
 ~Artwork 254 ~Transport
 ~Focus
-~Header 186 +EnvironmentValues{.closePlayer}~Frame;~ScrollEdge;~Spacing
+~Header 187 +EnvironmentValues{.closePlayer}~Frame;~ScrollEdge;~Spacing
 ~Layer
 ~Meters 260 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;StudioMeter
 ~Screen 278
 ~Sheet{.closure}SheetMotion;MovingPlayer;SheetPlace;BehindPlayer
-QueueSheet 174
+QueueSheet 172
 ResumeOffer
 RoutePicker OutputPill
 SeekBar 275 SeekDrag;SeekHandle;+TimeInterval{.playbackText}
@@ -337,7 +339,7 @@ StatsScreen 215 +LocalizationManager{listeningTime}
 UpdatesScreen +LocalizationManager{title}
 UpdatesService AppEvent;{.releases.events}AppVersion
 UserProfileStore{.name.avatar}
-WhatsNewSheet 203 WhatsNew;WhatsNewPresentation;WhatsNewButton
+WhatsNewSheet 208 WhatsNew;WhatsNewRow;WhatsNewPresentation;WhatsNewButton
 
 ## Features/QuickAdd
 ImportStatus ImportOutcome;+LibraryStore{outcome}CancelImportButton;ImportText
@@ -382,51 +384,51 @@ CrossfadeCurvePicker
 DesignPicker 253 GalleryBounds
 DesignSample 238
 DiagnosticsSection
+LibraryDataSettings
 OfflineQuotaRow
 PhotoCropScreen 236 PhotoToCrop;CropWindow;CropPosition
 PlaybackSettings
-~Accordion
+~Card +View{settingsCard}
+~Page
 ~Screen
 SoundSection
 StorageSection
 StudioDesignSample 162 StudioSwatch
 SyncSection 256 SyncLinkQuestion
 WallpaperPhotoBar
-WallpaperPicker 176
+WallpaperPicker 185
 
 ## Features/Studio
 ~Artist ~ArtistActions
-~Catalog 204 ~Tints;{.snapshot.failed}~CatalogLoader;~LibraryEntry
+~Catalog 202 ~Tints;{.snapshot.failed}~CatalogLoader;~LibraryEntry
 ~CollectionHero 246 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;~CollectionPlaySlot;…
-~CollectionModel 151 ~CollectionData;~CollectionPlayback;~CollectionQuery;…
+~CollectionModel 152 ~CollectionData;~CollectionPlayback;~CollectionQuery;…
 ~CollectionPanel ~LibraryPin
-~CollectionRoute 195 ~ExplorePage;~ExploreStatus
+~CollectionRoute 196 ~ExplorePage;~ExploreStatus
 ~CollectionSongs ~CollectionRows;~CollectionSave
-~CollectionView 247
+~CollectionView 249
 ~Components ~;~Icon;~Cover;~Button;~Palette;~Scroll
-~Content 199 ~Avatar;~Portrait;~Pill;~Field;~Row;…
+~Content 219 ~Backdrop;~Avatar;~Portrait;~Pill;~Field;…
 ~Create
-~Data
 ~Details 161 ~TrackTitle;~Share;~Lyrics
-~Drawer ~Menu
+~Drawer 153 ~Menu
 ~Explore 221 +ExploreService{loadStudioOverview}~ExploreGenre;~ExploreArtists;~ExploreTracks
-~ExploreLibrary 154 ~ExplorePlaylists
+~ExploreLibrary 156 ~ExplorePlaylists
 ~ExploreRadio 199 ~ExploreStation
 ~Home 237 ~Shortcut
 ~HomeFilters
 ~HomeRadio 181 ~LiveShelf;~ArtistStations;~RadioCard
-~Library 226 ~LibraryRow
+~Library 235 ~LibraryRow
 ~ListPanel ~AlbumPanel
 ~Mini 168 ~Save;~Play;~Output
-~Motion 168 ~Anchor;~Lift{.mounted.settled}~PlayerLayer
+~Motion 170 ~Anchor;~Lift{.mounted.settled}~PlayerLayer
 ~Panel 165 +View{studioPanel studioTrackMenus studioHold}~ActionRow;~ActionLabel;~ActionHeader;~ListMenuButton;…
 ~PlaybackPanel
 ~Player 219 ~Layout;~Sheet
-~Preferences 176 ~Preference;~PreferenceScreen
-~Profile 155 +~{.panel}~ProfileDestination;~ProfilePage
+~Profile 165 +~{.panel}~ProfileDestination;~ProfilePage
 ~ProfileEditor
 ~Progress
-~Queue 194
+~Queue 189
 ~QueuePlan ~QueueKey
 ~Results 169
 ~Root

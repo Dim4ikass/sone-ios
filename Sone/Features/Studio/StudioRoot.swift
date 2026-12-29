@@ -17,7 +17,7 @@ struct StudioRoot: View {
     var body: some View {
         ZStack {
             StudioTabs(barHeight: $barHeight)
-                .environment(\.visualsPaused, obscured || lift.mounted)
+                .environment(\.visualsPaused, obscured || lift.settled)
                 .accessibilityHidden(obscured || lift.mounted)
                 .allowsHitTesting(!obscured && !router.isPlayerPresented)
             StudioDrawer()
@@ -61,15 +61,6 @@ private struct StudioTabs: View {
         }
         .background { StudioCatalogLoader() }
         .environment(\.barHeight, barHeight)
-        .overlay {
-            if router.menuRoot == nil {
-                if solidSurfaces {
-                    Studio.background.frame(height: barHeight).frame(maxHeight: .infinity, alignment: .bottom)
-                } else {
-                    BarFade(barHeight: barHeight, tint: Studio.background)
-                }
-            }
-        }
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 StudioMini()
@@ -82,6 +73,10 @@ private struct StudioTabs: View {
                     item(nil)
                 }
                 .accessibilityAddTraits(.isTabBar)
+                .background {
+                    if solidSurfaces { Studio.background }
+                    else { Rectangle().fill(Material.ultraThin) }
+                }
                 .opacity(lift.mounted ? 0 : 1)
                 .animation(reduced ? nil : .easeOut(duration: 0.1), value: lift.mounted)
             }

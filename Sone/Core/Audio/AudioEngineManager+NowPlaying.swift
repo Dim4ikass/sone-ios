@@ -6,7 +6,7 @@ extension AudioEngineManager {
 
     /// Call after a language change.
     func updateNowPlaying() {
-        guard let track = currentTrack, let presentation = presentation?(track) else { return }
+        guard !stoppedBySystem, let track = currentTrack, let presentation = presentation?(track) else { return }
         nowPlaying.update(
             NowPlayingController.Item(
                 id: track.id,
@@ -57,6 +57,37 @@ extension AudioEngineManager {
         listening = nil
     }
 
+    func stop(keepingQueue: Bool = false) {
+        let position = currentTime
+        stoppedBySystem = true
+        skipTask?.cancel()
+        skipTask = nil
+        loadTask?.cancel()
+        measureTask?.cancel()
+        startsWhenReady = false
+        shuffleTask?.cancel()
+        endListening()
+        haltVoices()
+        disarm()
+        stopAutoplay()
+        radioSource = nil
+        graph.stop()
+        loaded = nil
+        if keepingQueue, let track = currentTrack {
+            sourceInfo = SourceInfo(expecting: track)
+            basePosition = position
+            state = .paused
+        } else {
+            sourceInfo = SourceInfo()
+            currentTrack = nil
+            queue.clear()
+            basePosition = 0
+            state = .idle
+        }
+        nowPlaying.clear()
+        if !nowPlaying.isBroadcast { session.deactivate() }
+    }
+
     // MARK: - System events
 
     func handle(_ event: AudioSessionController.Event) {
@@ -100,7 +131,7 @@ extension AudioEngineManager {
             haltVoices()
             graph.rebuild()
             // Sources hold references into the old audio server.
-            if state == .paused, let track = currentTrack {
+            if !stoppedBySystem, state == .paused, let track = currentTrack {
                 load(track, at: basePosition, starts: false)
             }
         }
@@ -110,6 +141,7 @@ extension AudioEngineManager {
         switch command {
         case .play: resume()
         case .pause: pause()
+        case .stop: stop(keepingQueue: true)
         case .togglePlayPause: togglePlayPause()
         case .next: skipForward()
         case .previous: skipBack()

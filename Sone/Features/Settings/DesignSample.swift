@@ -69,7 +69,7 @@ struct DesignSample: View {
                 tile(.mixChill, symbol: "moon.fill")
             }
             HStack(spacing: 6) {
-                tile(.recentlyAdded, symbol: "clock.fill")
+                tile(.categoryAlbums, symbol: "clock.fill")
                 tile(.mixEnergy, symbol: "bolt.fill")
             }
             heading(.mixes, size: 14)
@@ -107,7 +107,7 @@ struct DesignSample: View {
 
     private var library: some View {
         VStack(spacing: 6) {
-            ForEach([L10nKey.favorites, .playlists, .recents, .recentlyAdded], id: \.self) { key in
+            ForEach([L10nKey.favorites, .playlists, .recents, .categoryAlbums], id: \.self) { key in
                 HStack(spacing: 10) {
                     art(key == .favorites || key == .recents ? 0 : 1, side: 36)
                     Text(localization[key])

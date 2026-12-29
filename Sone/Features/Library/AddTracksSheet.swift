@@ -33,7 +33,7 @@ struct AddTracksSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
                     if isIdle {
-                        section(.recentlyAdded, Array(library.tracks.prefix(Self.suggestionLimit)), known)
+                        section(.favorites, library.queue(Array(library.data.favorites.prefix(Self.suggestionLimit))), known)
                     } else {
                         section(.inLibrary, search.library, known)
                         section(.searchOnline, search.online.all, known)

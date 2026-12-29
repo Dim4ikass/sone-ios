@@ -9,7 +9,7 @@ struct PlayerRotationPolicy: ViewModifier {
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
-        let enabled = router.isPlayerPresented && !car.isPresented && radio.station == nil
+        let enabled = router.playerHasEntered && !car.isPresented && radio.station == nil
         content
             .onChange(of: enabled, initial: true) { _, value in
                 #if os(iOS)
@@ -28,6 +28,11 @@ struct PlayerRotationPolicy: ViewModifier {
 @MainActor
 final class PlayerOrientation: NSObject, UIApplicationDelegate {
     private static var allowed: UIInterfaceOrientationMask = .portrait
+    weak var container: AppContainer?
+
+    func applicationWillTerminate(_ application: UIApplication) {
+        container?.endPlaybackForTermination()
+    }
 
     func application(_ application: UIApplication,
                      supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
