@@ -30,14 +30,12 @@ struct WallpaperView: View {
         .overlay {
             let wallpaper = appearance.resolvedWallpaper
             if showsMotion && wallpaper.liveBase != nil {
-                // Resolve the season outside the timeline. Only the decorative overlay needs redraws.
-                let snow = WallpaperMotion.snowy(wallpaper)
                 if phase == .active && active && !paused && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled {
                     TimelineView(.animation(minimumInterval: 1.0 / 15)) { tick in
-                        WallpaperMotion(wallpaper: wallpaper, time: tick.date.timeIntervalSinceReferenceDate, snow: snow)
+                        WallpaperMotion(wallpaper: wallpaper, time: tick.date.timeIntervalSinceReferenceDate)
                     }
                 } else if wallpaper != .aeroLive {
-                    WallpaperMotion(wallpaper: wallpaper, snow: snow)
+                    WallpaperMotion(wallpaper: wallpaper)
                 }
             }
         }
@@ -49,18 +47,10 @@ struct WallpaperMotion: View {
     @Environment(\.colorScheme) private var scheme
     let wallpaper: Wallpaper
     let time: Double
-    let snow: Bool
 
-    init(wallpaper: Wallpaper, time: Double = 4.2, snow: Bool? = nil) {
+    init(wallpaper: Wallpaper, time: Double = 4.2) {
         self.wallpaper = wallpaper
         self.time = time
-        self.snow = snow ?? Self.snowy(wallpaper)
-    }
-
-    static func snowy(_ wallpaper: Wallpaper, at date: Date = Date()) -> Bool {
-        guard wallpaper == .scrapbookLive else { return false }
-        let month = Calendar(identifier: .gregorian).component(.month, from: date)
-        return month == 12 || month == 1 || month == 2
     }
 
     var body: some View {
@@ -69,7 +59,7 @@ struct WallpaperMotion: View {
             if wallpaper == .glassLive || wallpaper == .silkLive {
                 sheen(size)
             } else {
-                let count = wallpaper == .voxelLive ? 25 : (snow ? 18 : 8)
+                let count = wallpaper == .voxelLive ? 25 : (wallpaper == .scrapbookLive ? 12 : 8)
                 ForEach(0..<count, id: \.self) { i in
                     particle(i, size: size)
                 }
@@ -139,18 +129,13 @@ struct WallpaperMotion: View {
                 }
                 .frame(width: d, height: d).opacity(0.63 * fade)
                 .position(x: x, y: size.height - y)
-        case .scrapbookLive where snow:
-            let d = CGFloat(3 + i % 5) * unit
-            Circle().fill(Color.white)
-                .overlay { Circle().strokeBorder(RGB(0x8394B4).color.opacity(0.38), lineWidth: 0.7 * unit) }
-                .frame(width: d, height: d)
-                .opacity((0.55 + Double(i % 3) * 0.15) * fade)
-                .position(x: x, y: y)
         case .scrapbookLive:
-            Image(systemName: "leaf.fill").font(.system(size: CGFloat(15 + i % 4 * 3) * unit))
-                .foregroundStyle(RGB(i.isMultiple(of: 2) ? 0xCA7132 : 0x8D9A54).color)
-                .rotationEffect(.degrees(55 * sway + seed * 45))
-                .opacity(0.51 * fade).position(x: x, y: y)
+            let side = CGFloat(4 + i % 4) * unit
+            RoundedRectangle(cornerRadius: 0.6)
+                .fill(RGB(i.isMultiple(of: 2) ? 0xFFD59B : 0xFFF4DC).color)
+                .frame(width: side, height: side)
+                .rotationEffect(.degrees(45 + 24 * sway))
+                .opacity(0.65 * fade).position(x: x, y: y)
         case .voxelLive:
             let side = CGFloat(2 + i % 4) * unit
             Rectangle().fill(Color.white).frame(width: side, height: side)

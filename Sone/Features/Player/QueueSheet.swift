@@ -45,14 +45,12 @@ struct QueueSheet: View {
         .safeAreaInset(edge: .top, spacing: 0) {
             header(count: entries.count)
                 .background {
-                    Rectangle().fill(.ultraThinMaterial)
-                        .padding(.bottom, -14)
-                        .mask {
-                            LinearGradient(colors: [.black, .black, .clear],
-                                           startPoint: .init(x: 0.5, y: 0.48), endPoint: .bottom)
-                                .padding(.bottom, -14)
-                        }
-                        .allowsHitTesting(false)
+                    GeometryReader { proxy in
+                        let edge = proxy.size.height
+                        TopEdgeBlur(strength: 1, solidThrough: edge / (edge + 40))
+                            .frame(height: edge + 40)
+                    }
+                    .allowsHitTesting(false)
                 }
         }
         .sensoryFeedback(.impact(weight: .light), trigger: entries.map(\.id))

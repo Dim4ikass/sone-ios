@@ -373,11 +373,6 @@ enum L10nKey: String, CaseIterable {
     case wallpaperAdaptive
     case wallpaperAdaptiveHint
     case wallpaperReset
-    case wallpaperSmoothing
-    case wallpaperSmoothingHint
-    case smoothingOff
-    case smoothingLight
-    case smoothingStrong
     case cropHint
     case categoryArtists
     case categoryAlbums

@@ -2,7 +2,7 @@
 
 `scripts/gen_index.py`, не править. Файл (`+Часть` — часть типа выше), строки (от 150), типы {.свойства функции}; `private` скрыт, `…` — список сокращён.
 `{` сразу — тип с именем файла, `+Тип` — расширение, `+DB` — `LibraryDatabase`, у объектов первые 2 свойства. Назначение — в `ARCHITECTURE.md`.
-Тексты: `Core/Localization/L10nKey.swift` (673 ключей) и `Strings+RU/DE/EN.swift`.
+Тексты: `Core/Localization/L10nKey.swift` (668 ключей) и `Strings+RU/DE/EN.swift`.
 
 ## App
 AppContainer 250 {show}
@@ -127,7 +127,7 @@ PlaylistLink 174 {isLink resolve isSpotifyID isSpotifyProfile}
 RadioBrowserService RadioStation; {stations}
 ReleaseDates actor {date}
 RemoteAudio {bytes load renewed}
-RemoteCovers {isAllowed stored load}
+RemoteCovers {isAllowed stored loadAfterDiskMiss}
 RequestLimiter 182 actor {Policy {standard} bulk attempts backoff run}
 SongRanking SongPrint {matches} {rank candidates}
 SongResolver {audio platform}
@@ -168,7 +168,7 @@ SyncService 275 {.account .status pause wake setActive pull networkDidChange …
 ## Core/Theme
 AppDesignStyle 183 ActiveDesign {.tokens} +EnvironmentValues {.appDesign .designGlow} DesignRoot; ControlShape {inset}
 Appearance
-AppearanceStore 264 WallpaperLook; {.chosenDesign .design choose followBlockClock show loadPhoto …}
+AppearanceStore 254 WallpaperLook; {.chosenDesign .design choose followBlockClock show loadPhoto …}
 ColorSampler {sample}
 CoverTones ToneCurve {color}
 DesignSurface 200 SurfaceFill; AeroChrome; SurfaceEdge; PrintFrame; SheetBackdrop
@@ -180,9 +180,9 @@ PlaceholderArtwork {clear image}
 RGB {contrast mixed readable}
 ThemeManager {.appearance .wallpaperAccent applyAppearance clearCover …}
 UIImage+Downscale {downscaled squared}
-Wallpaper 279 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
+Wallpaper 276 {presets suits resolvedBlock picture plainColor scene} WallpaperScene {repainted}
 WallpaperCrop {frame} WallpaperSmoothing
-WallpaperPainter 210 actor {paint}
+WallpaperPainter 219 actor {paint}
 WallpaperPhotoStore WallpaperPhoto {Tone {apply} tone} {open save load delete}
 WallpaperPixels 221 PixelPlane {soften} BrightnessLevels; ToneTable {middle} Dither {round}
 WallpaperThumbnails {cached load clear}
@@ -222,12 +222,12 @@ SettingControls ValueSlider; HintedToggle; TransitionControls
 StateViews EmptyStateView; LoadingRows
 TabBar
 Toast ToastCenter {.toast} ToastLayer
-TopEdgeBlur 184 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
+TopEdgeBlur 151 TopEdgeTint; +View {navigationTopEdge floatingTopBar}
 TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes 173 WallpaperSceneView
-WallpaperView 202 WallpaperMotion; CroppedPhoto
+WallpaperView 187 WallpaperMotion; CroppedPhoto
 WindowSafeArea
 
 ## Features/CarMode
@@ -304,13 +304,13 @@ PlayerFocus
 PlayerHeader 182 +EnvironmentValues {.closePlayer} PlayerFrame; PlayerScrollEdge; PlayerSpacing
 PlayerLayer
 PlayerMeters 258 SilkArc; SilkPortraitVinyl; SilkMeter; NeonMeter; LEDClock; StudioMeter
-PlayerScreen 275
+PlayerScreen 277
 PlayerSheet {.closure} SheetMotion; MovingPlayer; SheetPlace; BehindPlayer
-QueueSheet 176
+QueueSheet 174
 ResumeOffer
 RoutePicker OutputPill
 SeekBar 251 SeekHandle; +TimeInterval {.playbackText}
-SilkPlayer 187 SilkLandscape; isSilkVolume
+SilkPlayer SilkLandscape
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet
@@ -387,4 +387,4 @@ SoundSection
 StorageSection
 SyncSection 256 SyncLinkQuestion
 WallpaperPhotoBar
-WallpaperPicker 198
+WallpaperPicker 183

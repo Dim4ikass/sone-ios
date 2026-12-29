@@ -29,7 +29,6 @@ final class AppearanceStore: ObservableObject {
         static let design = "settings.design"
         static let wallpaper = "settings.wallpaper"
         static let isAdaptive = "settings.adaptiveWallpaper"
-        static let smoothing = "settings.wallpaperSmoothing"
         static let crop = "settings.wallpaperCrop"
     }
 
@@ -68,13 +67,6 @@ final class AppearanceStore: ObservableObject {
         }
     }
 
-    @Published var smoothing: WallpaperSmoothing {
-        didSet {
-            defaults.set(smoothing.rawValue, forKey: StorageKey.smoothing)
-            if smoothing != oldValue { render() }
-        }
-    }
-
     @Published private(set) var photo: WallpaperPhoto?
     /// The part of the photo that is shown.
     @Published private(set) var crop: WallpaperCrop
@@ -107,7 +99,6 @@ final class AppearanceStore: ObservableObject {
         let resolved = wallpaper.resolvedBlock()
         resolvedWallpaper = resolved
         isAdaptive = defaults.object(forKey: StorageKey.isAdaptive) as? Bool ?? true
-        smoothing = defaults.string(forKey: StorageKey.smoothing).flatMap(WallpaperSmoothing.init(rawValue:)) ?? .light
         crop = defaults.data(forKey: StorageKey.crop)
             .flatMap { try? JSONDecoder().decode(WallpaperCrop.self, from: $0) } ?? WallpaperCrop()
         accent = resolved.accent
@@ -216,7 +207,6 @@ final class AppearanceStore: ObservableObject {
         reset()
         design = .standard
         isAdaptive = true
-        smoothing = .light
         setCrop(WallpaperCrop())
     }
 
@@ -244,7 +234,7 @@ final class AppearanceStore: ObservableObject {
             wallpaper: scene,
             photo: photo,
             isDark: isDark,
-            smoothing: scene.design == .blockworld ? .off : smoothing,
+            smoothing: scene.design == .blockworld ? .off : .light,
             tones: paintsCover(on: wallpaper) ? tones : nil
         ))
     }

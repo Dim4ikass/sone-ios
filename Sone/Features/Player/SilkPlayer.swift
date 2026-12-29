@@ -1,16 +1,11 @@
-import MediaPlayer
 import SwiftUI
-import UIKit
 
-struct SilkPlayer<Effects: View>: View {
-    @EnvironmentObject private var audio: AudioEngineManager
+struct SilkPlayer: View {
     let size: CGSize
     let available: CGFloat
-    let queue: () -> Void
-    @ViewBuilder let effects: () -> Effects
 
     var body: some View {
-        let side = min(560, size.width)
+        let side = min(560, size.width, max(200, available - 265))
         ZStack {
             InteractiveCover(side: side) { track in
                 SilkPortraitVinyl(track: track, side: side)
@@ -18,37 +13,7 @@ struct SilkPlayer<Effects: View>: View {
             SeekBar(diameter: side)
         }
         .frame(width: max(1, side - 2 * PlayerSpacing.sideMargin))
-        .padding(.top, max(0, available - side - 244))
-        SilkControls(queue: queue)
-        HStack(spacing: 12) {
-            if let track = audio.currentTrack { DislikeButton(track: track, skips: true) }
-            effects()
-        }
-        .padding(.top, 12)
-    }
-}
-
-private struct SilkControls: View {
-    let queue: () -> Void
-    var body: some View {
-        HStack(spacing: 0) {
-            VStack(spacing: 4) { SilkActions(queue: queue) }
-            VStack(spacing: 14) {
-                SilkCredits()
-                SilkFavorites()
-                SilkTransport()
-            }
-            .frame(maxWidth: .infinity)
-            VStack(spacing: 4) {
-                Image(systemName: "plus").accessibilityHidden(true)
-                SilkVolume()
-                    .frame(width: 149, height: 44)
-                    .rotationEffect(.degrees(-90))
-                    .frame(width: 44, height: 149)
-                Image(systemName: "minus").accessibilityHidden(true)
-            }
-            .font(.caption.weight(.semibold))
-        }
+        .padding(.top, max(0, available - side - 265))
     }
 }
 
@@ -171,17 +136,4 @@ struct SilkLandscape: View {
         }
         .frame(width: size.width, height: size.height)
     }
-}
-
-private struct SilkVolume: UIViewRepresentable {
-    func makeUIView(context: Context) -> MPVolumeView {
-        MPVolumeView(frame: .zero)
-    }
-
-    func updateUIView(_ view: MPVolumeView, context: Context) {}
-}
-
-@MainActor func isSilkVolume(_ view: UIView?) -> Bool {
-    guard let view else { return false }
-    return sequence(first: view) { $0.superview }.contains { $0 is MPVolumeView }
 }

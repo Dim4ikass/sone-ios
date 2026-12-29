@@ -41,7 +41,7 @@ struct PlayerLayer: View {
                 axis: .vertical,
                 isExclusive: true,
                 canBegin: { value, view in
-                    isMounted && value.velocity.y > 0 && view?.isScrolledToTop != false && !isSilkVolume(view)
+                    isMounted && value.velocity.y > 0 && view?.isScrolledToTop != false
                 },
                 onChange: { drag($0, height: height) },
                 onEnd: { release($0, height: height) }

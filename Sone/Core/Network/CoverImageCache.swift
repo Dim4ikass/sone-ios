@@ -16,10 +16,22 @@ enum CoverImageCache {
         }
 
         /// Sizes that are at least as sharp, the smallest first.
-        var sharp: [Size] { Self.allCases.filter { $0.rawValue >= rawValue } }
+        var sharp: [Size] {
+            switch self {
+            case .row: return [.row, .card, .full]
+            case .card: return [.card, .full]
+            case .full: return [.full]
+            }
+        }
 
         /// What may stand in for this size: sharp ones first, then the best of the others.
-        var substitutes: [Size] { sharp + Self.allCases.reversed().filter { $0.rawValue < rawValue } }
+        var substitutes: [Size] {
+            switch self {
+            case .row: return [.row, .card, .full]
+            case .card: return [.card, .full, .row]
+            case .full: return [.full, .card, .row]
+            }
+        }
     }
 
     static let directory = URL.cachesDirectory.appendingPathComponent("Covers", isDirectory: true)
@@ -40,7 +52,10 @@ enum CoverImageCache {
 
     /// From memory alone, so a view may ask for it in every pass. Another size is better than nothing.
     static func cached(_ address: String, _ size: Size) -> UIImage? {
-        size.substitutes.lazy.compactMap { ImageMemory.image(address, $0) }.first
+        for candidate in size.substitutes {
+            if let hit = ImageMemory.image(address, candidate) { return hit }
+        }
+        return nil
     }
 
     /// Without this, the main thread would unpack the picture while it draws the first frame with it.

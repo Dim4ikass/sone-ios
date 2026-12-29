@@ -30,13 +30,18 @@ actor WallpaperPainter {
         if let scene = wallpaper.scene(isDark: isDark) {
             return .scene(curve.map { scene.repainted($0) } ?? scene)
         }
+        let key = key(of: request)
+        if let curve, let relief, relief.key == key, !Task.isCancelled,
+           let image = recolor(relief, curve, isDark) {
+            return wallpaper == .photo ? .photo(image) : .picture(image)
+        }
         guard let image = picture(for: request) else {
             let color = curve?.color(at: ToneTable.middle(isDark: isDark)).rgb ?? Wallpaper.plainColor(isDark: isDark)
             return .color(color)
         }
         let result: UIImage?
         if let curve {
-            result = repaint(image, key: key(of: request), curve: curve, request: request)
+            result = repaint(image, key: key, curve: curve, request: request)
         } else {
             result = soften(image, request: request)
         }
@@ -66,7 +71,11 @@ actor WallpaperPainter {
             relief = Relief(key: key, plane: plane, levels: BrightnessLevels(pixels: small.bytes))
         }
         guard let relief, !Task.isCancelled else { return nil }
-        let table = ToneTable(curve, levels: relief.levels, isDark: request.isDark)
+        return recolor(relief, curve, request.isDark)
+    }
+
+    private func recolor(_ relief: Relief, _ curve: ToneCurve, _ isDark: Bool) -> UIImage? {
+        let table = ToneTable(curve, levels: relief.levels, isDark: isDark)
         return Bitmap(relief.plane, colors: table).image
     }
 

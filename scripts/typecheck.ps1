@@ -281,8 +281,13 @@ function Test-Wallpapers {
     }
     $code = [IO.File]::ReadAllText("$root\Sone\Core\Theme\Wallpaper.swift")
     $names = @([regex]::Matches($code, '"((?:wallpaper|swiss|scrapbook)-[a-z\-]+|block[A-Z][a-z]+)"') | ForEach-Object { $_.Groups[1].Value })
-    $names += "aeroMeadow", "aeroOcean", "milkPearl", "milkPetal", "silkIce"
-    foreach ($name in 'standard', 'waves', 'geometry', 'aurora', 'silk') {
+    $names += "milkPearl", "milkPetal"
+    $studio = @([regex]::Matches($code, '"(studio-[a-z-]+)-\\\(theme\)"') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
+    if ($studio.Count -ne 10) { $problems += 'Expected five still and five live wallpapers' }
+    foreach ($name in $studio) {
+        $names += "$name-dark", "$name-light"
+    }
+    foreach ($name in 'waves', 'geometry', 'silk') {
         $names += "wallpaper-$name-dark", "wallpaper-$name-light"
     }
     $names = @($names | Sort-Object -Unique)

@@ -1,28 +1,25 @@
 import SwiftUI
 
-/// Lets scrolling content go out of focus below a floating title, more and more towards the edge of the display. Without
-/// a lower edge and only as strong as the content has moved: at rest there is nothing to see. For iOS 18, on iOS 26 the
-/// system does this itself, see `floatingTopBar`.
+/// Preserve full blur through the bottom of the controls, including on iOS 26.
 struct TopEdgeBlur: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
 
     /// From 0 to 1.
     let strength: Double
 
-    /// Where each layer begins to fade and where it ends. A material blurs the ones below it once more, so three thin
-    /// layers of different length become a blur that grows.
-    private static let layers: [(solid: CGFloat, end: CGFloat)] = [(0.45, 1), (0.25, 0.85), (0.05, 0.65)]
+    let solidThrough: CGFloat
+    private static let ends: [CGFloat] = [1, 0.66]
 
     var body: some View {
         ZStack(alignment: .top) {
             if !reduceTransparency {
-                ForEach(Self.layers.indices, id: \.self) { index in
-                    let layer = Self.layers[index]
+                ForEach(Self.ends.indices, id: \.self) { index in
+                    let end = solidThrough + (1 - solidThrough) * Self.ends[index]
                     // The mask lies on the material itself. On a group around it the blur would be lost, and so it would
                     // be with `opacity`: the strength is a part of the mask.
                     Rectangle()
                         .fill(.ultraThinMaterial)
-                        .mask { fade(.black, from: layer.solid, to: layer.end, opacity: strength) }
+                        .mask { fade(.black, from: solidThrough, to: end, opacity: strength) }
                 }
             }
             TopEdgeTint(strength: strength * (reduceTransparency ? 1.6 : 1))
@@ -87,7 +84,7 @@ private struct EdgeStrength: ViewModifier {
         content.onScrollGeometryChange(for: Double.self) { geometry in
             // Behind this distance nothing changes any more, so a long scroll does not redraw the screen. Before it
             // the blur grows in steps that are too small to be seen, not with every frame.
-            let part = min(1, max(0, (geometry.contentOffset.y + geometry.contentInsets.top) / 28))
+            let part = min(1, max(0, (geometry.contentOffset.y + geometry.contentInsets.top) / 14))
             return Double((part * 14).rounded() / 14)
         } action: { _, value in
             if state.strength != value { state.strength = value }
@@ -100,7 +97,7 @@ private struct TopEdgeOverlay: View {
     @ObservedObject var state: TopEdgeState
     let barHeight: CGFloat
     let gap: CGFloat
-    let isBlurred: Bool
+    private var tail: CGFloat { max(40, gap) }
 
     @State private var topInset: CGFloat = 0
 
@@ -112,20 +109,14 @@ private struct TopEdgeOverlay: View {
                 topInset = inset
             }
             .overlay(alignment: .top) {
-                effect
-                    .frame(height: topInset + barHeight + gap)
-                    .offset(y: -topInset)
+                let edge = topInset + barHeight
+                if state.strength > 0 {
+                    TopEdgeBlur(strength: state.strength, solidThrough: edge / (edge + tail))
+                        .frame(height: edge + tail)
+                        .offset(y: -topInset)
+                }
             }
             .allowsHitTesting(false)
-    }
-
-    @ViewBuilder
-    private var effect: some View {
-        if isBlurred {
-            TopEdgeBlur(strength: state.strength)
-        } else {
-            TopEdgeTint(strength: state.strength * 0.7)
-        }
     }
 }
 
@@ -137,26 +128,10 @@ private struct ScrollingTopEdge: ViewModifier {
     @State private var edgeState = TopEdgeState()
 
     func body(content: Content) -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            content
-                .modifier(EdgeStrength(state: edgeState))
-                .scrollEdgeEffectStyle(.soft, for: .top)
-                // The insets of the content contain the bar already.
-                .overlay { TopEdgeOverlay(state: edgeState, barHeight: 0, gap: gap, isBlurred: false) }
-        } else {
-            blurred(content)
-        }
-        #else
-        blurred(content)
-        #endif
-    }
-
-    private func blurred(_ content: Content) -> some View {
         content
             .modifier(EdgeStrength(state: edgeState))
             .safeAreaPadding(.top, extraHeight)
-            .overlay { TopEdgeOverlay(state: edgeState, barHeight: extraHeight, gap: gap, isBlurred: true) }
+            .overlay { TopEdgeOverlay(state: edgeState, barHeight: extraHeight, gap: gap) }
     }
 }
 
@@ -171,14 +146,6 @@ extension View {
     func floatingTopBar<Bar: View>(height: CGFloat = 52, @ViewBuilder _ bar: () -> Bar) -> some View {
         let edge = ScrollingTopEdge(extraHeight: height, gap: Metrics.gap)
         let title = bar().frame(height: height)
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            modifier(edge).safeAreaBar(edge: .top, spacing: 0) { title }
-        } else {
-            modifier(edge).overlay(alignment: .top) { title }
-        }
-        #else
         modifier(edge).overlay(alignment: .top) { title }
-        #endif
     }
 }

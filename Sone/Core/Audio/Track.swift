@@ -51,9 +51,9 @@ struct Track: Identifiable, Equatable {
 
     /// Whether `cachedArtwork` is as sharp as it should be.
     func hasCachedArtwork(_ size: CoverImageCache.Size) -> Bool {
-        [coverName, coverURL].compactMap { $0 }.contains { name in
-            size.sharp.contains { ImageMemory.image(name, $0) != nil }
-        }
+        if let coverName, size.sharp.contains(where: { ImageMemory.image(coverName, $0) != nil }) { return true }
+        guard let coverURL else { return false }
+        return size.sharp.contains { ImageMemory.image(coverURL, $0) != nil }
     }
 
     /// Not on the main actor: reads the disk and asks the network if it has to.
@@ -63,6 +63,7 @@ struct Track: Identifiable, Equatable {
         if let artwork = storedArtwork(size) { return artwork }
         guard let coverURL else { return nil }
         if pause > .zero { try? await Task.sleep(for: pause) }
-        return await RemoteCovers.load(coverURL, size)
+        guard !Task.isCancelled else { return nil }
+        return await RemoteCovers.loadAfterDiskMiss(coverURL, size)
     }
 }

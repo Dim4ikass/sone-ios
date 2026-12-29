@@ -49,8 +49,10 @@ struct PlayerScreen: View {
                                                             header: floats ? 0 : header, cover: side, design: design)
                             let titleY = floats ? PlayerSpacing.neonTitle(height: geometry.size.height) : nil
                             if design == .silk {
-                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom,
-                                           queue: { isQueuePresented = true }) { effects }
+                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom)
+                                titles
+                                transport
+                                services
                             } else {
                                 cover(side: side, titleY: titleY)
                                     .padding(.bottom, titleY.map { $0 - side - 16 } ?? 0)
@@ -227,7 +229,7 @@ struct PlayerScreen: View {
 
     private var services: some View {
         HStack(spacing: 6) {
-            OutputPill(borderless: true)
+            OutputPill(borderless: design != .silk)
             Spacer(minLength: 0)
             GlassGroup(spacing: 8) {
                 HStack(spacing: 8) {

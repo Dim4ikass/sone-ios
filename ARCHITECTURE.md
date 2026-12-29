@@ -157,12 +157,12 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - Новое поле библиотеки синхронизируется, если добавить его в `SyncJournal.observe` и в `+Link`, а сначала — в контракт
 
 ### Core/Theme — вид
-- `AppDesignStyle.allCases` — семь вариантов (Liquid Glass, Scrapbook, Blockwelt, Silk, Neon, Frutiger Aero, Milchglas). `ActiveDesign` задаёт текущий стиль, `ControlShape` — форму кнопок. Для импорта сохранены прежние идентификаторы. При выборе и запуске `AppearanceStore` заменяет Aura на Silk, Swiss на Neon, сохраняя пользовательское фото.
+- `AppDesignStyle.allCases` — шесть вариантов (Liquid Glass, Scrapbook, Blockwelt, Silk, Neon, Frutiger Aero). `ActiveDesign` задаёт текущий стиль, `ControlShape` — форму кнопок. Для импорта сохранены прежние идентификаторы. При выборе и запуске `AppearanceStore` заменяет Aura на Silk, Swiss на Neon, сохраняя пользовательское фото.
 - `Features/Settings/DesignPicker` открывает галерею с большой прокручиваемой по горизонтали сценой и прямым выбором по миниатюрам. `Features/Settings/DesignSample` рисует локальные примеры главной, плеера и библиотеки без сетевых запросов. Галерея ограничена от Liquid Glass до Neon Glass (объединяет Neon и Milk с ключом neon). Применяется только выбранный дизайн, светлый и тёмный режимы служат для сравнения.
 - `Features/Player/PlayerArtwork` — обложки, анимация и транспорт. `Features/Player/PlayerMeters` — шкалы, цифры LED и геометрия диска Silk с дугой перемотки. `EqualizerScreen` показывает семь групп из десяти полос одного `EqualizerCurve`.
 - `Features/Home/AeroMixFace` — обложка Aero. `MixPrint` использует `MixArt` — 10 локальных JPEG на стиль (My Flow, день, неделя, новинки и шесть номерных миксов). Имена с расширением задаёт `MixLook.filename`, наличие и уникальность проверяет `scripts/typecheck.ps1`. `MixSleeve` читает файл из корня пакета вне основного потока и хранит изображение в `ImageMemory`. Перед публикацией `verify_mix_art` сверяет содержимое IPA с исходными JPEG. [Все 60 обложек](docs/MixArt-preview.jpg).
-- `Wallpaper.presets` — три варианта на стиль и отдельно своё фото. `SharedUI/WallpaperView` рисует анимацию среднего варианта с учётом энергосбережения и настроек движения. В Scrapbook с декабря по февраль вместо листьев падает снег. `RootView` через `visualsPaused` останавливает таймеры анимаций и анализ сигнала в плеере под режимом вождения.
-- `Wallpapers/Studio` — silkIce, aeroMeadow, aeroOcean, milkPetal, milkPearl. Для Neon и золотого варианта Silk используются сцены из `Wallpaper`.
+- `Wallpaper.presets` — три варианта на стиль и отдельно своё фото. `SharedUI/WallpaperView` рисует анимацию среднего варианта с учётом энергосбережения и настроек движения. В Scrapbook на фоне бумажных гор мерцают звёзды. `RootView` через `visualsPaused` останавливает таймеры анимаций и анализ сигнала в плеере под режимом вождения.
+- `Wallpapers/Studio` — светлые и тёмные изображения для первого и второго варианта каждого стиля кроме Blockwelt. Третий вариант рисуется двумя цветами без декодирования и таймера. Ключи слотов сохранены. Для фото и изображений применяется лёгкое сглаживание, для Blockwelt оно выключено.
 - `SharedUI/BlockTitle` — пиксельные заголовки с переходом на системный шрифт при нехватке места или отсутствии символов.
 - `SharedUI/BlockPanel` — рамки и объёмные панели Blockwelt.
 - `SharedUI/BlockWeather` — декоративное движение на главной с учётом видимости экрана и энергосбережения.
@@ -185,7 +185,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `Wallpaper` — обои по дизайнам (`presets(for:)`), `WallpaperScene` — рисованные без картинок, их рисует `SharedUI/WallpaperScenes`
 - `WallpaperPainter` — сглаживание и перекраска обоев в тона обложки, как на ПК; `WallpaperPixels` — расчёты над пикселями;
   `WallpaperCrop` — кадр своего фото и `WallpaperSmoothing`
-- `GlassSurface` — модификаторы поверхностей, Liquid Glass iOS 26 и замена для iOS 18 (остальной API iOS 26 — только в `SharedUI/TopEdgeBlur`), `isDense` —
+- `GlassSurface` — модификаторы поверхностей, Liquid Glass iOS 26 и замена для iOS 18, `isDense` —
   плотная поверхность для панелей; `DesignSurface` — заливка, рамка и фон шторок в каждом дизайне; `Metrics` — размеры, `Motion`
 - `WallpaperThumbnails` — уменьшенные обои для миниатюр, один раз декодированные и хранящиеся в памяти
 - `ColorSampler`, `CoverTones`, `LCH`, `RGB` — цвета обложки; `PlaceholderArtwork`, `UIImage+Downscale`
@@ -198,7 +198,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
 - `SectionCard` — `listCard()` для списков. Сетки и карусели не получают общей рамки.
 - `AppBackground`, `WallpaperView` — фон; `WallpaperScenes` — ауры, микросетка, градиент и бумага; `Crossfade` — плавная смена поверх старого
 - `WallpaperPreview` — миниатюра обоев; `DesignPreview` — миниатюра дизайна; `ScaleTicks` — деления шкалы и `ScaleBar` со стрелкой
-- `EdgeFade` — `BarFade` под нижними панелями, `fadesAtSides` по краям каруселей. `TopEdgeBlur` размывает верхний край при прокрутке без повторного наложения обоев. Вкладки и настройки используют один `floatingTopBar`. [Перенос на Android и ПК](docs/UI_PARITY.md).
+- `EdgeFade` — `BarFade` под нижними панелями, `fadesAtSides` по краям каруселей. `TopEdgeBlur` размывает верхний край при прокрутке до самого низа заголовка и кнопок. Плавный переход к чёткому контенту начинается ниже них. Вкладки и настройки используют один `floatingTopBar`. [Перенос на Android и ПК](docs/UI_PARITY.md).
 - `MarqueeText` — бегущая строка; `Toast` — `ToastCenter` и всплывающее сообщение сверху
 - `LiveValue` — видимое сейчас значение анимации: палец подхватывает движение с этого места (`reports(_:to:)`)
 - `LensBar` — капсула с линзой под пальцем, на ней `TabBar` и `LensPicker` (все переключатели); `DirectionalPan` — жест по одной оси

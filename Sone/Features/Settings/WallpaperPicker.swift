@@ -48,7 +48,6 @@ struct WallpaperPicker: View {
                     hint: localization[.wallpaperAdaptiveHint],
                     isOn: $appearance.isAdaptive
                 )
-                if !appearance.wallpaper.isDrawn { smoothing }
             }
             WallpaperPhotoBar { isPickerPresented = true }
         }
@@ -66,20 +65,6 @@ struct WallpaperPicker: View {
             Button(localization[.ok], role: .cancel) {}
         } message: {
             Text(localization[.photoFailedText])
-        }
-    }
-
-    private var smoothing: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text(localization[.wallpaperSmoothing])
-            LensPicker(
-                title: localization[.wallpaperSmoothing],
-                selection: $appearance.smoothing,
-                items: Array(WallpaperSmoothing.allCases)
-            ) { localization[$0.titleKey] }
-            Text(localization[.wallpaperSmoothingHint])
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
     }
 

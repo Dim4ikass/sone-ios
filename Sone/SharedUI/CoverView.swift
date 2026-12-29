@@ -57,7 +57,7 @@ struct CoverView: View {
         guard let track, let key = track.coverKey else { return PlaceholderArtwork.image(for: track) }
         if let cached = track.cachedArtwork(size) {
             // A sharp one is not given up for a small one.
-            if track.hasCachedArtwork(size) || held.image(for: key) == nil { held.hold(cached, for: key) }
+            if held.image(for: key) == nil || track.hasCachedArtwork(size) { held.hold(cached, for: key) }
         }
         return held.image(for: key) ?? (key == failedKey ? PlaceholderArtwork.image(for: track) : nil)
     }
@@ -67,7 +67,7 @@ struct CoverView: View {
         for wait in Self.waits {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled else { return }
-            let image = await track.loadArtwork(size, pause: Self.pause)
+            let image = await track.loadArtwork(size, pause: showsProgress ? .zero : Self.pause)
             guard !Task.isCancelled else { return }
             if let image {
                 held.hold(image, for: key)

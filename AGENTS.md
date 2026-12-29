@@ -57,3 +57,7 @@
 - Работать в `main`. Сборку пользователь запускает сам, вручную через Codemagic.
 - После `git push` не ждать и не отслеживать GitHub Actions (`.github/workflows/build-ios.yml` запускается сам).
 - Ветку `ci/codemagic-ios` трогать только по запросу: влить в неё `main`, не перезаписывая `codemagic.yaml`.
+
+## Sone UI · iOS and Android
+Fixed headers must let scrolling content pass underneath with a progressive blur that fades smoothly into sharp content. Never use an opaque dark strip or a hard clipping edge. Apply this to screens, sheets and menus, including the player, queue, EQ and speed. Keep header controls sharp, readable and tappable. On older devices without blur support use a soft transparency gradient. Check both resting and scrolled states.
+Keep the scrolled content fully defocused behind the entire status area, title and tallest control (including the avatar). Start the smooth fade to sharp content only BELOW the bottom edge of that row. Verify the first scroll movement and a high-contrast cover behind the title in every design.

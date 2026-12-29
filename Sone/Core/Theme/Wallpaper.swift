@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Every design has wallpapers of its own. Only the user's photo goes with all of them.
 enum Wallpaper: String, CaseIterable, Identifiable {
-    // Liquid Glass: pictures of the Windows version, one for each theme.
+    // Stored identifiers preserve the selected slot across artwork updates.
     case standard, waves, liquidSilk, geometry, aurora, paper
     // Aura: drawn by the app.
     case auraAmber, auraSilver, auraSunset
@@ -10,7 +10,6 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     case auraCover
     // Swiss: two drawings and a photo.
     case swissGrid, swissMono, swissWaves
-    // Scrapbook: a drawing and two photos.
     case scrapbookPaper, scrapbookPine, scrapbookCity
     // Blockworld: automatic follows local time, the other five stay fixed.
     case blockAuto, blockValley, blockCave, blockCherry, blockSnow, blockLava
@@ -107,10 +106,10 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     var accent: RGB {
         if let liveBase { return liveBase.accent }
         switch self {
-        case .silkIce: return RGB(0xAEC9FF)
-        case .silkGold: return RGB(0xF3CA81)
-        case .neonMono: return RGB(0xDFE1E5)
-        case .neonRuby: return RGB(0xFF425B)
+        case .silkIce: return RGB(0xEBA780)
+        case .silkGold: return RGB(0xE5A0AB)
+        case .neonMono: return RGB(0xA29BFF)
+        case .neonRuby: return RGB(0xAB99FF)
         case .aeroMeadow: return RGB(0x48CDF5)
         case .aeroOcean: return RGB(0x2BECCE)
         case .milkPetal: return RGB(0xB29ADC)
@@ -122,7 +121,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         case .auraCover: return RGB(0x86A2E8)
         case .swissGrid, .swissMono, .swissWaves: return RGB(0xE4392E)
         case .scrapbookPaper, .scrapbookCity: return RGB(0xC98A58)
-        case .scrapbookPine: return RGB(0x93A878)
+        case .scrapbookPine: return RGB(0xCEA67C)
         case .blockAuto: return resolvedBlock().accent
         case .blockValley: return RGB(0x99F340)
         case .blockCave: return RGB(0x76F6FF)
@@ -146,7 +145,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     var needsTone: Bool {
         if let liveBase { return liveBase.needsTone }
         switch self {
-        case .swissWaves, .scrapbookPine, .scrapbookCity, .silkIce, .aeroMeadow, .aeroOcean, .milkPetal, .milkPearl: return true
+        case .swissWaves, .scrapbookCity, .milkPetal, .milkPearl: return true
         default: return false
         }
     }
@@ -156,24 +155,30 @@ enum Wallpaper: String, CaseIterable, Identifiable {
         let theme = isDark ? "dark" : "light"
         let name: String
         switch self {
-        case .glassLive, .scrapbookLive, .voxelLive, .silkLive, .neonLive, .aeroLive:
-            return liveBase?.picture(isDark: isDark)
-        case .standard, .waves, .geometry, .aurora: name = "wallpaper-\(rawValue)-\(theme)"
+        case .standard: name = "studio-glass-\(theme)"
+        case .aurora, .glassLive: name = "studio-glass-live-\(theme)"
+        case .scrapbookPaper: name = "studio-paper-\(theme)"
+        case .scrapbookLive: name = "studio-paper-live-\(theme)"
+        case .silkIce: name = "studio-silk-\(theme)"
+        case .silkLive: name = "studio-silk-live-\(theme)"
+        case .aeroMeadow: name = "studio-aqua-\(theme)"
+        case .aeroLive: name = "studio-aqua-live-\(theme)"
+        case .neonMono: name = "studio-neon-\(theme)"
+        case .neonLive: name = "studio-neon-live-\(theme)"
+        case .voxelLive: return liveBase?.picture(isDark: isDark)
+        case .waves, .geometry: name = "wallpaper-\(rawValue)-\(theme)"
         case .liquidSilk: name = "wallpaper-silk-\(theme)"
-        // Layers of paper exist only in black, the light theme gets the standard picture.
-        case .paper: name = isDark ? "wallpaper-paper-dark" : "wallpaper-standard-light"
         case .swissWaves: name = "swiss-waves"
-        case .scrapbookPine: name = "scrapbook-pine"
         case .scrapbookCity: name = "scrapbook-city"
-        case .silkIce, .aeroMeadow, .aeroOcean, .milkPetal, .milkPearl: name = rawValue
-        case .silkGold, .neonMono, .neonRuby: return nil
+        case .milkPetal, .milkPearl: name = rawValue
+        case .paper, .scrapbookPine, .silkGold, .neonRuby, .aeroOcean: return nil
         case .blockAuto: return resolvedBlock().picture(isDark: isDark)
         case .blockValley: name = "blockValley"
         case .blockCave: name = "blockCave"
         case .blockCherry: name = "blockCherry"
         case .blockSnow: name = "blockSnow"
         case .blockLava: name = "blockLava"
-        case .auraAmber, .auraSilver, .auraSunset, .auraCover, .swissGrid, .swissMono, .scrapbookPaper, .photo: return nil
+        case .auraAmber, .auraSilver, .auraSunset, .auraCover, .swissGrid, .swissMono, .photo: return nil
         }
         return Bundle.main.url(forResource: name, withExtension: "jpg")
     }
@@ -187,18 +192,16 @@ enum Wallpaper: String, CaseIterable, Identifiable {
     func scene(isDark: Bool) -> WallpaperScene? {
         if let liveBase { return liveBase.scene(isDark: isDark) }
         switch self {
-        case .neonMono:
-            return isDark
-                ? WallpaperScene(.gradient, base: 0x020204, tones: [0x23252B], isDark: true)
-                : WallpaperScene(.gradient, base: 0xC8CBD1, tones: [0xFAFAFA], isDark: false)
-        case .neonRuby:
-            return isDark
-                ? WallpaperScene(.aura, base: 0x050405, tones: [0x880921, 0x260612, 0xCA1C33], isDark: true)
-                : WallpaperScene(.aura, base: 0xFFEBEB, tones: [0xFF9A97, 0xEEBCD1, 0xFFFFFE], isDark: false)
+        case .paper:
+            return WallpaperScene(.gradient, base: isDark ? 0x0C1623 : 0xF1F6FC, tones: [isDark ? 0x23344A : 0xCADDED], isDark: isDark)
+        case .scrapbookPine:
+            return WallpaperScene(.gradient, base: isDark ? 0x221B1B : 0xF7EEDD, tones: [isDark ? 0x46352F : 0xE3D0B2], isDark: isDark)
         case .silkGold:
-            return isDark
-                ? WallpaperScene(.aura, base: 0x170E08, tones: [0xA86529, 0x623319, 0xD4A755], isDark: true)
-                : WallpaperScene(.aura, base: 0xFFF9EE, tones: [0xF5C988, 0xF2CFBB, 0xFFFBDF], isDark: false)
+            return WallpaperScene(.gradient, base: isDark ? 0x21141A : 0xFAEEEA, tones: [isDark ? 0x482733 : 0xE7D7D1], isDark: isDark)
+        case .aeroOcean:
+            return WallpaperScene(.gradient, base: isDark ? 0x043044 : 0xD4F5FE, tones: [isDark ? 0x005362 : 0xC5F5E9], isDark: isDark)
+        case .neonRuby:
+            return WallpaperScene(.gradient, base: isDark ? 0x0A0922 : 0xF0EFFF, tones: [isDark ? 0x261942 : 0xDED9FC], isDark: isDark)
         case .auraAmber:
             return isDark
                 ? WallpaperScene(.aura, base: 0x120B07, tones: [0xC4691F, 0x7E2F14, 0xE7A648], isDark: true)
@@ -220,13 +223,7 @@ enum Wallpaper: String, CaseIterable, Identifiable {
                 ? WallpaperScene(.grid, base: 0x0F0F10, tones: [0xFFFFFF], isDark: true)
                 : WallpaperScene(.grid, base: 0xF3F3F1, tones: [0x000000], isDark: false)
         case .swissMono:
-            return isDark
-                ? WallpaperScene(.gradient, base: 0x050506, tones: [0x3A3A3D], isDark: true)
-                : WallpaperScene(.gradient, base: 0xC9C9CB, tones: [0xFFFFFF], isDark: false)
-        case .scrapbookPaper:
-            return isDark
-                ? WallpaperScene(.paper, base: 0x1D1712, tones: [0x3A2E23, 0xE9D2B0], isDark: true)
-                : WallpaperScene(.paper, base: 0xEBDDC5, tones: [0xF8F0E0, 0x6E4B2C], isDark: false)
+            return WallpaperScene(.gradient, base: isDark ? 0x050506 : 0xC9C9CB, tones: [isDark ? 0x3A3A3D : 0xFFFFFF], isDark: isDark)
         default:
             return nil
         }

@@ -16,12 +16,52 @@ enum RemoteCovers {
         isAllowed(address) ? CoverImageCache.image(address, size) : nil
     }
 
-    static func load(_ address: String, _ size: CoverImageCache.Size = .full) async -> UIImage? {
+    /// A collage, mini player and list frequently need the same artwork at once.
+    private actor Pending {
+        private struct Request {
+            let task: Task<UIImage?, Never>
+            var views = Set<UUID>()
+        }
+        private var requests: [String: Request] = [:]
+
+        func load(_ address: String, _ size: CoverImageCache.Size) async -> UIImage? {
+            guard !Task.isCancelled else { return nil }
+            let key = "\(size.rawValue) \(address)"
+            if let hit = ImageMemory.image(address, size) { return hit }
+            let view = UUID()
+            let task: Task<UIImage?, Never>
+            if let existing = requests[key] {
+                task = existing.task
+            } else {
+                task = Task { await RemoteCovers.download(address, size) }
+                requests[key] = Request(task: task)
+            }
+            requests[key]?.views.insert(view)
+            defer { release(key, view) }
+            return await withTaskCancellationHandler {
+                await task.value
+            } onCancel: {
+                Task { await self.release(key, view) }
+            }
+        }
+
+        private func release(_ key: String, _ view: UUID) {
+            guard requests[key]?.views.remove(view) != nil, requests[key]?.views.isEmpty == true else { return }
+            requests.removeValue(forKey: key)?.task.cancel()
+        }
+    }
+
+    private static let pending = Pending()
+
+    static func loadAfterDiskMiss(_ address: String, _ size: CoverImageCache.Size) async -> UIImage? {
         guard isAllowed(address) else { return nil }
-        if let image = CoverImageCache.image(address, size) { return image }
+        return await pending.load(address, size)
+    }
+
+    private static func download(_ address: String, _ size: CoverImageCache.Size) async -> UIImage? {
         for candidate in CoverAddress.candidates(address, for: size) {
             guard !Task.isCancelled, let url = URL(string: candidate) else { return nil }
-            guard let data = try? await HTTP.data(URLRequest(url: url)), data.count < sizeLimit else { continue }
+            guard let data = try? await HTTP.data(URLRequest(url: url)), data.count < sizeLimit, !Task.isCancelled else { continue }
             let image = await Task.detached(priority: .utility) {
                 CoverImageCache.save(data, for: address, size, isLetterboxed: CoverAddress.isLetterboxed(candidate))
             }.value

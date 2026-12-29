@@ -83,7 +83,7 @@ private struct StartTiles: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 GlassGroup(spacing: 0) {
-                    LazyVGrid(columns: CardGrid.columns, spacing: design == .blockworld ? 7 : Metrics.gap) {
+                    LazyVGrid(columns: CardGrid.columns, spacing: design == .scrapbook ? 3 : (design == .blockworld ? 7 : Metrics.gap)) {
                         PaperForEach(tiles) { tile in
                             card(tile)
                                 .buttonStyle(.pressable)
