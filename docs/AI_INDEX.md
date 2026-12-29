@@ -227,7 +227,7 @@ TrackMenu 176 TrackMenuExtras; DislikeButton
 TrackRow
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes WallpaperSceneView
-WallpaperView 205 WallpaperMotion; CroppedPhoto
+WallpaperView 191 WallpaperMotion; CroppedPhoto
 WindowSafeArea
 
 ## Features/CarMode

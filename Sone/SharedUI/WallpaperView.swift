@@ -89,38 +89,34 @@ struct WallpaperMotion: View {
     @ViewBuilder private func particle(_ i: Int, size: CGSize) -> some View {
         let seed = Double(i)
         let phase = time / 24
-        let p = (phase * Double(1 + i % 2) + seed * 0.38197).truncatingRemainder(dividingBy: 1)
-        let sway = sin(phase * 4 * .pi + seed * 3)
-        let lane = (seed * 0.618 + 0.12).truncatingRemainder(dividingBy: 1)
+        let classic = wallpaper == .aeroLive || wallpaper == .voxelLive
+        let cycle = classic ? time / (18 + Double(i % 4) * 5) + seed * 0.382 : phase * Double(1 + i % 2) + seed * 0.38197
+        let p = cycle.truncatingRemainder(dividingBy: 1)
+        let sway = sin((classic ? time * 0.49 : phase * 4 * .pi) + seed * 3)
+        let lane = classic ? 0.08 + Double(i * 37 % 97) / 115 : (seed * 0.618 + 0.12).truncatingRemainder(dividingBy: 1)
         let x = size.width * CGFloat(lane + sway * 0.055)
-        let y = size.height * CGFloat(1.24 * p - 0.12)
+        let y = size.height * CGFloat(classic ? p : 1.24 * p - 0.12)
         let unit = min(1, size.width / 320)
         let fade = min(1, sin(p * .pi) * 4)
         switch wallpaper {
         case .aeroLive:
-            if i < 5 {
-                let side = CGFloat(24 + i * 7 % 14) * unit
-                let color = RGB([0xFF883D, 0x448AD5, 0x21B7A1, 0xEDAD39, 0xFF6D50][i]).color
-                let forward = i != 1 && i != 4
-                DriftShape(fish: true)
-                    .fill(LinearGradient(colors: [color, color.opacity(0.58)], startPoint: .top, endPoint: .bottom))
-                    .overlay {
-                        Circle().fill(Color.black.opacity(0.5)).frame(width: side * 0.055, height: side * 0.055)
-                            .offset(x: side * 0.33, y: -side * 0.025)
-                    }
-                    .frame(width: side, height: side * 0.52)
-                    .scaleEffect(x: forward ? 1 : -1, y: 1)
-                    .rotationEffect(.degrees(9 * sway))
-                    .position(x: size.width * CGFloat(1.24 * (forward ? p : 1 - p) - 0.12),
-                              y: size.height * CGFloat(lane + 0.027 * sway))
-            } else {
-                let d = CGFloat(5 + i * 7 % 9) * unit
-                Circle().strokeBorder(Color.white.opacity(0.48), lineWidth: 1)
-                    .frame(width: d, height: d).position(x: x, y: size.height - y)
-            }
+            let d = CGFloat(24 + i * 19 % 58) * unit
+            Circle()
+                .strokeBorder(LinearGradient(colors: [.white, RGB(0x87E5FF).color.opacity(0.2), .white],
+                                             startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)), lineWidth: 1.6)
+                .background {
+                    Circle().fill(RadialGradient(colors: [.clear, Color.white.opacity(0.05), RGB(0x8CF3FF).color.opacity(0.4)],
+                                                 center: .center, startRadius: 0, endRadius: d / 2))
+                }
+                .overlay {
+                    Capsule().fill(Color.white).frame(width: d * 0.24, height: d * 0.08)
+                        .rotationEffect(.degrees(-32)).offset(x: -d * 0.2, y: -d * 0.32)
+                }
+                .frame(width: d, height: d).opacity(0.63 * fade)
+                .position(x: x, y: size.height - y)
         case .scrapbookLive:
             let side = CGFloat(13 + i * 7 % 11) * unit
-            DriftShape(fish: false)
+            LeafShape()
                 .fill(LinearGradient(colors: [RGB(0xA6DC58).color, RGB(0x318647).color],
                                      startPoint: .top, endPoint: .bottom))
                 .frame(width: side, height: side * 0.62)
@@ -146,27 +142,17 @@ struct WallpaperMotion: View {
     }
 }
 
-private struct DriftShape: Shape {
-    let fish: Bool
-
+private struct LeafShape: Shape {
     nonisolated func path(in rect: CGRect) -> Path {
         func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
             CGPoint(x: x * rect.width, y: y * rect.height)
         }
         var shape = Path()
         shape.move(to: p(0, 0.1))
-        if fish {
-            shape.addLine(to: p(0.26, 0.4))
-            shape.addCurve(to: p(1, 0.5), control1: p(0.62, -0.07), control2: p(0.89, 0.16))
-            shape.addCurve(to: p(0.26, 0.6), control1: p(0.89, 0.88), control2: p(0.62, 1.07))
-            shape.addLine(to: p(0, 0.9))
-            shape.addLine(to: p(0.06, 0.5))
-        } else {
-            shape.addCurve(to: p(1, 0.87), control1: p(0.58, -0.06), control2: p(0.75, 0.14))
-            shape.addLine(to: p(0.27, 0.28))
-            shape.addLine(to: p(0.96, 0.91))
-            shape.addCurve(to: p(0, 0.1), control1: p(0.37, 1.08), control2: p(0.09, 0.76))
-        }
+        shape.addCurve(to: p(1, 0.87), control1: p(0.58, -0.06), control2: p(0.75, 0.14))
+        shape.addLine(to: p(0.27, 0.28))
+        shape.addLine(to: p(0.96, 0.91))
+        shape.addCurve(to: p(0, 0.1), control1: p(0.37, 1.08), control2: p(0.09, 0.76))
         shape.closeSubpath()
         return shape
     }

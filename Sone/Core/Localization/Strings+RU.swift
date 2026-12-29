@@ -363,7 +363,7 @@ extension Strings {
         .wallpaperVoxelLive: "Снегопад",
         .wallpaperSilkLive: "Янтарь",
         .wallpaperNeonLive: "Звездопад",
-        .wallpaperAeroLive: "Пруд с карпами",
+        .wallpaperAeroLive: "Пузырьки",
         .wallpaperStandard: "Опал",
         .wallpaperWaves: "3D-волны",
         .wallpaperLiquidSilk: "Жидкий шёлк",
