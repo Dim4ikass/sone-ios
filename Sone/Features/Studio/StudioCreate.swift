@@ -75,7 +75,12 @@ struct StudioCreate: View {
                     .background(Color.white.opacity(0.10), in: Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text(localization[title]).font(.body.weight(.semibold))
-                    Text(localization[hint]).font(.footnote).foregroundStyle(Studio.secondary)
+                    Group {
+                        if page == .load && library.isImporting {
+                            ImportText(meter: library.meter, placeholder: localization[.importPreparing])
+                        } else { Text(localization[hint]) }
+                    }
+                    .font(.footnote).foregroundStyle(Studio.secondary)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

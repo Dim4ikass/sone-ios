@@ -1,11 +1,11 @@
 import Foundation
 
-enum OnlineSite: String, CaseIterable {
+enum OnlineSite: String, CaseIterable, Codable {
     case youtube, soundcloud, deezer, spotify
 }
 
 /// A song as a source describes it, before it has a row in the library.
-struct OnlineTrack: Equatable {
+struct OnlineTrack: Equatable, Codable {
     let site: OnlineSite
     let id: String
     let page: String

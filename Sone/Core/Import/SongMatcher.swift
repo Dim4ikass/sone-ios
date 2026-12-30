@@ -35,16 +35,45 @@ enum SongMatcher {
         best(try await OnlineSearch.tracks(SongText.query(line.artist, line.title), on: .soundcloud), for: line)
     }
 
-    /// The same recording, or an upload that has at least every word of the title and one of the artist.
+    /// Do not let a loose ranking fallback substitute another artist or another version of the recording.
     static func best(_ tracks: [OnlineTrack], for line: SongLine) -> OnlineTrack? {
+        let wanted = Recording(line.artist, line.title)
+        let candidates = tracks.filter { candidate in
+            let actual = Recording(candidate.artist, candidate.title)
+            return actual == wanted && !wanted.artist.isEmpty
+        }
         let print = SongPrint(artist: line.artist, title: line.title, duration: line.duration)
-        let same = tracks.first { SongPrint(artist: $0.artist, title: $0.title, duration: $0.duration).matches(print) }
-        if let same { return same }
-        return SongRanking.candidates(tracks, artist: line.artist, title: line.title, duration: line.duration)
-            .first { fits($0, line) }
+        let same = candidates.filter { SongPrint(artist: $0.artist, title: $0.title, duration: $0.duration).matches(print) }
+        if let exact = same.first(where: { !$0.hasGenericCover && $0.cover?.isEmpty == false }) ?? same.first { return exact }
+        return SongRanking.candidates(candidates, artist: line.artist, title: line.title, duration: line.duration)
+            .first { candidate in
+                let words = Set(SongText.words(candidate.title))
+                let title = SongText.bareTitle(line.title).split(separator: " ").map(String.init)
+                return !title.isEmpty && title.allSatisfy(words.contains)
+            }
     }
 
-    /// Every word of the title and at least one of the artist.
+    private struct Recording: Equatable {
+        let artist: [String]
+        let version: Set<String>
+
+        init(_ credit: String, _ title: String) {
+            var name = SongText.words(Credits.primary(credit) ?? credit)
+            while name.count > 1, let last = name.last, ["official", "topic", "vevo"].contains(last) { name.removeLast() }
+            artist = name
+            let words = SongText.words(title)
+            var markers = Set(words).intersection([
+                "remix", "ремикс", "slowed", "reverb", "live", "лайв", "nightcore", "cover", "кавер",
+                "karaoke", "караоке", "instrumental", "acoustic", "extended", "edit", "demo", "remaster", "remastered"
+            ])
+            if words.contains("sped") || words.contains("spedup") || words.joined(separator: " ").contains("speed up") {
+                markers.insert("sped")
+            }
+            version = markers
+        }
+    }
+
+    /// The looser check used by LinkRepair for a track whose previous upload is unavailable.
     static func fits(_ track: OnlineTrack, _ line: SongLine) -> Bool {
         let title = SongText.bareTitle(line.title).split(separator: " ").map(String.init)
         let artist = SongText.words(Credits.primary(line.artist) ?? line.artist)

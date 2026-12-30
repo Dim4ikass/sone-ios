@@ -29,6 +29,7 @@ final class NetworkStatus: @unchecked Sendable {
 
     /// The internet comes over the mobile network. False while there is none.
     var isCellular: Bool { lock.withLock { isMobile } }
+    var isOnline: Bool { lock.withLock { isUp } }
 
     /// Wi-Fi that costs nothing: no hotspot of a phone, and no Low Data Mode.
     var isUnmeteredWiFi: Bool { lock.withLock { isFree } }

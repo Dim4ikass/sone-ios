@@ -13,6 +13,21 @@ struct CoverlessSong {
 enum CoverFinder {
     /// Nil when no source knows the song. Throws only when asking again later may help.
     static func cover(for song: CoverlessSong) async throws -> String? {
+        let reference = song.reference
+        if reference.site == .youtube, reference.id.range(of: #"^[A-Za-z0-9_-]{11}$"#, options: .regularExpression) != nil {
+            return "https://i.ytimg.com/vi/\(reference.id)/hqdefault.jpg"
+        }
+        if reference.site == .deezer, !reference.id.isEmpty, reference.id.utf8.count <= 20,
+           reference.id.utf8.allSatisfy({ (48...57).contains($0) }) {
+            do {
+                let row = try await Deezer.get("track/" + reference.id)
+                if let address = Deezer.albumCover(row["album"]) ?? Deezer.albumCover(row) {
+                    return CoverAddress.best(address)
+                }
+            } catch let error as OnlineFailure where error != .rateLimited {
+                // A delisted track can still be found on another release.
+            }
+        }
         for source in [spotify, deezer, youtube] {
             do {
                 if let address = try await source(song), RemoteCovers.isAllowed(address) {
@@ -54,7 +69,8 @@ extension LibraryDatabase {
         let json = String(decoding: try JSONEncoder().encode(Array(known)), as: UTF8.self)
         return try open().rows("""
         SELECT id,source,external_id,title,artist,duration_sec FROM tracks
-        WHERE source!='local' AND preview=0 AND cover_path IS NULL AND (cover_url IS NULL OR generic_cover=1)
+        WHERE source!='local' AND preview=0 AND nullif(trim(cover_path),'') IS NULL
+          AND (\(Self.missingArtwork))
           AND id NOT IN (SELECT CAST(value AS INTEGER) FROM json_each(?))
         ORDER BY added_at DESC,id DESC LIMIT CAST(? AS INTEGER)
         """, [json, String(limit)]).compactMap { row in
@@ -73,9 +89,14 @@ extension LibraryDatabase {
             for (id, address) in covers {
                 try db.rows("""
                 UPDATE tracks SET cover_url=?,generic_cover=0
-                WHERE id=? AND (cover_url IS NULL OR generic_cover=1)
+                WHERE id=? AND nullif(trim(cover_path),'') IS NULL AND (\(Self.missingArtwork))
                 """, [address, id])
             }
         }
+    }
+
+    // Older backups may contain an empty string or a Deezer URL without an image identifier.
+    private static var missingArtwork: String {
+        "nullif(trim(cover_url),'') IS NULL OR generic_cover=1 OR cover_url LIKE 'https://%.dzcdn.net/images/cover//%'"
     }
 }

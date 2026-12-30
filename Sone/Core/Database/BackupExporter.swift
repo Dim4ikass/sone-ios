@@ -45,6 +45,7 @@ enum BackupExporter {
             UPDATE tracks SET cover_path=NULL,cached_path=NULL,cached_size_bytes=0,last_accessed_at=NULL;
             UPDATE tracks SET modified='' WHERE source='local';
             UPDATE tracks SET loudness_gain_db=NULL;
+            DELETE FROM settings WHERE key GLOB 'ios:import:*';
             DELETE FROM settings WHERE key='\(LibraryDatabase.loudnessKey)';
             UPDATE tracks SET file_path=substr(file_path,4) WHERE file_path GLOB 'pc:*';
             DELETE FROM library_folders WHERE path='ios:Documents';

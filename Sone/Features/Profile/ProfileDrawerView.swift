@@ -32,6 +32,10 @@ struct ProfileDrawerView: View {
                     }
                 }
                 .glassPanel()
+                if let version = AppVersion.installed?.version {
+                    Text(verbatim: version).font(.footnote).foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity)
+                }
             }
             .padding(Metrics.margin)
         }

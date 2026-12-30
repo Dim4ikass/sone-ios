@@ -16,6 +16,8 @@ final class AppContainer: ObservableObject {
     let car = CarModeController()
     let headphones = HeadphoneTransfer()
     let library = LibraryStore()
+    let playlistOrders = PlaylistOrders()
+    lazy var imports = ImportExecution(library: library, strings: localization)
     let recommendations = RecommendationStore()
     let search = SearchStore()
     let sound = SoundStore()

@@ -45,7 +45,11 @@ targets:
         # Without a launch screen iOS letterboxes the app on newer iPhones.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
-        UIBackgroundModes: [audio]
+        UIBackgroundModes: [audio, processing]
+        BGTaskSchedulerPermittedIdentifiers:
+          - "$(PRODUCT_BUNDLE_IDENTIFIER).import.resume"
+          - "$(PRODUCT_BUNDLE_IDENTIFIER).import.active.*"
+        NSSupportsLiveActivities: true
         # Every third radio station still sends without TLS. Everything except audio and video stays on HTTPS.
         NSAppTransportSecurity:
           NSAllowsArbitraryLoadsInMedia: true
@@ -93,6 +97,8 @@ targets:
     sources:
       - path: Controls/FeedbackIntents.swift
       - path: Controls/SoneControls.swift
+      - path: Controls/ImportWidget.swift
+      - path: Sone/App/ImportActivity.swift
       - path: Controls/Strings
     settings:
       base:

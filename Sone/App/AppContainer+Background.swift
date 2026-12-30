@@ -25,6 +25,7 @@ extension AppContainer {
         NetworkStatus.shared.onChange { [weak self] in
             self?.autoCache.networkDidChange()
             self?.refreshOfflineFavorites()
+            if NetworkStatus.shared.isOnline { self?.library.fillCovers() }
         }
         autoCache.$saveFavorites.dropFirst().receive(on: DispatchQueue.main)
             .sink { [weak self] _ in self?.refreshOfflineFavorites() }

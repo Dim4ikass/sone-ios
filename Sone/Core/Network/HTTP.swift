@@ -42,7 +42,12 @@ enum HTTP {
 
     private static func load(_ request: URLRequest, _ check: @Sendable (Data) throws -> Void) async throws -> Data {
         let (data, response) = try await session.data(for: request)
-        guard let status = (response as? HTTPURLResponse)?.statusCode else { throw OnlineFailure.unexpected }
+        guard let http = response as? HTTPURLResponse else { throw OnlineFailure.unexpected }
+        let status = http.statusCode
+        if status == 429 || status == 503, let provider = RequestLimiter.Provider(request.url),
+           let wait = RequestLimiter.retryAfter(http.value(forHTTPHeaderField: "Retry-After")) {
+            await RequestLimiter.shared.deferRequests(to: provider, for: wait)
+        }
         guard status != 429 else { throw OnlineFailure.rateLimited }
         guard (200..<300).contains(status) else { throw OnlineFailure.refused(status) }
         try check(data)

@@ -41,13 +41,12 @@ extension LibraryDatabase {
     func snapshot() throws -> LibrarySnapshot {
         let db = try open()
         var result = LibrarySnapshot()
-        let rows = try db.rows("""
+        try db.forEachRow("""
         SELECT \(Self.trackColumns),t.album FROM tracks t
         WHERE t.preview=0 OR EXISTS(SELECT 1 FROM playlist_tracks p WHERE p.track_id=t.id)
           OR EXISTS(SELECT 1 FROM favorites f WHERE f.track_id=t.id)
         ORDER BY t.added_at DESC,t.id DESC
-        """)
-        for row in rows {
+        """) { row in
             guard let id = row["id"], let title = row["title"] else { throw LibraryFailure.invalid }
             let artist = row["artist"] ?? ""
             let playable = Self.track(row)
@@ -59,7 +58,7 @@ extension LibraryDatabase {
         result.downloads = try downloads()
         result.likedAlbums = try likedAlbums()
         var entries: [String: [PlaylistEntry]] = [:]
-        for row in try db.rows("SELECT playlist_id,track_id,position,added_at FROM playlist_tracks ORDER BY playlist_id,position") {
+        try db.forEachRow("SELECT playlist_id,track_id,position,added_at FROM playlist_tracks ORDER BY playlist_id,position") { row in
             guard let list = row["playlist_id"], let track = row["track_id"],
                   let position = Int64(row["position"] ?? ""), let added = Int64(row["added_at"] ?? "") else {
                 throw LibraryFailure.invalid

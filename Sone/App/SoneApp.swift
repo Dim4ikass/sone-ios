@@ -5,8 +5,14 @@ struct SoneApp: App {
     #if os(iOS)
     @UIApplicationDelegateAdaptor(PlayerOrientation.self) private var orientation
     #endif
-    @StateObject private var container = AppContainer()
+    @StateObject private var container: AppContainer
     @Environment(\.scenePhase) private var scenePhase
+
+    init() {
+        let services = AppContainer()
+        _container = StateObject(wrappedValue: services)
+        services.imports.register()
+    }
 
     var body: some Scene {
         WindowGroup {
@@ -27,6 +33,7 @@ struct SoneApp: App {
                 .environmentObject(container.sound)
                 .environmentObject(container.sleepTimer)
                 .environmentObject(container.library)
+                .environmentObject(container.playlistOrders)
                 .environmentObject(container.recommendations)
                 .environmentObject(container.search)
                 .environmentObject(container.router)
@@ -48,6 +55,7 @@ struct SoneApp: App {
                     orientation.container = container
                     #endif
                     container.headphones.setActive(phase == .active)
+                    if phase != .inactive { container.imports.setForeground(phase == .active) }
                 }
                 .onChange(of: scenePhase) { _, phase in
                     container.sync.setActive(phase == .active)

@@ -243,6 +243,19 @@ private actor Counter {
 }
 
 private func testRetries() async throws {
+    let epoch = Date(timeIntervalSince1970: 0)
+    check(RequestLimiter.retryAfter(" 120 ") == .seconds(120), "Retry-After seconds")
+    check(RequestLimiter.retryAfter("Thu, 01 Jan 1970 00:01:00 GMT", now: epoch) == .seconds(60), "Retry-After HTTP date")
+    check(RequestLimiter.retryAfter("-1") == nil && RequestLimiter.retryAfter("bad") == nil, "Invalid Retry-After")
+    let key = "test.retryAfter." + UUID().uuidString
+    defer { UserDefaults.standard.removeObject(forKey: key + ".deezer") }
+    let initialLimiter = RequestLimiter(limitKey: key)
+    let before = ContinuousClock.now
+    await initialLimiter.deferRequests(to: .deezer, for: .milliseconds(150))
+    await initialLimiter.deferRequests(to: .deezer, for: .milliseconds(5))
+    let restored = RequestLimiter(limitKey: key)
+    try await restored.run(.deezer, isBulk: true) {}
+    check(before.duration(to: .now) >= .milliseconds(140), "Retry-After survives limiter recreation")
     let requests = limiter(parallel: 2)
     let twice = Counter()
     let answer = try await requests.run(.youtube, isBulk: false) { () -> String in

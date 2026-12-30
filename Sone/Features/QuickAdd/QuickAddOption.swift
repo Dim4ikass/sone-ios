@@ -3,6 +3,7 @@ import SwiftUI
 /// A large button of the "+" menu: symbol, title and a line that explains it.
 struct QuickAddOption: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var library: LibraryStore
 
     static var cardShape: RoundedRectangle { RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous) }
 
@@ -27,9 +28,13 @@ struct QuickAddOption: View {
                     .frame(width: 32)
                 VStack(alignment: .leading, spacing: 3) {
                     Text(localization[title]).font(.headline)
-                    Text(localization[hint])
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                    Group {
+                        if title == .importMusic && library.isImporting {
+                            ImportText(meter: library.meter, placeholder: localization[.importPreparing])
+                        } else { Text(localization[hint]) }
+                    }
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)

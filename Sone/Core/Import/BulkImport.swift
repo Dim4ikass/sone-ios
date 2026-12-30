@@ -1,10 +1,23 @@
 import Foundation
 
 /// How far an import is.
-struct ImportProgress: Equatable {
+struct ImportProgress: Equatable, Codable {
     var done = 0
     var total = 0
     var found = 0
+    var existing = 0
+    var songsPerSecond = 0.0
+    var playlist: String?
+    var listNumber = 0
+    var listCount = 0
+    var phase: ImportPhase = .running
+    var retryCount = 0
+
+    var missing: Int { max(0, done - found) }
+    var remaining: Int { max(0, total - done) }
+    var eta: TimeInterval? { songsPerSecond > 0 ? Double(remaining) / songsPerSecond : nil }
+    var canResume: Bool { [.paused, .interrupted, .offline, .rateLimited, .failed].contains(phase) && remaining > 0 }
+    var canRetry: Bool { (phase == .completed || phase == .cancelled) && retryCount > 0 }
 
     var share: Double { total > 0 ? min(1, Double(done) / Double(total)) : 0 }
 }
@@ -16,7 +29,6 @@ enum ImportStop: Equatable {
 
 /// Looks for hundreds of songs in small portions. Every portion is saved before the next one starts, so a lost
 /// connection, a closed app or a tap on "Cancel" takes nothing away that was already found.
-@MainActor
 enum BulkImport {
     /// Songs of one portion, for lists that are saved without a search too.
     nonisolated static let portion = 20
@@ -25,7 +37,7 @@ enum BulkImport {
         /// Questions at the same time. Deezer allows 50 in 5 seconds.
         var parallel = 4
         /// Between two portions.
-        var pause: Duration = .milliseconds(700)
+        var pause: Duration = .zero
         /// Before the songs that a server refused are asked for once more.
         var cooldown: Duration = .seconds(15)
     }
@@ -35,7 +47,7 @@ enum BulkImport {
     ///   - save: Receives the songs of one portion in the order of the list, never an empty one.
     /// - Returns: Nil when the list was gone through to its end.
     /// - Throws: When nothing at all was found, the reason. Also every error of `save`.
-    static func run(
+    @MainActor static func run(
         _ lines: [SongLine], pace: Pace = Pace(), find: @escaping @Sendable (SongLine) async throws -> OnlineTrack,
         progress: @escaping @MainActor (ImportProgress) -> Void, save: @escaping @MainActor ([OnlineTrack]) async throws -> Void
     ) async throws -> ImportStop? {
@@ -91,7 +103,7 @@ enum BulkImport {
         return stop
     }
 
-    private static func ask(
+    @MainActor private static func ask(
         _ lines: [SongLine], _ pace: Pace, _ find: @escaping @Sendable (SongLine) async throws -> OnlineTrack,
         answered: @escaping @MainActor (Bool) -> Void
     ) async throws -> [Result<OnlineTrack, Error>] {

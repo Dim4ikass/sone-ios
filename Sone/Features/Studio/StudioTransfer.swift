@@ -5,18 +5,52 @@ import UniformTypeIdentifiers
 /// Prepared once per chosen export. A row tap updates the total without rescanning the file.
 struct StudioTransferSelection {
     let source: MusicTransfer
+    let files: Int
+    let skippedFiles: Int
     private let total: Int
     private(set) var chosen: Set<Int>
     private(set) var count: Int
 
-    init(_ source: MusicTransfer) {
+    init(_ source: MusicTransfer, files: Int = 1, skippedFiles: Int = 0) {
         self.source = source
+        self.files = files
+        self.skippedFiles = skippedFiles
         chosen = Set(source.lists.indices)
         total = source.lists.reduce(0) { $0 + $1.count }
         count = total
     }
 
     var all: Bool { chosen.count == source.lists.count }
+
+    static var exports: [UTType] {
+        PlaylistImporter.contentTypes + [UTType(filenameExtension: "xml")].compactMap { $0 }
+    }
+
+    static func prepare(_ files: [URL]) async throws -> Self {
+        let task = Task.detached(priority: .userInitiated) { try read(files) }
+        return try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+    }
+
+    /// Decode one document at a time. Only selected metadata enters the durable queue.
+    static func read(_ files: [URL]) throws -> Self {
+        var merged = MusicTransfer(name: files.first?.deletingPathExtension().lastPathComponent ?? "")
+        var skipped = 0
+        var failure: Error = PlaylistImportFailure.noSongs
+        for file in files {
+            try Task.checkCancellation()
+            do {
+                let part = try autoreleasepool { try MusicTransfer.load(file) }
+                if files.count == 1 { return Self(part) }
+                merged.lists.append(contentsOf: part.lists)
+                merged.skipped += part.skipped
+            } catch {
+                failure = error
+                skipped += 1
+            }
+        }
+        guard !merged.lists.isEmpty else { throw failure }
+        return Self(merged, files: files.count, skippedFiles: skipped)
+    }
 
     mutating func toggle(_ index: Int) {
         guard source.lists.indices.contains(index) else { return }
@@ -40,8 +74,7 @@ struct StudioTransfer: View {
         var types: [UTType] {
             switch self {
             case .audio: return AudioImporter.contentTypes
-            case .export: return PlaylistImporter.contentTypes
-            case .apple: return [UTType(filenameExtension: "xml")].compactMap { $0 }
+            case .export, .apple: return StudioTransferSelection.exports
             }
         }
     }
@@ -49,25 +82,27 @@ struct StudioTransfer: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.engine) private var audio
+    @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var radio: LiveRadioPlayer
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var selection: StudioTransferSelection?
     @State private var fileKind = FileKind.audio
     @State private var picking = false
-    @State private var file: URL?
+    @State private var files = [URL]()
     @State private var guide = false
     @State private var starting = false
     @State private var outcome: ImportOutcome?
     @Binding var link: String
     let onNames: () -> Void
 
-    private var busy: Bool { starting || library.isImporting || library.isBusy || file != nil }
+    private var busy: Bool { starting || library.isImporting || library.isBusy || !files.isEmpty }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ImportStatus(outcome: outcome, onNames: onNames)
             if let selection {
                 review(selection).disabled(busy)
-            } else if file != nil {
+            } else if !files.isEmpty {
                 Text(localization[.loading]).font(.subheadline).foregroundStyle(Studio.secondary)
             } else if !library.isImporting {
                 sources.disabled(busy)
@@ -77,19 +112,17 @@ struct StudioTransfer: View {
             if PlaylistLink.isSpotifyProfile(value) { guide = true }
         }
         .fileImporter(isPresented: $picking, allowedContentTypes: fileKind.types,
-                      allowsMultipleSelection: fileKind == .audio) { result in
-            guard case .success(let urls) = result, let first = urls.first, !busy else { return }
+                      allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result, !urls.isEmpty, !busy else { return }
             if fileKind == .audio {
                 starting = true
                 Task { await loadAudio(urls); starting = false }
-            } else { file = first }
+            } else { files = urls }
         }
-        .task(id: file) {
-            guard let file else { return }
+        .task(id: files) {
+            guard !files.isEmpty else { return }
             do {
-                let ready = try await Task.detached(priority: .userInitiated) {
-                    try StudioTransferSelection(MusicTransfer.load(file))
-                }.value
+                let ready = try await StudioTransferSelection.prepare(files)
                 guard !Task.isCancelled else { return }
                 if ready.count > 0 { selection = ready }
                 else { outcome = ImportOutcome(text: localization[.fileWithoutTracks]) }
@@ -98,7 +131,7 @@ struct StudioTransfer: View {
                 let empty = (error as? PlaylistImportFailure) == .noSongs
                 outcome = ImportOutcome(text: localization[empty ? .fileWithoutTracks : .playlistFileInvalid])
             }
-            self.file = nil
+            files = []
         }
     }
 
@@ -161,6 +194,7 @@ struct StudioTransfer: View {
 
     private func review(_ preview: StudioTransferSelection) -> some View {
         VStack(spacing: 12) {
+            ImportFilesLabel(preview: preview)
             HStack {
                 Button(localization[.cancel]) { selection = nil }
                 Spacer()
@@ -232,12 +266,15 @@ struct StudioTransfer: View {
     }
 
     private func loadAudio(_ urls: [URL]) async {
-        let added = await library.importFiles(urls)
+        let session = AudioFileImport()
+        let added = await session.copy(urls, into: library, strings: localization)
         var lines: [String] = []
         if !added.isEmpty { lines.append(String(format: localization[.eventFiles], added.count)) }
         if !library.failedImports.isEmpty { lines += [localization[.importFailedText]] + library.failedImports }
         if let error = library.problem { lines.append(localization[error]) }
         if !lines.isEmpty { outcome = ImportOutcome(text: lines.joined(separator: "\n")) }
-        if let first = added.first, audio?.isActive != true { audio?.play(first, in: library.tracks) }
+        if let first = added.first, phase == .active, !radio.isActive, audio?.isActive != true {
+            audio?.play(first, in: library.tracks)
+        }
     }
 }

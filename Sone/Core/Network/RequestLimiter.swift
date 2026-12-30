@@ -46,9 +46,11 @@ actor RequestLimiter {
         var nextBulk = ContinuousClock.now
         /// After a refusal nobody asks this site before that time.
         var pausedUntil = ContinuousClock.now
+        var allowance = 2
+        var successes = 0
     }
 
-    static let shared = RequestLimiter()
+    static let shared = RequestLimiter(limitKey: "sone.catalogue.retryAfter.v1")
 
     /// True inside of a long list, also for the tasks that it starts.
     @TaskLocal static var isBulk = false
@@ -62,20 +64,60 @@ actor RequestLimiter {
     private let policy: @Sendable (Provider) -> Policy
     /// One second, shorter only in tests.
     private let unit: Duration
+    private let limitKey: String?
     private let log: @Sendable (LogEntry.Level, String) -> Void
     private var lanes: [Provider: Lane] = [:]
     private var lastID = 0
 
     init(
         policy: @escaping @Sendable (Provider) -> Policy = { Policy.standard($0) }, unit: Duration = .seconds(1),
+        limitKey: String? = nil,
         log: @escaping @Sendable (LogEntry.Level, String) -> Void = { DiagnosticLog.shared.add($0, .network, $1) }
     ) {
         self.policy = policy
         self.unit = unit
         self.log = log
+        self.limitKey = limitKey
+        // A restart must not bypass a server's Retry-After. Only store the deadline per service.
+        if let limitKey {
+            for provider in Provider.allCases {
+                let key = "\(limitKey).\(provider)"
+                let deadline = UserDefaults.standard.double(forKey: key)
+                guard deadline > 0 else { continue }
+                let remaining = deadline - Date().timeIntervalSince1970
+                if remaining > 0 {
+                    lanes[provider, default: Lane()].pausedUntil = .now + .seconds(min(remaining, 3_155_760_000))
+                } else { UserDefaults.standard.removeObject(forKey: key) }
+            }
+        }
     }
 
     // MARK: - Rules
+
+    static func retryAfter(_ field: String?, now: Date = Date()) -> Duration? {
+        guard let text = field?.trimmingCharacters(in: .whitespacesAndNewlines) else { return nil }
+        if let seconds = Int(text), seconds >= 0 { return .seconds(min(seconds, 3_155_760_000)) }
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.timeZone = TimeZone(secondsFromGMT: 0)
+        parser.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+        guard let date = parser.date(from: text), date > now else { return nil }
+        return .seconds(date.timeIntervalSince(now))
+    }
+
+    func deferRequests(to provider: Provider, for wait: Duration, serverLimit: Bool = true) {
+        let until = ContinuousClock.now + wait
+        if serverLimit, let limitKey {
+            let key = "\(limitKey).\(provider)"
+            let deadline = Date().timeIntervalSince1970 + wait / .seconds(1)
+            if deadline > UserDefaults.standard.double(forKey: key) {
+                UserDefaults.standard.set(deadline, forKey: key)
+            }
+        }
+        if lanes[provider, default: Lane()].pausedUntil < until {
+            lanes[provider, default: Lane()].pausedUntil = until
+        }
+    }
 
     /// How often a request is sent at most. 1 for everything that a second attempt would not change.
     static func attempts(after error: Error, isBulk: Bool) -> Int {
@@ -115,7 +157,7 @@ actor RequestLimiter {
             }
             let delay = unit * (Self.backoff(attempt: attempt, jitter: .random(in: 0...1)) / Duration.seconds(1))
             if error as? OnlineFailure == .rateLimited {
-                lanes[provider, default: Lane()].pausedUntil = max(lanes[provider, default: Lane()].pausedUntil, .now + delay)
+                deferRequests(to: provider, for: delay, serverLimit: false)
                 log(.info, "\(provider): too many requests, waiting")
             }
             try await Task.sleep(for: delay)
@@ -128,20 +170,41 @@ actor RequestLimiter {
     ) async throws -> Result<T, Error> {
         try await enter(provider, isBulk)
         defer { leave(provider) }
-        if isBulk {
-            let turn = max(ContinuousClock.now, lanes[provider, default: Lane()].nextBulk)
-            lanes[provider, default: Lane()].nextBulk = turn + policy(provider).bulkInterval
+        // Recheck after waking. A concurrent 429 can extend the pause, and queued requests
+        // must still keep their spacing when a suspended process wakes up.
+        while true {
+            let lane = lanes[provider, default: Lane()]
+            let turn = isBulk ? max(lane.nextBulk, lane.pausedUntil) : lane.pausedUntil
+            if turn <= .now { break }
             try await Task.sleep(until: turn, clock: .continuous)
         }
-        while let end = lanes[provider]?.pausedUntil, end > .now { try await Task.sleep(until: end, clock: .continuous) }
-        return await Result { try await work() }
+        try Task.checkCancellation()
+        let start = ContinuousClock.now
+        if isBulk { lanes[provider, default: Lane()].nextBulk = start + policy(provider).bulkInterval }
+        let result = await Result { try await work() }
+        if isBulk {
+            var lane = lanes[provider, default: Lane()]
+            if case .success = result, start.duration(to: .now) < .milliseconds(2500) {
+                lane.successes += 1
+                if lane.successes >= lane.allowance * 2 {
+                    lane.allowance = min(policy(provider).parallel, lane.allowance + 1)
+                    lane.successes = 0
+                }
+            } else {
+                lane.allowance = max(1, lane.allowance / 2)
+                lane.successes = 0
+            }
+            lanes[provider] = lane
+        }
+        return result
     }
 
     // MARK: - Places
 
     private func hasRoom(_ provider: Provider, isBulk: Bool) -> Bool {
         let parallel = policy(provider).parallel
-        return lanes[provider, default: Lane()].running < (isBulk ? max(1, parallel - 1) : parallel)
+        let lane = lanes[provider, default: Lane()]
+        return lane.running < (isBulk ? max(1, min(lane.allowance, parallel - 1)) : parallel)
     }
 
     private func enter(_ provider: Provider, _ isBulk: Bool) async throws {

@@ -148,7 +148,9 @@ struct RootView: View {
 
     /// A link for the sync, or a file that was tapped in the Files app: a backup, or a CSV or ZIP from Exportify.
     private func open(_ url: URL) {
-        if url.scheme?.lowercased() == SyncServer.scheme {
+        if url.scheme?.lowercased() == SyncServer.scheme, url.host?.lowercased() == "import" {
+            container.router.quickAdd = .load
+        } else if url.scheme?.lowercased() == SyncServer.scheme {
             openedServer = SyncServer(link: url.absoluteString)
             isSyncQuestionPresented = openedServer != nil
             if openedServer == nil { show(localization[.syncInputInvalid]) }

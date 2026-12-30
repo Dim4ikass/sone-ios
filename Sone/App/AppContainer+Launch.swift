@@ -15,7 +15,7 @@ extension AppContainer {
     private func wakeUp() async {
         async let photo: Void = appearance.loadPhoto()
         async let avatar: Void = profile.loadAvatar()
-        await library.loadStored()
+        await imports.loadLibrary()
         await recommendations.loadStored()
         _ = await (photo, avatar)
 

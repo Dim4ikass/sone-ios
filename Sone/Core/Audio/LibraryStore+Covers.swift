@@ -29,7 +29,7 @@ extension LibraryStore {
         while !Task.isCancelled {
             let songs = (try? await LibraryDatabase.shared.songsWithoutCover(except: coverAttempts, limit: Self.batch)) ?? []
             guard !songs.isEmpty else { return }
-            let answers = (try? await songs.concurrentMap(limit: Self.parallel) { song in
+            let answers = (try? await songs.concurrentMap(limit: isImporting ? 1 : Self.parallel) { song in
                 (song.id, await Result { try await CoverFinder.cover(for: song) })
             }) ?? []
             guard !Task.isCancelled else { return }
@@ -40,8 +40,7 @@ extension LibraryStore {
             for (id, answer) in answers {
                 switch answer {
                 case .success(let cover):
-                    coverAttempts.insert(id)
-                    if let cover { covers[id] = cover }
+                    if let cover { covers[id] = cover } else { coverAttempts.insert(id) }
                 case .failure(OnlineFailure.rateLimited):
                     isLimited = true
                 case .failure(is URLError):
@@ -50,7 +49,8 @@ extension LibraryStore {
                     coverAttempts.insert(id)
                 }
             }
-            if !covers.isEmpty, (try? await LibraryDatabase.shared.saveCovers(covers)) != nil, !Task.isCancelled {
+            if !covers.isEmpty {
+                guard (try? await LibraryDatabase.shared.saveCovers(covers)) != nil, !Task.isCancelled else { return }
                 show(covers: covers)
             }
             guard !isOffline else { return }

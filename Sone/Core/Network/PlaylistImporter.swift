@@ -129,16 +129,25 @@ enum PlaylistImporter {
     }
 
     static func read(_ source: URL, limit: Int) throws -> Data {
+        try withReadAccess(source, limit: limit) { url in
+            let data = try Data(contentsOf: url)
+            guard data.count <= limit else { throw PlaylistImportFailure.file }
+            return data
+        }
+    }
+
+    static func withReadAccess<T>(_ source: URL, limit: Int, _ read: (URL) throws -> T) throws -> T {
         let scoped = source.startAccessingSecurityScopedResource()
         defer { if scoped { source.stopAccessingSecurityScopedResource() } }
         var coordinationError: NSError?
-        var result: Result<Data, Error> = .failure(PlaylistImportFailure.file)
+        var result: Result<T, Error> = .failure(PlaylistImportFailure.file)
         // The coordinator downloads the file first if it still lives in iCloud.
         NSFileCoordinator().coordinate(readingItemAt: source, options: .withoutChanges, error: &coordinationError) { url in
             result = Result {
-                let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
-                guard size <= limit else { throw PlaylistImportFailure.file }
-                return try Data(contentsOf: url)
+                guard let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize, size <= limit else {
+                    throw PlaylistImportFailure.file
+                }
+                return try read(url)
             }
         }
         if let error = coordinationError { throw error }

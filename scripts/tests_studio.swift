@@ -2,6 +2,7 @@ import Foundation
 
 @MainActor
 func testStudio() {
+    testPlaylistOrders()
     let router = AppRouter()
     router.open(.recents)
     router.select(.search)
@@ -159,4 +160,24 @@ func testStudio() {
     lift.release(pan(0, -160), fromMini: true, router: router, reduced: false)
     check(!lift.mounted && !lift.opening && !router.isPlayerPresented && lift.sheet.closure == 1,
           "Studio: losing the source during a lift dismisses it and ignores late release")
+}
+
+@MainActor
+private func testPlaylistOrders() {
+    let suite = "sone.tests.playlistOrders." + UUID().uuidString
+    guard let defaults = UserDefaults(suiteName: suite) else { return check(false, "Playlist order: missing test defaults") }
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let classic = PlaylistOrders(defaults: defaults)
+    check(classic[playlist: "a"] == .original, "Playlist order: source order by default")
+    classic[playlist: "a"] = .newest
+    classic[playlist: "b"] = .artist
+    let studio = PlaylistOrders(defaults: defaults)
+    check(studio[playlist: "a"] == .newest && studio[playlist: "b"] == .artist,
+          "Playlist order: independent choices survive a restart and design change")
+    studio[playlist: "a"] = .original
+    let reopened = PlaylistOrders(defaults: defaults)
+    check(reopened[playlist: "a"] == .original && reopened[playlist: "b"] == .artist,
+          "Playlist order: manual reorder only resets its own list")
+    reopened.reset()
+    check(PlaylistOrders(defaults: defaults)[playlist: "b"] == .original, "Playlist order: app reset clears preferences")
 }

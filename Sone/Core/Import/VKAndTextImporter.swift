@@ -1,7 +1,7 @@
 import Foundation
 
 /// A song that is only known by its name, before `SongMatcher` has found it somewhere.
-struct SongLine: Hashable {
+struct SongLine: Hashable, Codable {
     let artist: String
     let title: String
     /// 0 when the list does not tell it.
@@ -11,8 +11,6 @@ struct SongLine: Hashable {
 /// Reads song names out of lists: text with "Artist - Song" in every line, M3U, and public pages of VK.
 enum VKAndTextImporter {
     static let sizeLimit = 4 * 1024 * 1024
-    /// Every line costs at least one question to a server.
-    static let limit = 2000
 
     // MARK: - Text
 

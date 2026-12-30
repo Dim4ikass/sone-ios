@@ -22,17 +22,20 @@ final class LibraryStore: ObservableObject {
     @Published private(set) var backupError: L10nKey?
     @Published var importedPlaylist: PlaylistImportResult?
     @Published var playlistError: L10nKey?
-    /// The running import from elsewhere. A new number, or none, makes an old one stop before it saves.
     @Published var importID: UUID?
-    /// Nil while the list itself is still loading.
     var importProgress: ImportProgress? {
         get { meter.progress }
         set { meter.progress = newValue }
     }
-    /// Counts the songs of an import, for the view that shows them.
     let meter = ImportMeter()
-    var importTask: Task<ImportReport, Error>?
-    /// For lists that are made from the plays that were written down.
+    var importTask: Task<ImportJob, Error>?
+    var importStop: Task<ImportJob?, Error>?
+    var importWake: Task<Void, Never>?
+    var importRequest: ImportPhase?
+    var importConstrained = false
+    var onImportStart: ((UUID, Bool) -> Void)?
+    var onImportEnd: ((UUID) -> Void)?
+    var onImportWake: (() -> Void)?
     let history = PlayHistory()
     @Published var smartPlaylists: [SmartPlaylist: [String]] = [:]
     @Published var duplicateQuestion: DuplicateQuestion?
@@ -40,9 +43,7 @@ final class LibraryStore: ObservableObject {
     var duplicateHosts: [UUID] = []
     /// Receives the number of new songs after every import of files.
     var onFilesImported: ((Int) -> Void)?
-    /// Receives what a long import has brought.
     var onImport: ((ImportReport) -> Void)?
-    /// Receives why such an import has brought nothing.
     var onImportFailure: ((L10nKey) -> Void)?
     /// Receives covers that were found later, by the ID of the song.
     var onCovers: (([String: String]) -> Void)?
@@ -214,9 +215,7 @@ final class LibraryStore: ObservableObject {
     /// Everything is gone, except for the files in the folder of the app: they are read again.
     func reset() async {
         // A running import or scan would write into the new library.
-        importTask?.cancel()
-        importID = nil
-        importProgress = nil
+        resetImport()
         await waitUntilIdle()
         isBusy = true
         coverTask?.cancel()
