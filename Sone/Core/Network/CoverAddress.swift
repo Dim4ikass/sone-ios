@@ -2,6 +2,20 @@ import Foundation
 
 /// The image servers keep every cover in several sizes and name the size in the address.
 enum CoverAddress {
+    /// Alternate public Deezer image host for a failed CDN route. Never forward signed URLs or credentials.
+    static func alternate(_ address: String) -> String? {
+        guard var parts = URLComponents(string: address), parts.scheme == "https",
+              parts.user == nil, parts.password == nil, parts.port == nil,
+              parts.query == nil, parts.fragment == nil, parts.path.hasPrefix("/images/"),
+              RemoteCovers.isAllowed(address) else { return nil }
+        switch parts.host {
+        case "cdn-images.dzcdn.net": parts.host = "e-cdns-images.dzcdn.net"
+        case "e-cdns-images.dzcdn.net": parts.host = "cdn-images.dzcdn.net"
+        default: return nil
+        }
+        return parts.string
+    }
+
     /// Stored in the library: the largest form that exists for every cover of the site.
     static func best(_ address: String) -> String {
         guard let site = site(of: address) else { return address }

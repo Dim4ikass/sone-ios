@@ -67,12 +67,18 @@ enum RemoteCovers {
     }
 
     private static func download(_ address: String, _ size: CoverImageCache.Size) async -> UIImage? {
-        for candidate in CoverAddress.candidates(address, for: size) {
+        let originals = CoverAddress.candidates(address, for: size)
+        // Try the same size on a second CDN before exhausting every size on an unreachable host.
+        var candidates = originals
+        if let first = originals.first, let alternate = CoverAddress.alternate(first) {
+            candidates.insert(alternate, at: 1)
+        }
+        for candidate in candidates {
             guard !Task.isCancelled else { return nil }
             guard let url = URL(string: candidate) else { continue }
             let response = await transfers.load(candidate) {
                 var request = URLRequest(url: url)
-                request.timeoutInterval = 5
+                request.timeoutInterval = 8
                 return try? await HTTP.data(request)
             }
             guard let data = response, data.count < sizeLimit, !Task.isCancelled else { continue }
@@ -81,6 +87,7 @@ enum RemoteCovers {
             }.value
             if let image { return image }
         }
-        return nil
+        // A smaller local copy remains useful even when fetching sharper artwork fails.
+        return await CoverImageCache.preview(address, for: size)
     }
 }

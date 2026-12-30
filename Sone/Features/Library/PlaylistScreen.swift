@@ -19,7 +19,8 @@ struct PlaylistScreen: View {
     let id: String
 
     @State private var text = ""
-    @State private var order = ListOrder.original
+    @EnvironmentObject private var orders: PlaylistOrders
+    private var order: ListOrder { orders[playlist: id] }
     /// Nil unless songs are being chosen.
     @State private var selection: Set<String>?
     @State private var sheet: Sheet?
@@ -93,7 +94,7 @@ struct PlaylistScreen: View {
             )
         } else {
             VStack(alignment: .leading, spacing: Metrics.margin) {
-                ListTools(text: $text, order: $order, orders: ListOrder.allCases)
+                ListTools(text: $text, order: $orders[playlist: id], orders: ListOrder.allCases)
                 if shown.isEmpty {
                     NothingFound()
                 } else {
@@ -174,7 +175,7 @@ struct PlaylistScreen: View {
             if let list = library.playlist(id) { PlaylistEditSheet(list: list) }
         case .reorder:
             // The new order is the original one, so it has to be seen.
-            ReorderSheet(playlistID: id) { order = .original }
+            ReorderSheet(playlistID: id) { orders[playlist: id] = .original }
         case .copy(let tracks):
             PlaylistPickerSheet(tracks: tracks, excluded: id) { selection = nil }
         case .duplicates:

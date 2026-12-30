@@ -53,6 +53,10 @@ struct StudioDrawer: View {
                         }
                         StudioField(text: $query, prompt: .studioSearchSettings)
                             .padding(.horizontal, 16).padding(.top, 8)
+                        if let version = AppVersion.installed?.version {
+                            Text(verbatim: version).font(.footnote).foregroundStyle(Studio.secondary)
+                                .frame(maxWidth: .infinity).padding(.top, 16)
+                        }
                     }
                     .padding(.vertical, 20)
                 }

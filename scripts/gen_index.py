@@ -23,7 +23,7 @@ TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
 LIMIT = 18 * 1024
 MAX_VALUES = 2
 # Cap long member and bare-type lists so one large service or model file cannot eat the budget.
-MAX_MEMBERS = 42
+MAX_MEMBERS = 36
 MAX_TYPES = 80
 # Shorter files are read as a whole anyway.
 LONG = 150
@@ -324,7 +324,8 @@ def main():
         "# Индекс кода",
         "",
         f"gen_index.py: File(+Part) ≥{LONG} lines, ~ folder, {{.props methods}}.",
-        f"{{ = file type, +Type extension, +DB LibraryDatabase. First {MAX_VALUES} props, no private, … more.",
+        f"{{ = file type, +Type extension. First {MAX_VALUES} props, no private, * more.",
+        "DB LibraryDatabase, Env EnvironmentValues, L10n LocalizationManager, Lib LibraryStore, V View.",
         f"ARCHITECTURE.md · Core/Localization/L10nKey.swift ({count}) · Strings+RU/DE/EN.swift",
     ]
     folder = None
@@ -355,7 +356,11 @@ def main():
             row = re.sub(rf"\b{re.escape(path.parent.name)}", "~", row)
             result.append(row.replace(" {", "{").replace("; ", ";").replace(" .", ".").replace("} ", "}"))
 
-    text = ("\n".join(result) + "\n").replace("+LibraryDatabase", "+DB")
+    text = ("\n".join(result) + "\n").replace(" …", "*").replace("…", "*")
+    # Abbreviate extension targets only. File names and method names stay searchable.
+    for symbol, short in (("LibraryDatabase", "DB"), ("EnvironmentValues", "Env"),
+                          ("LocalizationManager", "L10n"), ("LibraryStore", "Lib"), ("View", "V")):
+        text = text.replace("+" + symbol + "{", "+" + short + "{")
     data = text.encode("utf-8")
     OUTPUT.parent.mkdir(exist_ok=True)
     OUTPUT.write_bytes(data)

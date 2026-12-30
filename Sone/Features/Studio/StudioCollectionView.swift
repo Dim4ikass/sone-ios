@@ -11,7 +11,8 @@ struct StudioCollectionView<Extra: View>: View {
     @Environment(\.scenePhase) private var phase
     @FocusState private var focused: Bool
     @State private var motion = StudioCollectionMotion()
-    @State private var order = ListOrder.original
+    @EnvironmentObject private var orders: PlaylistOrders
+    @State private var temporaryOrder = ListOrder.original
     @State private var text = ""
     @State private var searching = false
     @State private var jump = 0
@@ -46,7 +47,12 @@ struct StudioCollectionView<Extra: View>: View {
     }
 
     private var query: StudioCollectionQuery {
-        StudioCollectionQuery(revision: library.revision, ids: model.ids, tracks: model.tracks, text: text, order: order)
+        StudioCollectionQuery(revision: library.revision, ids: model.ids, tracks: model.tracks, text: text, order: order.wrappedValue)
+    }
+
+    private var order: Binding<ListOrder> {
+        if let list = model.list { return $orders[playlist: list.id] }
+        return $temporaryOrder
     }
 
     var body: some View {
@@ -106,7 +112,7 @@ struct StudioCollectionView<Extra: View>: View {
         }
         .playlistDialogs($dialogs) { dismiss() }
         .sheet(isPresented: $menuOpen, onDismiss: runPending) {
-            StudioCollectionPanel(model: model, order: $order, searching: searching) { action in
+            StudioCollectionPanel(model: model, order: order, searching: searching) { action in
                 pending = action
                 menuOpen = false
             }
@@ -242,7 +248,7 @@ struct StudioCollectionView<Extra: View>: View {
         case .edit:
             if let list = model.list { PlaylistEditSheet(list: list) }
         case .reorder:
-            if let list = model.list { ReorderSheet(playlistID: list.id) { order = .original } }
+            if let list = model.list { ReorderSheet(playlistID: list.id) { orders[playlist: list.id] = .original } }
         case .duplicates:
             if let list = model.list { DuplicateReview(playlistID: list.id) }
         }

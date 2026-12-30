@@ -418,6 +418,8 @@ enum Tests {
         testQueries()
         try testTransfer()
         try await testBulkImport()
+        try await testImportQueue()
+        try await testImportScale()
         await testScreenAwake()
         await testStart()
         try testPlaybackMemory()

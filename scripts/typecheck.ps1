@@ -176,6 +176,7 @@ function Test-Logic {
     $null = $process.Handle
     $process.WaitForExit()
     $lines = @(Get-Content "$work\run.out" -Encoding UTF8)
+    if ($env:SONE_IMPORT_SCALE -eq '1') { $lines | Where-Object { $_ -match '^SCALE ' } | ForEach-Object { Write-Host $_ } }
     $failed = @($lines | Where-Object { $_ -match '^FAIL' })
     # A crash leaves nothing but its message.
     if ($process.ExitCode -ne 0 -and "$($lines | Select-Object -Last 1)" -notmatch ' failed$') {
@@ -322,7 +323,8 @@ function Test-Wallpapers {
 
 # Rules of AGENTS.md that the compiler with its stubs cannot see.
 function Test-Rules {
-    $allowed = 'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'Compression', 'CoreGraphics', 'CoreImage', 'CryptoKit', 'Foundation', 'ImageIO',
+    $allowed = 'ActivityKit', 'BackgroundTasks', 'FoundationXML', 'UserNotifications',
+        'AVFoundation', 'AVKit', 'AudioToolbox', 'Combine', 'Compression', 'CoreGraphics', 'CoreImage', 'CryptoKit', 'Foundation', 'ImageIO',
         'MediaPlayer', 'Network', 'Observation', 'PhotosUI', 'SQLite3', 'Security', 'SwiftUI', 'UIKit', 'UniformTypeIdentifiers'
     $problems = @()
     $long = @()

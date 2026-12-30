@@ -34,6 +34,13 @@ final class SQLite {
 
     @discardableResult
     func rows(_ sql: String, _ args: [String?] = []) throws -> [SQLRow] {
+        var records: [SQLRow] = []
+        try forEachRow(sql, args) { records.append($0) }
+        return records
+    }
+
+    /// A snapshot can contain hundreds of thousands of rows. Build the models without a second copy of the table.
+    func forEachRow(_ sql: String, _ args: [String?] = [], _ consume: (SQLRow) throws -> Void) throws {
         var pointer: OpaquePointer?
         let result = sqlite3_prepare_v2(handle, sql, -1, &pointer, nil)
         guard result == SQLITE_OK, let statement = pointer else { throw LibraryFailure.sqlite(result) }
@@ -55,10 +62,9 @@ final class SQLite {
             guard let name = sqlite3_column_name(statement, column) else { throw LibraryFailure.invalid }
             return String(cString: name)
         }
-        var records: [SQLRow] = []
         while true {
             let code = sqlite3_step(statement)
-            if code == SQLITE_DONE { return records }
+            if code == SQLITE_DONE { return }
             guard code == SQLITE_ROW else { throw LibraryFailure.sqlite(code) }
             var row: SQLRow = [:]
             for (index, name) in names.enumerated() {
@@ -71,7 +77,7 @@ final class SQLite {
                 }
                 row[name] = value
             }
-            records.append(row)
+            try consume(row)
         }
     }
 

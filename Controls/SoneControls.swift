@@ -5,6 +5,7 @@ import WidgetKit
 @main
 struct SoneControls: WidgetBundle {
     var body: some Widget {
+        ImportWidget()
         HideSongControl()
         FavoriteSongControl()
     }

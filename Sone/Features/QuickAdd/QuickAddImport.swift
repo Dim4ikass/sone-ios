@@ -4,6 +4,8 @@ import UniformTypeIdentifiers
 /// The page of the "+" menu that brings music from elsewhere: files, a link, Exportify, or a list of names.
 struct QuickAddImport: View {
     @Environment(\.engine) private var audio
+    @Environment(\.scenePhase) private var phase
+    @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -11,8 +13,7 @@ struct QuickAddImport: View {
         case audio, exportify, apple
     }
 
-    @State private var preview: MusicTransfer?
-    @State private var selected = Set<Int>()
+    @State private var preview: StudioTransferSelection?
     @State private var reading = false
     @State private var spotifyExpanded = false
     @State private var link = ""
@@ -45,14 +46,14 @@ struct QuickAddImport: View {
         .fileImporter(
             isPresented: $isPickerPresented,
             allowedContentTypes: types,
-            allowsMultipleSelection: fileKind == .audio
+            allowsMultipleSelection: true
         ) { result in
-            guard case .success(let urls) = result, let first = urls.first else { return }
+            guard case .success(let urls) = result, !urls.isEmpty, !isBusy else { return }
             let kind = fileKind
             Task {
                 switch kind {
                 case .audio: await importAudio(urls)
-                case .exportify, .apple: await prepare(first)
+                case .exportify, .apple: await prepare(urls)
                 }
             }
         }
@@ -167,39 +168,37 @@ struct QuickAddImport: View {
     private var types: [UTType] {
         switch fileKind {
         case .audio: return AudioImporter.contentTypes
-        case .exportify: return PlaylistImporter.contentTypes
-        case .apple: return [UTType(filenameExtension: "xml")].compactMap { $0 }
+        case .exportify, .apple: return StudioTransferSelection.exports
         }
     }
 
-    private func prepare(_ file: URL) async {
+    private func prepare(_ files: [URL]) async {
         reading = true
         defer { reading = false }
         do {
-            let input = try await Task.detached(priority: .userInitiated) { try MusicTransfer.load(file) }.value
-            selected = Set(input.lists.indices)
-            preview = input
+            let input = try await StudioTransferSelection.prepare(files)
+            if input.count > 0 { preview = input }
+            else { outcome = ImportOutcome(text: localization[.fileWithoutTracks]) }
         } catch {
             let empty = (error as? PlaylistImportFailure) == .noSongs
             outcome = ImportOutcome(text: localization[empty ? .fileWithoutTracks : .playlistFileInvalid])
         }
     }
 
-    private func selection(_ input: MusicTransfer) -> some View {
-        let all = selected.count == input.lists.count
-        let count = selected.reduce(0) { $0 + input.lists[$1].count }
+    private func selection(_ snapshot: StudioTransferSelection) -> some View {
+        let input = snapshot.source
+        let count = snapshot.count
         return VStack(spacing: Metrics.gap) {
+            ImportFilesLabel(preview: snapshot)
             HStack {
                 Button(localization[.cancel]) { preview = nil }
                 Spacer()
-                Button(localization[all ? .unpickLists : .selectAll]) {
-                    selected = all ? [] : Set(input.lists.indices)
-                }
+                Button(localization[snapshot.all ? .unpickLists : .selectAll]) { preview?.toggleAll() }
             }
             AccentButton(title: localization[.importAction] + " · " + String(format: localization[.trackCount], count), symbolName: "square.and.arrow.down") {
-                let chosen = input.selecting(selected)
                 preview = nil
                 Task {
+                    let chosen = await Task.detached(priority: .userInitiated) { input.selecting(snapshot.chosen) }.value
                     let report = await library.importSelection(chosen)
                     outcome = library.outcome(of: report, localization)
                 }
@@ -208,10 +207,8 @@ struct QuickAddImport: View {
             LazyVStack(spacing: 0) {
                 ForEach(Array(input.lists.indices), id: \.self) { index in
                     let list = input.lists[index]
-                    let checked = selected.contains(index)
-                    Button {
-                        if checked { selected.remove(index) } else { selected.insert(index) }
-                    } label: {
+                    let checked = snapshot.chosen.contains(index)
+                    Button { preview?.toggle(index) } label: {
                         HStack(spacing: Metrics.gap) {
                             Image(systemName: checked ? "checkmark.circle.fill" : "circle").foregroundStyle(.tint)
                             Text(list.key == nil ? localization[.favorites] : list.title).lineLimit(2)
@@ -237,7 +234,8 @@ struct QuickAddImport: View {
     /// Starts the first new song, unless something is already playing.
     private func importAudio(_ urls: [URL]) async {
         outcome = nil
-        let imported = await library.importFiles(urls)
+        let session = AudioFileImport()
+        let imported = await session.copy(urls, into: library, strings: localization)
         var lines: [String] = []
         if !imported.isEmpty { lines.append(String(format: localization[.eventFiles], imported.count)) }
         if !library.failedImports.isEmpty {
@@ -246,6 +244,23 @@ struct QuickAddImport: View {
         }
         if let problem = library.problem { lines.append(localization[problem]) }
         if !lines.isEmpty { outcome = ImportOutcome(text: lines.joined(separator: "\n")) }
-        if let first = imported.first, audio?.isActive != true { audio?.play(first, in: library.tracks) }
+        if let first = imported.first, phase == .active, !radio.isActive, audio?.isActive != true {
+            audio?.play(first, in: library.tracks)
+        }
+    }
+}
+
+struct ImportFilesLabel: View {
+    @EnvironmentObject private var strings: LocalizationManager
+    let preview: StudioTransferSelection
+
+    var body: some View {
+        if preview.files > 1 {
+            Text(String(format: strings[.importFileCount], preview.files)).font(.subheadline)
+            if preview.skippedFiles > 0 {
+                Text(String(format: strings[.importUnreadable], preview.skippedFiles))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
     }
 }

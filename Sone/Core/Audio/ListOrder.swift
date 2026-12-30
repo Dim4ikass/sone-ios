@@ -1,4 +1,34 @@
+import Combine
 import Foundation
+
+/// One local display preference per stable playlist ID, shared by Classic and Studio.
+/// The order stored in the playlist itself is untouched.
+@MainActor
+final class PlaylistOrders: ObservableObject {
+    private static let key = "library.playlistOrders"
+    private let defaults: UserDefaults
+    @Published private var saved: [String: String]
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        saved = defaults.dictionary(forKey: Self.key) as? [String: String] ?? [:]
+    }
+
+    subscript(playlist id: String) -> ListOrder {
+        get { saved[id].flatMap(ListOrder.init(rawValue:)) ?? .original }
+        set {
+            let value = newValue == .original ? nil : newValue.rawValue
+            guard saved[id] != value else { return }
+            saved[id] = value
+            defaults.set(saved, forKey: Self.key)
+        }
+    }
+
+    func reset() {
+        saved = [:]
+        defaults.removeObject(forKey: Self.key)
+    }
+}
 
 /// How a list of the library is sorted.
 enum ListOrder: String, CaseIterable, Identifiable {

@@ -36,29 +36,31 @@ struct SongListImport: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.margin) {
-            Text(localization[.songListFormat])
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-            VStack(alignment: .leading, spacing: Metrics.margin) {
-                if let file { chosen(file) } else { editor }
-                sourceRow
-                LensPicker(title: localization[.importTarget], selection: $target, items: [.playlist, .favorites]) { item in
-                    localization[item == .playlist ? .newPlaylist : .favorites]
+            if !library.isImporting {
+                Text(localization[.songListFormat])
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                VStack(alignment: .leading, spacing: Metrics.margin) {
+                    if let file { chosen(file) } else { editor }
+                    sourceRow
+                    LensPicker(title: localization[.importTarget], selection: $target, items: [.playlist, .favorites]) { item in
+                        localization[item == .playlist ? .newPlaylist : .favorites]
+                    }
+                    if target == .playlist {
+                        TextField(localization[.playlistName], text: $name)
+                            .submitLabel(.done)
+                            .padding(.horizontal, Metrics.margin)
+                            .frame(minHeight: 50)
+                            .insetSurface(in: ControlShape())
+                            .transition(.opacity)
+                    }
+                    AccentButton(title: localization[.importAction], symbolName: "square.and.arrow.down", action: start)
+                        .disabled(!isReady)
+                        .opacity(isReady ? 1 : 0.5)
                 }
-                if target == .playlist {
-                    TextField(localization[.playlistName], text: $name)
-                        .submitLabel(.done)
-                        .padding(.horizontal, Metrics.margin)
-                        .frame(minHeight: 50)
-                        .insetSurface(in: ControlShape())
-                        .transition(.opacity)
-                }
-                AccentButton(title: localization[.importAction], symbolName: "square.and.arrow.down", action: start)
-                    .disabled(!isReady)
-                    .opacity(isReady ? 1 : 0.5)
+                .disabled(isBusy)
             }
-            .disabled(isBusy)
             ImportStatus(outcome: outcome)
         }
         .animation(Motion.smooth, value: target)
@@ -66,8 +68,9 @@ struct SongListImport: View {
         .animation(Motion.smooth, value: outcome)
         .animation(Motion.smooth, value: isBusy)
         .task(id: content) { await recount() }
-        .fileImporter(isPresented: $isPickerPresented, allowedContentTypes: PlaylistImporter.textTypes) { result in
-            if case .success(let url) = result { Task { await open(url) } }
+        .fileImporter(isPresented: $isPickerPresented, allowedContentTypes: PlaylistImporter.textTypes,
+                      allowsMultipleSelection: true) { result in
+            if case .success(let urls) = result { Task { await open(urls) } }
         }
     }
 
@@ -145,15 +148,27 @@ struct SongListImport: View {
         if !Task.isCancelled { count = found }
     }
 
-    private func open(_ url: URL) async {
+    private func open(_ urls: [URL]) async {
+        guard let first = urls.first else { return }
         outcome = nil
-        let read = await Task.detached(priority: .userInitiated) { try? PlaylistImporter.load(text: url) }.value
-        guard let read else {
+        let (read, skipped) = await Task.detached(priority: .userInitiated) {
+            var combined = ""
+            var skipped = 0
+            for url in urls {
+                guard let part = try? PlaylistImporter.load(text: url) else { skipped += 1; continue }
+                if !combined.isEmpty { combined.append("\n") }
+                combined.append(part)
+            }
+            return (combined, skipped)
+        }.value
+        guard !read.isEmpty else {
             outcome = ImportOutcome(text: localization[.songListEmpty])
             return
         }
-        file = ListFile(name: url.lastPathComponent, text: read)
-        if name.allSatisfy(\.isWhitespace) { name = url.deletingPathExtension().lastPathComponent }
+        if skipped > 0 { outcome = ImportOutcome(text: String(format: localization[.importUnreadable], skipped)) }
+        let title = urls.count == 1 ? first.lastPathComponent : String(format: localization[.importFileCount], urls.count)
+        file = ListFile(name: title, text: read)
+        if name.allSatisfy(\.isWhitespace) { name = first.deletingPathExtension().lastPathComponent }
     }
 
     private func start() {

@@ -1,6 +1,22 @@
 import Combine
 import Foundation
 
+extension ImportPhase {
+    var importLabel: L10nKey {
+        switch self {
+        case .preparing: return .importPreparing
+        case .running: return .importRunning
+        case .paused: return .importPaused
+        case .interrupted: return .importInterrupted
+        case .offline: return .importWaiting
+        case .rateLimited: return .importCooling
+        case .completed: return .importCompleted
+        case .cancelled: return .importCancelled
+        case .failed: return .importError
+        }
+    }
+}
+
 /// In-app localization. Views observe this object, so changing `language` redraws the whole
 /// interface at once, without a restart.
 @MainActor

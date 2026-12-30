@@ -322,6 +322,35 @@ enum L10nKey: String, CaseIterable {
     case playlistImportFailed
     case playlistBlocked
     case importProgress
+    case importPreparing
+    case importRunning
+    case importPaused
+    case importInterrupted
+    case importCompleted
+    case importError
+    case importProcessed
+    case importRemaining
+    case importFound
+    case importMissing
+    case importExisting
+    case importSpeed
+    case importPerSecond
+    case importETA
+    case importResume
+    case importConfirm
+    case importKeep
+    case importCancelAction
+    case importContinue
+    case importReport
+    case importReportDetails
+    case importRetry
+    case importNotify
+    case importStale
+    case importListNumber
+    case importFileCount
+    case importUnreadable
+    case importWaiting
+    case importCooling
     case importSkipped
     case importStopped
     case importOffline

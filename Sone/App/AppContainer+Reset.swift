@@ -43,6 +43,7 @@ extension AppContainer {
         appearance.resetAll()
         theme.appearance = .standard
         layout.reset()
+        playlistOrders.reset()
         pins.reset()
         startPins.reset()
         updates.reset()

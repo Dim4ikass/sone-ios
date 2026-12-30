@@ -1,4 +1,18 @@
 import SwiftUI
+import Combine
+
+/// One subscription per process. Only failed, visible artwork listens for a new route.
+@MainActor
+private final class CoverConnectivity: ObservableObject {
+    static let shared = CoverConnectivity()
+    @Published private(set) var generation = 0
+
+    private init() {
+        NetworkStatus.shared.onChange { [weak self] in
+            if NetworkStatus.shared.isOnline { self?.generation += 1 }
+        }
+    }
+}
 
 /// Square cover. A picture in memory is there with the first frame, one that arrives later fades in over `CoverSkeleton`. A track
 /// without artwork shows the drawn one.
@@ -19,11 +33,14 @@ struct CoverView: View {
     @State private var held = HeldImage()
     @State private var arrivals = 0
     @State private var failedKey: String?
+    @State private var retry = 0
+    @Environment(\.scenePhase) private var phase
 
     private struct Request: Equatable {
         let key: String?
         let address: String?
         let size: CoverImageCache.Size
+        let retry: Int
     }
 
     /// Somebody who races through a long list or the queue does not ask the network for every cover on the way.
@@ -64,7 +81,15 @@ struct CoverView: View {
                 if cornerRadius > 0 { shape.strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5) }
             }
             .accessibilityHidden(true)
-            .task(id: deferLoading ? nil : Request(key: track?.coverKey, address: track?.coverURL, size: size)) {
+            .overlay {
+                if failedKey != nil, failedKey == track?.coverKey, track?.coverURL != nil, !deferLoading {
+                    CoverReconnect { retry += 1 }
+                }
+            }
+            .onChange(of: phase) { _, value in
+                if value == .active, failedKey != nil, failedKey == track?.coverKey { retry += 1 }
+            }
+            .task(id: deferLoading ? nil : Request(key: track?.coverKey, address: track?.coverURL, size: size, retry: retry)) {
                 if !deferLoading { await load() }
             }
             .onDisappear { held.release() }
@@ -104,6 +129,7 @@ struct CoverView: View {
             }
             guard !Task.isCancelled else { return }
             if let image {
+                if failedKey == key { failedKey = nil }
                 if held.image(for: key) !== image {
                     held.hold(image, for: key)
                     arrivals += 1
@@ -116,6 +142,15 @@ struct CoverView: View {
             onFailure?(address)
             guard RemoteCovers.isAllowed(address) else { return }
         }
+    }
+}
+
+private struct CoverReconnect: View {
+    @ObservedObject private var network = CoverConnectivity.shared
+    let restored: () -> Void
+    var body: some View {
+        Color.clear.allowsHitTesting(false)
+            .onChange(of: network.generation) { _, _ in restored() }
     }
 }
 

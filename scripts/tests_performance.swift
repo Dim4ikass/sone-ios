@@ -74,6 +74,12 @@ private func testPictures() {
     check(CoverAddress.candidates(big, for: .card) == [big, medium] &&
           CoverAddress.candidates(medium, for: .row) == [medium, big], "covers: independent fallback sizes without duplicates")
     check(!RemoteCovers.isAllowed(empty), "covers: no request for a missing Deezer image ID")
+    let mirror = medium.replacingOccurrences(of: "cdn-images.", with: "e-cdns-images.")
+    check(CoverAddress.alternate(medium) == mirror && CoverAddress.alternate(mirror) == medium,
+          "covers: retry the other Deezer CDN without changing image ID or size")
+    check(CoverAddress.alternate(medium + "?sign=test") == nil && CoverAddress.alternate(empty) == nil &&
+          CoverAddress.alternate("https://cdn-images.dzcdn.net.invalid/images/cover/1") == nil,
+          "covers: no mirror for invalid or signed artwork")
     func album(_ json: String) -> String? {
         guard let row = try? JSON(Data(json.utf8)) else { return nil }
         return Deezer.albumCover(row)
