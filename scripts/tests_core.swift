@@ -21,12 +21,23 @@ func testCore() async throws {
 // while hardware is paused, including a stream whose source is still opening.
 @MainActor
 private func testPausedDeck() async throws {
+    // Windows uptime can stay unchanged across a 2 ms sleep. Observe an actual
+    // tick on both sides of pause so the freeze assertion cannot pass vacuously.
+    func waitForTick() async throws {
+        let start = ProcessInfo.processInfo.systemUptime
+        for _ in 0..<50 {
+            try await Task.sleep(for: .milliseconds(5))
+            if ProcessInfo.processInfo.systemUptime > start { return }
+        }
+        check(false, "pause: the fallback clock must advance during the test")
+    }
+
     let deck = PlaybackDeck(bus: 0)
     deck.play()
-    try await Task.sleep(for: .milliseconds(2))
+    try await waitForTick()
     deck.pause()
     let position = deck.elapsed
-    try await Task.sleep(for: .milliseconds(2))
+    try await waitForTick()
     check(position > 0 && deck.elapsed == position, "pause: elapsed stays frozen without a render clock")
     deck.play()
     check(deck.elapsed >= position, "resume: deck keeps the paused sample position")

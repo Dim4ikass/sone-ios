@@ -5,11 +5,13 @@ workflows:
     max_build_duration: 30
     environment:
       xcode: "26.4"
+      groups: [sone_releases]
     scripts:
       - name: Resolve build version
         script: |
           set -eu
-          RESOLVED_BUILD="${CM_BUILD_NUMBER:-${BUILD_NUMBER:-${PROJECT_BUILD_NUMBER:-1}}}"
+          CI_NUMBER="${CM_BUILD_NUMBER:-${BUILD_NUMBER:-${PROJECT_BUILD_NUMBER:-1}}}"
+          RESOLVED_BUILD="$(python3 scripts/publish_sidestore.py --next-build --build-number "$CI_NUMBER")"
           APP_VERSION="$(python3 scripts/publish_sidestore.py --resolve-version project.yml --build-number "$RESOLVED_BUILD")"
           echo "APP_VERSION=$APP_VERSION" >> "$CM_ENV"
           echo "RESOLVED_BUILD=$RESOLVED_BUILD" >> "$CM_ENV"
@@ -48,5 +50,19 @@ workflows:
           cp -R "$app" Payload/
           zip -qry Sone.ipa Payload
           unzip -tq Sone.ipa
+      - name: Publish SideStore release and source.json
+        script: |
+          set -eu
+          python3 scripts/publish_sidestore.py \
+            --ipa Sone.ipa \
+            --repo Dim4ikass/sone-releases \
+            --output source.json
+          jq -e --arg version "$APP_VERSION" --arg build "$RESOLVED_BUILD" \
+            --argjson size "$(stat -f%z Sone.ipa)" '
+            .identifier == "com.dim4ikass.sone.source" and
+            (.apps[0] | .bundleIdentifier == "com.dim4ikass.sone" and
+              (.versions[0] | .version == $version and .buildVersion == $build
+                and .minOSVersion == "18.0" and .size == $size))' source.json
     artifacts:
       - Sone.ipa
+      - source.json

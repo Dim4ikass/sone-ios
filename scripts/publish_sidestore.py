@@ -26,6 +26,7 @@ from typing import Any, Optional
 DEFAULT_REPO = "Dim4ikass/sone-releases"
 DEFAULT_BRANCH = "main"
 DEFAULT_ASSET_NAME = "Sone.ipa"
+SONE_BUNDLE = "com.dim4ikass.sone"
 DEFAULT_ICON_DIR = Path("Sone/Assets.xcassets/AppIcon.appiconset")
 MAX_VERSIONS = 10
 DEFAULT_TINT_COLOR = "#4A7DFF"
@@ -393,10 +394,34 @@ def verify_mix_art(ipa: Path) -> None:
                     raise ValueError(f"Missing or changed mix artwork in IPA: {name}")
 
 
-def publish(args: argparse.Namespace) -> dict[str, Any]:
+def release_client(repo: str) -> GitHubClient:
     token = os.environ.get("GITHUB_RELEASES_TOKEN", "").strip()
     if not token:
         raise SystemExit("Missing GITHUB_RELEASES_TOKEN environment variable.")
+    return GitHubClient(repo, token)
+
+
+def read_source(client: GitHubClient, branch: str) -> tuple[dict[str, Any], dict[str, Any]]:
+    file = client.get_file("source.json", branch)
+    if not file or not file.get("content") or not file.get("sha"):
+        raise ValueError("Cannot verify the current SideStore source. Check the release repository and token.")
+    source = json.loads(base64.b64decode(file["content"]))
+    return file, source
+
+
+def next_build(source: dict[str, Any], requested: str) -> int:
+    """Keep Sone's 1.0.N version and CFBundleVersion ahead of every published build."""
+    app = next((a for a in source["apps"] if a["bundleIdentifier"] == SONE_BUNDLE), None)
+    if app is None:
+        raise ValueError("Sone is missing from the SideStore source.")
+    number = max(1, int(requested))
+    for entry in app["versions"]:
+        number = max(number, int(entry["buildVersion"]) + 1, int(entry["version"].split(".")[-1]) + 1)
+    return number
+
+
+def publish(args: argparse.Namespace) -> dict[str, Any]:
+    client = release_client(args.repo)
 
     verify_mix_art(args.ipa)
     meta = read_ipa_metadata(args.ipa, args.entitlements)
@@ -405,7 +430,14 @@ def publish(args: argparse.Namespace) -> dict[str, Any]:
         notes = f"Build {meta['build_version']}"
     icon_bytes = extract_app_icon(args.ipa, args.icon_dir)
 
-    client = GitHubClient(args.repo, token)
+    # Another build may have published while Xcode was compiling. Check before any writes.
+    existing_file, existing_source = read_source(client, args.branch)
+    if meta["bundle_id"] != SONE_BUNDLE or meta["version"] != resolve_version(
+        Path(__file__).resolve().parents[1] / "project.yml", meta["build_version"]
+    ):
+        raise ValueError("The IPA does not match Sone's bundle ID or marketing version.")
+    if next_build(existing_source, meta["build_version"]) != int(meta["build_version"]):
+        raise ValueError("A newer or equal Sone build is already available in SideStore.")
     icon_updated = client.sync_file("icon.png", icon_bytes, "chore: update app icon", args.branch)
     print(f"icon.png {'updated' if icon_updated else 'unchanged'} in {args.repo}@{args.branch}")
 
@@ -421,11 +453,6 @@ def publish(args: argparse.Namespace) -> dict[str, Any]:
         asset_name=args.asset_name,
     )
     print(f"Published release {release_tag} with {args.asset_name} ({meta['size']} bytes)")
-
-    existing_source: Optional[dict[str, Any]] = None
-    existing_file = client.get_file("source.json", args.branch)
-    if existing_file and existing_file.get("content"):
-        existing_source = json.loads(base64.b64decode(existing_file["content"]).decode("utf-8"))
 
     source = build_source(
         meta=meta,
@@ -454,6 +481,7 @@ def publish(args: argparse.Namespace) -> dict[str, Any]:
 
 def main(argv: Optional[list[str]] = None) -> None:
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--next-build", action="store_true", help="Print a build number ahead of SideStore")
     parser.add_argument("--resolve-version", type=Path, help="Print <major>.<minor>.<build> from project.yml and exit")
     parser.add_argument("--build-number", help="Build number used with --resolve-version")
     parser.add_argument("--ipa", type=Path, help="Path to built .ipa file")
@@ -465,6 +493,11 @@ def main(argv: Optional[list[str]] = None) -> None:
     parser.add_argument("--notes", default=None, help="Override release notes")
     parser.add_argument("--output", type=Path, default=None, help="Write source.json locally as well")
     args = parser.parse_args(argv)
+
+    if args.next_build:
+        _, source = read_source(release_client(args.repo), args.branch)
+        print(next_build(source, args.build_number or "1"))
+        return
 
     if args.resolve_version is not None:
         if not args.build_number:

@@ -200,6 +200,26 @@ class PublishSideStoreTests(unittest.TestCase):
         self.assertEqual(ps.resolve_version(custom_yml, "7"), "2.3.7")
         self.assertEqual(ps.resolve_version(self.tmp_path / "missing.yml", "15"), "1.0.15")
 
+    def test_side_store_counter_survives_reset_and_ignores_other_apps(self) -> None:
+        source = {"apps": [
+            {"bundleIdentifier": "other", "versions": [{"version": "2.0.999", "buildVersion": "999"}]},
+            {"bundleIdentifier": ps.SONE_BUNDLE, "versions": [
+                {"version": "1.0.33", "buildVersion": "33"},
+                {"version": "1.0.32", "buildVersion": "32"},
+            ]},
+        ]}
+        self.assertEqual(ps.next_build(source, "1"), 34)
+        self.assertEqual(ps.next_build(source, "33"), 34)
+        self.assertEqual(ps.next_build(source, "35"), 35)
+        with self.assertRaises(ValueError):
+            ps.next_build({"apps": []}, "34")
+
+    def test_missing_source_stops_before_upload(self) -> None:
+        client = mock.Mock()
+        client.get_file.return_value = None
+        with self.assertRaises(ValueError):
+            ps.read_source(client, "main")
+
     def test_read_ipa_metadata_and_entitlements(self) -> None:
         info = {
             "CFBundleDisplayName": "Sone",
@@ -412,6 +432,15 @@ class PublishSideStoreTests(unittest.TestCase):
         self.assertTrue(any(m == "POST" and "uploads.github.com" in u for m, u in calls))
         self.assertTrue(any(m == "PUT" and "source.json" in u for m, u in calls))
 
+        # A duplicate or late build must leave the active IPA and its source entry intact.
+        with mock.patch.object(ps, "release_client") as make_client, mock.patch.object(
+            ps, "read_source", return_value=({"sha": "latest"}, source)
+        ):
+            with self.assertRaisesRegex(ValueError, "already available"):
+                ps.publish(args)
+            make_client.return_value.sync_file.assert_not_called()
+            make_client.return_value.publish_release.assert_not_called()
+
     def test_codemagic_yaml_valid_and_wired_correctly(self) -> None:
         raw = (ROOT / "codemagic.yaml").read_text(encoding="utf-8")
         doc = parse_yaml_strict(raw)
@@ -419,6 +448,7 @@ class PublishSideStoreTests(unittest.TestCase):
 
         self.assertIn("sone_releases", workflow["environment"]["groups"])
         scripts = workflow["scripts"]
+        self.assertIn("--next-build", scripts[0]["script"])
         self.assertGreaterEqual(len(scripts), 4)
 
         ipa_idx = next(i for i, step in enumerate(scripts) if "zip -qry Sone.ipa Payload" in step["script"])
