@@ -59,6 +59,25 @@ enum CoverImageCache {
         return nil
     }
 
+    /// Only read a smaller file when the requested size really needs the network.
+    /// Avoid downsampling a full-size file already being decoded in parallel.
+    static func preview(_ address: String, for size: Size) async -> UIImage? {
+        guard size != .row, RemoteCovers.isAllowed(address), !Task.isCancelled else { return nil }
+        if let hit = cached(address, size) { return hit }
+        guard !size.sharp.contains(where: { FileManager.default.fileExists(atPath: file(address, $0).path) }) else {
+            return nil
+        }
+        for smaller in size.substitutes where smaller.rawValue < size.rawValue {
+            guard !Task.isCancelled else { return nil }
+            if let stored = UIImage(contentsOfFile: file(address, smaller).path) {
+                let image = decoded(stored)
+                ImageMemory.keep(image, address, smaller)
+                return image
+            }
+        }
+        return nil
+    }
+
     /// Without this, the main thread would unpack the picture while it draws the first frame with it.
     static func decoded(_ image: UIImage) -> UIImage { image.preparingForDisplay() ?? image }
 

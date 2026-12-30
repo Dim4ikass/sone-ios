@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsScreen: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var choice: InterfaceChoice
@@ -51,6 +52,6 @@ struct SettingsScreen: View {
     }
 
     private func close() {
-        withAnimation(Motion.smooth) { router.closeMenuScreen() }
+        withAnimation(Motion.overlay(reduced: reduced)) { router.closeMenuScreen() }
     }
 }

@@ -5,6 +5,7 @@ import SwiftUI
 /// cached artwork for every sample is particularly expensive on 120 Hz displays.
 @MainActor private final class StudioShift: ObservableObject {
     @Published var x: CGFloat = 0
+    let live = LiveValue()
 }
 
 private struct StudioTranslation: ViewModifier {
@@ -13,6 +14,7 @@ private struct StudioTranslation: ViewModifier {
 
     func body(content: Content) -> some View {
         content.offset(x: reduced ? 0 : shift.x)
+            .reports(shift.x, to: shift.live)
     }
 }
 
@@ -34,6 +36,7 @@ struct StudioSwipe<Content: View>: View {
     @State private var pair: Pair?
     @State private var width: CGFloat = 0
     @State private var shift = StudioShift()
+    @State private var origin: CGFloat = 0
     @State private var generation = 0
     @State private var swipeCount = 0
 
@@ -74,11 +77,16 @@ struct StudioSwipe<Content: View>: View {
             .gesture(DirectionalPan(
                 axis: .horizontal, isExclusive: true,
                 canBegin: { value, _ in
-                    guard active, width > 0, landing == nil, value.screenStart.x > 18,
+                    guard active, width > 0, value.screenStart.x > 18,
                           StudioMotion.horizontal(value.velocity),
                           track.id == audio.currentTrack?.id, track.id == audio.queue.current?.id else { return false }
                     // Capture once. A queue edit must never turn a continuing drag into a fresh gesture.
-                    touch = StudioAnchor(audio.queue)
+                    let anchor = StudioAnchor(audio.queue)
+                    if let landing {
+                        guard landing == anchor else { clear(); return false }
+                        resumeDrag()
+                    }
+                    touch = anchor
                     return true
                 },
                 onChange: drag,
@@ -96,10 +104,24 @@ struct StudioSwipe<Content: View>: View {
             .onDisappear(perform: clear)
     }
 
+    /// Catch a settling strip at its visible position. After a skip the adjacent
+    /// item is already current, so use it as the new origin before moving again.
+    private func resumeDrag() {
+        generation += 1
+        landing = nil
+        let target = shift.x
+        origin = StudioMotion.grip(live: shift.live.value, target: target, pitch: pitch)
+        if target != 0, let pair {
+            onHandover?(pair.adjacent)
+            self.pair = Pair(original: track, adjacent: pair.original, direction: -pair.direction)
+        }
+        shift.x = origin
+    }
+
     private func drag(_ value: PanValue) {
         guard let touch, !reduced else { return }
         guard touch == StudioAnchor(audio.queue), touch.id == audio.currentTrack?.id else { clear(); return }
-        let offset = value.translation.x
+        let offset = origin + value.translation.x
         let direction = offset < 0 ? 1 : -1
         if pair?.direction != direction {
             if let next = StudioMotion.neighbor(direction, in: audio.queue) {
@@ -142,10 +164,11 @@ struct StudioSwipe<Content: View>: View {
     }
 
     private func clear() {
-        guard touch != nil || landing != nil || pair != nil || shift.x != 0 else { return }
+        guard touch != nil || landing != nil || pair != nil || shift.x != 0 || origin != 0 else { return }
         generation += 1
         touch = nil
         landing = nil
+        origin = 0
         pair = nil
         if shift.x != 0 { shift.x = 0 }
     }

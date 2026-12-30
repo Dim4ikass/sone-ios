@@ -31,6 +31,13 @@ enum StudioMotion {
         height > 0 && Motion.projected(offset, velocity: velocity) >= height * 0.25
     }
 
+    /// Convert a settling strip to the current track's coordinates without carrying overshoot.
+    static func grip(live: CGFloat, target: CGFloat, pitch: CGFloat) -> CGFloat {
+        guard pitch > 0 else { return 0 }
+        let offset = min(pitch, max(-pitch, live - target))
+        return target < 0 ? max(0, offset) : target > 0 ? min(0, offset) : offset
+    }
+
     /// Follow the transport buttons' order, including smart shuffle and wrapping at the end.
     static func neighbor(_ step: Int, in queue: PlaybackQueue) -> Track? {
         guard queue.current != nil else { return nil }

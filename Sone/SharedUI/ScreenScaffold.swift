@@ -49,7 +49,7 @@ struct TabScaffold<Actions: View, Content: View>: View {
     private var tabScroll: some View {
         ScrollView {
             VStack(spacing: 0) {
-                header.frame(height: 52)
+                header.frame(minHeight: 52)
                 ScreenStack { content }
             }
             .background { FeedMomentum() }
@@ -111,10 +111,10 @@ struct TabScaffold<Actions: View, Content: View>: View {
     @ViewBuilder
     private func headline(_ text: String) -> some View {
         if design == .blockworld {
-            BlockTitle(text: text, size: 21).accessibilityAddTraits(.isHeader)
+            BlockTitle(text: text, size: tab == .home ? 19 : 21).accessibilityAddTraits(.isHeader)
         } else {
             Text(text)
-                .font(.largeTitle.weight(ActiveDesign.tokens.titleWeight))
+                .font((tab == .home ? Font.title : .largeTitle).weight(ActiveDesign.tokens.titleWeight))
                 .tracking(ActiveDesign.tokens.titleTracking)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
@@ -188,7 +188,7 @@ struct SectionLink: View {
             Text(title)
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(.secondary)
-                .frame(minHeight: 32)
+                .frame(minHeight: Metrics.touchTarget)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
@@ -223,9 +223,9 @@ struct RefreshButton: View {
             }
             .font(.subheadline.weight(.semibold))
             .foregroundStyle(.secondary)
-            .frame(minHeight: 32)
+            .frame(minHeight: Metrics.touchTarget)
             .contentShape(Rectangle())
-            .animation(Motion.snappy, value: isRunning)
+            .animation(reduceMotion ? nil : Motion.snappy, value: isRunning)
         }
         .buttonStyle(.pressable)
         .disabled(isRunning)

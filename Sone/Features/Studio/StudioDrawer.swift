@@ -7,6 +7,7 @@ struct StudioDrawer: View {
     @EnvironmentObject private var updates: UpdatesService
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var offset: CGFloat = 0
+    @State private var live = LiveValue()
     @State private var editing = false
     @State private var query = ""
 
@@ -58,17 +59,23 @@ struct StudioDrawer: View {
                 .sheetScrollEdges()
                 .frame(width: width)
                 .background { RGB(0x1C1C1C).color.ignoresSafeArea() }
-                .offset(x: offset)
+                .offset(x: reduced ? 0 : offset)
+                .opacity(reduced ? 1 + offset / max(width, 1) : 1)
+                .reports(offset, to: live)
                 .gesture(DirectionalPan(
                     axis: .horizontal,
-                    canBegin: { value, _ in value.velocity.x < 0 && StudioMotion.horizontal(value.velocity) },
-                    onChange: { offset = max(-width, min(0, $0.translation.x)) },
+                    canBegin: { value, _ in
+                        guard StudioMotion.horizontal(value.velocity), value.velocity.x < 0 || live.value < -1 else { return false }
+                        live.grab()
+                        return true
+                    },
+                    onChange: { offset = max(-width, min(0, live.grabbed + $0.translation.x)) },
                     onEnd: { end in
                         if let end, Motion.projected(offset, velocity: end.velocity.x) < -width / 3 {
                             close()
                         } else {
-                            let back = Motion.release(velocity: end?.velocity.x ?? 0, distance: -offset)
-                            withAnimation(reduced ? nil : back) { offset = 0 }
+                            let back = Motion.overlayRelease(velocity: end?.velocity.x ?? 0, distance: -offset, reduced: reduced)
+                            withAnimation(back) { offset = 0 }
                         }
                     }
                 ))

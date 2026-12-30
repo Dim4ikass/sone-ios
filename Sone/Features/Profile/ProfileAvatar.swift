@@ -28,6 +28,7 @@ struct ProfileBadge: View {
 
 /// Upper right corner of every tab. Opens the menu of the profile.
 struct ProfileButton: View {
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var updates: UpdatesService
@@ -35,7 +36,7 @@ struct ProfileButton: View {
     var body: some View {
         Button {
             UIApplication.shared.endEditing()
-            withAnimation(Motion.smooth) { router.isDrawerOpen = true }
+            withAnimation(Motion.overlay(reduced: reduced)) { router.isDrawerOpen = true }
         } label: {
             ProfileAvatar(size: 38)
                 .overlay(alignment: .topTrailing) { ProfileBadge() }

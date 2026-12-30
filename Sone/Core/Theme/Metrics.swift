@@ -32,6 +32,13 @@ enum Motion {
     static let snappy = Animation.spring(response: 0.3, dampingFraction: 0.86)
     static let tab = Animation.spring(response: 0.25, dampingFraction: 1)
     static let tabPress = Animation.easeOut(duration: 0.08)
+    /// Small overlays settle quickly. Reduce Motion keeps just a short dissolve.
+    static func overlay(reduced: Bool) -> Animation {
+        reduced ? .easeOut(duration: 0.13) : .spring(response: 0.28, dampingFraction: 1)
+    }
+    static func overlayRelease(velocity: CGFloat, distance: CGFloat, reduced: Bool) -> Animation {
+        reduced ? overlay(reduced: true) : release(velocity: velocity, distance: distance, duration: 0.28)
+    }
     /// Large surfaces such as panels and covers, without overshoot.
     static let smooth = Animation.spring(response: 0.42, dampingFraction: 1)
     /// The full-screen player on its way up and down.
@@ -47,8 +54,6 @@ enum Motion {
     /// Slower than everything else, because the whole screen changes its color.
     static let backdrop = Animation.easeInOut(duration: 0.55)
     static let lyrics = Animation.spring(response: 0.6, dampingFraction: 1)
-    /// Chases the finger closely enough to feel attached to it.
-    static let follow = Animation.interactiveSpring(response: 0.18, dampingFraction: 0.86)
 
     /// Goes on at the speed of the finger. `distance` is the way that is left, in the direction of `velocity`.
     static func release(

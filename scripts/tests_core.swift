@@ -8,6 +8,7 @@ func testCore() async throws {
     try testLogOnDisk()
     testBackoff()
     testAudioRanges()
+    testStreamingPieces()
     try await testParallelRequests()
     try await testRetries()
     try await testCancelledRequests()
@@ -115,6 +116,26 @@ private func testLogOnDisk() throws {
 }
 
 // MARK: - Limits for requests
+
+private func testStreamingPieces() {
+    let chunk: Int64 = 256 * 1024
+    for size in [1, chunk / 2, chunk, chunk + 1, chunk * 3 / 2, chunk * 8 + 123] {
+        for fast in [false, true] {
+            let layout = GrowingFile.Layout(size: size, fastStart: fast)
+            check(layout.range(of: 0).count == Int(fast && size > chunk ? chunk / 2 : min(size, chunk)),
+                  "stream: initial bytes match the network policy")
+            var offset: Int64 = 0
+            for index in 0..<layout.count {
+                let part = layout.range(of: index)
+                check(part.lowerBound == offset && !part.isEmpty, "stream: contiguous pieces")
+                check(layout.piece(at: offset) == index && layout.piece(at: part.upperBound - 1) == index,
+                      "stream: seeks at either boundary map to the right piece")
+                offset = part.upperBound
+            }
+            check(offset == size, "stream: last piece ends exactly at EOF")
+        }
+    }
+}
 
 private func testAudioRanges() {
     let range: Range<Int64> = 10..<20

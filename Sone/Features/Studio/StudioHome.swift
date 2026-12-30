@@ -234,7 +234,8 @@ private struct StudioHomeTile: View {
     private func card<Art: View>(_ title: String, @ViewBuilder art: () -> Art) -> some View {
         HStack(spacing: 8) {
             art().frame(width: 48, height: 48)
-            Text(verbatim: title).font(.footnote.weight(.bold)).lineLimit(2).multilineTextAlignment(.leading)
+            Text(verbatim: title).font(.footnote.weight(.semibold))
+                .lineLimit(2).minimumScaleFactor(0.9).multilineTextAlignment(.leading)
             Spacer(minLength: 0)
         }
         .background { Studio.surface }

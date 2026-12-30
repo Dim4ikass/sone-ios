@@ -104,15 +104,14 @@ final class AppearanceStore: ObservableObject {
         look = WallpaperLook(id: 0, content: .color(Wallpaper.plainColor(isDark: true)))
     }
 
-    // MARK: - Design
+    func preheat(_ selection: AppDesignStyle?) async {
+        let next = selection?.defaultWallpaper
+        let target = next.flatMap { wallpaper == .photo || (tones != nil && paintsCover(on: $0)) ? nil : $0.resolvedBlock() }
+        await painter.prepare(target, isDark: isDark)
+    }
 
-    /// The only way to another design. Its wallpaper is painted first. Then everything changes in one step below a
-    /// picture of the old look, see `DesignSwitch`. Of several quick taps only the last one counts.
-    /// - Parameters:
-    ///   - selection: Nil keeps the design, for the way to Studio.
-    ///   - close: Lets go of the gallery.
-    ///   - change: What belongs to the same step, such as the way out of Studio.
-    func choose(_ selection: AppDesignStyle?, close: @escaping () -> Void = {}, change: (() -> Void)? = nil) {
+    /// Paint first, then switch the gallery and the active shell together. Nil keeps the classic design for Studio.
+    func choose(_ selection: AppDesignStyle?, close: (() -> Void)? = nil, change: (() -> Void)? = nil) {
         let style = selection?.available ?? design
         guard change != nil || style != chosenDesign else { return }
         chosenDesign = style
@@ -129,7 +128,7 @@ final class AppearanceStore: ObservableObject {
                 if let content { self.show(style, content: content) }
                 change?()
             } settle: {
-                await self.renderTask?.value
+                if selection != nil { await self.renderTask?.value }
             }
             isCovered = false
         }

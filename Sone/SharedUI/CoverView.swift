@@ -90,6 +90,15 @@ struct CoverView: View {
             let image: UIImage?
             if track.hasCachedArtwork(size), let cached = track.cachedArtwork(size) {
                 image = cached
+            } else if wait == 0, size != .row, track.coverName == nil, let address = track.coverURL,
+                      held.image(for: key) == nil {
+                async let sharp = track.loadArtwork(size)
+                if let preview = await CoverImageCache.preview(address, for: size), !Task.isCancelled,
+                   held.image(for: key) == nil {
+                    held.hold(preview, for: key)
+                    arrivals += 1
+                }
+                image = await sharp
             } else {
                 image = await track.loadArtwork(size, pause: size == .row && !showsProgress ? Self.pause : .zero)
             }

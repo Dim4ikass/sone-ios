@@ -33,7 +33,8 @@ struct MenuLayer: View {
                             .ignoresSafeArea(.keyboard, edges: .bottom)
                     }
                 }
-                .offset(x: pull)
+                .offset(x: reduceMotion ? 0 : pull)
+                .opacity(reduceMotion ? max(0, 1 - pull / width) : 1)
                 .reports(pull, to: live)
                 .transition(reduceMotion ? .opacity : .move(edge: .trailing))
             }
@@ -60,7 +61,7 @@ struct MenuLayer: View {
     }
 
     private var backButton: some View {
-        Button { withAnimation(Motion.smooth) { router.closeMenuScreen() } } label: {
+        Button { withAnimation(Motion.overlay(reduced: reduceMotion)) { router.closeMenuScreen() } } label: {
             Image(systemName: "chevron.left").fontWeight(.semibold)
         }
         .accessibilityLabel(localization[.back])
@@ -81,7 +82,8 @@ struct MenuLayer: View {
     private func release(_ value: PanValue?) {
         let velocity = value?.velocity.x ?? 0
         let isClosed = value != nil && Motion.projected(pull, velocity: velocity) > width / 2
-        withAnimation(Motion.release(velocity: velocity, distance: isClosed ? width - pull : -pull)) {
+        let distance = isClosed ? width - pull : -pull
+        withAnimation(Motion.overlayRelease(velocity: velocity, distance: distance, reduced: reduceMotion)) {
             if isClosed { router.closeMenuScreen() }
             pull = 0
         }

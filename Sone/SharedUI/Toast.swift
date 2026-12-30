@@ -53,19 +53,21 @@ struct ToastLayer: View {
             if let toast = center.toast {
                 ToastCapsule(toast: toast) { center.hide() }
                     .id(toast.id)
-                    .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    .transition(reduceMotion ? .opacity : .offset(y: -10).combined(with: .opacity))
             }
         }
         .padding(.horizontal, Metrics.margin)
         .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(Motion.smooth, value: center.toast)
+        .animation(Motion.overlay(reduced: reduceMotion), value: center.toast)
         .sensoryFeedback(.success, trigger: center.toast) { _, toast in toast != nil }
     }
 }
 
 private struct ToastCapsule: View {
     @State private var pull: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var live = LiveValue()
 
     private let toast: ToastCenter.Toast
     private let onHide: () -> Void
@@ -101,7 +103,8 @@ private struct ToastCapsule: View {
                         .padding(.horizontal, 12)
                         .frame(minHeight: 34)
                         .insetSurface(in: ControlShape())
-                        .contentShape(ControlShape())
+                        .frame(minHeight: Metrics.touchTarget)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable(haptic: true))
             }
@@ -111,18 +114,25 @@ private struct ToastCapsule: View {
         .frame(minHeight: 48)
         .glassSurface(in: ControlShape(), isDense: true)
         .contentShape(ControlShape())
-        .offset(y: pull)
-        .gesture(
-            DragGesture(minimumDistance: 6)
-                .onChanged { value in
-                    let distance = value.translation.height
-                    // It only leads upwards. Downwards it gives way a little.
-                    pull = distance < 0 ? distance : distance * 0.15
+        .offset(y: reduced ? 0 : pull)
+        .opacity(reduced ? max(0, min(1, 1 + pull / 48)) : 1)
+        .reports(pull, to: live)
+        .gesture(DirectionalPan(
+            axis: .vertical,
+            canBegin: { _, _ in live.grab(); return true },
+            onChange: { value in
+                let distance = live.grabbed + value.translation.y
+                pull = min(0, distance)
+            },
+            onEnd: { value in
+                let velocity = value?.velocity.y ?? 0
+                if value != nil && Motion.projected(pull, velocity: velocity) < -36 {
+                    onHide()
+                } else {
+                    withAnimation(Motion.overlayRelease(velocity: velocity, distance: -pull, reduced: reduced)) { pull = 0 }
                 }
-                .onEnded { value in
-                    if value.predictedEndTranslation.height < -36 { onHide() } else { withAnimation(Motion.bouncy) { pull = 0 } }
-                }
-        )
+            }
+        ))
         .accessibilityElement(children: toast.action == nil ? .combine : .contain)
     }
 }

@@ -24,13 +24,14 @@ final class DrawerPull: ObservableObject {
     }
 
     /// Goes to the end where the movement leads. Without a value it goes back to where it came from.
-    func release(_ value: PanValue?, router: AppRouter) {
+    func release(_ value: PanValue?, router: AppRouter, reduced: Bool) {
         let current = progress ?? 0
         let velocity = value?.velocity.x ?? 0
         let isOpen = value == nil
             ? router.isDrawerOpen
             : Motion.projected(current * Self.distance, velocity: velocity) > Self.distance / 2
-        let animation = Motion.release(velocity: velocity, distance: ((isOpen ? 1 : 0) - current) * Self.distance)
+        let distance = ((isOpen ? 1 : 0) - current) * Self.distance
+        let animation = Motion.overlayRelease(velocity: velocity, distance: distance, reduced: reduced)
         withAnimation(animation) {
             progress = nil
             router.isDrawerOpen = isOpen
@@ -87,13 +88,13 @@ struct DrawerLayer: View {
                 return true
             },
             onChange: { pull.move(by: $0.translation.x) },
-            onEnd: { pull.release($0, router: router) }
+            onEnd: { pull.release($0, router: router, reduced: reduceMotion) }
         ))
         .allowsHitTesting(router.isDrawerOpen)
         .accessibilityHidden(!router.isDrawerOpen)
     }
 
     private func close() {
-        withAnimation(Motion.smooth) { router.isDrawerOpen = false }
+        withAnimation(Motion.overlay(reduced: reduceMotion)) { router.isDrawerOpen = false }
     }
 }

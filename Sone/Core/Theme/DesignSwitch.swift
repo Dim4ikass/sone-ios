@@ -9,19 +9,22 @@ import UIKit
 enum DesignSwitch {
     private static weak var cover: Cover?
     /// A sheet that does not go away must not keep the app covered.
-    private static let patience = 12
+    private static let patience = 6
 
     /// - Parameters:
     ///   - close: Lets go of the gallery, below its own picture.
     ///   - change: Everything that belongs to the new design, in one step and without animations.
     ///   - settle: Returns when the wallpaper of the new design is painted.
-    static func run(close: () -> Void, change: () -> Void, settle: () async -> Void) async {
+    static func run(close: (() -> Void)?, change: () -> Void, settle: () async -> Void) async {
         let window = UIApplication.shared.connectedScenes
             .compactMap { $0 as? UIWindowScene }
             .filter { $0.activationState == .foregroundActive }
             .flatMap(\.windows)
             .first { $0.isKeyWindow }
-        let cover = window.flatMap(Cover.init(of:))
+        // A synchronized style change does not own any open sheet.
+        let gallery = close == nil ? nil : window?.rootViewController?.presentedViewController
+        let split = gallery != nil && !UIAccessibility.isReduceMotionEnabled
+        let cover = window.flatMap { Cover(of: $0, split: split) }
         // A second change can begin before the first pictures have left. The new ones already show them.
         Self.cover?.removeFromSuperview()
         Self.cover = cover
@@ -29,8 +32,7 @@ enum DesignSwitch {
 
         var still = Transaction()
         still.disablesAnimations = true
-        let gallery = window?.rootViewController?.presentedViewController
-        withTransaction(still, close)
+        if let close { withTransaction(still, close) }
         if let root = window?.rootViewController, let gallery {
             // A sheet whose presenting screen is replaced meanwhile would stay open.
             for _ in 0..<patience {
@@ -61,14 +63,14 @@ private final class Cover: UIView {
     private let page = UIView()
     private let panel = UIView()
 
-    init?(of window: UIWindow) {
+    init?(of window: UIWindow, split: Bool) {
         guard let picture = window.snapshotView(afterScreenUpdates: false) else { return nil }
         super.init(frame: window.bounds)
         accessibilityElementsHidden = true
         page.frame = bounds
         page.addSubview(picture)
         addSubview(page)
-        guard let sheet = window.rootViewController?.presentedViewController?.view else { return }
+        guard split, let sheet = window.rootViewController?.presentedViewController?.view else { return }
         let area = sheet.convert(sheet.bounds, to: window).intersection(bounds)
         guard !area.isEmpty, let picture = window.resizableSnapshotView(
             from: area, afterScreenUpdates: false, withCapInsets: UIEdgeInsets()
@@ -98,15 +100,15 @@ private final class Cover: UIView {
     func leave() {
         isUserInteractionEnabled = false
         let hasPanel = panel.superview != nil
-        let fade = UIViewPropertyAnimator(duration: hasPanel ? 0.18 : 0.22, curve: .easeInOut) { [self] in page.alpha = 0 }
+        let fade = UIViewPropertyAnimator(duration: hasPanel ? 0.14 : 0.16, curve: .easeInOut) { [self] in page.alpha = 0 }
         defer { fade.startAnimation() }
         guard hasPanel, !UIAccessibility.isReduceMotionEnabled else {
             fade.addAnimations { [self] in panel.alpha = 0 }
             fade.addCompletion { [self] _ in removeFromSuperview() }
             return
         }
-        // Match the player's critically damped 0.34 s response.
-        let spring = UISpringTimingParameters(mass: 1, stiffness: 342, damping: 37, initialVelocity: .zero)
+        // Critically damped, matching the 0.28 s overlay response.
+        let spring = UISpringTimingParameters(mass: 1, stiffness: 504, damping: 45, initialVelocity: .zero)
         let slide = UIViewPropertyAnimator(duration: 0, timingParameters: spring)
         slide.addAnimations { [self] in
             panel.transform = CGAffineTransform(translationX: 0, y: bounds.height - panel.frame.minY)

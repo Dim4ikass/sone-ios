@@ -7,34 +7,45 @@ struct StudioMini: View {
     @EnvironmentObject private var sync: SyncService
     @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var theme: ThemeManager
-    @State private var paired = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    @State private var showsOutput = false
 
     var body: some View {
+        panel
+            .animation(Motion.overlay(reduced: reduced), value: audio.currentTrack == nil)
+            .animation(Motion.overlay(reduced: reduced), value: radio.station == nil)
+            .animation(Motion.overlay(reduced: reduced), value: sync.resume == nil)
+    }
+
+    @ViewBuilder private var panel: some View {
         if !car.isPresented {
             if let resume = sync.resume, MiniPlayer.canOffer(audio: audio.state, radio: radio.state) {
                 ResumeOffer(resume: resume, padding: 8, coverSide: 44)
                     .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
+                    .transition(.opacity)
             } else if radio.station != nil || audio.currentTrack != nil {
                 HStack(spacing: 0) {
                     StudioMiniTitle()
-                    StudioOutput()
-                    if paired, radio.station == nil, let track = audio.currentTrack {
-                        MiniTrackActions(track: track) { StudioPlay(large: false) }
-                    } else {
-                        StudioSave()
-                        StudioPlay(large: false)
+                    if radio.station != nil || showsOutput { StudioOutput() }
+                    if radio.station == nil {
+                        SkipButton(direction: .back, iconSize: 16)
+                    }
+                    StudioPlay(large: false)
+                    if radio.station == nil {
+                        SkipButton(direction: .forward, iconSize: 16)
                     }
                 }
                 .padding(.horizontal, 8)
-                .frame(minHeight: TabBar.height)
+                .frame(minHeight: 60)
                 .modifier(MiniLift())
-                .onGeometryChange(for: Bool.self) { TabBar.fitsMiniActions(width: $0.size.width, studio: true) } action: { paired = $0 }
+                .onGeometryChange(for: Bool.self) { TabBar.fitsMiniOutput(width: $0.size.width) } action: { showsOutput = $0 }
                 .background(StudioPalette.color(theme.coverTones, at: 0.335), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .bottom) {
                     if radio.station == nil, audio.duration > 0 {
                         StudioProgress(compact: true).padding(.horizontal, 9)
                     }
                 }
+                .transition(MiniPlayer.entrance(reduced: reduced))
             }
         }
     }
@@ -69,12 +80,6 @@ private struct StudioMiniTitle: View {
         }
         .buttonStyle(.pressable)
         .accessibilityHint(localization[.openPlayer])
-        .accessibilityActions {
-            if radio.station == nil {
-                if audio.canSkipToPrevious { Button(localization[.previousTrack]) { audio.skipToPrevious() } }
-                if audio.canSkipForward { Button(localization[.nextTrack]) { audio.skipForward() } }
-            }
-        }
     }
 
     private func subtitle(_ track: Track) -> String {
@@ -86,26 +91,11 @@ private struct StudioMiniTitle: View {
         HStack(spacing: 8) {
             art().frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
-                MarqueeText(title).font(.caption.weight(.semibold))
-                MarqueeText(detail).font(.caption).foregroundStyle(Color.white.opacity(0.78))
+                MarqueeText(title, isRunning: !router.isPlayerPresented).font(.subheadline.weight(.semibold))
+                MarqueeText(detail, isRunning: !router.isPlayerPresented).font(.caption.weight(.medium))
+                    .foregroundStyle(Color.white.opacity(0.82))
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-        }
-    }
-}
-
-/// Keep the same two track actions beside Play in both shells. Radio keeps its own favorite.
-struct MiniTrackActions<Play: View>: View {
-    let track: Track
-    var classic = false
-    @ViewBuilder let play: () -> Play
-
-    var body: some View {
-        HStack(spacing: 0) {
-            DislikeButton(track: track)
-                .frame(width: Metrics.touchTarget)
-            StudioSave(classic: classic)
-            play()
         }
     }
 }
@@ -117,7 +107,6 @@ struct StudioSave: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     var large = false
-    var classic = false
 
     var body: some View {
         if let station = radio.station {
@@ -134,18 +123,13 @@ struct StudioSave: View {
         Button(action: action) {
             Image(systemName: saved ? "checkmark.circle.fill" : "plus.circle")
                 .font(.system(size: large ? 28 : 21, weight: .medium))
-                .foregroundStyle(ink(saved))
+                .foregroundStyle(saved ? Studio.green : Color.white)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(localization[title])
         .accessibilityAddTraits(saved ? .isSelected : [])
-    }
-
-    private func ink(_ saved: Bool) -> AnyShapeStyle {
-        if classic { return saved ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary) }
-        return AnyShapeStyle(saved ? Studio.green : Color.white)
     }
 }
 
@@ -170,7 +154,7 @@ struct StudioPlay: View {
                 .background(large ? Color.white : Color.clear, in: Circle())
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PressableButtonStyle(scale: 0.96, spring: Motion.press))
+        .buttonStyle(PressableButtonStyle(isHaptic: !large, scale: 0.96, spring: Motion.press))
         .accessibilityLabel(localization[active ? .pause : .play])
     }
 }

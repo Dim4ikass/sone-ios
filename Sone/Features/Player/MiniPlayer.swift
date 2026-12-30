@@ -23,25 +23,25 @@ struct MiniPlayer: View {
                     .transition(.opacity)
             } else if let station = radio.station {
                 RadioMiniBar(station: station, padding: Self.padding, coverSide: Self.coverSide, isCovered: isCovered)
-                    .transition(entrance)
+                    .transition(Self.entrance(reduced: reduceMotion))
             } else if let track = audio.currentTrack {
                 MiniPlayerBar(track: track, padding: Self.padding, coverSide: Self.coverSide, isCovered: isCovered)
-                    .transition(entrance)
+                    .transition(Self.entrance(reduced: reduceMotion))
             }
         }
         .frame(maxWidth: .infinity)
-        .animation(Motion.smooth, value: audio.currentTrack == nil)
-        .animation(Motion.smooth, value: radio.station == nil)
-        .animation(Motion.smooth, value: sync.resume == nil)
+        .animation(Motion.overlay(reduced: reduceMotion), value: audio.currentTrack == nil)
+        .animation(Motion.overlay(reduced: reduceMotion), value: radio.station == nil)
+        .animation(Motion.overlay(reduced: reduceMotion), value: sync.resume == nil)
     }
 
     static func canOffer(audio: PlaybackState, radio: LiveRadioPlayer.State) -> Bool {
         (audio == .idle || audio == .paused) && (radio == .idle || radio == .paused)
     }
 
-    private var entrance: AnyTransition {
-        if reduceMotion { return .opacity }
-        return .move(edge: .bottom).combined(with: .opacity)
+    static func entrance(reduced: Bool) -> AnyTransition {
+        if reduced { return .opacity }
+        return .offset(y: 12).combined(with: .opacity)
     }
 }
 
@@ -55,7 +55,6 @@ private struct MiniPlayerBar: View {
     @Environment(\.scenePhase) private var scenePhase
 
     @State private var handover: TrackHandover?
-    @State private var paired = false
 
     private let track: Track
     private let padding: CGFloat
@@ -88,7 +87,6 @@ private struct MiniPlayerBar: View {
                     }
             }
         }
-        .onGeometryChange(for: Bool.self) { TabBar.fitsMiniActions(width: $0.size.width, studio: false) } action: { paired = $0 }
         .modifier(MiniLift())
     }
 
@@ -127,7 +125,7 @@ private struct MiniPlayerBar: View {
                 } else {
                     HStack(spacing: 0) {
                         SkipButton(direction: .back, iconSize: 16)
-                        play
+                        PlayPauseButton()
                         SkipButton(direction: .forward, iconSize: 16)
                     }
                 }
@@ -138,28 +136,12 @@ private struct MiniPlayerBar: View {
         }
     }
 
-    @ViewBuilder private var play: some View {
-        if paired {
-            MiniTrackActions(track: track, classic: true) { playButton }
-        } else {
-            playButton
-        }
-    }
-
-    @ViewBuilder private var playButton: some View {
-        if design == .aero {
-            PlayPauseButton(iconSize: 17)
-                .background { AeroChrome(shape: Circle()).frame(width: 38, height: 38) }
-        } else {
-            PlayPauseButton()
-        }
-    }
-
     private var aeroTransport: some View {
         HStack(spacing: 0) {
             SkipButton(direction: .back, iconSize: 14)
                 .background { AeroChrome(shape: Circle()).frame(width: 30, height: 30) }
-            play
+            PlayPauseButton(iconSize: 17)
+                .background { AeroChrome(shape: Circle()).frame(width: 38, height: 38) }
             SkipButton(direction: .forward, iconSize: 14)
                 .background { AeroChrome(shape: Circle()).frame(width: 30, height: 30) }
         }
@@ -169,13 +151,13 @@ private struct MiniPlayerBar: View {
     }
 
     private func title(_ track: Track) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        VStack(alignment: .leading, spacing: 2) {
             MarqueeText(localization.title(of: track), isRunning: isSeen)
                 .font(.subheadline.weight(.semibold))
             MarqueeText(subtitle(of: track), isRunning: isSeen)
                 .font(.caption.weight(.medium))
                 // Maintain contrast over a colorful cover.
-                .foregroundStyle(design == .aero ? RGB(0xDBF5FF).color : Color.primary.opacity(0.72))
+                .foregroundStyle(design == .aero ? RGB(0xDBF5FF).color : Color.primary.opacity(0.8))
         }
         .foregroundStyle(design == .aero ? Color.white : Color.primary)
     }

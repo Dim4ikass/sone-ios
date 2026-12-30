@@ -19,7 +19,6 @@ struct LensBar<Item: Hashable, Cell: View>: View {
     /// The lens stays at its last place while it fades out of a bar without a selection.
     @State private var lastPlace: CGFloat = 0
     @State private var width: CGFloat = 0
-    @State private var dropCount = 0
 
     private static var padding: CGFloat { 4 }
     private var verticalInset: CGFloat { min(Self.padding, max(0, (height - Metrics.touchTarget) / 2)) }
@@ -69,8 +68,9 @@ struct LensBar<Item: Hashable, Cell: View>: View {
         .frame(height: height)
         .contentShape(ControlShape())
         .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: follow, onEnd: drop))
-        .sensoryFeedback(.selection, trigger: marked) { _, new in hold != nil && new != nil }
-        .sensoryFeedback(.impact(weight: .light), trigger: dropCount)
+        .sensoryFeedback(.selection, trigger: marked) { _, new in
+            hold != nil && new.map(isEnabled) == true
+        }
         .accessibilityElement(children: .contain)
     }
 
@@ -106,18 +106,14 @@ struct LensBar<Item: Hashable, Cell: View>: View {
         let last = CGFloat(items.count - 1)
         // At the ends it gives way a little instead of stopping hard.
         let soft = place < 0 ? place * 0.12 : place > last ? last + (place - last) * 0.12 : place
-        if hold == nil { lastPlace = soft }
-        withAnimation(reduceMotion ? nil : Motion.follow) {
-            hold = soft
-            lastPlace = soft
-        }
+        hold = soft
+        lastPlace = soft
     }
 
     private func drop(_ value: PanValue?) {
         let item = value == nil ? nil : marked
-        withAnimation(reduceMotion ? nil : (isNavigation ? Motion.tab : Motion.bouncy)) { hold = nil }
+        withAnimation(reduceMotion ? nil : (isNavigation ? Motion.tab : Motion.snappy)) { hold = nil }
         guard let item, isEnabled(item) else { return }
-        dropCount += 1
         // Choosing the current item again is a tap, not a movement.
         if item != selection { onSelect(item) }
     }

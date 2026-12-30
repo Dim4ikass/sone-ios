@@ -4,6 +4,7 @@ import SwiftUI
 /// A swipe to the side leads to the next tab, a swipe from the left edge of the first one opens the menu.
 struct TabPages: View {
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     let pager: TabPager
     let drawer: DrawerPull
@@ -128,8 +129,8 @@ struct TabPages: View {
 
     private func end(_ value: PanValue?) {
         switch drag {
-        case .pages?: pager.end(value) { router.select($0) }
-        case .menu?: drawer.release(value, router: router)
+        case .pages?: pager.end(value, reduced: reduced) { router.select($0) }
+        case .menu?: drawer.release(value, router: router, reduced: reduced)
         case nil: break
         }
         drag = nil

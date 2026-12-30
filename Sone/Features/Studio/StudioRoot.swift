@@ -23,6 +23,7 @@ struct StudioRoot: View {
                 .allowsHitTesting(!obscured && !router.isPlayerPresented)
             StudioDrawer()
                 .accessibilityHidden(router.menuRoot != nil || lift.mounted)
+                .animation(Motion.overlay(reduced: reduced), value: router.isDrawerOpen)
             if let route = router.menuRoot {
                 StudioMenu(route: route)
                     .accessibilityHidden(lift.mounted)
@@ -37,7 +38,6 @@ struct StudioRoot: View {
         .foregroundStyle(Color.white)
         .tint(Studio.green)
         .background { Studio.background.ignoresSafeArea() }
-        .animation(reduced ? nil : Motion.smooth, value: router.isDrawerOpen)
     }
 }
 
@@ -109,7 +109,7 @@ private struct StudioTabs: View {
             if selected && router.isAtFirstScreen { jumps[tab, default: 0] += 1 }
             router.select(tab)
         } label: {
-            VStack(spacing: 5) {
+            VStack(spacing: 3) {
                 Image(systemName: symbol(tab, selected))
                     .font(.system(size: 21, weight: selected ? .bold : .regular))
                     .frame(width: 24, height: 24)

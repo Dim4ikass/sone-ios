@@ -4,11 +4,34 @@ import Foundation
 ///
 /// `@unchecked Sendable`: `condition` guards all mutable state.
 final class GrowingFile: @unchecked Sendable {
-    /// The first sound waits for one whole piece, so it is small: sixteen seconds of music.
-    static let pieceSize: Int64 = 256 * 1024
+    /// Only the first piece gates opening the decoder. Keep subsequent reads large, and
+    /// retain the original request count on metered connections.
+    struct Layout {
+        private static let stride: Int64 = 256 * 1024
+        let size: Int64
+        private let first: Int64
+
+        init(size: Int64, fastStart: Bool) {
+            self.size = size
+            first = fastStart && size > Self.stride ? Self.stride / 2 : min(size, Self.stride)
+        }
+
+        var count: Int { 1 + Int((size - first + Self.stride - 1) / Self.stride) }
+
+        func piece(at offset: Int64) -> Int {
+            offset < first ? 0 : 1 + Int((offset - first) / Self.stride)
+        }
+
+        func range(of piece: Int) -> Range<Int64> {
+            if piece == 0 { return 0..<first }
+            let start = first + Int64(piece - 1) * Self.stride
+            return start..<min(start + Self.stride, size)
+        }
+    }
 
     let url: URL
-    let size: Int64
+    let layout: Layout
+    var size: Int64 { layout.size }
 
     private let descriptor: Int32
     private let condition = NSCondition()
@@ -17,11 +40,11 @@ final class GrowingFile: @unchecked Sendable {
     private var wanted: Int?
     private var problem: Error?
 
-    init(url: URL, size: Int64) throws {
+    init(url: URL, layout: Layout) throws {
         descriptor = open(url.path, O_RDWR | O_CREAT | O_TRUNC, 0o600)
         self.url = url
-        self.size = size
-        isPresent = Array(repeating: false, count: Int((size + Self.pieceSize - 1) / Self.pieceSize))
+        self.layout = layout
+        isPresent = Array(repeating: false, count: layout.count)
         guard descriptor >= 0, size > 0, ftruncate(descriptor, size) == 0 else {
             throw CocoaError(.fileWriteUnknown)
         }
@@ -34,11 +57,6 @@ final class GrowingFile: @unchecked Sendable {
     /// Why the missing pieces will not come.
     var failure: Error? { condition.withLock { problem } }
 
-    func range(of piece: Int) -> Range<Int64> {
-        let start = Int64(piece) * Self.pieceSize
-        return start..<min(start + Self.pieceSize, size)
-    }
-
     // MARK: - Reading
 
     /// Returns the number of bytes, 0 at the end of the file, or nil when the download has failed.
@@ -46,7 +64,7 @@ final class GrowingFile: @unchecked Sendable {
     func read(at offset: Int64, count: Int, into target: UnsafeMutableRawPointer) -> Int? {
         let end = min(offset + Int64(count), size)
         guard offset >= 0, offset < end else { return 0 }
-        guard waitForPieces(Int(offset / Self.pieceSize)...Int((end - 1) / Self.pieceSize)) else { return nil }
+        guard waitForPieces(layout.piece(at: offset)...layout.piece(at: end - 1)) else { return nil }
 
         let total = Int(end - offset)
         var done = 0
@@ -83,7 +101,7 @@ final class GrowingFile: @unchecked Sendable {
     }
 
     func write(_ data: Data, piece: Int) throws {
-        let place = range(of: piece)
+        let place = layout.range(of: piece)
         guard data.count == Int(place.upperBound - place.lowerBound) else { throw URLError(.cannotParseResponse) }
         try data.withUnsafeBytes { bytes in
             guard let base = bytes.baseAddress else { return }
