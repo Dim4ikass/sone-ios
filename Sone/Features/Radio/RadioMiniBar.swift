@@ -55,12 +55,6 @@ struct RadioMiniBar: View {
         .padding(padding)
         .animation(Motion.snappy, value: radio.state)
         .bottomBarPanel()
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 12).onEnded { value in
-                if value.translation.height < -abs(value.translation.width), value.predictedEndTranslation.height < -40 {
-                    router.isPlayerPresented = true
-                }
-            }
-        )
+        .modifier(MiniLift())
     }
 }

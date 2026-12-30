@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Common frame of a screen with a title of its own that floats above the content, without a surface below it. At rest
-/// the content lies completely below the title. What is scrolled up goes on to the edge of the display and blurs there.
+/// The title leaves as the page scrolls. Its back button stays in reach.
 struct PinnedScaffold<Content: View>: View {
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -23,8 +22,7 @@ struct PinnedScaffold<Content: View>: View {
             ScreenStack { content }.background { FeedMomentum() }
         }
         .dismissesKeyboard()
-        // The stack begins with this gap.
-        .floatingTopBar(height: symbol == nil ? 52 : max(52, settingsHeight)) { bar }
+        .floatingTopBar { bar.frame(height: symbol == nil ? 52 : max(52, settingsHeight)) }
         .clearsBars()
         .tabEntrance()
         .background { AppBackground(allowsVideo: true) }
@@ -45,8 +43,7 @@ struct PinnedScaffold<Content: View>: View {
             // As much room on both sides as the button takes on one.
             .padding(.horizontal, Metrics.touchTarget + Metrics.margin + Metrics.gap)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            // A tap beside the button must not reach a card that is blurred behind the title.
-            .background { Color.clear.contentShape(Rectangle()).onTapGesture { UIApplication.shared.endEditing() } }
+            .scrollingTitle()
             .overlay(alignment: .leading) {
                 RoundGlassButton(symbolName: "chevron.left", title: localization[.back], iconSize: 17, action: onBack)
                     .padding(.leading, Metrics.margin)

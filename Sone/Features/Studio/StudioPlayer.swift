@@ -32,7 +32,7 @@ struct StudioPlayer: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
-    @EnvironmentObject private var lift: StudioLift
+    @EnvironmentObject private var lift: PlayerLift
     @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var library: LibraryStore
@@ -40,13 +40,14 @@ struct StudioPlayer: View {
     @Environment(\.visualsPaused) private var paused
     @State private var sheet: StudioSheet?
     @State private var next: StudioSheet?
+    @StateObject private var lyrics = LyricsModel()
     let insets: EdgeInsets
 
     var body: some View {
         GeometryReader { proxy in
             let layout = StudioLayout(width: proxy.size.width - insets.leading - insets.trailing,
                                       height: proxy.size.height, top: insets.top, bottom: insets.bottom)
-            StudioScroll {
+            StudioScroll(pinned: true) {
                 header.padding(.top, insets.top)
             } content: {
                 VStack(spacing: 0) {
@@ -64,7 +65,7 @@ struct StudioPlayer: View {
                         controls
                     }
                     if radio.station == nil, let track = audio.currentTrack {
-                        StudioDetails(track: track, sheet: $sheet)
+                        StudioDetails(track: track, sheet: $sheet, lyrics: lyrics)
                             .padding(.horizontal, 16)
                             .padding(.top, 4)
                     }
@@ -88,7 +89,7 @@ struct StudioPlayer: View {
                 case .speed: StudioPlaybackPanel(speed: true)
                 case .timer: StudioPlaybackPanel(speed: false)
                 case .equalizer: NavigationStack { EqualizerScreen(isSheet: true) }
-                case .lyrics: StudioLyrics()
+                case .lyrics: LyricsScreen(model: lyrics)
                 }
             }
             .tint(Studio.green)
@@ -108,12 +109,15 @@ struct StudioPlayer: View {
     private var header: some View {
         HStack(spacing: 6) {
             StudioButton(symbol: "chevron.down", title: .closePlayer, action: close)
+                .background(Studio.surface, in: Circle())
             Text(context)
                 .font(.caption.weight(.bold)).lineLimit(1)
                 .modifier(PlayerTitle())
+                .scrollingTitle()
                 .frame(maxWidth: .infinity)
                 .accessibilityAddTraits(.isHeader)
             StudioButton(symbol: "ellipsis", title: .more) { sheet = .menu }
+                .background(Studio.surface, in: Circle())
         }
         .frame(minHeight: 52)
         .padding(.horizontal, 14)

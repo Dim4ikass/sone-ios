@@ -159,10 +159,12 @@ struct StudioExplorePage<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        StudioScroll {
+        StudioScroll(pinned: true) {
             HStack(spacing: 4) {
                 StudioButton(symbol: "chevron.left", title: .back) { dismiss() }
+                    .background(Studio.surface, in: Circle())
                 Text(title).font(.title2.weight(.bold)).lineLimit(2).accessibilityAddTraits(.isHeader)
+                    .scrollingTitle()
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 10)

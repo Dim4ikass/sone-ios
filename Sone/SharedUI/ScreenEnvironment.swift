@@ -50,9 +50,10 @@ private struct TabEntrance: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .opacity(presence == .hidden ? 0 : 1)
-            .offset(y: presence == .hidden && !reduceMotion ? 12 : 0)
-            .animation(presence == .shown ? Motion.smooth : nil, value: presence)
+            // The page container hides inactive tabs. Start with readable content on the first frame.
+            .opacity(presence == .hidden && !reduceMotion ? 0.7 : 1)
+            .offset(y: presence == .hidden && !reduceMotion ? 5 : 0)
+            .animation(presence == .shown && !reduceMotion ? Motion.tab : nil, value: presence)
     }
 }
 

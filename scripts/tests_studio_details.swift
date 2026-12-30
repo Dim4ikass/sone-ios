@@ -30,8 +30,8 @@ func testStudioDetails() {
     motion.offset(125)
     check(motion.progress.value == 0.5 && !motion.compact, "Studio: cover motion does not move the play slot")
     motion.action(132)
-    check(motion.titleVisibility.value == 0.5 && motion.progress.value == 0.5,
-          "Studio: title fades independently of the cover transform")
+    check(!motion.compact && motion.progress.value == 0.5,
+          "Studio: moving the controls does not interrupt the cover transform")
     motion.offset(1200)
     check(motion.progress.value == 1, "Studio: scroll motion saturates when art leaves the viewport")
 

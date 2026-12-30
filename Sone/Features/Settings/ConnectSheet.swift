@@ -62,9 +62,7 @@ struct ConnectSheet: View {
                 }
                 .padding(Metrics.margin)
             }
-            .navigationTopEdge()
-            .navigationTitle(localization[.remoteTitle])
-            .navigationBarTitleDisplayMode(.inline)
+            .navigationTopEdge(title: localization[.remoteTitle])
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button(localization[.done]) { dismiss() }

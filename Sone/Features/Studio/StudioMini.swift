@@ -37,7 +37,7 @@ private struct StudioMiniTitle: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
-    @EnvironmentObject private var lift: StudioLift
+    @EnvironmentObject private var lift: PlayerLift
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -62,12 +62,7 @@ private struct StudioMiniTitle: View {
         }
         .buttonStyle(.pressable)
         .accessibilityHint(localization[.openPlayer])
-        .gesture(DirectionalPan(
-            axis: .vertical,
-            canBegin: { value, _ in value.velocity.y < 0 && StudioMotion.vertical(value.velocity) },
-            onChange: { lift.pull($0, fromMini: true) },
-            onEnd: { lift.release($0, fromMini: true, router: router, reduced: reduced) }
-        ))
+        .modifier(MiniLift())
     }
 
     private func subtitle(_ track: Track) -> String {

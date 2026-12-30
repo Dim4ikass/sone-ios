@@ -49,9 +49,9 @@ struct LensBar<Item: Hashable, Cell: View>: View {
                 Button { onSelect(item) } label: {
                     cell(item, item == marked)
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .contentShape(ControlShape())
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.pressable)
+                .buttonStyle(PressableButtonStyle(spring: isNavigation ? Motion.tabPress : Motion.snappy))
                 .disabled(!isEnabled(item))
                 .accessibilityAddTraits(item == selection ? .isSelected : [])
             }
@@ -78,7 +78,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
             .scaleEffect(isHeld && !reduceMotion ? 1.1 : 1)
             .offset(x: (hold ?? selectedPlace.map { $0 + lean } ?? lastPlace) * cellWidth)
             .opacity(isHeld || selection != nil ? 1 : 0)
-            .animation(Motion.snappy, value: selection)
+            .animation(reduceMotion ? nil : (isNavigation ? Motion.tab : Motion.snappy), value: selection)
             .allowsHitTesting(false)
     }
 
@@ -103,7 +103,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
         // At the ends it gives way a little instead of stopping hard.
         let soft = place < 0 ? place * 0.12 : place > last ? last + (place - last) * 0.12 : place
         if hold == nil { lastPlace = soft }
-        withAnimation(Motion.follow) {
+        withAnimation(reduceMotion ? nil : Motion.follow) {
             hold = soft
             lastPlace = soft
         }
@@ -111,7 +111,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
 
     private func drop(_ value: PanValue?) {
         let item = value == nil ? nil : marked
-        withAnimation(reduceMotion ? Motion.snappy : Motion.bouncy) { hold = nil }
+        withAnimation(reduceMotion ? nil : (isNavigation ? Motion.tab : Motion.bouncy)) { hold = nil }
         guard let item, isEnabled(item) else { return }
         dropCount += 1
         // Choosing the current item again is a tap, not a movement.

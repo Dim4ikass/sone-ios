@@ -43,6 +43,7 @@ struct PlayerHeader: View {
                     if radioTitle == nil {
                         Text(title).font(.subheadline.weight(.semibold))
                             .modifier(PlayerTitle())
+                            .scrollingTitle()
                     }
                 }
                 .frame(maxWidth: .infinity)
@@ -58,6 +59,7 @@ struct PlayerHeader: View {
                 radioBadge(radioTitle)
                     .padding(.horizontal, 62)
                     .padding(.bottom, 4)
+                    .scrollingTitle()
             }
         }
         .overlay(alignment: .trailing) {
@@ -124,9 +126,7 @@ struct PlayerFrame<Header: View, Content: View>: View {
     }
 }
 
-/// The header of a scrolling player floats like the one of the settings: at rest the page begins below it, what is
-/// scrolled up goes on to the edge of the display and blurs there. For Neon Glass `PlayerScreen` takes that room back, so
-/// that its cover begins at the very top.
+/// Neon Glass reclaims the inset for its full-bleed cover. Text and artwork shade leave together.
 struct PlayerScrollEdge<Header: View>: ViewModifier {
     @Environment(\.appDesign) private var design
     @Environment(\.colorScheme) private var scheme
@@ -138,7 +138,7 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
 
     func body(content: Content) -> some View {
         if enabled {
-            content.floatingTopBar(height: top + PlayerHeader.barHeight) { bar }
+            content.floatingTopBar { bar.frame(height: top + PlayerHeader.barHeight) }
         } else {
             content.sheetScrollEdges()
         }
@@ -148,13 +148,12 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
         header
             .padding(.top, top)
             .frame(maxHeight: .infinity, alignment: .top)
-            // A tap beside the buttons must not reach a control that is blurred behind the header.
-            .background { Color.clear.contentShape(Rectangle()).onTapGesture {} }
             .background {
                 if shadesArtwork && (design == .neon || design == .silk) {
                     // Reaches further down than the bar, so that it ends without a line.
                     Color.clear.overlay(alignment: .top) {
                         artworkShade.frame(height: top + PlayerHeader.barHeight + (design == .silk ? 12 : 32))
+                            .scrollingTitle()
                     }
                     .allowsHitTesting(false)
                 }

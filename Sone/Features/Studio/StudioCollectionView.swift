@@ -52,7 +52,7 @@ struct StudioCollectionView<Extra: View>: View {
     var body: some View {
         let request = query
         let visible = active && !paused && phase == .active
-        StudioScroll(jump: jump, onOffset: { motion.offset($0) }) {
+        StudioScroll(jump: jump, pinned: true, onOffset: { motion.offset($0) }) {
             header
         } content: {
             VStack(alignment: .leading, spacing: 10) {
@@ -133,6 +133,7 @@ struct StudioCollectionView<Extra: View>: View {
                     else if chosen != nil { chosen = nil }
                     else { dismiss() }
                 }
+                .background(Studio.surface, in: Circle())
                 StudioCollectionTitle(motion: motion, title: model.title, queue: songs.queue, searching: searching,
                                       radioSource: model.radioSource)
                 if chosen != nil {
@@ -140,12 +141,14 @@ struct StudioCollectionView<Extra: View>: View {
                 } else {
                     if model.count > 0 && !searching {
                         StudioButton(symbol: "magnifyingglass", title: .search, action: showSearch)
+                            .background(Studio.surface, in: Circle())
                     }
                     if model.count > 0 || model.list != nil || model.pin != nil || model.favorites {
                         StudioButton(symbol: "ellipsis", title: .more) {
                             focused = false
                             menuOpen = true
                         }
+                        .background(Studio.surface, in: Circle())
                     }
                 }
             }

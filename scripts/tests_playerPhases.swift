@@ -103,8 +103,8 @@ private func testCoverSwipe() {
 func testArtistPhase() {
     testReleaseGroups()
     testArtistNumbers()
-    check(!ArtistScroll.passesName(0, height: 400), "artist: the name stands on the portrait at rest")
-    check(ArtistScroll.passesName(400, height: 400), "artist: the bar shows the name after the portrait")
+    check(ScrollHeader.visibility(at: -12) == 1, "artist: a pull leaves the title untouched")
+    check(ScrollHeader.visibility(at: 400) == 0, "artist: no duplicate title when the portrait leaves")
 }
 
 private func testReleaseGroups() {

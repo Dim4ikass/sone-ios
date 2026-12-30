@@ -5,16 +5,15 @@ struct SpeedSheet: View {
     @EnvironmentObject private var localization: LocalizationManager
     var body: some View {
         ScrollView {
-            SpeedControls().padding(.horizontal, 20).padding(.bottom, 24)
-        }
-        .scrollBounceBehavior(.basedOnSize)
-        .queueTopBar {
             Text(localization[.speed])
                 .font(.title2.weight(.bold))
                 .accessibilityAddTraits(.isHeader)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 20).padding(.top, 28).padding(.bottom, 16)
+            SpeedControls().padding(.horizontal, 20).padding(.bottom, 24)
         }
+        .scrollBounceBehavior(.basedOnSize)
+        .sheetScrollEdges()
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .glassSheet()

@@ -24,19 +24,9 @@ struct StudioArtworkTransform: ViewModifier {
     }
 }
 
-private struct StudioTitleOpacity: ViewModifier {
-    @ObservedObject var visibility: StudioFraction
-    let searching: Bool
-
-    func body(content: Content) -> some View {
-        content.opacity(searching ? 1 : Double(visibility.value))
-    }
-}
-
 @MainActor
 final class StudioCollectionMotion: ObservableObject {
     let progress = StudioFraction()
-    let titleVisibility = StudioFraction()
     @Published private(set) var compact = false
     private var pull = StudioCollectionPull()
     private var edge: CGFloat?
@@ -55,7 +45,6 @@ final class StudioCollectionMotion: ObservableObject {
 
     private func update() {
         guard let edge, let playY else { return }
-        titleVisibility.set(min(1, max(0, (edge + 40 - playY) / 32)))
         let needed = playY < edge
         if compact != needed { compact = needed }
     }
@@ -71,10 +60,13 @@ struct StudioCollectionTitle: View {
     var body: some View {
         let compact = searching || motion.compact
         HStack(spacing: 8) {
-            Text(title).font(.headline.weight(.bold)).lineLimit(1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .modifier(StudioTitleOpacity(visibility: motion.titleVisibility, searching: searching))
-                .accessibilityHidden(!compact)
+            if searching {
+                Text(title).font(.headline.weight(.bold)).lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .scrollingTitle()
+            } else {
+                Spacer(minLength: 0)
+            }
             if compact && !queue.isEmpty {
                 StudioCollectionPlay(queue: queue, side: 44, radioSource: radioSource)
             }

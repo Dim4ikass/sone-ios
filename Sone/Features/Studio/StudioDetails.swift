@@ -87,12 +87,18 @@ struct StudioShare: View {
 struct StudioDetails: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var router: AppRouter
     let track: Track
     @Binding var sheet: StudioSheet?
+    @ObservedObject var lyrics: LyricsModel
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 12) {
+            let title = "\(localization.title(of: track)) – \(localization.artist(of: track))"
+            LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: title) { sheet = .lyrics }
+            EngineStatusView()
+                .padding(16)
+                .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
+            if let name = track.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
             if let position = audio.queue.following {
                 let next = audio.queue[position]
                 Button { sheet = .queue } label: {
@@ -116,46 +122,11 @@ struct StudioDetails: View {
                 }
                 .buttonStyle(.pressable)
             }
-            Button { sheet = .lyrics } label: {
-                HStack {
-                    Label(localization[.lyrics], systemImage: "quote.bubble")
-                    Spacer(minLength: 0)
-                    Image(systemName: "chevron.right")
-                }
-                .padding(16)
-                .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
-            }
-            .buttonStyle(.pressable)
-            EngineStatusView()
-                .padding(16)
-                .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
-            if let name = track.artist.flatMap(Credits.primary) {
-                Button { router.open(.artist(ArtistLink(name: name))) } label: {
-                    HStack {
-                        Text(name).font(.headline)
-                        Spacer(minLength: 0)
-                        Image(systemName: "chevron.right")
-                    }
-                    .padding(16)
-                    .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.pressable)
-                .accessibilityHint(localization[.goToArtist])
-            }
         }
-    }
-}
-
-struct StudioLyrics: View {
-    @EnvironmentObject private var audio: AudioEngineManager
-    @StateObject private var model = LyricsModel()
-
-    var body: some View {
-        LyricsScreen(model: model)
-            .task(id: LyricsModel.Request(track: audio.currentTrack?.id, attempt: model.attempt)) {
-                model.clear()
-                await audio.waitForSkips()
-                if !Task.isCancelled { await model.load(for: audio.currentTrack) }
-            }
+        .task(id: LyricsModel.Request(track: track.id, attempt: lyrics.attempt)) {
+            lyrics.clear()
+            await audio.waitForSkips()
+            if !Task.isCancelled { await lyrics.load(for: track) }
+        }
     }
 }

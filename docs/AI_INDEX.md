@@ -19,10 +19,10 @@ HeadphoneTransfer HeadphoneRoute{update}{.chosen.current accountChanged …}+~Co
 InterfaceChoice{.showsStudioPhoto.mode select}
 MenuLayer
 PlayerOrientation PlayerRotationPolicy;{applicationWillTerminate application update}
-RootView 181
+RootView 182
 RouteView
 SoneApp
-TabPager{.shift.neighbor begin catchPages drag …}+~Tab{neighbor}TabPagePlace;StillBackground
+TabPager{.shift.neighbor begin cancelSwipe …}+~Tab{neighbor}TabPagePlace;StillBackground
 TabPages
 
 ## Core/Audio
@@ -220,17 +220,16 @@ RowSwipe RowAction;+View{rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence;+EnvironmentValues{.visualsPaused.tabPresence}+UIApplication{endEditing}+View{tabEntrance clearsBars dismissesKeyboard}
-ScreenScaffold 255 TabScaffold;ScreenStack;SectionView;SectionLink;RefreshButton;AccentButton
+ScreenScaffold 256 TabScaffold;ScreenStack;SectionView;SectionLink;RefreshButton;AccentButton
+ScrollHeader +View{navigationTopEdge floatingTopBar …}
 SearchField ListTools
 SectionCard +EnvironmentValues{.isInCard}+View{listCard}
 SettingControls ValueSlider;HintedToggle;TransitionControls
 StateViews EmptyStateView;LoadingRows
 TabBar
 Toast ToastCenter{.toast}ToastLayer
-TopEdgeBlur +View{navigationTopEdge floatingTopBar …}
 TrackMenu 176 TrackMenuExtras;DislikeButton
 TrackRow
-VariableBackdrop 168 EdgeRamp
 WallpaperPreview WallpaperPhotoPreview
 WallpaperScenes WallpaperSceneView
 WallpaperVideo 152 +Wallpaper{loopVeil}WallpaperAnimation
@@ -295,7 +294,7 @@ ArtistDetails ArtistDisclosure;ArtistBiography;ArtistPlaylists
 ArtistListening ArtistPlay;+DB{artistListening}ArtistListeningSection
 ArtistPortrait 162
 ArtistReleases ArtistReleaseKind;ArtistReleaseGroup;ArtistReleaseSection;ReleaseRow;+LocalizationManager{details day releaseDate}
-ArtistScreen 246 ArtistCard;ArtistCardLink
+ArtistScreen 237 ArtistCard;ArtistCardLink
 ArtistScroll{.distance}ArtistParallax;ArtistStretch
 BlockJukebox 244 BlockSprite;BlockHeart;BlockSlot;BlockMeter;BlockInventory
 DeviceEqualizerPanel
@@ -305,16 +304,16 @@ InteractiveCover 257 CoverSwipe
 LocalSoundProfiles
 LyricsCard 213 LyricsModel{.content.textID}+[LyricLine]{.joinedText.isSynced}LyricsClock
 LyricsScreen 264
-MiniPlayer 252
+MiniPlayer 259 MiniLift
 PlaybackControls 220 PlayPauseButton;SkipButton;LikeButton;ShuffleButton;RepeatButton;ModeIcon
 ~Artwork 254 ~Transport
 ~Focus
-~Header 193 +EnvironmentValues{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
-~Layer
+~Header 192 +EnvironmentValues{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
+~Layer 152 ~Lift{.mounted.settled}
 ~Meters 260 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;StudioMeter
 ~Screen 276
 ~Sheet{.closure}SheetMotion;MovingPlayer;SheetPlace;BehindPlayer
-QueueSheet 172
+QueueSheet 169
 ResumeOffer
 RoutePicker OutputPill
 SeekBar 203 +TimeInterval{.playbackText}
@@ -382,9 +381,9 @@ AppearanceSection
 AutoCacheSettings
 BackupSection
 ConnectQueue
-ConnectSheet 244
+ConnectSheet 242
 CrossfadeCurvePicker
-DesignPicker 259 GalleryBounds
+DesignPicker 270 GalleryBounds
 DesignSample 238
 DiagnosticsSection
 LibraryDataSettings
@@ -404,34 +403,34 @@ WallpaperPicker 190
 ## Features/Studio
 ~Artist ~ArtistActions
 ~Catalog 202 ~Tints;{.snapshot.failed}~CatalogLoader;~LibraryEntry
-~CollectionHero 246 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;~CollectionPlaySlot;…
+~CollectionHero 238 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;~CollectionPlaySlot;…
 ~CollectionModel 152 ~CollectionData;~CollectionPlayback;~CollectionQuery;…
 ~CollectionPanel ~LibraryPin
-~CollectionRoute 195 ~ExplorePage;~ExploreStatus
+~CollectionRoute 197 ~ExplorePage;~ExploreStatus
 ~CollectionSongs ~CollectionRows;~CollectionSave
-~CollectionView 250
+~CollectionView 253
 ~Components ~;~Icon;~Cover;~Button;~Palette;~Scroll
 ~Content 225 ~Backdrop;~Avatar;~Portrait;~Pill;~Field;…
 ~Create
-~Details 161 ~TrackTitle;~Share;~Lyrics
+~Details ~TrackTitle;~Share
 ~Drawer 162 ~Menu
 ~Explore 221 +ExploreService{loadStudioOverview}~ExploreGenre;~ExploreArtists;~ExploreTracks
 ~ExploreLibrary 156 ~ExplorePlaylists
-~ExploreRadio 198 ~ExploreStation
+~ExploreRadio 199 ~ExploreStation
 ~Home 237 ~Shortcut
 ~HomeFilters
 ~HomeRadio 181 ~LiveShelf;~ArtistStations;~RadioCard
 ~Library 234 ~LibraryRow
 ~ListPanel ~AlbumPanel
-~Mini 168 ~Save;~Play;~Output
-~Motion 170 ~Anchor;~Lift{.mounted.settled}~PlayerLayer
+~Mini 163 ~Save;~Play;~Output
+~Motion ~Anchor;~PlayerLayer
 ~Panel 166 +View{studioPanel studioTrackMenus studioHold}~ActionRow;~ActionLabel;~ActionHeader;~ListMenuButton;…
 ~PlaybackPanel
-~Player 220 ~Layout;~Sheet
-~Profile 164 +~{.panel}~ProfileDestination;~ProfilePage
+~Player 224 ~Layout;~Sheet
+~Profile 165 +~{.panel}~ProfileDestination;~ProfilePage
 ~ProfileEditor
 ~Progress
-~Queue 189
+~Queue 193
 ~QueuePlan ~QueueKey
 ~Results 169
 ~Root

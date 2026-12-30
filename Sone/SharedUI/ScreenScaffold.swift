@@ -14,15 +14,12 @@ struct ScreenScaffold<Content: View>: View {
 
     var body: some View {
         scroll
-            .navigationTopEdge(artworkInset: artworkInset)
+            .navigationTopEdge(title: title)
+            .safeAreaPadding(.top, artworkInset ?? 0)
             .ignoresSafeArea(edges: artworkInset == nil ? [] : .top)
             .clearsBars()
             .tabEntrance()
             .background { AppBackground() }
-            .navigationTitle(title)
-            .navigationBarTitleDisplayMode(.inline)
-            // Keep the system buttons and title above the custom edge.
-            .toolbarBackgroundVisibility(.hidden, for: .navigationBar)
     }
 
     private var scroll: some View {
@@ -33,7 +30,7 @@ struct ScreenScaffold<Content: View>: View {
     }
 }
 
-/// Tab titles use the same pinned edge as Settings.
+/// The title and profile actions scroll with their tab.
 struct TabScaffold<Actions: View, Content: View>: View {
     let tab: AppTab
     let homeRefresh: Binding<Int>?
@@ -51,8 +48,13 @@ struct TabScaffold<Actions: View, Content: View>: View {
 
     private var tabScroll: some View {
         ScrollView {
-            ScreenStack { content }.background { FeedMomentum() }
+            VStack(spacing: 0) {
+                header.frame(height: 52)
+                ScreenStack { content }
+            }
+            .background { FeedMomentum() }
         }
+        .sheetScrollEdges()
         .dismissesKeyboard()
     }
 
@@ -64,7 +66,6 @@ struct TabScaffold<Actions: View, Content: View>: View {
                 tabScroll
             }
         }
-        .floatingTopBar { header }
         .clearsBars()
         .tabEntrance()
         .background {

@@ -2,10 +2,10 @@ import Foundation
 
 @MainActor
 func testStudioPages() {
-    check(Studio.collapse(-22, by: 56) == 0 && Studio.collapse(0.5, by: 56) == 0.5,
-          "Studio: search header follows the first movement but ignores a pull")
-    check(Studio.collapse(56, by: 56) == 56 && Studio.collapse(800, by: 56) == 56 &&
-          Studio.collapse(800, by: 0) == 0, "Studio: search input stays below the status area")
+    check(Studio.heroOffset(-22) == -22 && Studio.heroOffset(0.5) == 0.5,
+          "Studio: the hero follows a pull and the first scroll movement")
+    check(Studio.heroOffset(-80) == -48 && Studio.heroOffset(800) == 250,
+          "Studio: large offsets no longer trigger artwork updates")
     let file = Track(id: "a", source: .file(URL(fileURLWithPath: "/sample")), title: "Wind 10",
                      artist: "Группа", duration: 60, coverName: nil)
     let saved = Track(id: "b", source: .online(OnlineReference(site: .deezer, id: "1")), title: "Wind 2",

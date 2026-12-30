@@ -19,8 +19,6 @@ struct ArtistScreen: View {
     @State private var allLocal = false
     @State private var releaseGroups: [ArtistReleaseGroup] = []
     @State private var listening: ArtistListening?
-    /// The large name is out of sight, the navigation bar shows it instead.
-    @State private var isCompact = false
     /// Kept, not observed here, see `ArtistScroll`.
     @State private var scroll = ArtistScroll()
 
@@ -42,8 +40,7 @@ struct ArtistScreen: View {
             let height = max(230, min(520, screen * 0.52))
             // What the status bar and the navigation bar take. The portrait reaches up behind both of them.
             let top = max(0, frame.safeAreaInsets.top, frame.frame(in: .global).minY)
-            // At rest the name stands on the portrait and only there.
-            ScreenScaffold(title: isCompact ? name : "", artworkInset: top) {
+            ScreenScaffold(title: "", artworkInset: top) {
                 ArtistPortrait(name: name, page: page, height: height, topInset: top, scroll: scroll)
                     .padding(.horizontal, -Metrics.margin)
                     .padding(.top, -(Metrics.gap + top))
@@ -56,7 +53,7 @@ struct ArtistScreen: View {
                 let distance = (geometry.contentOffset.y + geometry.contentInsets.top).rounded()
                 return max(-height, min(height + top, distance))
             } action: { _, distance in
-                follow(distance, height: height)
+                scroll.show(distance)
             }
         }
         .task(id: Request(link: link, attempt: attempt)) {
@@ -76,12 +73,6 @@ struct ArtistScreen: View {
             let result = try? await LibraryDatabase.shared.artistListening(of: Credits.primary(link.name) ?? link.name)
             if !Task.isCancelled, let result { listening = result }
         }
-    }
-
-    private func follow(_ distance: CGFloat, height: CGFloat) {
-        scroll.show(distance)
-        let passed = ArtistScroll.passesName(distance, height: height)
-        if isCompact != passed { isCompact = passed }
     }
 
     @ViewBuilder

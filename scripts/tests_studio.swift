@@ -35,8 +35,20 @@ func testStudio() {
     check(!StudioMotion.horizontal(diagonal) && !StudioMotion.vertical(diagonal), "Studio: diagonal has no owner")
     check(StudioMotion.horizontal(CGPoint(x: -125, y: 100)), "Studio: horizontal threshold")
     check(StudioMotion.vertical(CGPoint(x: -80, y: 110)), "Studio: vertical threshold")
-    check(!StudioMotion.opens(nil) && !StudioMotion.opens(pan(0, -39)), "Studio: cancelled or short lift")
-    check(StudioMotion.opens(pan(0, -40)) && StudioMotion.opens(pan(0, -12, vy: -200)), "Studio: drag and flick open")
+    check(!SheetMotion.opens(nil) && !SheetMotion.opens(pan(0, -39)), "Player: cancelled or short lift")
+    check(SheetMotion.opens(pan(0, -40)) && SheetMotion.opens(pan(0, -12, vy: -200)), "Player: drag and flick open")
+    check(TabBar.drop(for: 34, studio: true) == 16 && TabBar.drop(for: 34) == 15
+        && TabBar.drop(for: 0, studio: true) == 0, "Studio: lower bar still clears the home indicator")
+    check(SheetMotion.opacity(at: 1, fades: false, docked: true) == 0
+        && SheetMotion.opacity(at: 0.8, fades: false, docked: true) == 1
+        && SheetMotion.opacity(at: 0.5, fades: true, docked: true) == 0.5, "Studio: blend into the mini or reduce motion")
+    let pager = TabPager()
+    pager.width = 390
+    pager.begin(.library, side: 1)
+    pager.drag(to: -250)
+    pager.cancelSwipe()
+    pager.drag(to: -350)
+    check(pager.neighbor == nil && pager.shift == 0, "A navigation tap cancels a stale swipe")
     check(!StudioMotion.closes(99, height: 400, velocity: 0) && StudioMotion.closes(100, height: 400, velocity: 0),
           "Studio: quarter-height dismissal")
     check(StudioMotion.closes(20, height: 400, velocity: 400) && !StudioMotion.closes(120, height: 400, velocity: -400),
@@ -104,7 +116,12 @@ func testStudio() {
     check(StudioMotion.neighbor(1, in: queue) == nil && StudioMotion.neighbor(-1, in: queue) == nil,
           "Studio: clearing the queue releases all preview slots")
 
-    let lift = StudioLift()
+    let classic = PlayerLift()
+    classic.travel = 800
+    classic.pull(pan(0, -160), fromMini: true)
+    check(classic.mounted && classic.sheet.closure == 0.8, "Player: the mini follows the finger before release")
+    classic.dismissIfEmpty(track: nil, live: false, router: router)
+    let lift = PlayerLift(studio: true)
     lift.travel = 700
     lift.pull(pan(0, -160), fromMini: true)
     router.isPlayerPresented = true

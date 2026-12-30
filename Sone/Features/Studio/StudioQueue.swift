@@ -14,6 +14,10 @@ struct StudioQueue: View {
     var body: some View {
         let key = StudioQueueKey(audio.queue)
         List {
+            header
+                .listRowInsets(EdgeInsets())
+                .listRowSeparator(.hidden)
+                .listRowBackground(Color.clear)
             if let current = audio.currentTrack {
                 nowPlaying(current)
                     .listRowBackground(Color.clear).listRowSeparator(.hidden)
@@ -35,7 +39,7 @@ struct StudioQueue: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .queueTopBar { header }
+        .sheetScrollEdges()
         .studioPanel()
         .task(id: key) {
             let queue = audio.queue

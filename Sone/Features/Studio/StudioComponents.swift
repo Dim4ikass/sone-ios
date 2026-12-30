@@ -10,8 +10,9 @@ enum Studio {
     static let radius: CGFloat = 4
     static let target: CGFloat = 48
 
-    static func collapse(_ y: CGFloat, by distance: CGFloat) -> CGFloat {
-        min(distance, max(0, y))
+    /// Only the first 48 points of a pull and the 250-point artwork collapse affect the hero.
+    static func heroOffset(_ y: CGFloat) -> CGFloat {
+        min(250, max(-48, y))
     }
 }
 
@@ -62,20 +63,18 @@ enum StudioPalette {
     }
 }
 
-/// One measured row. The filter starts at full strength on the first pixel of underlap.
+/// Ordinary headings move with the list. Only navigation and player controls need a pinned row.
 struct StudioScroll<Header: View, Content: View>: View {
-    @State private var height = Studio.target
-    @State private var travel: CGFloat = 0
     let jump: Int
-    let collapse: CGFloat
+    let pinned: Bool
     let onOffset: ((CGFloat) -> Void)?
     let header: Header
     let content: Content
 
-    init(jump: Int = 0, collapse: CGFloat = 0, onOffset: ((CGFloat) -> Void)? = nil,
+    init(jump: Int = 0, pinned: Bool = false, onOffset: ((CGFloat) -> Void)? = nil,
          @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
         self.jump = jump
-        self.collapse = collapse
+        self.pinned = pinned
         self.onOffset = onOffset
         self.header = header()
         self.content = content()
@@ -83,35 +82,38 @@ struct StudioScroll<Header: View, Content: View>: View {
 
     var body: some View {
         ScrollViewReader { reader in
-            scroll
-                .onScrollGeometryChange(for: CGFloat.self) { geometry in
-                    let y = geometry.contentOffset.y + geometry.contentInsets.top
-                    // The two hero pages only consume a 48 pt pull or a 250 pt collapse.
-                    // Stop delivering geometry changes to SwiftUI on long track lists.
-                    return onOffset == nil ? min(max(1, collapse), max(0, y)) : min(250, max(-48, y))
-                } action: { _, y in
-                    let shift = Studio.collapse(y, by: collapse)
-                    if travel != shift { travel = shift }
-                    onOffset?(y)
+            Group {
+                if pinned {
+                    scroll.floatingTopBar { row }
+                } else {
+                    scroll.sheetScrollEdges()
                 }
-                .floatingTopBar(height: height, travel: min(travel, max(0, height - Studio.target))) {
-                    header
-                        .frame(maxWidth: .infinity, minHeight: Studio.target)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
-                        .offset(y: -travel)
-                        .frame(height: collapse > 0 ? max(Studio.target, height - travel) : nil, alignment: .top)
-                        .clipped()
-                }
-                .clearsBars()
-                .onChange(of: jump) { _, _ in reader.scrollTo("studio.top", anchor: .top) }
+            }
+            .clearsBars()
+            .onChange(of: jump) { _, _ in reader.scrollTo("studio.top", anchor: .top) }
         }
     }
 
+    private var row: some View {
+        header.frame(maxWidth: .infinity, minHeight: Studio.target)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+
     @ViewBuilder private var scroll: some View {
+        if let onOffset {
+            list.onScrollGeometryChange(for: CGFloat.self) { geometry in
+                Studio.heroOffset(geometry.contentOffset.y + geometry.contentInsets.top)
+            } action: { _, y in onOffset(y) }
+        } else {
+            list
+        }
+    }
+
+    private var list: some View {
         ScrollView {
             VStack(spacing: 0) {
                 Color.clear.frame(height: 0).id("studio.top")
+                if !pinned { row }
                 content
             }
             .background { FeedMomentum() }

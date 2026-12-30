@@ -9,7 +9,7 @@ import UIKit
 enum DesignSwitch {
     private static weak var cover: Cover?
     /// A sheet that does not go away must not keep the app covered.
-    private static let patience = 40
+    private static let patience = 12
 
     /// - Parameters:
     ///   - close: Lets go of the gallery, below its own picture.
@@ -29,18 +29,22 @@ enum DesignSwitch {
 
         var still = Transaction()
         still.disablesAnimations = true
+        let gallery = window?.rootViewController?.presentedViewController
         withTransaction(still, close)
-        if let root = window?.rootViewController {
+        if let root = window?.rootViewController, let gallery {
             // A sheet whose presenting screen is replaced meanwhile would stay open.
-            for _ in 0..<patience where root.presentedViewController != nil { await frames(1) }
-            if root.presentedViewController != nil { root.dismiss(animated: false) }
+            for _ in 0..<patience {
+                guard root.presentedViewController === gallery else { break }
+                await frames(1)
+            }
+            if root.presentedViewController === gallery { root.dismiss(animated: false) }
         }
         withTransaction(still, change)
         guard let cover else { return }
         // Light or dark arrives one pass after the design and may paint the wallpaper once more.
-        await frames(3)
-        await settle()
         await frames(2)
+        await settle()
+        await frames(1)
         cover.leave()
     }
 
@@ -94,15 +98,15 @@ private final class Cover: UIView {
     func leave() {
         isUserInteractionEnabled = false
         let hasPanel = panel.superview != nil
-        let fade = UIViewPropertyAnimator(duration: hasPanel ? 0.24 : 0.32, curve: .easeInOut) { [self] in page.alpha = 0 }
+        let fade = UIViewPropertyAnimator(duration: hasPanel ? 0.18 : 0.22, curve: .easeInOut) { [self] in page.alpha = 0 }
         defer { fade.startAnimation() }
         guard hasPanel, !UIAccessibility.isReduceMotionEnabled else {
             fade.addAnimations { [self] in panel.alpha = 0 }
             fade.addCompletion { [self] _ in removeFromSuperview() }
             return
         }
-        // Critically damped with a response of 0.38 s: the speed of a sheet that the system closes.
-        let spring = UISpringTimingParameters(mass: 1, stiffness: 273, damping: 33, initialVelocity: .zero)
+        // Match the player's critically damped 0.34 s response.
+        let spring = UISpringTimingParameters(mass: 1, stiffness: 342, damping: 37, initialVelocity: .zero)
         let slide = UIViewPropertyAnimator(duration: 0, timingParameters: spring)
         slide.addAnimations { [self] in
             panel.transform = CGAffineTransform(translationX: 0, y: bounds.height - panel.frame.minY)

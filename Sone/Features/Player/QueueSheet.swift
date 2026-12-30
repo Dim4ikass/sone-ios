@@ -21,11 +21,16 @@ struct QueueSheet: View {
         VStack(spacing: 0) {
 
             if entries.isEmpty {
+                header(count: 0)
                 EmptyStateView(symbolName: "list.bullet", title: localization[.queue], text: localization[.queueEmpty])
                 Spacer(minLength: 0)
             } else {
                 ScrollViewReader { proxy in
                     List {
+                        header(count: entries.count)
+                            .listRowInsets(EdgeInsets())
+                            .listRowSeparator(.hidden)
+                            .listRowBackground(Color.clear)
                         ForEach(entries) { entry in
                             row(entry, isCurrent: entry.id == current?.id)
                                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
@@ -35,6 +40,7 @@ struct QueueSheet: View {
                         .onMove { audio.moveInQueue(from: $0, to: $1) }
                     }
                     .listStyle(.plain)
+                    .sheetScrollEdges()
                     .scrollContentBackground(.hidden)
                     .onAppear {
                         if let current { proxy.scrollTo(current.id, anchor: UnitPoint(x: 0.5, y: 0.2)) }
@@ -42,7 +48,6 @@ struct QueueSheet: View {
                 }
             }
         }
-        .modifier(QueueHeader(bar: header(count: entries.count)))
         .sensoryFeedback(.impact(weight: .light), trigger: entries.map(\.id))
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
@@ -59,14 +64,6 @@ struct QueueSheet: View {
     }
 
     // MARK: - Header
-
-    private struct QueueHeader<Bar: View>: ViewModifier {
-        let bar: Bar
-
-        func body(content: Content) -> some View {
-            content.queueTopBar { bar }
-        }
-    }
 
     private func header(count: Int) -> some View {
         VStack(alignment: .leading, spacing: 4) {

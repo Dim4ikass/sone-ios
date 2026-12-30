@@ -55,7 +55,7 @@ private struct MiniPlayerBar: View {
     @Environment(\.scenePhase) private var scenePhase
 
     /// How far the finger has gone to the side. Goes back by itself, also when the system cancels the gesture.
-    @GestureState private var pull: CGFloat = 0
+    @State private var pull: CGFloat = 0
     @State private var swipeCount = 0
 
     private let track: Track
@@ -92,7 +92,8 @@ private struct MiniPlayerBar: View {
                     }
             }
         }
-        .highPriorityGesture(swipe)
+        .gesture(DirectionalPan(axis: .horizontal, onChange: { pull = resisted($0.translation.x) }, onEnd: swipe))
+        .modifier(MiniLift())
         .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
     }
 
@@ -213,31 +214,17 @@ private struct MiniPlayerBar: View {
 
     // MARK: - Gestures
 
-    private var swipe: some Gesture {
-        DragGesture(minimumDistance: 12)
-            .updating($pull) { value, state, _ in
-                guard isSideways(value.translation) else { return }
-                state = resisted(value.translation.width)
-            }
-            .onEnded { value in
-                guard isSideways(value.translation) else {
-                    if value.translation.height < 0, value.predictedEndTranslation.height < -40 { open() }
-                    return
-                }
-                // A short flick counts as much as a long pull.
-                let distance = value.predictedEndTranslation.width
-                if distance < -Self.swipeDistance, audio.canSkipForward {
-                    swipeCount += 1
-                    audio.skipForward()
-                } else if distance > Self.swipeDistance, audio.canSkipToPrevious {
-                    swipeCount += 1
-                    audio.skipToPrevious()
-                }
-            }
-    }
-
-    private func isSideways(_ translation: CGSize) -> Bool {
-        abs(translation.width) > abs(translation.height)
+    private func swipe(_ value: PanValue?) {
+        pull = 0
+        guard let value else { return }
+        let distance = Motion.projected(value.translation.x, velocity: value.velocity.x)
+        if distance < -Self.swipeDistance, audio.canSkipForward {
+            swipeCount += 1
+            audio.skipForward()
+        } else if distance > Self.swipeDistance, audio.canSkipToPrevious {
+            swipeCount += 1
+            audio.skipToPrevious()
+        }
     }
 
     /// At the end of the queue the title gives way only a little.
@@ -248,5 +235,25 @@ private struct MiniPlayerBar: View {
 
     private func open() {
         router.isPlayerPresented = true
+    }
+}
+
+/// Keep an upward swipe interactive, including cancelled lifts and live radio.
+struct MiniLift: ViewModifier {
+    @EnvironmentObject private var lift: PlayerLift
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduced
+
+    func body(content: Content) -> some View {
+        content.gesture(DirectionalPan(
+            axis: .vertical,
+            canBegin: { value, _ in value.velocity.y < -abs(value.velocity.x) * 1.2 },
+            onChange: { lift.pull($0, fromMini: true) },
+            onEnd: { lift.release($0, fromMini: true, router: router, reduced: reduced) }
+        ))
+        .onDisappear {
+            // A station can stop or a track can disappear while the gesture is still active.
+            if !router.isPlayerPresented { lift.release(nil, fromMini: true, router: router, reduced: reduced) }
+        }
     }
 }

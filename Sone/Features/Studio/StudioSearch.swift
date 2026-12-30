@@ -20,7 +20,7 @@ struct StudioSearch: View {
     var body: some View {
         let idle = search.query.allSatisfy(\.isWhitespace)
         let active = !paused && phase == .active && router.isAtFirstScreen
-        StudioScroll(jump: jump + change, collapse: 56) {
+        StudioScroll(jump: jump + change) {
             VStack(spacing: 12) {
                 HStack(spacing: 2) {
                     StudioAvatar()

@@ -58,6 +58,7 @@ private struct DesignGallery: View {
     @State private var index: Int
     @State private var dark: Bool
     @State private var page: L10nKey = .home
+    @State private var jump = 0
 
     private let designs = GalleryBounds.choices
     private let onApply: (AppDesignStyle?) -> Void
@@ -112,6 +113,8 @@ private struct DesignGallery: View {
                     .pickerStyle(.segmented)
                     .padding(.horizontal, 20)
                     GalleryCarousel(index: $index, page: page, dark: dark)
+                        .id(jump)
+                        .transition(.opacity)
                     swatches
                     Text(localization[selected?.hintKey ?? .studioDesignHint])
                         .font(.footnote)
@@ -158,7 +161,11 @@ private struct DesignGallery: View {
                 let style = designs[item]
                 Button {
                     // Only slide adjacent cards. A distant swatch must not fly through unrelated designs.
-                    withAnimation(reduced || abs(item - index) > 1 ? nil : Motion.smooth) { index = item }
+                    let distant = abs(item - index) > 1
+                    withAnimation(reduced ? nil : (distant ? .easeOut(duration: 0.15) : Motion.tab)) {
+                        if distant { jump += 1 }
+                        index = item
+                    }
                 } label: {
                     Group {
                         if let style {
@@ -229,17 +236,21 @@ private struct GalleryCarousel: View {
             }, onEnd: { value in
                 guard let value else { move(0); return }
                 let projected = value.translation.x + value.velocity.x * 0.12
-                move(abs(projected) > stride * 0.25 ? (projected < 0 ? 1 : -1) : 0)
+                let step = abs(projected) > stride * 0.25 ? (projected < 0 ? 1 : -1) : 0
+                move(step, stride: stride, velocity: value.velocity.x)
             }))
         }
         .frame(height: 462)
         .accessibilityHidden(true)
     }
 
-    private func move(_ step: Int) {
-        withAnimation(reduced ? nil : Motion.smooth) {
+    private func move(_ step: Int, stride: CGFloat = 0, velocity: CGFloat = 0) {
+        let next = GalleryBounds.destination(index, step: step)
+        let distance = CGFloat(index - next) * stride - drag
+        let snap = Motion.release(velocity: velocity, distance: distance, duration: 0.3)
+        withAnimation(reduced ? nil : snap) {
             drag = 0
-            index = GalleryBounds.destination(index, step: step)
+            index = next
         }
     }
 }

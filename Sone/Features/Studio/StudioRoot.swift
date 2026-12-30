@@ -4,10 +4,10 @@ struct StudioRoot: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.visualsPaused) private var covered
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @StateObject private var lift = StudioLift()
+    @StateObject private var lift = PlayerLift(studio: true)
     @StateObject private var catalog = StudioCatalog()
     @StateObject private var tints = StudioTints()
-    @State private var barHeight: CGFloat = TabBar.height
+    @State private var barHeight: CGFloat = TabBar.studioHeight
     @State private var barDrop: CGFloat = 0
 
     private var obscured: Bool {
@@ -17,7 +17,7 @@ struct StudioRoot: View {
     var body: some View {
         ZStack {
             StudioTabs(barHeight: $barHeight, barDrop: barDrop)
-                .onGeometryChange(for: CGFloat.self) { TabBar.drop(for: $0.safeAreaInsets.bottom) } action: { barDrop = $0 }
+                .onGeometryChange(for: CGFloat.self) { TabBar.drop(for: $0.safeAreaInsets.bottom, studio: true) } action: { barDrop = $0 }
                 .environment(\.visualsPaused, obscured || lift.settled)
                 .accessibilityHidden(obscured || lift.mounted)
                 .allowsHitTesting(!obscured && !router.isPlayerPresented)
@@ -43,10 +43,8 @@ struct StudioRoot: View {
 
 /// Keep each visited navigation stack alive. The controls stay outside their transitions.
 private struct StudioTabs: View {
-    @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @EnvironmentObject private var lift: StudioLift
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.visualsPaused) private var covered
     @Binding var barHeight: CGFloat
@@ -61,11 +59,10 @@ private struct StudioTabs: View {
             }
         }
         .background { StudioCatalogLoader() }
-        .environment(\.barHeight, barHeight)
+        .environment(\.barHeight, barHeight - barDrop)
         .overlay {
             VStack(spacing: TabBar.spacing) {
                 StudioMini()
-                    .opacity(lift.mounted ? 0 : 1)
                 HStack(spacing: 0) {
                     ForEach(AppTab.allCases, id: \.self) { tab in
                         item(tab)
@@ -73,9 +70,8 @@ private struct StudioTabs: View {
                     item(nil)
                 }
                 .accessibilityAddTraits(.isTabBar)
+                .sensoryFeedback(.selection, trigger: router.tab)
                 .background(Studio.background.opacity(reduceTransparency ? 1 : 0.94), in: Capsule())
-                .opacity(lift.mounted ? 0 : 1)
-                .animation(reduced ? nil : .easeOut(duration: 0.1), value: lift.mounted)
             }
             .padding(.horizontal, TabBar.margin)
             .frame(maxWidth: TabBar.maxWidth)
@@ -92,6 +88,7 @@ private struct StudioTabs: View {
         let active = tab == router.tab
         return NavigationStack(path: $router[path: tab]) {
             StudioContent(tab: tab, jump: jumps[tab, default: 0])
+                .tabEntrance()
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: AppRoute.self) { route in StudioCollectionRoute(route: route) }
         }
@@ -106,7 +103,7 @@ private struct StudioTabs: View {
         let selected = router.tab == tab
         let title = localization[tab?.titleKey ?? .create]
         return Button {
-            UIApplication.shared.endEditing()
+            defer { UIApplication.shared.endEditing() }
             guard let tab else { router.quickAdd = .menu; return }
             if selected && router.isAtFirstScreen { jumps[tab, default: 0] += 1 }
             router.select(tab)
@@ -118,10 +115,10 @@ private struct StudioTabs: View {
                 Text(title).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(selected ? Color.white : Studio.secondary)
-            .frame(maxWidth: .infinity, minHeight: TabBar.height)
+            .frame(maxWidth: .infinity, minHeight: TabBar.studioHeight)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.pressable)
+        .buttonStyle(PressableButtonStyle(spring: Motion.tabPress))
         .accessibilityLabel(title)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }

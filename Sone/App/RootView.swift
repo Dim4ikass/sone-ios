@@ -15,7 +15,7 @@ struct RootView: View {
     /// Kept, but not observed here: they change with every step of the finger.
     @State private var pager = TabPager()
     @State private var drawer = DrawerPull()
-    @State private var sheet = PlayerSheet()
+    @State private var lift = PlayerLift()
     @State private var openedBackup: URL?
     @State private var isBackupQuestionPresented = false
     @State private var openedServer: SyncServer?
@@ -45,14 +45,15 @@ struct RootView: View {
                     .environment(\.visualsPaused, car.isPresented || router.playerHasEntered)
                     .accessibilityHidden(router.isPlayerPresented)
             }
-            .modifier(BehindPlayer(sheet: sheet))
-            PlayerLayer(sheet: sheet)
+            .modifier(BehindPlayer(sheet: lift.sheet))
+            PlayerLayer()
                 .environment(\.visualsPaused, car.isPresented)
                 .accessibilityHidden(car.isPresented)
             CarModeLayer()
             ToastLayer()
         }
         .environmentObject(pager)
+        .environmentObject(lift)
         .duplicateQuestions()
         .sheet(item: $router.quickAdd) { page in
             QuickAddSheet(page: page)
@@ -95,7 +96,7 @@ struct RootView: View {
                 // Drop any half-finished gestures without changing the route or transport.
                 pager = TabPager()
                 drawer = DrawerPull()
-                sheet = PlayerSheet()
+                lift = PlayerLift()
             }
             applyAppearance()
         }

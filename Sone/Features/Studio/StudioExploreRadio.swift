@@ -82,9 +82,10 @@ struct StudioExploreStation: View {
 
     var body: some View {
         let others = Array(store.stations.lazy.filter { $0.id != station.id && $0.country == station.country }.prefix(2))
-        return StudioScroll(onOffset: { motion.offset($0) }) {
+        return StudioScroll(pinned: true, onOffset: { motion.offset($0) }) {
             HStack(spacing: 8) {
                 StudioButton(symbol: "chevron.left", title: .back) { dismiss() }
+                    .background(Studio.surface, in: Circle())
                 StudioCollectionTitle(motion: motion, title: station.name, queue: [], searching: false)
                 StationStar(station: station)
             }

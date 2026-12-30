@@ -13,9 +13,10 @@ struct PressableButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
             .scaleEffect(configuration.isPressed && !reduceMotion ? scale : 1)
-            .animation(spring, value: configuration.isPressed)
+            .animation(configuration.isPressed ? Motion.tabPress : spring, value: configuration.isPressed)
+            .opacity(isEnabled ? (configuration.isPressed ? 0.7 : 1) : 0.35)
+            .animation(configuration.isPressed ? nil : Motion.tabPress, value: configuration.isPressed)
             .onChange(of: configuration.isPressed) { _, down in
                 if down && isEnabled && isHaptic && design == .blockworld && UserDefaults.standard.bool(forKey: BlockTap.key) {
                     Task { await BlockTap.shared.play() }

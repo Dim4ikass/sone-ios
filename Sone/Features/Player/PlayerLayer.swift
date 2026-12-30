@@ -1,5 +1,85 @@
 import SwiftUI
 
+/// Only the sheet transform observes individual drag samples.
+@MainActor
+final class PlayerLift: ObservableObject {
+    private let studio: Bool
+    init(studio: Bool = false) { self.studio = studio }
+
+    let sheet = PlayerSheet()
+    @Published private(set) var mounted = false
+    @Published private(set) var settled = false
+    // Keep the system route picker alive during a cancelled dismissal.
+    private(set) var entered = false
+    private(set) var opening = false
+    private var start: CGFloat?
+    private var generation = 0
+    var travel: CGFloat = 1
+
+    /// A vanished source cancels any in-flight movement, including a late release from the mini.
+    func dismissIfEmpty(track: Track?, live: Bool, router: AppRouter) {
+        guard track == nil, !live else { return }
+        generation += 1
+        start = nil
+        opening = false
+        entered = false
+        if mounted { mounted = false }
+        if settled { settled = false }
+        sheet.closure = 1
+        if router.playerHasEntered { router.playerHasEntered = false }
+        if router.isPlayerPresented { router.isPlayerPresented = false }
+    }
+
+    func pull(_ value: PanValue, fromMini: Bool) {
+        if start == nil {
+            generation += 1
+            if settled { settled = false }
+            start = fromMini && !mounted ? 1 : sheet.live.value
+            if !mounted { mounted = true }
+        }
+        let next = min(1, max(0, (start ?? 0) + value.translation.y / travel))
+        if sheet.closure != next { sheet.closure = next }
+    }
+
+    func release(_ value: PanValue?, fromMini: Bool, router: AppRouter, reduced: Bool) {
+        guard start != nil else { return }
+        let speed = value?.velocity.y ?? 0
+        let offset = sheet.closure * travel
+        let close = studio ? StudioMotion.closes(offset, height: travel, velocity: speed)
+                           : SheetMotion.closes(offset: offset, velocity: speed)
+        let open = fromMini ? SheetMotion.opens(value) : (value == nil || !close)
+        move(open: open, router: router, reduced: reduced, speed: speed)
+    }
+
+    func move(open: Bool, router: AppRouter, reduced: Bool, speed: CGFloat = 0) {
+        generation += 1
+        let ticket = generation
+        start = nil
+        opening = open
+        if !mounted { mounted = true }
+        if settled { settled = false }
+        if open {
+            if !entered { UIApplication.shared.endEditing() }
+            if !router.isPlayerPresented { router.isPlayerPresented = true }
+        }
+        let target: CGFloat = open ? 0 : 1
+        let distance = (target - sheet.closure) * travel
+        let movement = studio
+            ? Motion.release(velocity: speed, distance: distance, duration: 0.285)
+            : (speed == 0 ? Motion.sheet : Motion.sheetRelease(velocity: speed, distance: distance))
+        withAnimation(reduced ? .easeOut(duration: 0.12) : movement, completionCriteria: .removed) {
+            sheet.closure = target
+        } completion: {
+            guard self.generation == ticket else { return }
+            self.entered = open
+            if router.playerHasEntered != open { router.playerHasEntered = open }
+            if self.mounted != open { self.mounted = open }
+            if self.settled != open { self.settled = open }
+            if !open, router.isPlayerPresented { router.isPlayerPresented = false }
+        }
+    }
+}
+
 /// The full-screen player above everything else. It is one sheet that moves with the finger and can be caught at any
 /// moment. Nothing in it is measured or laid out again on the way.
 struct PlayerLayer: View {
@@ -7,18 +87,7 @@ struct PlayerLayer: View {
     @EnvironmentObject private var router: AppRouter
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.visualsPaused) private var covered
-    @State private var settled = false
-    private let sheet: PlayerSheet
-
-    /// Where the running animation ends.
-    @State private var isOpen = false
-    @State private var isMounted = false
-    @State private var generation = 0
-    @State private var isGrabbed = false
-
-    init(sheet: PlayerSheet) {
-        self.sheet = sheet
-    }
+    @EnvironmentObject private var lift: PlayerLift
 
     var body: some View {
         GeometryReader { geometry in
@@ -26,81 +95,38 @@ struct PlayerLayer: View {
             let height = max(1, geometry.size.height + insets.top + insets.bottom)
             ZStack {
                 // It moves by itself, which would cost power behind a closed player.
-                if isMounted {
-                    PlayerSurface(station: radio.station, insets: insets, pauseControls: covered || !settled)
+                if lift.mounted {
+                    PlayerSurface(station: radio.station, insets: insets, pauseControls: covered || !lift.settled)
                         .environment(\.closePlayer, close)
                         .transition(.identity)
                 }
             }
             .frame(width: geometry.size.width + insets.leading + insets.trailing, height: height)
-            .modifier(MovingPlayer(sheet: sheet, height: height, fades: reduceMotion))
+            .modifier(MovingPlayer(sheet: lift.sheet, height: height, fades: reduceMotion))
             .ignoresSafeArea()
+            .onChange(of: height, initial: true) { _, value in lift.travel = value }
             .gesture(DirectionalPan(
                 axis: .vertical,
                 isExclusive: true,
                 canBegin: { value, view in
-                    isMounted && value.velocity.y > 0 && view?.isScrolledToTop != false
+                    lift.mounted && (!lift.settled || (value.velocity.y > 0 && view?.isScrolledToTop != false))
                 },
-                onChange: { drag($0, height: height) },
-                onEnd: { release($0, height: height) }
+                onChange: { lift.pull($0, fromMini: false) },
+                onEnd: { lift.release($0, fromMini: false, router: router, reduced: reduceMotion) }
             ))
         }
-        .allowsHitTesting(isMounted)
+        .allowsHitTesting(lift.mounted)
         .accessibilityHidden(!router.isPlayerPresented)
         .accessibilityAddTraits(.isModal)
         .accessibilityAction(.escape) { close() }
-        .onChange(of: router.isPlayerPresented) { _, isPresented in
-            if isPresented != isOpen { settle(isOpen: isPresented, Motion.sheet) }
+        .onChange(of: router.isPlayerPresented, initial: true) { _, open in
+            if open != lift.opening { lift.move(open: open, router: router, reduced: reduceMotion) }
         }
     }
-
-    // MARK: - Movement
 
     private func close() {
-        guard isOpen, !isGrabbed else { return }
-        settle(isOpen: false, Motion.sheet)
-    }
-
-    private func drag(_ value: PanValue, height: CGFloat) {
-        if !isGrabbed {
-            isGrabbed = true
-            settled = false
-            // The end of a running animation must not take the player away.
-            generation += 1
-            sheet.live.grab()
-        }
-        // The upper edge of the player stays at the finger.
-        let next = min(1, max(0, sheet.live.grabbed + value.translation.y / height))
-        if sheet.closure != next { sheet.closure = next }
-    }
-
-    private func release(_ value: PanValue?, height: CGFloat) {
-        guard isGrabbed else { return }
-        isGrabbed = false
-        let velocity = value?.velocity.y ?? 0
-        let offset = sheet.closure * height
-        let isClosed = value != nil && SheetMotion.closes(offset: offset, velocity: velocity)
-        settle(isOpen: !isClosed, Motion.sheetRelease(velocity: velocity, distance: isClosed ? height - offset : -offset))
-    }
-
-    private func settle(isOpen: Bool, _ animation: Animation) {
-        generation += 1
-        let current = generation
-        settled = false
-        self.isOpen = isOpen
-        isMounted = true
-        if isOpen { UIApplication.shared.endEditing() }
-        withAnimation(animation, completionCriteria: .removed) {
-            sheet.closure = isOpen ? 0 : 1
-        } completion: {
-            guard generation == current else { return }
-            if router.playerHasEntered != isOpen { router.playerHasEntered = isOpen }
-            if isOpen { settled = true; return }
-            isMounted = false
-            // Resume the tabs, wallpaper and mini-player only once this sheet is out of sight.
-            if router.isPlayerPresented { router.isPlayerPresented = false }
-        }
-        if isOpen && !router.isPlayerPresented { router.isPlayerPresented = true }
+        guard lift.opening else { return }
+        lift.move(open: false, router: router, reduced: reduceMotion)
     }
 }
 

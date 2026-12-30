@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Place of the full-screen player: a sheet that is moved as a whole. Only `PlayerLayer` changes it. The few views
+/// Place of the full-screen player: a sheet that is moved as a whole. Only `PlayerLift` changes it. The few views
 /// that move observe it, so that the screens themselves are not built again with every step of the finger.
 @MainActor
 final class PlayerSheet: ObservableObject {
@@ -33,6 +33,17 @@ enum SheetMotion {
         backdropDim * (1 - min(1, max(0, closure)))
     }
 
+    /// Studio stops at the mini-player. Blend the last bit of travel into the bars below.
+    static func opacity(at closure: CGFloat, fades: Bool, docked: Bool) -> CGFloat {
+        guard fades || docked else { return 1 }
+        return min(1, max(0, (1 - closure) * (fades ? 1 : 7)))
+    }
+
+    static func opens(_ value: PanValue?) -> Bool {
+        guard let value else { return false }
+        return Motion.projected(value.translation.y, velocity: value.velocity.y) <= -40
+    }
+
     /// Whether the player closes when the finger lets go.
     static func closes(offset: CGFloat, velocity: CGFloat) -> Bool {
         guard velocity > openingVelocity else { return false }
@@ -46,9 +57,10 @@ struct MovingPlayer: ViewModifier {
     @ObservedObject var sheet: PlayerSheet
     let height: CGFloat
     let fades: Bool
+    var docked = false
 
     func body(content: Content) -> some View {
-        content.modifier(SheetPlace(closure: sheet.closure, height: height, fades: fades, live: sheet.live))
+        content.modifier(SheetPlace(closure: sheet.closure, height: height, fades: fades, docked: docked, live: sheet.live))
     }
 }
 
@@ -57,13 +69,15 @@ struct SheetPlace: ViewModifier, Animatable {
     private var closure: CGFloat
     private let height: CGFloat
     private let fades: Bool
+    private let docked: Bool
     private let live: LiveValue
 
     /// - Parameter fades: For Reduce Motion the player stays where it is.
-    init(closure: CGFloat, height: CGFloat, fades: Bool, live: LiveValue) {
+    init(closure: CGFloat, height: CGFloat, fades: Bool, docked: Bool, live: LiveValue) {
         self.closure = closure
         self.height = height
         self.fades = fades
+        self.docked = docked
         self.live = live
     }
 
@@ -80,7 +94,7 @@ struct SheetPlace: ViewModifier, Animatable {
         content
             .clipShape(RoundedRectangle(cornerRadius: SheetMotion.cornerRadius(offset: offset), style: .continuous))
             .offset(y: offset)
-            .opacity(fades ? min(1, max(0, 1 - closure)) : 1)
+            .opacity(SheetMotion.opacity(at: closure, fades: fades, docked: docked))
     }
 }
 

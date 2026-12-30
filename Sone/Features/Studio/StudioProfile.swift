@@ -21,7 +21,7 @@ struct StudioProfileDestination: View {
     }
 }
 
-/// Keep the central title fixed while artwork moves under the full measured toolbar.
+/// Leave the back button and page actions available while the title recedes.
 struct StudioProfilePage<Actions: View, Content: View>: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
@@ -31,7 +31,7 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        StudioScroll {
+        StudioScroll(pinned: true) {
             HStack(spacing: 8) {
                 StudioButton(symbol: "chevron.left", title: .back) { dismiss() }
                     .background(Studio.surface, in: Circle())
@@ -44,6 +44,7 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
                         .multilineTextAlignment(.center)
                 }
                 .frame(maxWidth: .infinity).accessibilityAddTraits(.isHeader)
+                .scrollingTitle()
                 ZStack { actions() }
                     .frame(width: 44, height: 44)
             }

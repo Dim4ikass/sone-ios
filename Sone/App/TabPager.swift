@@ -23,6 +23,15 @@ final class TabPager: ObservableObject {
         neighbor = (tab, side)
     }
 
+    /// A tap takes priority over a swipe that is still settling.
+    func cancelSwipe() {
+        guard neighbor != nil else { return }
+        generation += 1
+        origin = 0
+        neighbor = nil
+        shift = 0
+    }
+
     /// Takes hold of pages that are still sliding. False if they stand still.
     func catchPages() -> Bool {
         guard neighbor != nil, abs(live.value) > 1 else { return false }
