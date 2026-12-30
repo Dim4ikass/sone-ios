@@ -38,6 +38,10 @@ final class NowPlayingController {
     }
 
     var onCommand: ((Command) -> Void)?
+    enum Feedback { case favorite, hide }
+    var onFeedback: ((Feedback, Bool) async -> Void)?
+    var onFeedbackRefresh: (() -> Void)?
+    private(set) var trackID: String?
     /// Gets the commands instead while a station plays.
     var onBroadcastCommand: ((Command) -> Void)?
 
@@ -50,6 +54,8 @@ final class NowPlayingController {
     private var artwork: (image: UIImage, value: MPMediaItemArtwork)?
 
     init() {
+        registerFeedback(commandCenter.likeCommand, action: .favorite)
+        registerFeedback(commandCenter.dislikeCommand, action: .hide)
         register(commandCenter.playCommand) { _ in .play }
         register(commandCenter.pauseCommand) { _ in .pause }
         register(commandCenter.stopCommand) { _ in .stop }
@@ -76,6 +82,8 @@ final class NowPlayingController {
 
     func update(_ item: Item) {
         guard !isBroadcast else { return }
+        trackID = item.id
+        onFeedbackRefresh?()
         show(item.presentation.artwork)
 
         var info: [String: Any] = [
@@ -100,6 +108,7 @@ final class NowPlayingController {
 
     func update(_ broadcast: Broadcast) {
         isBroadcast = true
+        clearFeedback()
         setTrackCommands(false)
         show(broadcast.artwork)
         var info: [String: Any] = [
@@ -124,8 +133,39 @@ final class NowPlayingController {
 
     func clear() {
         guard !isBroadcast else { return }
+        clearFeedback()
         artwork = nil
         infoCenter.nowPlayingInfo = nil
+    }
+
+    func setFeedback(_ action: Feedback, active: Bool, title: String, enabled: Bool = true) {
+        guard trackID != nil, !isBroadcast else { return }
+        let command = action == .favorite ? commandCenter.likeCommand : commandCenter.dislikeCommand
+        command.localizedTitle = title
+        command.localizedShortTitle = title
+        command.isActive = active
+        command.isEnabled = enabled
+    }
+
+    private func clearFeedback() {
+        trackID = nil
+        for command in [commandCenter.likeCommand, commandCenter.dislikeCommand] {
+            command.isEnabled = false
+            command.isActive = false
+        }
+    }
+
+    private func registerFeedback(_ command: MPFeedbackCommand, action: Feedback) {
+        command.isEnabled = false
+        command.addTarget { [weak self] event in
+            guard let feedback = event as? MPFeedbackCommandEvent else { return .commandFailed }
+            let enabled = !feedback.isNegative
+            Task { @MainActor [weak self] in
+                guard let self, self.trackID != nil, !self.isBroadcast else { return }
+                await self.onFeedback?(action, enabled)
+            }
+            return .success
+        }
     }
 
     private func show(_ image: UIImage) {

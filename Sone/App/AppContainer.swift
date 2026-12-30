@@ -56,6 +56,7 @@ final class AppContainer: ObservableObject {
     var backgroundTask = UIBackgroundTaskIdentifier.invalid
 
     var cancellables = Set<AnyCancellable>()
+    var feedbackInProgress = false
     private var coverTask: Task<Void, Never>?
 
     init() {
@@ -115,6 +116,7 @@ final class AppContainer: ObservableObject {
 
         connectUpdates()
         connectPlayback()
+        connectFeedback()
         connectRepairs()
         connectAutoCache()
         connectRadio()

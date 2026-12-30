@@ -19,10 +19,18 @@ final class AutoCacheService: ObservableObject {
     private enum Key: String, CaseIterable {
         case isOn = "autoCache.isOn"
         case source = "autoCache.source"
+        case saveFavorites = "offline.saveFavorites"
     }
 
     private static let recentCount = 50
     private static let maxFailures = 3
+
+    @Published var saveFavorites: Bool {
+        didSet {
+            defaults.set(saveFavorites, forKey: Key.saveFavorites.rawValue)
+            restart()
+        }
+    }
 
     @Published var isOn: Bool {
         didSet {
@@ -50,6 +58,7 @@ final class AutoCacheService: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        saveFavorites = defaults.bool(forKey: Key.saveFavorites.rawValue)
         isOn = defaults.bool(forKey: Key.isOn.rawValue)
         source = defaults.string(forKey: Key.source.rawValue).flatMap(Source.init(rawValue:)) ?? .both
     }
@@ -86,6 +95,7 @@ final class AutoCacheService: ObservableObject {
     }
 
     func reset() {
+        saveFavorites = false
         isOn = false
         source = .both
         failed = []
@@ -145,7 +155,12 @@ final class AutoCacheService: ObservableObject {
               let recent = source == .favorites ? [] : try? await library.recentOnlineSongs(limit: Self.recentCount),
               let favorites = source == .recent ? [] : try? await library.favoriteOnlineSongs() else { return .done }
         let plan = AutoCachePlan(limit: limit, used: await cache.usedBytes(), isOnWiFi: NetworkStatus.shared.isUnmeteredWiFi)
-        return plan.next(of: recent + favorites, without: failed.union(stored).union(OfflineStorage.storedKeys()))
+        var excluded = failed.union(stored).union(OfflineStorage.storedKeys())
+        if saveFavorites {
+            let offline = source == .recent ? (try? await library.favoriteOnlineSongs()) ?? [] : favorites
+            excluded.formUnion(offline.compactMap(\.storedKey))
+        }
+        return plan.next(of: recent + favorites, without: excluded)
     }
 }
 

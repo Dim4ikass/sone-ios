@@ -10,7 +10,7 @@ struct AppearanceSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.margin) {
-            DesignPicker().settingsCard()
+            DesignPicker()
             if choiceStore.mode == .classic {
                 if design == .blockworld {
                     BlockClickSetting().settingsCard()
@@ -26,7 +26,8 @@ struct AppearanceSection: View {
             }
             if choiceStore.mode == .classic {
                 Toggle(isOn: $appearance.isAdaptive) { Text(localization[.wallpaperAdaptive]) }
-                    .settingsCard()
+                    .frame(minHeight: Metrics.touchTarget)
+                    .settingsCard(verticalPadding: 8)
             }
         }
     }

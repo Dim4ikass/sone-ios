@@ -7,6 +7,7 @@ struct StudioMini: View {
     @EnvironmentObject private var sync: SyncService
     @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var theme: ThemeManager
+    @State private var paired = false
 
     var body: some View {
         if !car.isPresented {
@@ -17,11 +18,17 @@ struct StudioMini: View {
                 HStack(spacing: 0) {
                     StudioMiniTitle()
                     StudioOutput()
-                    StudioSave()
-                    StudioPlay(large: false)
+                    if paired, radio.station == nil, let track = audio.currentTrack {
+                        MiniTrackActions(track: track) { StudioPlay(large: false) }
+                    } else {
+                        StudioSave()
+                        StudioPlay(large: false)
+                    }
                 }
                 .padding(.horizontal, 8)
                 .frame(minHeight: TabBar.height)
+                .modifier(MiniLift())
+                .onGeometryChange(for: Bool.self) { TabBar.fitsMiniActions(width: $0.size.width, studio: true) } action: { paired = $0 }
                 .background(StudioPalette.color(theme.coverTones, at: 0.335), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .bottom) {
                     if radio.station == nil, audio.duration > 0 {
@@ -51,7 +58,7 @@ private struct StudioMiniTitle: View {
                         StationLogo(station: station, cornerRadius: 4, size: .row)
                     }
                 } else if let track = audio.currentTrack {
-                    StudioSwipe(track: track) { visible in
+                    StudioSwipe(track: track, compact: true) { visible in
                         label(localization.title(of: visible), subtitle(visible)) { StudioCover(track: visible) }
                     }
                 }
@@ -62,7 +69,12 @@ private struct StudioMiniTitle: View {
         }
         .buttonStyle(.pressable)
         .accessibilityHint(localization[.openPlayer])
-        .modifier(MiniLift())
+        .accessibilityActions {
+            if radio.station == nil {
+                if audio.canSkipToPrevious { Button(localization[.previousTrack]) { audio.skipToPrevious() } }
+                if audio.canSkipForward { Button(localization[.nextTrack]) { audio.skipForward() } }
+            }
+        }
     }
 
     private func subtitle(_ track: Track) -> String {
@@ -74,11 +86,26 @@ private struct StudioMiniTitle: View {
         HStack(spacing: 8) {
             art().frame(width: 44, height: 44)
             VStack(alignment: .leading, spacing: 3) {
-                Text(title).font(.caption.weight(.semibold))
-                Text(detail).font(.caption).foregroundStyle(Color.white.opacity(0.78))
+                MarqueeText(title).font(.caption.weight(.semibold))
+                MarqueeText(detail).font(.caption).foregroundStyle(Color.white.opacity(0.78))
             }
-            .lineLimit(1)
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
+/// Keep the same two track actions beside Play in both shells. Radio keeps its own favorite.
+struct MiniTrackActions<Play: View>: View {
+    let track: Track
+    var classic = false
+    @ViewBuilder let play: () -> Play
+
+    var body: some View {
+        HStack(spacing: 0) {
+            DislikeButton(track: track)
+                .frame(width: Metrics.touchTarget)
+            StudioSave(classic: classic)
+            play()
         }
     }
 }
@@ -90,6 +117,7 @@ struct StudioSave: View {
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     var large = false
+    var classic = false
 
     var body: some View {
         if let station = radio.station {
@@ -106,13 +134,18 @@ struct StudioSave: View {
         Button(action: action) {
             Image(systemName: saved ? "checkmark.circle.fill" : "plus.circle")
                 .font(.system(size: large ? 28 : 21, weight: .medium))
-                .foregroundStyle(saved ? Studio.green : Color.white)
+                .foregroundStyle(ink(saved))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
         .accessibilityLabel(localization[title])
         .accessibilityAddTraits(saved ? .isSelected : [])
+    }
+
+    private func ink(_ saved: Bool) -> AnyShapeStyle {
+        if classic { return saved ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary) }
+        return AnyShapeStyle(saved ? Studio.green : Color.white)
     }
 }
 

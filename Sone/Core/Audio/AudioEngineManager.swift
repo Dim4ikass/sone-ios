@@ -149,11 +149,11 @@ final class AudioEngineManager: ObservableObject {
 
     // MARK: - Transport
 
-    func play(_ track: Track, in tracks: [Track]) {
+    func play(_ track: Track, in tracks: [Track], isMix: Bool = false) {
         stopAutoplay()
         radioSource = nil
         if let position = tracks.firstIndex(where: { $0.id == track.id }) {
-            queue.start(tracks, at: position)
+            queue.start(tracks, at: position, isMix: isMix)
         } else {
             queue.start([track], at: 0)
         }

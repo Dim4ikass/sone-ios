@@ -12,21 +12,21 @@ struct StudioTrackTitle: View {
         HStack(spacing: 2) {
             VStack(alignment: .leading, spacing: 3) {
                 if let station = radio.station {
-                    Text(station.name).font(.title3.weight(.bold))
+                    MarqueeText(station.name).font(.title3.weight(.bold))
                     Text(localization[radio.state.messageKey ?? (radio.isActive ? .radioLive : .statePaused)])
                         .font(.subheadline).foregroundStyle(Studio.secondary)
                 } else if let track = audio.currentTrack {
-                    Text(localization.title(of: track)).font(.title3.weight(.bold))
+                    MarqueeText(localization.title(of: track)).font(.title3.weight(.bold))
                     if case .failed(let reason) = audio.state {
                         Text(localization[reason.messageKey]).font(.subheadline).foregroundStyle(Studio.secondary)
                     } else if let name = track.artist.flatMap(Credits.primary) {
                         Button { router.open(.artist(ArtistLink(name: name))) } label: {
-                            Text(localization.artist(of: track)).font(.subheadline).foregroundStyle(Studio.secondary)
+                            MarqueeText(localization.artist(of: track)).font(.subheadline).foregroundStyle(Studio.secondary)
                         }
                         .buttonStyle(.pressable)
                         .accessibilityHint(localization[.goToArtist])
                     } else {
-                        Text(localization.artist(of: track)).font(.subheadline).foregroundStyle(Studio.secondary)
+                        MarqueeText(localization.artist(of: track)).font(.subheadline).foregroundStyle(Studio.secondary)
                     }
                 }
             }

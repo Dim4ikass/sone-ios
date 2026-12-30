@@ -22,8 +22,33 @@ extension AppContainer {
     }
 
     func connectAutoCache() {
-        NetworkStatus.shared.onChange { [autoCache] in autoCache.networkDidChange() }
+        NetworkStatus.shared.onChange { [weak self] in
+            self?.autoCache.networkDidChange()
+            self?.refreshOfflineFavorites()
+        }
+        autoCache.$saveFavorites.dropFirst().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshOfflineFavorites() }
+            .store(in: &cancellables)
+        library.$data.compactMap { $0.favorites }.removeDuplicates().receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.refreshOfflineFavorites() }
+            .store(in: &cancellables)
         library.history.$revision.sink { [autoCache] _ in autoCache.refreshSoon() }.store(in: &cancellables)
         library.$data.sink { [autoCache] _ in autoCache.refreshSoon() }.store(in: &cancellables)
+    }
+
+    func refreshOfflineFavorites() {
+        guard isAwake else { return }
+        guard autoCache.saveFavorites, NetworkStatus.shared.isUnmeteredWiFi else {
+            downloads.cancelAutomatic()
+            return
+        }
+        let data = library.data
+        let stored = Set(data.downloads)
+        let tracks = data.favorites.compactMap { id -> Track? in
+            guard !stored.contains(id), let song = data.items[id]?.playable, song.site != nil else { return nil }
+            return song
+        }
+        downloads.cancelAutomatic(except: Set(data.favorites))
+        downloads.download(tracks, background: true)
     }
 }

@@ -65,11 +65,11 @@ struct MixScreen: View {
                     }
                     Spacer(minLength: 0)
                 }
-                ListPlaybackActions { tracks }
+                ListPlaybackActions(isMix: true) { tracks }
                 LazyVStack(spacing: 0) {
                     ForEach(tracks) { track in
                         HStack(spacing: 0) {
-                            TrackRow(track: track, queue: tracks)
+                            TrackRow(track: track, queue: tracks, isMix: true)
                             DislikeButton(track: track)
                         }
                     }

@@ -35,12 +35,18 @@ struct StudioSwipe<Content: View>: View {
     @State private var width: CGFloat = 0
     @State private var shift = StudioShift()
     @State private var generation = 0
+    @State private var swipeCount = 0
 
     private let track: Track
+    private let compact: Bool
+    private let onHandover: ((Track) -> Void)?
     private let content: (Track) -> Content
 
-    init(track: Track, @ViewBuilder content: @escaping (Track) -> Content) {
+    init(track: Track, compact: Bool = false, onHandover: ((Track) -> Void)? = nil,
+         @ViewBuilder content: @escaping (Track) -> Content) {
         self.track = track
+        self.compact = compact
+        self.onHandover = onHandover
         self.content = content
     }
 
@@ -86,6 +92,7 @@ struct StudioSwipe<Content: View>: View {
             }
             .onChange(of: active) { _, ready in if !ready { clear() } }
             .onChange(of: reduced) { _, _ in clear() }
+            .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
             .onDisappear(perform: clear)
     }
 
@@ -112,9 +119,12 @@ struct StudioSwipe<Content: View>: View {
             clear()
             return
         }
-        let proposed = StudioMotion.step(value, started: started, queue: audio.queue)
+        // A mini title is often much narrower than a cover. A deliberate short drag should suffice.
+        let threshold: CGFloat = compact ? min(64, max(40, width * 0.35)) : 80
+        let proposed = StudioMotion.step(value, started: started, queue: audio.queue, threshold: threshold)
         let seen = pair?.direction == proposed && pair?.adjacent.id == StudioMotion.neighbor(proposed, in: audio.queue)?.id
         let step = reduced || seen ? proposed : 0
+        if compact && step != 0 { swipeCount += 1 }
         if step == 1 { audio.skipForward() }
         if step == -1 { audio.skipToPrevious() }
 
@@ -125,7 +135,9 @@ struct StudioSwipe<Content: View>: View {
         let target = -CGFloat(step) * pitch
         let movement = Motion.release(velocity: value?.velocity.x ?? 0, distance: target - shift.x, duration: 0.19)
         withAnimation(movement) { shift.x = target } completion: {
-            if generation == ticket { clear() }
+            guard generation == ticket else { return }
+            if step != 0, let pair, landing == StudioAnchor(audio.queue) { onHandover?(pair.adjacent) }
+            clear()
         }
     }
 

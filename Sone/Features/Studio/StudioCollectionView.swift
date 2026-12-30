@@ -59,6 +59,7 @@ struct StudioCollectionView<Extra: View>: View {
                 if !searching {
                     StudioCollectionHero(motion: motion, model: model, total: songs.total)
                     controls
+                    if songs.canDownload, let ids = model.ids { DownloadNote(songs: ids) }
                     if model.artistPage && !songs.queue.isEmpty {
                         Text(localization[model.localArtist ? .inLibrary : .popular])
                             .font(.headline.weight(.bold)).padding(.top, 12)
@@ -78,7 +79,7 @@ struct StudioCollectionView<Extra: View>: View {
                     }
                 } else {
                     StudioCollectionRows(songs: songs, chosen: $chosen, remove: model.list == nil ? nil : remove,
-                                         radioSource: model.radioSource)
+                                         radioSource: model.radioSource, isMix: model.isMix)
                 }
                 if !searching && chosen == nil { extra }
             }
@@ -135,7 +136,7 @@ struct StudioCollectionView<Extra: View>: View {
                 }
                 .background(Studio.surface, in: Circle())
                 StudioCollectionTitle(motion: motion, title: model.title, queue: songs.queue, searching: searching,
-                                      radioSource: model.radioSource)
+                                      radioSource: model.radioSource, isMix: model.isMix)
                 if chosen != nil {
                     Button(localization[.done]) { chosen = nil }.frame(minHeight: 44)
                 } else {
@@ -184,11 +185,11 @@ struct StudioCollectionView<Extra: View>: View {
             if songs.queue.count > 1 {
                 StudioButton(symbol: "shuffle", title: .shuffle) {
                     guard let first = songs.queue.randomElement(), let audio else { return }
-                    StudioCollectionPlayback.play(first, in: songs.queue, using: audio, source: model.radioSource)
+                    StudioCollectionPlayback.play(first, in: songs.queue, using: audio, source: model.radioSource, isMix: model.isMix)
                     if audio.queue.shuffle == .off { audio.setShuffle(.normal) }
                 }
             }
-            StudioCollectionPlaySlot(motion: motion, queue: songs.queue, radioSource: model.radioSource)
+            StudioCollectionPlaySlot(motion: motion, queue: songs.queue, radioSource: model.radioSource, isMix: model.isMix)
         }
     }
 
@@ -217,7 +218,7 @@ struct StudioCollectionView<Extra: View>: View {
             onPlay: {
                 let queue = ordered.compactMap(\.track)
                 if let first = queue.first {
-                    StudioCollectionPlayback.play(first, in: queue, using: audio, source: model.radioSource)
+                    StudioCollectionPlayback.play(first, in: queue, using: audio, source: model.radioSource, isMix: model.isMix)
                     chosen = nil
                 }
             },

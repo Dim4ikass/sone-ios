@@ -57,12 +57,12 @@ struct StudioDesignSample: View {
             HStack(spacing: 6) {
                 StudioSwatch().frame(width: 22, height: 22).clipShape(Circle())
                 HStack(spacing: 5) {
-                    Text(localization[.filterAll])
-                    Text(localization[.studioMusic])
-                        .padding(.horizontal, 6).padding(.vertical, 4)
-                        .foregroundStyle(Color.black).background(Studio.green, in: Capsule())
-                    Text(localization[.following])
-                    Text(localization[.playlists])
+                    ForEach(StudioHome.Section.allCases, id: \.self) { item in
+                        Text(localization[item.title])
+                            .padding(.horizontal, item == .music ? 6 : 0).padding(.vertical, 4)
+                            .foregroundStyle(item == .music ? Color.black : Color.white)
+                            .background(item == .music ? Studio.green : Color.clear, in: Capsule())
+                    }
                 }
                 .font(.system(size: 8, weight: .medium))
                 .padding(.horizontal, 6).padding(.vertical, 2)

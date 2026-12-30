@@ -149,13 +149,14 @@ struct DislikeButton: View {
     }
 
     var body: some View {
-        let isDisliked = recommendations.isDisliked(track)
+        let hidden = recommendations.hiddenSong(track)
+        let isDisliked = hidden != nil
         Button {
             tapCount += 1
             Task {
-                if isDisliked {
-                    await recommendations.allow(track)
-                } else {
+                if let hidden {
+                    await recommendations.remove(hidden)
+                } else if !recommendations.isDisliked(track) {
                     await recommendations.hide(
                         track, blockArtist: false, from: audio, skips: skips, toasts: toasts, localization: localization
                     )
@@ -170,6 +171,8 @@ struct DislikeButton: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
+        // Only a song-level choice can be reversed here. Artist exclusions stay intact.
+        .disabled(!isDisliked && recommendations.isDisliked(track))
         .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .accessibilityLabel(localization[isDisliked ? .allowAgain : .dislike])
     }

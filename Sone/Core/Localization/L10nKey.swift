@@ -479,6 +479,9 @@ enum L10nKey: String, CaseIterable {
     case storageCleared
     case autoCache
     case autoCacheHint
+    case saveFavoritesOffline
+    case saveFavoritesOfflineHint
+    case transferRate
     case autoCacheRecent
     case autoCacheBoth
     case autoCacheLoading

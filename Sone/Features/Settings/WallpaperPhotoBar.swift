@@ -1,13 +1,13 @@
 import Foundation
 import SwiftUI
 
-/// "Choose a photo" and "Reset" in one capsule. The lens rests on the photo and moves to the reset only for as long
-/// as the question about it is open.
+/// Only offer a reset while a photo or custom wallpaper can be removed.
 struct WallpaperPhotoBar: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
     @EnvironmentObject private var choice: InterfaceChoice
     @Environment(\.colorScheme) private var scheme
+    @ScaledMetric(relativeTo: .footnote) private var barHeight: CGFloat = 44
 
     private enum Action {
         case choose, reset
@@ -24,22 +24,21 @@ struct WallpaperPhotoBar: View {
     }
 
     var body: some View {
-        let coral = RGB(scheme == .dark ? 0xFF8980 : 0xB6322B).color
         let custom = choice.mode == .classic && appearance.wallpaper != appearance.design.defaultWallpaper
-        let canReset = appearance.photo != nil || custom
-        LensBar(items: [Action.choose, .reset], selection: place, height: 56,
-                isEnabled: { $0 == .choose || canReset }, onSelect: select) { action, _ in
-            Label(
-                localization[action == .choose ? .choosePhoto : .wallpaperReset],
-                systemImage: action == .choose ? "photo" : "arrow.uturn.backward"
-            )
-            .font(.footnote.weight(.semibold))
-            .foregroundStyle(action == .choose ? AnyShapeStyle(.primary) : AnyShapeStyle(coral))
-            .opacity(action == .reset && !canReset ? 0.62 : 1)
-            .multilineTextAlignment(.center)
-            .lineLimit(2)
-            .minimumScaleFactor(0.8)
-            .padding(.horizontal, 5)
+        let height = max(Metrics.touchTarget, barHeight)
+        Group {
+            if appearance.photo != nil || custom {
+                LensBar(items: [Action.choose, .reset], selection: place, height: height, onSelect: select) { action, _ in
+                    label(action)
+                }
+            } else {
+                Button(action: onChoose) {
+                    label(.choose)
+                        .frame(maxWidth: .infinity, minHeight: height)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+            }
         }
         .environment(\.appDesign, .liquidGlass)
         .insetSurface(in: Capsule())
@@ -64,6 +63,20 @@ struct WallpaperPhotoBar: View {
         .onChange(of: isQuestionPresented) { _, isPresented in
             if !isPresented { place = .choose }
         }
+    }
+
+    private func label(_ action: Action) -> some View {
+        let coral = RGB(scheme == .dark ? 0xFF8980 : 0xB6322B).color
+        return Label(
+            localization[action == .choose ? .choosePhoto : .wallpaperReset],
+            systemImage: action == .choose ? "photo" : "arrow.uturn.backward"
+        )
+        .font(.footnote.weight(.semibold))
+        .foregroundStyle(action == .choose ? AnyShapeStyle(.primary) : AnyShapeStyle(coral))
+        .multilineTextAlignment(.center)
+        .lineLimit(2)
+        .minimumScaleFactor(0.8)
+        .padding(.horizontal, 5)
     }
 
     private func select(_ action: Action) {

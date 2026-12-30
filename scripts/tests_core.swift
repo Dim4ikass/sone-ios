@@ -7,12 +7,14 @@ func testCore() async throws {
     testLogPrivacy()
     try testLogOnDisk()
     testBackoff()
+    testAudioRanges()
     try await testParallelRequests()
     try await testRetries()
     try await testCancelledRequests()
     testRepairLimits()
     testReplacements()
     testAutoCache()
+    await testFavoritePreference()
     testTransitions()
     try await testPausedDeck()
 }
@@ -21,12 +23,23 @@ func testCore() async throws {
 // while hardware is paused, including a stream whose source is still opening.
 @MainActor
 private func testPausedDeck() async throws {
+    // Windows uptime can stay unchanged across a 2 ms sleep. Observe an actual
+    // tick on both sides of pause so the freeze assertion cannot pass vacuously.
+    func waitForTick() async throws {
+        let start = ProcessInfo.processInfo.systemUptime
+        for _ in 0..<50 {
+            try await Task.sleep(for: .milliseconds(5))
+            if ProcessInfo.processInfo.systemUptime > start { return }
+        }
+        check(false, "pause: the fallback clock must advance during the test")
+    }
+
     let deck = PlaybackDeck(bus: 0)
     deck.play()
-    try await Task.sleep(for: .milliseconds(2))
+    try await waitForTick()
     deck.pause()
     let position = deck.elapsed
-    try await Task.sleep(for: .milliseconds(2))
+    try await waitForTick()
     check(position > 0 && deck.elapsed == position, "pause: elapsed stays frozen without a render clock")
     deck.play()
     check(deck.elapsed >= position, "resume: deck keeps the paused sample position")
@@ -102,6 +115,15 @@ private func testLogOnDisk() throws {
 }
 
 // MARK: - Limits for requests
+
+private func testAudioRanges() {
+    let range: Range<Int64> = 10..<20
+    check(HTTP.contentSize("bytes 10-19/30", for: range, count: 10) == 30, "audio: exact range")
+    check(HTTP.contentSize("Bytes  10-16/17", for: range, count: 7) == 17, "audio: last partial range")
+    check(HTTP.contentSize("bytes 0-9/30", for: range, count: 10) == nil, "audio: wrong offset with same length")
+    check(HTTP.contentSize("bytes 10-19/30", for: range, count: 8) == nil, "audio: truncated response")
+    check(HTTP.contentSize("bytes 10-19/*", for: range, count: 10) == nil, "audio: missing size")
+}
 
 private func testBackoff() {
     let steps = (1...7).map { RequestLimiter.backoff(attempt: $0, jitter: 0) }
@@ -278,8 +300,30 @@ private func testReplacements() {
 
 // MARK: - Cache for Wi-Fi
 
+@MainActor
+private func testFavoritePreference() {
+    let suite = "SoneOfflineTest-" + UUID().uuidString
+    guard let defaults = UserDefaults(suiteName: suite) else {
+        check(false, "offline favorites: isolated defaults")
+        return
+    }
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let service = AutoCacheService(defaults: defaults)
+    check(!service.saveFavorites, "offline favorites: off until requested")
+    service.saveFavorites = true
+    let restored = AutoCacheService(defaults: defaults)
+    check(restored.saveFavorites && !restored.isOn, "offline favorites: independent from temporary cache")
+    restored.reset()
+    check(!AutoCacheService(defaults: defaults).saveFavorites, "offline favorites: reset forgets the preference")
+}
+
 private func testAutoCache() {
     let songs = (0..<4).map { song($0, cover: nil) }
+    var queue = PlaybackQueue()
+    queue.start(songs, at: 0, isMix: true)
+    check(queue.isMix, "mix: feedback can skip a recommended song")
+    queue.start(songs, at: 0)
+    check(!queue.isMix, "mix: the same songs in a manual playlist must keep playing")
     let size = AutoCachePlan.size(of: songs[0])
     var plan = AutoCachePlan(limit: size * 100, used: 0, isOnWiFi: true)
     check(plan.next(of: songs, without: []) == .load(songs[0]), "auto cache: begins with the first song")

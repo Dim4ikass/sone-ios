@@ -6,6 +6,7 @@ struct StudioCollectionRows: View {
     var remove: ((Set<String>) -> Void)?
     var allowsSelection = true
     var radioSource: RadioSource? = nil
+    var isMix = false
 
     var body: some View {
         LazyVStack(spacing: 0) {
@@ -15,7 +16,7 @@ struct StudioCollectionRows: View {
                     row: row, queue: songs.queue, liked: songs.liked.contains(id),
                     downloaded: songs.downloaded.contains(id), selected: chosen?.contains(id),
                     select: allowsSelection ? { toggle(id) } : nil,
-                    remove: remove.map { callback in { callback([id]) } }, radioSource: radioSource
+                    remove: remove.map { callback in { callback([id]) } }, radioSource: radioSource, isMix: isMix
                 )
             }
         }
@@ -40,6 +41,7 @@ private struct StudioCollectionRow: View {
     let select: (() -> Void)?
     let remove: (() -> Void)?
     let radioSource: RadioSource?
+    let isMix: Bool
 
     var body: some View {
         if selected == nil, let track = row.track {
@@ -56,7 +58,7 @@ private struct StudioCollectionRow: View {
             Button {
                 if selected != nil { select?() }
                 else if let track = row.track {
-                    StudioCollectionPlayback.play(track, in: queue, using: audio, source: radioSource)
+                    StudioCollectionPlayback.play(track, in: queue, using: audio, source: radioSource, isMix: isMix)
                 }
             } label: {
                 HStack(spacing: 12) {
