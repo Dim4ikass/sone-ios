@@ -50,7 +50,7 @@ final class TabPager: ObservableObject {
     }
 
     /// Slides to the neighbor or back again. `select` makes the neighbor the current tab.
-    func end(_ value: PanValue?, select: (AppTab) -> Void) {
+    func end(_ value: PanValue?, reduced: Bool, select: (AppTab) -> Void) {
         guard let neighbor else { return }
         let velocity = value?.velocity.x ?? 0
         let isFar = -neighbor.side * Motion.projected(shift, velocity: velocity) > width / 2
@@ -58,7 +58,7 @@ final class TabPager: ObservableObject {
         let distance = (isTaken ? -neighbor.side * width : 0) - shift
         generation += 1
         let current = generation
-        withAnimation(Motion.release(velocity: velocity, distance: distance)) {
+        withAnimation(reduced ? nil : Motion.release(velocity: velocity, distance: distance, duration: 0.28)) {
             if isTaken {
                 self.neighbor = (previousTab(of: neighbor.tab, side: neighbor.side), -neighbor.side)
                 select(neighbor.tab)

@@ -22,8 +22,8 @@ struct StudioShelf<Content: View>: View {
             .padding(.horizontal, Studio.margin)
             .frame(minHeight: 44)
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(alignment: .top, spacing: 20) { content() }
-                    .padding(.horizontal, 18)
+                LazyHStack(alignment: .top, spacing: Studio.margin) { content() }
+                    .padding(.horizontal, Studio.margin)
             }
         }
     }
@@ -39,7 +39,7 @@ struct StudioCard<Art: View>: View {
         VStack(alignment: .leading, spacing: 10) {
             art().aspectRatio(1, contentMode: .fit)
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: title).font(.caption.weight(.semibold)).lineLimit(1)
+                Text(verbatim: title).font(.footnote.weight(.semibold)).lineLimit(small ? 1 : 2)
                 if !detail.isEmpty {
                     Text(verbatim: detail).font(.caption)
                         .foregroundStyle(Studio.secondary).lineLimit(small ? 1 : 2)

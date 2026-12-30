@@ -1,5 +1,24 @@
 import SwiftUI
 
+enum GalleryBounds {
+    static let choices: [AppDesignStyle?] = AppDesignStyle.allCases.map { Optional($0) } + [nil]
+
+    static func destination(_ index: Int, step: Int) -> Int {
+        min(choices.count - 1, max(0, index + step))
+    }
+
+    static func step(_ x: CGFloat, velocity: CGFloat, stride: CGFloat) -> Int {
+        let projected = x + velocity * 0.12
+        guard stride > 0, projected * x > 0, abs(projected) > stride * 0.25 else { return 0 }
+        return projected < 0 ? 1 : -1
+    }
+
+    static func drag(_ x: CGFloat, stride: CGFloat, index: Int) -> CGFloat {
+        let clamped = min(stride, max(-stride, x))
+        return destination(index, step: x < 0 ? 1 : -1) == index ? clamped * 0.1 : clamped
+    }
+}
+
 /// A fixed-scale, read-only scene. It shares the live palette and surface renderer without mounting screens
 /// that would start playback observers, network requests or navigation while flipping between designs.
 struct DesignSample: View {

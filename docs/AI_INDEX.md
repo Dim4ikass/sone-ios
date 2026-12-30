@@ -38,13 +38,13 @@ TabPages
 ~Graph 249 PlaybackDeck{.volume.elapsed play pause halt}{.isRunning observeSignal stop rebuild …}
 ~Importer{copyIntoSandbox}
 ~SessionController 152 BluetoothDevice;{.onEvent.outputInfo activate deactivate}
-~StreamCache 242 actor{open file loadedFile keep storedKeys …}
+~StreamCache 250 actor{open file loadedFile keep storedKeys …}
 +Ahead{cacheAhead usedBytes}
 AutoCachePlan{size next}
 AutoCacheService 183{.saveFavorites.isOn wake …}+DB{favoriteOnlineSongs recentOnlineSongs}
 CrossfadeCurve{saved save}
 DeviceEqualizers{key save clear}
-GrowingFile{.failure range read missingPiece write fail}
+GrowingFile{.size.failure Layout{piece range}read …}
 ImportReport ImportTarget;ProfileImportResult;+PlaylistImportResult{adding}
 LibraryStore 279{.data.isBusy loadStored reload …}
 +Covers{fillCovers retryCovers}
@@ -114,7 +114,7 @@ AppLanguage
 ArtistProfiles ArtistProfile;actor{profile}
 CoverAddress{best candidates isLetterboxed}
 CoverFinder CoverlessSong;{cover}+DB{songsWithoutCover saveCovers}
-CoverImageCache{Size{covering}image cached decoded …}
+CoverImageCache 161{Size{covering}image cached preview …}
 Deezer 212 DeezerArtist;DeezerRelease;DeezerSong;DeezerCatalog;{get rows artist artistID related catalog …}+DeezerSong{.track}
 ExportifyCSV{tracks}
 FragmentedAudio 278{defaults fragment index}
@@ -139,7 +139,7 @@ SoundCloud actor{search playlist get}
 +Audio 185{formats audio renew}
 StationLogos{stored cached load}
 Wikipedia 172 Biography;{biography parseIntroduction}
-YouTube 212 actor{search published playlist single isID …}
+YouTube 224 actor{search published playlist single isID …}
 +Audio 155{audio renew}
 +Mix{mix}
 
@@ -171,7 +171,7 @@ ConnectTransfer 174 ConnectTrack{valid key}+DB{connectQueue}{automatic take send
 ## Core/Theme
 AppDesignStyle 171 ActiveDesign{.tokens}+EnvironmentValues{.appDesign.designGlow}DesignRoot;ControlShape{inset}
 Appearance
-AppearanceStore 280{.chosenDesign.design choose …}
+AppearanceStore 279{.chosenDesign.design preheat choose …}
 ColorSampler{sample}
 CoverTones ToneCurve{color}
 DesignSurface 213 SurfaceFill;AeroChrome;SurfaceEdge;PrintFrame;SheetBackdrop
@@ -179,7 +179,7 @@ DesignSwitch{run}
 DesignTokens 179{palette}
 GlassSurface 205 SurfaceTone{rgb}GlassGroup;+View{glassSheet glassSurface glassPanel …}
 LCH{turn}
-Metrics{innerRadius playShift}Motion{release sheetRelease projected}
+Metrics{innerRadius playShift}Motion{overlay overlayRelease release …}
 PlaceholderArtwork{clear image}
 RGB{contrast mixed readable}
 ~Manager{.appearance.wallpaperAccent …}
@@ -187,7 +187,7 @@ UIImage+Downscale{downscaled squared}
 Wallpaper 173{presets suits resolvedBlock picture …}WallpaperScene{repainted}
 WallpaperCrop{frame}WallpaperSmoothing
 WallpaperLoops +Wallpaper{.loopAsset.loopAccent}
-WallpaperPainter 229 WallpaperLook;actor{paint}
+WallpaperPainter 247 WallpaperLook;actor{prepare paint}
 WallpaperPhotoStore WallpaperPhoto{Tone{apply}tone}{open save load delete}
 WallpaperPixels 223 PixelPlane{soften}BrightnessLevels;ToneTable{middle}wallpaperByte
 WallpaperThumbnails{cached load clear}
@@ -201,13 +201,13 @@ BlockTitle
 BlockWeather
 CoverArt +Track{.coverKey}
 CoverShelf 169 CoverCard;CardGrid;CompactCard;+Track{picture}
-CoverView 169 CoverSkeleton;ArtworkFocus
+CoverView 178 CoverSkeleton;ArtworkFocus
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue;+UIView{.usesSidewaysTouches.isScrolledToTop}
 EdgeFade +View{fadesAtSides}
 FeedMomentum
-LensBar 232 LensPicker
+LensBar 228 LensPicker
 LiveValue +View{reports}
 MarqueeText
 Memo
@@ -257,7 +257,7 @@ MixCard ~Art
 MixLook
 MixMotif MixFinish
 MixPrint
-StartGrid 158 StartPinButton;PinBadge
+StartGrid 159 StartPinButton;PinBadge
 StartPinStore StartPin;{.pins}
 
 ## Features/Library
@@ -305,7 +305,7 @@ InteractiveCover 257 CoverSwipe
 LocalSoundProfiles
 LyricsCard 213 LyricsModel{.content.textID}+[LyricLine]{.joinedText.isSynced}LyricsClock
 LyricsScreen 264
-MiniPlayer 253 MiniLift
+MiniPlayer 235 MiniLift
 PlaybackControls 220 PlayPauseButton;SkipButton;LikeButton;ShuffleButton;RepeatButton;ModeIcon
 ~Artwork 254 ~Transport
 ~Focus
@@ -384,8 +384,8 @@ BackupSection
 ConnectQueue
 ConnectSheet 242
 CrossfadeCurvePicker
-DesignPicker 279 GalleryBounds
-DesignSample 238
+DesignPicker 279
+DesignSample 257 GalleryBounds
 DiagnosticsSection
 LibraryDataSettings
 OfflineQuotaRow
@@ -414,16 +414,16 @@ WallpaperPicker 190
 ~Content 225 ~Backdrop;~Avatar;~Portrait;~Pill;~Field;…
 ~Create
 ~Details ~TrackTitle;~Share
-~Drawer 162 ~Menu
+~Drawer 169 ~Menu
 ~Explore 221 +ExploreService{loadStudioOverview}~ExploreGenre;~ExploreArtists;~ExploreTracks
 ~ExploreLibrary 156 ~ExplorePlaylists
 ~ExploreRadio 199 ~ExploreStation
-~Home 243 ~Shortcut
+~Home 244 ~Shortcut
 ~HomeFilters
 ~HomeRadio 181 ~LiveShelf;~ArtistStations;~RadioCard
 ~Library 234 ~LibraryRow
 ~ListPanel ~AlbumPanel
-~Mini 196 MiniTrackActions;~Save;~Play;~Output
+~Mini 180 ~Save;~Play;~Output
 ~Motion ~Anchor;~PlayerLayer
 ~Panel 166 +View{studioPanel studioTrackMenus studioHold}~ActionRow;~ActionLabel;~ActionHeader;~ListMenuButton;…
 ~PlaybackPanel
@@ -440,6 +440,6 @@ WallpaperPicker 190
 ~Shelves 156 ~Shelf;~Card;~TrackShelf;~PlaylistShelf;…
 ~StationPanel ~StartPin
 ~Stats 239 +StatsPeriod{.studioLabel}
-~Swipe 152
+~Swipe 175
 ~TrackPanel 198 ~PlayerOptions;~PlaylistPicker
 ~Transfer 243 ~TransferSelection

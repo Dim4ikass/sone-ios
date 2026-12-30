@@ -39,12 +39,27 @@ actor WallpaperPainter {
     }
 
     private var relief: Relief?
+    // At most one bundled wallpaper is retained while its gallery preview is on screen.
+    private var prepared: (wallpaper: Wallpaper, isDark: Bool, content: WallpaperLook.Content)?
+
+    func prepare(_ wallpaper: Wallpaper?, isDark: Bool) {
+        guard !Task.isCancelled else { return }
+        prepared = nil
+        guard let wallpaper, wallpaper != .photo, !wallpaper.isDrawn else { return }
+        let content = paint(Request(wallpaper: wallpaper, photo: nil, isDark: isDark, smoothing: .off, tones: nil))
+        if !Task.isCancelled { prepared = (wallpaper, isDark, content) }
+    }
 
     /// Enough for the largest iPhone screen. The photos of some designs may be larger.
     private static let longSide: CGFloat = 2800
 
     func paint(_ request: Request) -> WallpaperLook.Content {
         let (wallpaper, isDark) = (request.wallpaper, request.isDark)
+        if let prepared, prepared.wallpaper == wallpaper, prepared.isDark == isDark,
+           request.tones == nil, request.smoothing == .off {
+            self.prepared = nil
+            return prepared.content
+        }
         let curve = request.tones.map { ToneCurve($0, isDark: isDark) }
         if let scene = wallpaper.scene(isDark: isDark) {
             return .scene(curve.map { scene.repainted($0) } ?? scene)
@@ -101,6 +116,7 @@ actor WallpaperPainter {
     // MARK: - Own colors
 
     private func soften(_ image: UIImage, request: Request) -> UIImage? {
+        guard !Task.isCancelled else { return nil }
         let tone: WallpaperPhoto.Tone?
         if request.wallpaper == .photo {
             tone = request.photo?.tone(isDark: request.isDark)
@@ -111,10 +127,12 @@ actor WallpaperPainter {
         guard request.smoothing != .off || tone != nil else { return image.preparingForDisplay() }
         guard let source = Bitmap(image) else { return nil }
         let spread = request.smoothing.spread * Double(max(source.width, source.height))
-        let planes = (0..<3).map { index in
+        var planes: [PixelPlane] = []
+        for index in 0..<3 {
+            guard !Task.isCancelled else { return nil }
             var plane = source.channel(index)
             plane.soften(spread: spread)
-            return plane
+            planes.append(plane)
         }
         guard !Task.isCancelled else { return nil }
         return Bitmap(planes, tone: tone).image

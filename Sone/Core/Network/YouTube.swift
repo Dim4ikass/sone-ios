@@ -51,6 +51,7 @@ actor YouTube {
 
     /// Anonymous identity that YouTube expects with every request. Lives only in memory.
     private var visitor: (id: String, date: Date)?
+    private var visitorRequest: Task<String?, Error>?
     /// The client that delivered last. The ones before it would most likely refuse again.
     var preferred = 0
 
@@ -175,6 +176,7 @@ actor YouTube {
 
     func post(_ path: String, _ fields: [String: Any], as client: Client) async throws -> JSON {
         let visitor = try await visitorID()
+        try Task.checkCancellation()
         var body = fields
         var context: [String: Any] = client.device
         context["clientName"] = client.name
@@ -197,7 +199,17 @@ actor YouTube {
     func warm() async { _ = try? await visitorID() }
 
     private func visitorID() async throws -> String? {
+        try Task.checkCancellation()
         if let visitor, Date().timeIntervalSince(visitor.date) < 1800 { return visitor.id }
+        if let visitorRequest { return try await visitorRequest.value }
+        // A tap during launch can use the same request already warming the connection.
+        let request = Task { try await requestVisitorID() }
+        visitorRequest = request
+        defer { visitorRequest = nil }
+        return try await request.value
+    }
+
+    private func requestVisitorID() async throws -> String? {
         let web = Self.web
         let context = ["client": ["clientName": web.name, "clientVersion": web.version, "hl": "en", "gl": "US"]]
         var request = URLRequest(url: try HTTP.url("https://www.youtube.com/youtubei/v1/visitor_id", [("prettyPrint", "false")]))

@@ -3,7 +3,7 @@ import Foundation
 /// Loads audio from the internet into `Caches/AudioCache` and keeps it there for the next time.
 ///
 /// A track can play while the rest of it is still loading. The bytes go from the network to the disk
-/// in pieces of 512 KB, so the length of a track does not matter for the memory. When the cache is
+/// in pieces of at most 256 KiB, so the length of a track does not matter for the memory. When the cache is
 /// full, the tracks that were not played for the longest time are deleted. The limit is the
 /// setting `cache_limit_bytes`, 2 GB by default.
 ///
@@ -16,7 +16,7 @@ actor AudioStreamCache {
 
     enum Stream {
         case complete(URL)
-        case growing(GrowingFile, duration: TimeInterval)
+        case growing(GrowingFile, duration: TimeInterval, platform: AudioPlatform)
     }
 
     struct Download {
@@ -75,7 +75,7 @@ actor AudioStreamCache {
         switch try await open(track) {
         case .complete(let url):
             return url
-        case .growing(let file, _):
+        case .growing(let file, _, _):
             guard let name = track.storageName else { throw OnlineFailure.unavailable }
             if let filling = downloads[name]?.filling { return try await filling.value }
             guard let url = stored(name) else { throw file.failure ?? CancellationError() }
@@ -145,15 +145,22 @@ actor AudioStreamCache {
 
     private func begin(_ track: Track, name: String, id: UUID, quality: StreamQuality) async throws -> Stream {
         var audio = try await SongResolver.audio(for: track, quality: quality)
-        let first = try await audio.load(0..<min(GrowingFile.pieceSize, audio.size))
+        try Task.checkCancellation()
+        let layout = GrowingFile.Layout(size: audio.size, fastStart: NetworkStatus.shared.isUnmeteredWiFi)
+        let first = try await audio.load(layout.range(of: 0))
 
         guard downloads[name]?.id == id else { throw CancellationError() }
         let part = folder.appendingPathComponent(id.uuidString + Self.partSuffix)
-        let file = try GrowingFile(url: part, size: audio.size)
+        let file = try GrowingFile(url: part, layout: layout)
         try file.write(first, piece: 0)
         let rest = audio
         downloads[name]?.filling = Task { try await self.fill(file, from: rest, name: name, id: id) }
-        return .growing(file, duration: audio.duration)
+        let platform: AudioPlatform
+        switch audio.origin {
+        case .youtube: platform = .youtube
+        case .soundcloud: platform = .soundcloud
+        }
+        return .growing(file, duration: audio.duration, platform: platform)
     }
 
     private func fill(_ file: GrowingFile, from source: RemoteAudio, name: String, id: UUID) async throws -> URL {
@@ -161,7 +168,8 @@ actor AudioStreamCache {
         var audio = source
         do {
             while let piece = file.missingPiece() {
-                try file.write(try await audio.load(file.range(of: piece)), piece: piece)
+                try Task.checkCancellation()
+                try file.write(try await audio.load(file.layout.range(of: piece)), piece: piece)
             }
             // Open readers keep their access, renaming does not touch the content.
             return try store(file.url, as: name, audio.quality, audio.fileExtension)

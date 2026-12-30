@@ -8,6 +8,7 @@ struct ProfileDrawerView: View {
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var updates: UpdatesService
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     @EnvironmentObject private var appearance: AppearanceStore
     @State private var isEditing = false
@@ -81,7 +82,7 @@ struct ProfileDrawerView: View {
     private func row(_ title: L10nKey, symbolName: String, route: AppRoute, count: Int = 0) -> some View {
         Button {
             // The menu stays below until the screen has covered it. Closing it at the same time would move twice as much.
-            withAnimation(Motion.smooth) {
+            withAnimation(Motion.overlay(reduced: reduced)) {
                 router.openMenuScreen(route)
             } completion: {
                 router.isDrawerOpen = false

@@ -10,7 +10,7 @@ struct DesignPicker: View {
     @State private var browsing = false
 
     var body: some View {
-        let design: AppDesignStyle? = choice.mode == .studio ? nil : appearance.chosenDesign
+        let design: AppDesignStyle? = choice.mode == .studio ? nil : appearance.design
         Button { browsing = true } label: {
             HStack(spacing: 10) {
                 Group {
@@ -45,10 +45,7 @@ struct DesignPicker: View {
 
     /// The gallery closes together with the change, see `DesignSwitch`. Nil stands for Studio.
     private func apply(_ selection: AppDesignStyle?, instead current: AppDesignStyle?) {
-        guard selection != current else {
-            browsing = false
-            return
-        }
+        guard selection != current else { browsing = false; return }
         appearance.choose(selection, close: { browsing = false }, change: { [choice, router] in
             choice.select(selection == nil ? .studio : .classic, router: router)
         })
@@ -57,6 +54,8 @@ struct DesignPicker: View {
 
 private struct DesignGallery: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var appearance: AppearanceStore
+    @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var reset: DataResetService
     @Environment(\.dismiss) private var dismiss
@@ -84,6 +83,7 @@ private struct DesignGallery: View {
     }
 
     var body: some View {
+        let target = phase == .active && selected != current ? selected : nil
         ScrollView {
             VStack(spacing: 10) {
                 heading
@@ -100,6 +100,7 @@ private struct DesignGallery: View {
                 swatches
                 Text(localization[selected?.hintKey ?? .studioDesignHint])
                     .font(.footnote)
+                    .contentTransition(.opacity)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 30)
@@ -114,6 +115,13 @@ private struct DesignGallery: View {
             .allowsHitTesting(false)
         }
         .fontDesign(.default)
+        .task(id: target) {
+            if target != nil {
+                do { try await Task.sleep(for: .milliseconds(150)) } catch { return }
+            }
+            await appearance.preheat(ProcessInfo.processInfo.isLowPowerModeEnabled ? nil : target)
+        }
+        .onDisappear { Task { await appearance.preheat(nil) } }
         .sensoryFeedback(.selection, trigger: index)
     }
 
@@ -159,6 +167,7 @@ private struct DesignGallery: View {
     private var heading: some View {
         Text(localization[selected?.titleKey ?? .shellStudio])
             .font(.title2.weight(.bold))
+            .contentTransition(.opacity)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
     }
@@ -169,6 +178,7 @@ private struct DesignGallery: View {
                 let style = designs[item]
                 Button {
                     // Only slide adjacent cards. A distant swatch must not fly through unrelated designs.
+                    guard item != index else { return }
                     let distant = abs(item - index) > 1
                     withAnimation(reduced ? nil : (distant ? .easeOut(duration: 0.15) : Motion.tab)) {
                         if distant { jump += 1 }
@@ -198,7 +208,6 @@ private struct DesignGallery: View {
             }
         }
     }
-
 }
 
 /// Keep drag updates local so the wallpaper strip and controls do not rebuild on every frame.
@@ -209,6 +218,7 @@ private struct GalleryCarousel: View {
     let dark: Bool
     private let designs = GalleryBounds.choices
     @State private var drag: CGFloat = 0
+    @State private var live = LiveValue()
 
     var body: some View {
         GeometryReader { proxy in
@@ -235,16 +245,20 @@ private struct GalleryCarousel: View {
             .frame(width: proxy.size.width, height: proxy.size.height)
             .clipped()
             .contentShape(Rectangle())
+            .reports(CGFloat(index) - drag / stride, to: live)
             .onChange(of: reduced) { _, _ in drag = 0 }
             .onChange(of: page) { _, _ in drag = 0 }
-            .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: { value in
+            .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, canBegin: { _, _ in
+                live.grab()
+                return true
+            }, onChange: { value in
                 guard !reduced else { return }
-                let x = value.translation.x
+                let x = (CGFloat(index) - live.grabbed) * stride + value.translation.x
                 drag = GalleryBounds.drag(x, stride: stride, index: index)
             }, onEnd: { value in
                 guard let value else { move(0); return }
-                let projected = value.translation.x + value.velocity.x * 0.12
-                let step = abs(projected) > stride * 0.25 ? (projected < 0 ? 1 : -1) : 0
+                let x = reduced ? value.translation.x : drag
+                let step = GalleryBounds.step(x, velocity: value.velocity.x, stride: stride)
                 move(step, stride: stride, velocity: value.velocity.x)
             }))
         }
@@ -256,24 +270,10 @@ private struct GalleryCarousel: View {
     private func move(_ step: Int, stride: CGFloat = 0, velocity: CGFloat = 0) {
         let next = GalleryBounds.destination(index, step: step)
         let distance = CGFloat(index - next) * stride - drag
-        let snap = Motion.release(velocity: velocity, distance: distance, duration: 0.3)
+        let snap = Motion.release(velocity: velocity, distance: distance, duration: 0.24)
         withAnimation(reduced ? nil : snap) {
             drag = 0
             index = next
         }
-    }
-}
-
-enum GalleryBounds {
-    // The local Studio shell is independent of the six synced wallpaper designs.
-    static let choices: [AppDesignStyle?] = AppDesignStyle.allCases.map { Optional($0) } + [nil]
-
-    static func destination(_ index: Int, step: Int) -> Int {
-        min(choices.count - 1, max(0, index + step))
-    }
-
-    static func drag(_ x: CGFloat, stride: CGFloat, index: Int) -> CGFloat {
-        let clamped = min(stride, max(-stride, x))
-        return destination(index, step: x < 0 ? 1 : -1) == index ? clamped * 0.1 : clamped
     }
 }

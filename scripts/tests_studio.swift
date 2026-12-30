@@ -35,13 +35,24 @@ func testStudio() {
     check(!StudioMotion.horizontal(diagonal) && !StudioMotion.vertical(diagonal), "Studio: diagonal has no owner")
     check(StudioMotion.horizontal(CGPoint(x: -125, y: 100)), "Studio: horizontal threshold")
     check(StudioMotion.vertical(CGPoint(x: -80, y: 110)), "Studio: vertical threshold")
+    check(StudioMotion.grip(live: -140, target: -180, pitch: 180) == 40
+        && StudioMotion.grip(live: 140, target: 180, pitch: 180) == -40,
+          "Mini player: re-grab a settling skip from either side without a jump")
+    check(StudioMotion.grip(live: -36, target: 0, pitch: 180) == -36
+        && StudioMotion.grip(live: 184, target: 180, pitch: 180) == 0,
+          "Mini player: a cancelled swipe keeps the visible offset and ignores overshoot")
     check(!SheetMotion.opens(nil) && !SheetMotion.opens(pan(0, -39)), "Player: cancelled or short lift")
     check(SheetMotion.opens(pan(0, -40)) && SheetMotion.opens(pan(0, -12, vy: -200)), "Player: drag and flick open")
     check(TabBar.drop(for: 34, studio: true) == 16 && TabBar.drop(for: 34) == 15
         && TabBar.drop(for: 0, studio: true) == 0, "Studio: lower bar still clears the home indicator")
-    check(!TabBar.fitsMiniActions(width: 296, studio: true) && TabBar.fitsMiniActions(width: 351, studio: true)
-        && !TabBar.fitsMiniActions(width: 351, studio: false) && TabBar.fitsMiniActions(width: 366, studio: false),
-          "Mini player: paired actions preserve title space on narrow screens")
+    check(!TabBar.fitsMiniOutput(width: 366) && TabBar.fitsMiniOutput(width: 406),
+          "Mini player: preserve room for a title and all three transport controls before adding output")
+    check(TabBar.height - 8 >= Metrics.touchTarget && TabBar.studioHeight >= Metrics.touchTarget,
+          "Navigation: compact bars retain full-size tap targets")
+    check(GalleryBounds.step(-64, velocity: 0, stride: 240) == 1
+        && GalleryBounds.step(14, velocity: 450, stride: 240) == -1
+        && GalleryBounds.step(44, velocity: -1000, stride: 240) == 0,
+          "Design gallery: drag and flick select an adjacent design, a reversal cancels")
     check(SheetMotion.opacity(at: 1, fades: false, docked: true) == 0
         && SheetMotion.opacity(at: 0.8, fades: false, docked: true) == 1
         && SheetMotion.opacity(at: 0.5, fades: true, docked: true) == 0.5, "Studio: blend into the mini or reduce motion")

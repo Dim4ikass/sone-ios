@@ -34,8 +34,8 @@ struct TabBar: View {
     /// Width of the bars with their margin at both sides, for iPads.
     static let maxWidth: CGFloat = 560
     static let margin: CGFloat = Metrics.gap
-    static let height: CGFloat = 60
-    static let studioHeight: CGFloat = 54
+    static let height: CGFloat = 56
+    static let studioHeight: CGFloat = 52
     static let spacing: CGFloat = 8
 
     // Leave room for the home indicator and keep the original position on flat screens.
@@ -43,11 +43,10 @@ struct TabBar: View {
         min(studio ? 16 : 15, max(0, bottomInset - (studio ? 18 : 19)))
     }
 
-    /// Keep a full-size cover, the gap and at least 64 points of text alongside the controls.
-    nonisolated static func fitsMiniActions(width: CGFloat, studio: Bool) -> Bool {
-        let controls = Metrics.touchTarget * (studio ? 4 : 5)
-        let insets: CGFloat = studio ? 16 : 24
-        return width >= insets + 44 + 8 + 64 + controls
+    /// Studio always keeps all three transport controls. Show the output picker when
+    /// the cover, title and its margins still have enough room.
+    nonisolated static func fitsMiniOutput(width: CGFloat) -> Bool {
+        width >= 16 + 44 + 8 + 132 + 4 * Metrics.touchTarget
     }
 
     private static let items = AppTab.allCases.map { Item.tab($0) } + [.add]
@@ -116,7 +115,7 @@ struct TabBar: View {
                     .font(.system(size: 19, weight: .semibold))
                     .frame(height: 22)
                 Text(localization[tab.titleKey])
-                    .font(.system(size: 10.5, weight: isMarked ? .bold : .semibold))
+                    .font(.caption2.weight(isMarked ? .bold : .semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
             }
@@ -127,7 +126,7 @@ struct TabBar: View {
                     .font(.system(size: 20, weight: .semibold))
                     .frame(height: 22)
                 Text(localization[.create])
-                    .font(.system(size: 10.5, weight: .semibold))
+                    .font(.caption2.weight(.semibold))
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
             .foregroundStyle(ink(isMarked))

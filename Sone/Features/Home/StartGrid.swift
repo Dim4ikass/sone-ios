@@ -60,6 +60,7 @@ struct StartGrid: View {
 private struct StartTiles: View {
     let played: [String]
     @Environment(\.appDesign) private var design
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
@@ -83,10 +84,10 @@ private struct StartTiles: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 GlassGroup(spacing: 0) {
-                    let gap: CGFloat = design == .scrapbook ? 3 : (design == .blockworld ? 7 : Metrics.gap)
+                    let gap: CGFloat = design == .scrapbook ? 4 : (design == .blockworld ? 8 : 10)
                     VStack(spacing: gap) {
                         ForEach(0..<((tiles.count + 1) / 2), id: \.self) { row in
-                            HStack(spacing: Metrics.gap) {
+                            HStack(spacing: design == .scrapbook ? Metrics.gap : gap) {
                                 ForEach(0..<min(2, tiles.count - row * 2), id: \.self) { column in
                                     let index = row * 2 + column
                                     shortcut(tiles[index]).environment(\.paperIndex, index)
@@ -94,7 +95,7 @@ private struct StartTiles: View {
                             }
                         }
                     }
-                    .animation(Motion.smooth, value: tiles)
+                    .animation(reduced ? nil : Motion.tab, value: tiles)
                 }
             }
         }

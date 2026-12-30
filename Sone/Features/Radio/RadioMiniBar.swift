@@ -5,6 +5,7 @@ struct RadioMiniBar: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     let station: RadioStation
     let padding: CGFloat
@@ -40,11 +41,11 @@ struct RadioMiniBar: View {
 
             HStack(spacing: 0) {
                 RadioPlayButton()
-                Button { withAnimation(Motion.smooth) { radio.stop() } } label: {
+                Button { radio.stop() } label: {
                     Image(systemName: "xmark")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.secondary)
-                        .frame(width: 40, height: Metrics.touchTarget)
+                        .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
@@ -53,7 +54,7 @@ struct RadioMiniBar: View {
             .padding(.leading, 6)
         }
         .padding(padding)
-        .animation(Motion.snappy, value: radio.state)
+        .animation(Motion.overlay(reduced: reduced), value: radio.state)
         .bottomBarPanel()
         .modifier(MiniLift())
     }

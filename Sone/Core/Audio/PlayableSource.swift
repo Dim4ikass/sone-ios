@@ -70,14 +70,23 @@ enum AudioSourceLoader {
             if let source = try? await open(url, platform: platform) { return source }
         }
         let cache = AudioStreamCache.shared
-        if !isComplete, case .growing(let file, let duration) = try await cache.open(track),
-           let decoder = try? await StreamDecoder.open(file) {
-            let platform = await SongResolver.platform(of: track)
-            return PlayableSource(content: .stream(decoder, duration: duration), platform: platform, fileKind: "AAC")
+        let url: URL
+        if isComplete {
+            url = try await cache.file(for: track)
+        } else {
+            switch try await cache.open(track) {
+            case .complete(let stored):
+                url = stored
+            case .growing(let file, let duration, let platform):
+                if let decoder = try? await StreamDecoder.open(file) {
+                    return PlayableSource(content: .stream(decoder, duration: duration), platform: platform, fileKind: "AAC")
+                }
+                // Core Audio cannot read every kind of file before its end has arrived.
+                try Task.checkCancellation()
+                url = try await cache.file(for: track)
+            }
         }
 
-        // Core Audio cannot read every kind of file before its end has arrived.
-        let url = try await cache.file(for: track)
         let platform = await SongResolver.platform(of: track)
         do {
             return try await open(url, platform: platform)
