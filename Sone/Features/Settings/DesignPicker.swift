@@ -17,15 +17,22 @@ struct DesignPicker: View {
                     if let design { DesignPreview(design: design, isMini: true) }
                     else { StudioSwatch() }
                 }
-                    .frame(width: 50, height: 44)
-                    .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .frame(width: 50, height: 44)
+                .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .scaleEffect(0.8)
+                .frame(width: 40, height: 36)
+                .accessibilityHidden(true)
                 Text(localization[.design]).font(.subheadline.weight(.semibold))
                 Spacer(minLength: 0)
                 Text(localization[design?.titleKey ?? .shellStudio])
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.trailing)
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
+            .frame(minHeight: Metrics.touchTarget)
+            .settingsCard(verticalPadding: 6)
             .contentShape(Rectangle())
         }
         .buttonStyle(.pressable)
@@ -61,6 +68,7 @@ private struct DesignGallery: View {
     @State private var jump = 0
 
     private let designs = GalleryBounds.choices
+    private let current: AppDesignStyle?
     private let onApply: (AppDesignStyle?) -> Void
     private var selected: AppDesignStyle? { designs[index] }
 
@@ -69,63 +77,37 @@ private struct DesignGallery: View {
     }
 
     init(design: AppDesignStyle?, dark: Bool, onApply: @escaping (AppDesignStyle?) -> Void) {
+        self.current = design
         self.onApply = onApply
         _index = State(initialValue: GalleryBounds.choices.firstIndex(of: design) ?? 0)
         _dark = State(initialValue: dark)
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.body.weight(.semibold))
-                        .frame(width: 44, height: 44)
-                        .background { Circle().fill(Color.primary.opacity(0.09)) }
-                }
-                .foregroundStyle(.primary)
-                .accessibilityLabel(localization[.cancel])
-                Spacer(minLength: 4)
-                lighting
-                Button {
-                    guard !blocked else { return }
-                    onApply(selected)
-                } label: {
-                    Text(localization[.designApply])
-                        .font(.subheadline.weight(.semibold))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 11)
-                        .foregroundStyle(scheme == .dark ? Color.black : Color.white)
-                        .background { Capsule().fill(Color.primary) }
-                }
-                .disabled(blocked)
-            }
-            .padding(.horizontal, 20)
-            .padding(.top, 18)
-            .padding(.bottom, 8)
-            ScrollView {
-                VStack(spacing: 10) {
-                    heading
-                    Picker(localization[.design], selection: $page) {
-                        ForEach([L10nKey.home, .designPlayer, .library], id: \.self) { key in
-                            Text(localization[key]).tag(key)
-                        }
+        ScrollView {
+            VStack(spacing: 10) {
+                heading
+                Picker(localization[.design], selection: $page) {
+                    ForEach([L10nKey.home, .designPlayer, .library], id: \.self) { key in
+                        Text(localization[key]).tag(key)
                     }
-                    .pickerStyle(.segmented)
-                    .padding(.horizontal, 20)
-                    GalleryCarousel(index: $index, page: page, dark: dark)
-                        .id(jump)
-                        .transition(.opacity)
-                    swatches
-                    Text(localization[selected?.hintKey ?? .studioDesignHint])
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .padding(.horizontal, 30)
                 }
-                .padding(.vertical, 4)
+                .pickerStyle(.segmented)
+                .padding(.horizontal, 20)
+                GalleryCarousel(index: $index, page: page, dark: dark)
+                    .id(jump)
+                    .transition(.opacity)
+                swatches
+                Text(localization[selected?.hintKey ?? .studioDesignHint])
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, 30)
             }
-            .sheetScrollEdges()
+            .padding(.top, 24)
+            .padding(.bottom, 4)
         }
+        .floatingTopBar { controls }
         .background {
             RadialGradient(colors: [(selected?.defaultWallpaper.accent.color ?? Studio.green).opacity(0.30), .clear],
                            center: .center, startRadius: 40, endRadius: 370)
@@ -135,17 +117,43 @@ private struct DesignGallery: View {
         .sensoryFeedback(.selection, trigger: index)
     }
 
-    @ViewBuilder private var lighting: some View {
-        if let selected, selected != .blockworld {
-            Button { dark.toggle() } label: {
-                Image(systemName: dark ? "moon.fill" : "sun.max.fill")
-                    .frame(width: 44, height: 44)
-                    .background { Circle().fill(Color.primary.opacity(0.09)) }
+    private var controls: some View {
+        HStack(spacing: 4) {
+            Button { dismiss() } label: { icon("xmark") }
+                .accessibilityLabel(localization[.cancel])
+            if let selected, selected != .blockworld {
+                Button { dark.toggle() } label: { icon(dark ? "moon.fill" : "sun.max.fill") }
+                    .accessibilityLabel(localization[.theme])
+                    .accessibilityValue(localization[dark ? .themeDark : .themeLight])
             }
-            .foregroundStyle(.primary)
-            .accessibilityLabel(localization[.theme])
-            .accessibilityValue(localization[dark ? .themeDark : .themeLight])
+            Spacer(minLength: 4)
+            if selected != current {
+                Button { if !blocked { onApply(selected) } } label: {
+                    Text(localization[.designApply])
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: 36)
+                        .foregroundStyle(scheme == .dark ? Color.black : Color.white)
+                        .background { Capsule().fill(Color.primary) }
+                        .frame(minHeight: Metrics.touchTarget)
+                        .contentShape(Rectangle())
+                }
+                .disabled(blocked)
+            }
         }
+        .buttonStyle(.pressable)
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 4)
+    }
+
+    private func icon(_ symbol: String) -> some View {
+        Image(systemName: symbol).font(.subheadline.weight(.semibold))
+            .foregroundStyle(.primary)
+            .frame(width: 36, height: 36)
+            .background { Circle().fill(Color.primary.opacity(0.09)) }
+            .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
+            .contentShape(Rectangle())
     }
 
     private var heading: some View {
@@ -240,7 +248,8 @@ private struct GalleryCarousel: View {
                 move(step, stride: stride, velocity: value.velocity.x)
             }))
         }
-        .frame(height: 462)
+        .aspectRatio(244 / (374 * 0.74), contentMode: .fit)
+        .frame(maxHeight: 462)
         .accessibilityHidden(true)
     }
 

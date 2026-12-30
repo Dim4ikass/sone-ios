@@ -7,6 +7,9 @@ struct StudioAnchor: Equatable {
     let occurrence: Int?
     let revision: Int
     let repeatMode: RepeatMode
+    let shuffle: ShuffleMode
+    let previous: Int?
+    let next: Int?
 
     init(_ queue: PlaybackQueue) {
         id = queue.current?.id
@@ -14,6 +17,9 @@ struct StudioAnchor: Equatable {
         occurrence = queue.currentPosition
         revision = queue.revision
         repeatMode = queue.repeatMode
+        shuffle = queue.shuffle
+        previous = queue.index > 0 ? queue.positions[queue.index - 1] : nil
+        next = queue.skipTarget.map { queue.positions[$0] }
     }
 }
 
@@ -33,11 +39,12 @@ enum StudioMotion {
         return nil
     }
 
-    static func step(_ value: PanValue?, started: StudioAnchor?, queue: PlaybackQueue) -> Int {
+    static func step(_ value: PanValue?, started: StudioAnchor?, queue: PlaybackQueue, threshold: CGFloat = 80) -> Int {
         guard let value, started == StudioAnchor(queue), queue.current != nil else { return 0 }
         let distance = Motion.projected(value.translation.x, velocity: value.velocity.x)
-        if distance < -80 && neighbor(1, in: queue) != nil { return 1 }
-        if distance > 80 && neighbor(-1, in: queue) != nil { return -1 }
+        guard distance * value.translation.x > 0 else { return 0 }
+        if distance < -threshold && neighbor(1, in: queue) != nil { return 1 }
+        if distance > threshold && neighbor(-1, in: queue) != nil { return -1 }
         return 0
     }
 

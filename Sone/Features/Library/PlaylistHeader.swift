@@ -70,9 +70,11 @@ struct ListPlaybackActions: View {
     @Environment(\.colorScheme) private var colorScheme
 
     let compact: Bool
+    let isMix: Bool
     let tracks: () -> [Track]
 
-    init(compact: Bool = false, tracks: @escaping () -> [Track]) {
+    init(compact: Bool = false, isMix: Bool = false, tracks: @escaping () -> [Track]) {
+        self.isMix = isMix
         self.compact = compact
         self.tracks = tracks
     }
@@ -104,7 +106,7 @@ struct ListPlaybackActions: View {
     private func start(shuffled: Bool) {
         let queue = tracks()
         guard let audio, let first = shuffled ? queue.randomElement() : queue.first else { return }
-        audio.play(first, in: queue)
+        audio.play(first, in: queue, isMix: isMix)
         if shuffled && audio.queue.shuffle == .off { audio.setShuffle(.normal) }
     }
 }
@@ -212,6 +214,12 @@ struct DownloadNote: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .monospacedDigit()
+                if active.count == downloads.active.count, downloads.downloadBytesTotal > 0 {
+                    Text(transferSummary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .monospacedDigit()
+                }
             }
             if !failed.isEmpty {
                 HStack(spacing: Metrics.gap) {
@@ -225,5 +233,17 @@ struct DownloadNote: View {
             }
         }
         .animation(Motion.smooth, value: active.count)
+    }
+
+    private var transferSummary: String {
+        func size(_ bytes: Int64) -> String {
+            ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+        }
+        let received = downloads.downloadBytesReceived
+        let total = downloads.downloadBytesTotal
+        let rate = downloads.downloadBytesPerSecond
+        let percent = (Double(received) / Double(max(1, total))).formatted(.percent.precision(.fractionLength(0)))
+        let detail = "\(percent) · \(size(received)) / \(size(total))"
+        return rate > 0 ? detail + " · " + String(format: localization[.transferRate], size(rate)) : detail
     }
 }

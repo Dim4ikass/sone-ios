@@ -45,7 +45,7 @@ enum StudioShortcut: Identifiable {
 }
 
 struct StudioHome: View {
-    enum Section: Hashable { case all, music, following, playlists }
+    enum Section: Hashable, CaseIterable { case all, music, following, playlists }
 
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
@@ -58,6 +58,7 @@ struct StudioHome: View {
     @EnvironmentObject private var catalog: StudioCatalog
     @Environment(\.visualsPaused) private var paused
     @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var section = Section.music
     @State private var change = 0
     @ObservedObject private var resume = HomeResumeStore.shared
@@ -99,6 +100,11 @@ struct StudioHome: View {
             }
             .padding(.top, 4)
             .padding(.bottom, 20)
+            .phaseAnimator([false, true], trigger: section) { feed, entering in
+                feed.offset(y: entering && !reduced ? 6 : 0)
+            } animation: { entering in
+                entering || reduced ? nil : Motion.tab
+            }
         }
         .modifier(HomeArt(enabled: active && (section == .music || section == .all)))
         .onChange(of: section) { _, _ in change += 1 }

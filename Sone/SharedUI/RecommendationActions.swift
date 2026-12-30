@@ -12,9 +12,8 @@ extension RecommendationStore {
         localization: LocalizationManager? = nil
     ) async {
         let restoreSuggested = dropSuggested(track, blockArtist: blockArtist)
-        let queued = Set(audio?.queue.list.map(\.id) ?? [])
-        let isMix = mixes.contains { !queued.isEmpty && queued.isSubset(of: $0.tracks.map(\.id)) }
-        let isRecommendationQueue = isMix || audio?.radioSource != nil
+        let isRecommendationQueue = audio?.queue.isMix == true || audio?.radioSource != nil
+        let originalTrack = audio?.currentTrack?.id
 
         guard let inserted = await dislike(track, blockArtist: blockArtist) else {
             restoreSuggested()
@@ -24,7 +23,8 @@ extension RecommendationStore {
             return
         }
 
-        if let audio {
+        if let audio, audio.currentTrack?.id == originalTrack,
+           isRecommendationQueue == (audio.queue.isMix || audio.radioSource != nil) {
             if isRecommendationQueue {
                 for item in audio.queue.list where item.id != audio.currentTrack?.id && isDisliked(item) {
                     audio.removeFromQueue(item)

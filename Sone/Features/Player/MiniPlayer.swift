@@ -54,18 +54,14 @@ private struct MiniPlayerBar: View {
     @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var scenePhase
 
-    /// How far the finger has gone to the side. Goes back by itself, also when the system cancels the gesture.
-    @State private var pull: CGFloat = 0
-    @State private var swipeCount = 0
+    @State private var handover: TrackHandover?
+    @State private var paired = false
 
     private let track: Track
     private let padding: CGFloat
     private let coverSide: CGFloat
     private let isCovered: Bool
 
-    private static let swipeDistance: CGFloat = 80
-    /// Three buttons have to leave enough room for the title.
-    private static let buttonWidth: CGFloat = 40
     private static let titleChange: TimeInterval = 0.14
 
     init(track: Track, padding: CGFloat, coverSide: CGFloat, isCovered: Bool) {
@@ -92,25 +88,26 @@ private struct MiniPlayerBar: View {
                     }
             }
         }
-        .gesture(DirectionalPan(axis: .horizontal, onChange: { pull = resisted($0.translation.x) }, onEnd: swipe))
+        .onGeometryChange(for: Bool.self) { TabBar.fitsMiniActions(width: $0.size.width, studio: false) } action: { paired = $0 }
         .modifier(MiniLift())
-        .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
     }
 
     private var row: some View {
         HStack(spacing: 0) {
             Button(action: open) {
-                HStack(spacing: design == .aero ? 6 : Metrics.gap) {
-                    // The slot of the cover never moves and is never empty.
-                    TrackTurn(track: track, style: .thumbnail) { track in
-                        CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
-                    }
-                    .frame(width: coverSide, height: coverSide)
-                    TrackTurn(track: track, style: .text(duration: Self.titleChange)) { title($0 ?? track) }
-                        .animation(pull == 0 ? Motion.snappy : nil) { $0.opacity(titleOpacity) }
+                StudioSwipe(track: track, compact: true, onHandover: accept) { visible in
+                    let shown = visible.id == handover?.track?.id ? handover : nil
+                    HStack(spacing: design == .aero ? 6 : 8) {
+                        TrackTurn(track: visible, handover: shown, style: .thumbnail) { track in
+                            CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
+                        }
+                        .frame(width: coverSide, height: coverSide)
+                        TrackTurn(track: visible, handover: shown, style: .text(duration: Self.titleChange)) {
+                            title($0 ?? visible)
+                        }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        // The text ends at the buttons.
                         .clipped()
+                    }
                 }
                 .padding(design == .aero ? 4 : 0)
                 .background {
@@ -129,15 +126,32 @@ private struct MiniPlayerBar: View {
                     aeroTransport
                 } else {
                     HStack(spacing: 0) {
-                        SkipButton(direction: .back, iconSize: 16, targetWidth: Self.buttonWidth)
-                        PlayPauseButton()
-                        SkipButton(direction: .forward, iconSize: 16, targetWidth: Self.buttonWidth)
+                        SkipButton(direction: .back, iconSize: 16)
+                        play
+                        SkipButton(direction: .forward, iconSize: 16)
                     }
                 }
             }
             .fixedSize(horizontal: true, vertical: false)
-            .padding(.leading, design == .aero ? 4 : 8)
+            .padding(.leading, 4)
             .zIndex(1)
+        }
+    }
+
+    @ViewBuilder private var play: some View {
+        if paired {
+            MiniTrackActions(track: track, classic: true) { playButton }
+        } else {
+            playButton
+        }
+    }
+
+    @ViewBuilder private var playButton: some View {
+        if design == .aero {
+            PlayPauseButton(iconSize: 17)
+                .background { AeroChrome(shape: Circle()).frame(width: 38, height: 38) }
+        } else {
+            PlayPauseButton()
         }
     }
 
@@ -145,8 +159,7 @@ private struct MiniPlayerBar: View {
         HStack(spacing: 0) {
             SkipButton(direction: .back, iconSize: 14)
                 .background { AeroChrome(shape: Circle()).frame(width: 30, height: 30) }
-            PlayPauseButton(iconSize: 17)
-                .background { AeroChrome(shape: Circle()).frame(width: 38, height: 38) }
+            play
             SkipButton(direction: .forward, iconSize: 14)
                 .background { AeroChrome(shape: Circle()).frame(width: 30, height: 30) }
         }
@@ -165,11 +178,6 @@ private struct MiniPlayerBar: View {
                 .foregroundStyle(design == .aero ? RGB(0xDBF5FF).color : Color.primary.opacity(0.72))
         }
         .foregroundStyle(design == .aero ? Color.white : Color.primary)
-    }
-
-    /// The title makes room for the next one while the finger goes to the side. It stays in its place.
-    private var titleOpacity: Double {
-        1 - 0.7 * min(1, Double(abs(pull)) / Double(Self.swipeDistance))
     }
 
     private var isSeen: Bool { !isCovered && !router.isPlayerPresented && !visualsPaused && scenePhase == .active }
@@ -214,23 +222,9 @@ private struct MiniPlayerBar: View {
 
     // MARK: - Gestures
 
-    private func swipe(_ value: PanValue?) {
-        pull = 0
-        guard let value else { return }
-        let distance = Motion.projected(value.translation.x, velocity: value.velocity.x)
-        if distance < -Self.swipeDistance, audio.canSkipForward {
-            swipeCount += 1
-            audio.skipForward()
-        } else if distance > Self.swipeDistance, audio.canSkipToPrevious {
-            swipeCount += 1
-            audio.skipToPrevious()
-        }
-    }
-
-    /// At the end of the queue the title gives way only a little.
-    private func resisted(_ width: CGFloat) -> CGFloat {
-        let isPossible = width < 0 ? audio.canSkipForward : audio.canSkipToPrevious
-        return isPossible ? width : width * 0.2
+    /// The swipe already showed the new art. Avoid a second title and cover transition.
+    private func accept(_ visible: Track) {
+        handover = TrackHandover(number: (handover?.number ?? 0) + 1, track: visible)
     }
 
     private func open() {

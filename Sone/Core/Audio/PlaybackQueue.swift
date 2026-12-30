@@ -37,6 +37,7 @@ struct PlaybackQueue {
 
     /// Tracks in their original order.
     private(set) var list: [Track] = []
+    private(set) var isMix = false
     /// Playing order as positions in `list`. Shuffling changes only this, so it can be undone.
     private var order: [Int] = []
     /// Place of the current track in the playing order.
@@ -94,7 +95,8 @@ struct PlaybackQueue {
     // MARK: - Changes
 
     /// Starts a new list. Shuffle and repeat stay as the user has set them.
-    mutating func start(_ tracks: [Track], at position: Int) {
+    mutating func start(_ tracks: [Track], at position: Int, isMix: Bool = false) {
+        self.isMix = isMix
         list = tracks
         order = Array(tracks.indices)
         index = tracks.indices.contains(position) ? position : 0
@@ -200,6 +202,7 @@ struct PlaybackQueue {
     }
 
     mutating func clear() {
+        isMix = false
         list = []
         order = []
         index = 0

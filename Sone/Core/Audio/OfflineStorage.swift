@@ -15,6 +15,8 @@ actor OfflineStorage {
     private static let pieceSize: Int64 = 512 * 1024
 
     private var isPrepared = false
+    private var transfers = 0
+    var isBusy: Bool { transfers > 0 }
     /// Room under the limit of the user that downloads have taken before their files are complete.
     private var claims = OfflineClaims()
 
@@ -60,14 +62,16 @@ actor OfflineStorage {
     // MARK: - Writing
 
     /// Returns when the song is on disk. Throws `OfflineQuotaExceeded` when the limit of the user leaves no room.
-    /// - Parameter onProgress: Receives the share that has arrived, from 0 to 1.
-    func save(_ track: Track, onProgress: @Sendable (Double) -> Void) async throws -> URL {
+    /// - Parameter onProgress: Received bytes, expected size and elapsed transfer time.
+    func save(_ track: Track, onProgress: @Sendable (Int64, Int64, TimeInterval) -> Void) async throws -> URL {
         try prepare()
         if let url = Self.file(for: track) { return url }
         guard let name = track.storageName else { throw OnlineFailure.unavailable }
+        transfers += 1
         let claim = UUID()
         let part = Self.folder.appendingPathComponent(claim.uuidString + Self.partSuffix)
         defer {
+            transfers -= 1
             try? FileManager.default.removeItem(at: part)
             claims.release(claim)
         }
@@ -107,7 +111,8 @@ actor OfflineStorage {
 
     /// Returns the extension of the file.
     private func load(
-        _ track: Track, into part: URL, name: String, claim: UUID, onProgress: @Sendable (Double) -> Void
+        _ track: Track, into part: URL, name: String, claim: UUID,
+        onProgress: @Sendable (Int64, Int64, TimeInterval) -> Void
     ) async throws -> String {
         // Skip resolution when no space remains. Use actual bytes once resolved.
         let quota = OfflineQuota.stored()
@@ -120,13 +125,37 @@ actor OfflineStorage {
         try Data().write(to: part)
         let handle = try FileHandle(forWritingTo: part)
         defer { try? handle.close() }
-        var start: Int64 = 0
-        while start < audio.size {
+        let size = audio.size
+        let started = ProcessInfo.processInfo.systemUptime
+        onProgress(0, size, 0)
+        func append(_ bytes: Data, through end: Int64) throws {
             try Task.checkCancellation()
-            let end = min(start + Self.pieceSize, audio.size)
-            try handle.write(contentsOf: try await audio.load(start..<end))
-            start = end
-            onProgress(Double(start) / Double(audio.size))
+            try handle.write(contentsOf: bytes)
+            onProgress(end, size, ProcessInfo.processInfo.systemUptime - started)
+        }
+        var start: Int64 = 0
+        while start < size {
+            try Task.checkCancellation()
+            let end = min(start + Self.pieceSize, size)
+            // Segmented audio already loads several parts concurrently. For a single resource,
+            // fetch just one more range alongside the current one and always write in order.
+            if audio.parts.count == 1, end < size {
+                let source = audio
+                let nextEnd = min(end + Self.pieceSize, size)
+                async let following = source.bytes(end..<nextEnd)
+                try append(try await audio.load(start..<end), through: end)
+                do {
+                    try append(try await following, through: nextEnd)
+                } catch let error as OnlineFailure where error.isExpiredLink {
+                    // Only the foreground reader renews links, including an expired prefetched one.
+                    try Task.checkCancellation()
+                    try append(try await audio.load(end..<nextEnd), through: nextEnd)
+                }
+                start = nextEnd
+            } else {
+                try append(try await audio.load(start..<end), through: end)
+                start = end
+            }
         }
         return audio.fileExtension
     }

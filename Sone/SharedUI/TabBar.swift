@@ -43,6 +43,13 @@ struct TabBar: View {
         min(studio ? 16 : 15, max(0, bottomInset - (studio ? 18 : 19)))
     }
 
+    /// Keep a full-size cover, the gap and at least 64 points of text alongside the controls.
+    nonisolated static func fitsMiniActions(width: CGFloat, studio: Bool) -> Bool {
+        let controls = Metrics.touchTarget * (studio ? 4 : 5)
+        let insets: CGFloat = studio ? 16 : 24
+        return width >= insets + 44 + 8 + 64 + controls
+    }
+
     private static let items = AppTab.allCases.map { Item.tab($0) } + [.add]
 
     init(pager: TabPager) {

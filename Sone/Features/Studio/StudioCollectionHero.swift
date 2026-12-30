@@ -56,6 +56,7 @@ struct StudioCollectionTitle: View {
     let queue: [Track]
     let searching: Bool
     var radioSource: RadioSource? = nil
+    var isMix = false
 
     var body: some View {
         let compact = searching || motion.compact
@@ -68,7 +69,7 @@ struct StudioCollectionTitle: View {
                 Spacer(minLength: 0)
             }
             if compact && !queue.isEmpty {
-                StudioCollectionPlay(queue: queue, side: 44, radioSource: radioSource)
+                StudioCollectionPlay(queue: queue, side: 44, radioSource: radioSource, isMix: isMix)
             }
         }
         .frame(minHeight: 48)
@@ -83,6 +84,7 @@ struct StudioCollectionPlay: View {
     let queue: [Track]
     let side: CGFloat
     let radioSource: RadioSource?
+    let isMix: Bool
 
     var body: some View {
         let current = focus.trackID != nil && audio?.radioSource == radioSource &&
@@ -91,7 +93,7 @@ struct StudioCollectionPlay: View {
         Button {
             if current { audio?.togglePlayPause() }
             else if let first = queue.first {
-                StudioCollectionPlayback.play(first, in: queue, using: audio, source: radioSource)
+                StudioCollectionPlayback.play(first, in: queue, using: audio, source: radioSource, isMix: isMix)
             }
         } label: {
             Image(systemName: playing ? "pause.fill" : "play.fill")
@@ -109,11 +111,12 @@ struct StudioCollectionPlaySlot: View {
     @ObservedObject var motion: StudioCollectionMotion
     let queue: [Track]
     let radioSource: RadioSource?
+    var isMix = false
 
     var body: some View {
         ZStack {
             if !motion.compact && !queue.isEmpty {
-                StudioCollectionPlay(queue: queue, side: 48, radioSource: radioSource)
+                StudioCollectionPlay(queue: queue, side: 48, radioSource: radioSource, isMix: isMix)
             }
         }
         .frame(width: 48, height: 48)

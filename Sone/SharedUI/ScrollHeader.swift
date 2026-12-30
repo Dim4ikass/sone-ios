@@ -44,7 +44,47 @@ private struct FloatingHeader<Bar: View>: ViewModifier {
             } action: { _, value in visibility = value }
             .safeAreaInset(edge: .top, spacing: 0) {
                 bar.environment(\.headerVisibility, visibility)
+                    .background { NavigationUnderlay(edge: .top) }
             }
+    }
+}
+
+/// Keep the entire measured control row clear of scrolling detail. Only the extension
+/// into the content fades out, so taller controls and the home indicator stay covered.
+private struct NavigationUnderlay: View {
+    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
+    @Environment(\.appDesign) private var design
+    @Environment(\.colorScheme) private var scheme
+    @EnvironmentObject private var choice: InterfaceChoice
+    let edge: VerticalEdge
+
+    private var length: CGFloat { edge == .bottom ? 40 : 24 }
+
+    var body: some View {
+        Group {
+            if reduceTransparency {
+                choice.mode == .studio ? Studio.background : design.tokens.palette(isDark: scheme == .dark).surface.color
+            } else {
+                Rectangle().fill(Material.regular)
+            }
+        }
+        .mask {
+            VStack(spacing: 0) {
+                if edge == .bottom { fade }
+                Rectangle()
+                if edge == .top { fade }
+            }
+        }
+        .padding(edge == .top ? .bottom : .top, -length)
+        .ignoresSafeArea(edges: edge == .top ? .top : .bottom)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+
+    private var fade: some View {
+        LinearGradient(colors: [.black, .black.opacity(0.86), .black.opacity(0.5), .black.opacity(0.14), .clear],
+                       startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
+            .frame(height: length)
     }
 }
 
@@ -67,6 +107,10 @@ private struct NavigationHeader: ViewModifier {
 }
 
 extension View {
+    func navigationUnderlay() -> some View {
+        frame(maxWidth: .infinity).background { NavigationUnderlay(edge: .bottom) }
+    }
+
     func navigationTopEdge(title: String) -> some View {
         modifier(NavigationHeader(title: title))
     }

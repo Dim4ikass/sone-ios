@@ -28,6 +28,7 @@ extension AppContainer {
         await recommendations.refresh()
         await updates.checkVersion()
         isAwake = true
+        refreshOfflineFavorites()
         autoCache.wake()
         await streams
         await Task.detached(priority: .background) { CoverImageCache.trim() }.value

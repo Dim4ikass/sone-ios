@@ -39,6 +39,9 @@ func testStudio() {
     check(SheetMotion.opens(pan(0, -40)) && SheetMotion.opens(pan(0, -12, vy: -200)), "Player: drag and flick open")
     check(TabBar.drop(for: 34, studio: true) == 16 && TabBar.drop(for: 34) == 15
         && TabBar.drop(for: 0, studio: true) == 0, "Studio: lower bar still clears the home indicator")
+    check(!TabBar.fitsMiniActions(width: 296, studio: true) && TabBar.fitsMiniActions(width: 351, studio: true)
+        && !TabBar.fitsMiniActions(width: 351, studio: false) && TabBar.fitsMiniActions(width: 366, studio: false),
+          "Mini player: paired actions preserve title space on narrow screens")
     check(SheetMotion.opacity(at: 1, fades: false, docked: true) == 0
         && SheetMotion.opacity(at: 0.8, fades: false, docked: true) == 1
         && SheetMotion.opacity(at: 0.5, fades: true, docked: true) == 0.5, "Studio: blend into the mini or reduce motion")
@@ -66,6 +69,19 @@ func testStudio() {
     check(StudioMotion.step(pan(-80), started: first, queue: queue) == 0, "Studio: short cover swipe")
     check(StudioMotion.step(pan(-81), started: first, queue: queue) == 1, "Studio: left swipe means next")
     check(StudioMotion.step(pan(-20, vx: -350), started: first, queue: queue) == 1, "Studio: left flick means next")
+    check(StudioMotion.step(pan(-50), started: first, queue: queue, threshold: 40) == 1 &&
+          StudioMotion.step(pan(-40), started: first, queue: queue, threshold: 40) == 0,
+          "Mini player: short intentional swipe and threshold")
+    check(StudioMotion.step(pan(20, vx: -500), started: first, queue: queue, threshold: 40) == 0,
+          "Mini player: reversing the drag does not skip in the opposite direction")
+    var changed = queue
+    changed.setShuffle(.normal)
+    check(StudioMotion.step(pan(-120), started: first, queue: changed) == 0,
+          "Mini player: changing shuffle mode invalidates the drag")
+    changed = queue
+    changed.apply([0, 2, 1])
+    check(StudioMotion.step(pan(-120), started: first, queue: changed) == 0,
+          "Mini player: a reordered neighbor cannot replace the original preview")
     check(StudioMotion.seek(0.5, duration: 180, started: first, queue: queue) == 90, "Studio: seek maps to duration")
     let thumb = SeekHandle(fraction: 0.25, isCurved: false)
     let drag = SeekDrag(initial: thumb, anchor: first, fraction: 0.25)

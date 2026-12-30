@@ -181,7 +181,7 @@ struct PlayerScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .clipped()
             if let track = audio.currentTrack {
-                DislikeButton(track: track, skips: true)
+                DislikeButton(track: track)
                 LikeButton(trackID: track.id, isLiked: library.data.favorites.contains(track.id), iconSize: 21)
             }
         }

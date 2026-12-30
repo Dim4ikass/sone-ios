@@ -32,7 +32,9 @@ struct PinnedScaffold<Content: View>: View {
 
     private var bar: some View {
         HStack(spacing: 8) {
-            if let symbol { Image(systemName: symbol).foregroundStyle(.tint).accessibilityHidden(true) }
+            if let symbol {
+                Image(systemName: symbol).font(.body.weight(.medium)).foregroundStyle(.tint).accessibilityHidden(true)
+            }
             Text(title)
                 .font(symbol == nil ? .headline.weight(ActiveDesign.tokens.titleWeight) : .title2.weight(.bold))
                 .multilineTextAlignment(.center)

@@ -33,13 +33,13 @@ enum StudioCollectionPlayback {
     }
 
     @MainActor static func play(
-        _ track: Track, in queue: [Track], using audio: AudioEngineManager?, source: RadioSource?
+        _ track: Track, in queue: [Track], using audio: AudioEngineManager?, source: RadioSource?, isMix: Bool = false
     ) {
         guard let audio else { return }
         if let source, let index = queue.firstIndex(where: { $0.id == track.id }) {
             audio.playRadio(radioQueue(startingAt: index, in: queue), source: source)
         } else {
-            audio.play(track, in: queue)
+            audio.play(track, in: queue, isMix: isMix)
         }
     }
 }

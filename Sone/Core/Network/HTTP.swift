@@ -66,6 +66,20 @@ enum HTTP {
         try JSON(await data(URLRequest(url: url)))
     }
 
+    /// Two adjacent ranges can have the same length. Check their offsets before joining them.
+    static func contentSize(_ field: String, for range: Range<Int64>, count: Int) -> Int64? {
+        let fields = field.split(whereSeparator: { $0.isWhitespace })
+        guard fields.count == 2, fields[0].lowercased() == "bytes" else { return nil }
+        let values = fields[1].split(separator: "/", omittingEmptySubsequences: false)
+        guard values.count == 2, let total = Int64(values[1]), total > range.lowerBound else { return nil }
+        let bounds = values[0].split(separator: "-", omittingEmptySubsequences: false)
+        let end = min(range.upperBound, total)
+        guard !range.isEmpty, range.lowerBound >= 0, bounds.count == 2,
+              Int64(bounds[0]) == range.lowerBound, Int64(bounds[1]) == end - 1,
+              Int64(count) == end - range.lowerBound else { return nil }
+        return total
+    }
+
     /// Some bytes of a file and the size of the whole file.
     static func bytes(_ range: Range<Int64>, of url: URL, headers: [String: String]) async throws -> (Data, total: Int64) {
         var request = URLRequest(url: url)
@@ -80,8 +94,7 @@ enum HTTP {
                 guard response.statusCode == 206 else { throw OnlineFailure.refused(response.statusCode) }
                 // From "bytes 0-524287/8123456".
                 guard let field = response.value(forHTTPHeaderField: "Content-Range"),
-                      let total = field.split(separator: "/").last.flatMap({ Int64($0) }),
-                      Int64(data.count) == min(range.upperBound, total) - range.lowerBound
+                      let total = contentSize(field, for: range, count: data.count)
                 else { throw OnlineFailure.unexpected }
                 return (data, total)
             } catch {

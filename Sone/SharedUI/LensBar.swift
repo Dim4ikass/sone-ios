@@ -22,6 +22,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
     @State private var dropCount = 0
 
     private static var padding: CGFloat { 4 }
+    private var verticalInset: CGFloat { min(Self.padding, max(0, (height - Metrics.touchTarget) / 2)) }
 
     /// - Parameters:
     ///   - selection: Nil for a bar of buttons. Their lens shows only under a moving finger.
@@ -62,7 +63,9 @@ struct LensBar<Item: Hashable, Cell: View>: View {
         } action: { newWidth in
             width = newWidth
         }
-        .padding(Self.padding)
+        // Keep the lens inset, but let the buttons use the full height of compact controls.
+        .padding(.horizontal, Self.padding)
+        .padding(.vertical, verticalInset)
         .frame(height: height)
         .contentShape(ControlShape())
         .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, onChange: follow, onEnd: drop))
@@ -74,6 +77,7 @@ struct LensBar<Item: Hashable, Cell: View>: View {
     private var lens: some View {
         let isHeld = hold != nil
         return Lens(isHeld: isHeld, padding: Self.padding, isNavigation: isNavigation)
+            .padding(.vertical, Self.padding - verticalInset)
             .frame(width: cellWidth)
             .scaleEffect(isHeld && !reduceMotion ? 1.1 : 1)
             .offset(x: (hold ?? selectedPlace.map { $0 + lean } ?? lastPlace) * cellWidth)

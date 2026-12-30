@@ -77,6 +77,7 @@ private struct StudioTabs: View {
             .frame(maxWidth: TabBar.maxWidth)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             .padding(.bottom, -barDrop)
+            .navigationUnderlay()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .opacity(router.menuRoot != nil ? 0 : 1)
             .ignoresSafeArea(.keyboard, edges: .bottom)

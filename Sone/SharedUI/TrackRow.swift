@@ -10,6 +10,7 @@ struct TrackRow: View {
     let queue: [Track]
     /// False where the row is on the page of the artist already.
     var linksArtist = true
+    var isMix = false
     var isDownloaded = false
     var extras = TrackMenuExtras()
 
@@ -26,7 +27,7 @@ struct TrackRow: View {
             if isCurrent {
                 audio?.togglePlayPause()
             } else {
-                audio?.play(track, in: queue)
+                audio?.play(track, in: queue, isMix: isMix)
             }
         } label: {
             HStack(spacing: Metrics.gap) {

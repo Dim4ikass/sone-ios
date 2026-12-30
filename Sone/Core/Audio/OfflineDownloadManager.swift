@@ -10,6 +10,9 @@ final class OfflineDownloadManager: ObservableObject {
     /// Songs that wait or load. How much of them has arrived is in `meter`, for the few views that show it.
     @Published private(set) var active: Set<Track.ID> = []
     let meter = DownloadMeter()
+    @Published private(set) var downloadBytesReceived: Int64 = 0
+    @Published private(set) var downloadBytesTotal: Int64 = 0
+    @Published private(set) var downloadBytesPerSecond: Int64 = 0
     @Published private(set) var failed: [Track.ID: Track] = [:]
     /// The part of `failed` for which the limit of the user leaves no room.
     @Published private(set) var overLimit: Set<Track.ID> = []
@@ -32,10 +35,16 @@ final class OfflineDownloadManager: ObservableObject {
         let track: Track
         let token: UUID
         let task: Task<Void, Never>
+        var received: Int64 = 0
+        var total: Int64 = 0
+        var rate: Int64 = 0
+        var nextSample: TimeInterval = 0
     }
 
     private static let parallel = 2
     private var waiting: [Track] = []
+    private var individual: Set<Track.ID> = []
+    private var automatic: Set<Track.ID> = []
     private var running: [Track.ID: Run] = [:]
     private var arrived = 0
     private var hasHitLimit = false
@@ -44,29 +53,42 @@ final class OfflineDownloadManager: ObservableObject {
     // MARK: - Commands
 
     /// Files of the user are on the device already and are left out.
-    func download(_ tracks: [Track]) {
+    func download(_ tracks: [Track], background: Bool = false) {
         for track in tracks where track.site != nil && !active.contains(track.id) {
             forgetFailure(of: track.id)
             active.insert(track.id)
             meter.set(0, of: track.id)
-            waiting.append(track)
+            if background { automatic.insert(track.id) }
+            if tracks.count == 1 && !background {
+                individual.insert(track.id)
+                waiting.insert(track, at: 0)
+            } else {
+                waiting.append(track)
+            }
         }
-        if !waiting.isEmpty, !mayLoad() { onWait?() }
+        if !background, !waiting.isEmpty, !mayLoad() { onWait?() }
         startNext()
     }
 
     /// Call when the network or the setting has changed. What is loading goes back into the row, or the row moves on.
     func networkDidChange() {
-        guard !mayLoad() else { return startNext() }
-        guard !running.isEmpty else { return }
-        let stopped = running.values.map { run in
+        let allowed = mayLoad()
+        let wifi = NetworkStatus.shared.isUnmeteredWiFi
+        let stopped = running.values.filter { !allowed || (!wifi && automatic.contains($0.track.id)) }
+        for run in stopped {
             run.task.cancel()
-            return run.track
+            running[run.track.id] = nil
+            meter.set(0, of: run.track.id)
         }
-        running = [:]
-        for track in stopped { meter.set(0, of: track.id) }
-        waiting.insert(contentsOf: stopped, at: 0)
-        onWait?()
+        waiting.insert(contentsOf: stopped.map(\.track), at: 0)
+        if !stopped.isEmpty { updateTotals() }
+        if stopped.contains(where: { !automatic.contains($0.track.id) }) { onWait?() }
+        startNext()
+    }
+
+    func cancelAutomatic(except keep: Set<Track.ID> = []) {
+        let removed = automatic.subtracting(keep)
+        if !removed.isEmpty { cancel(removed) }
     }
 
     func cancel(_ ids: Set<Track.ID>) {
@@ -114,9 +136,13 @@ final class OfflineDownloadManager: ObservableObject {
 
     private func startNext() {
         while running.count < Self.parallel, !waiting.isEmpty, mayLoad() {
-            let track = waiting.removeFirst()
+            let index = waiting.firstIndex { !automatic.contains($0.id) }
+            // Leave a slot free for a song requested by hand.
+            guard index != nil || (NetworkStatus.shared.isUnmeteredWiFi &&
+                !running.keys.contains(where: automatic.contains)) else { return }
+            let track = waiting.remove(at: index ?? 0)
             let token = UUID()
-            let task = RequestLimiter.bulk {
+            let task = RequestLimiter.$isBulk.withValue(!individual.contains(track.id)) {
                 Task { [weak self] in
                     let result = await Result { try await self?.load(track, token: token) }
                     await self?.finish(track, token: token, result)
@@ -127,22 +153,41 @@ final class OfflineDownloadManager: ObservableObject {
     }
 
     private func load(_ track: Track, token: UUID) async throws {
-        let url = try await OfflineStorage.shared.save(track) { [weak self] share in
-            Task { @MainActor in self?.show(share, of: track.id, token: token) }
+        let url = try await OfflineStorage.shared.save(track) { [weak self] received, total, elapsed in
+            Task { @MainActor in self?.show(received, total, elapsed, of: track.id, token: token) }
         }
         // `delete` may have removed the file in the meantime. The library must not remember it then.
         guard OfflineStorage.file(for: track) != nil else { return }
         try await db.saveDownload(url, of: track.id)
     }
 
-    private func show(_ share: Double, of id: Track.ID, token: UUID) {
-        guard running[id]?.token == token else { return }
-        meter.advance(to: share, of: id)
+    private func show(_ bytes: Int64, _ total: Int64, _ elapsed: TimeInterval, of id: Track.ID, token: UUID) {
+        guard var run = running[id], run.token == token, total > 0 else { return }
+        meter.advance(to: Double(bytes) / Double(total), of: id)
+        guard elapsed >= run.nextSample || bytes == total else { return }
+        run.received = bytes
+        run.total = total
+        run.rate = elapsed > 0.1 ? Int64(Double(bytes) / elapsed) : 0
+        run.nextSample = elapsed + 0.75
+        running[id] = run
+        updateTotals()
+    }
+
+    private func updateTotals() {
+        let bytes = running.values.reduce(Int64(0)) { $0 + $1.received }
+        let total = running.values.reduce(Int64(0)) { $0 + $1.total }
+        let rate = running.values.reduce(Int64(0)) { $0 + $1.rate }
+        if downloadBytesReceived != bytes { downloadBytesReceived = bytes }
+        if downloadBytesTotal != total { downloadBytesTotal = total }
+        if downloadBytesPerSecond != rate { downloadBytesPerSecond = rate }
     }
 
     private func end(_ id: Track.ID) {
+        individual.remove(id)
+        automatic.remove(id)
         if active.contains(id) { active.remove(id) }
         meter.set(nil, of: id)
+        if downloadBytesTotal > 0 { updateTotals() }
     }
 
     private func finish(_ track: Track, token: UUID, _ result: Result<Void?, Error>) async {

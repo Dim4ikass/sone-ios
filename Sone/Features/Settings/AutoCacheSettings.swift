@@ -7,6 +7,9 @@ struct AutoCacheSettings: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
+            HintedToggle(title: localization[.saveFavoritesOffline], hint: localization[.saveFavoritesOfflineHint],
+                         isOn: $autoCache.saveFavorites)
+            DownloadNote()
             HintedToggle(title: localization[.autoCache], hint: localization[.autoCacheHint], isOn: $autoCache.isOn)
             if autoCache.isOn {
                 VStack(alignment: .leading, spacing: Metrics.gap) {

@@ -26,17 +26,17 @@ struct SettingsScreen: View {
             case .language:
                 LensPicker(title: localization[.language], selection: $localization.language,
                            items: Array(AppLanguage.allCases)) { $0.nativeName }
-                    .settingsCard()
+                    .settingsCard(verticalPadding: 8)
             case .playback: SoundSection()
             case .library:
                 Button { router.quickAdd = .load } label: {
                     Label(localization[.importMusic], systemImage: "square.and.arrow.down")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .font(.subheadline.weight(.semibold))
+                        .frame(maxWidth: .infinity, minHeight: Metrics.touchTarget, alignment: .leading)
+                        .settingsCard(verticalPadding: 6)
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.pressable)
-                .settingsCard()
                 LibraryDataSettings()
             case .sync: SyncSection()
             case .news:

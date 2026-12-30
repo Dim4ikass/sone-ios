@@ -37,7 +37,8 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
                     .background(Studio.surface, in: Circle())
                 HStack(spacing: 8) {
                     if let settingsSymbol {
-                        StudioIcon(symbol: settingsSymbol).foregroundStyle(Studio.green).accessibilityHidden(true)
+                        Image(systemName: settingsSymbol).font(.body.weight(.medium))
+                            .foregroundStyle(Studio.green).accessibilityHidden(true)
                     }
                     Text(localization[title])
                         .font(settingsSymbol == nil ? .subheadline.weight(.bold) : .title2.weight(.bold))

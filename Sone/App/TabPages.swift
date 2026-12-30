@@ -42,6 +42,7 @@ struct TabPages: View {
         .overlay {
             bars
                 .padding(.bottom, -barDrop)
+                .navigationUnderlay()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 // The keyboard may cover them. Above it they would take the space of the results.
                 .ignoresSafeArea(.keyboard, edges: .bottom)
