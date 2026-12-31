@@ -5,15 +5,17 @@ import Foundation
 extension AppContainer {
     func warmNeighborCovers() async {
         let revision = audio.queue.revision
+        // Smart shuffle can change the neighbors without moving the playhead.
+        let layout = audio.queue.layoutID
         let neighbors = audio.queue.neighbors
         // Show local previews first, even when the next full cover is slow.
         for neighbor in neighbors where neighbor.cachedArtwork(.row) == nil {
-            guard !Task.isCancelled, audio.queue.revision == revision,
+            guard !Task.isCancelled, audio.queue.revision == revision, audio.queue.layoutID == layout,
                   !ProcessInfo.processInfo.isLowPowerModeEnabled, !library.importConstrained else { return }
             _ = await neighbor.localArtwork(.row)
         }
         for (index, neighbor) in neighbors.enumerated() {
-            guard !Task.isCancelled, audio.queue.revision == revision, !library.isImporting,
+            guard !Task.isCancelled, audio.queue.revision == revision, audio.queue.layoutID == layout, !library.isImporting,
                   !library.importConstrained, !ProcessInfo.processInfo.isLowPowerModeEnabled,
                   NetworkStatus.shared.isUnmeteredWiFi else { return }
             let size: CoverImageCache.Size = index < 2 ? .full : .row

@@ -9,6 +9,7 @@ func testImportCatalog(_ root: URL) async throws {
     try await testImportPages(root.appendingPathComponent("shared-pages"))
     try await testSelectiveProviders(root.appendingPathComponent("only-pending"))
     try await testArtistPage(root.appendingPathComponent("artist-page"))
+    try await testRetryEditions(root.appendingPathComponent("editions"))
     try await testCatalogCooldown()
     try await testSharedCooldown()
     try await testIncompleteSearches(root.appendingPathComponent("partial"))
@@ -25,6 +26,9 @@ func testImportCatalog(_ root: URL) async throws {
           "import: different order, partner and version are not aliases")
     check(SongMatcher.best([queueSong("★")], for: queueLine("☆")) == nil,
           "import: distinct symbol-only titles by the same artist cannot match")
+    let symbol = SongLine(artist: "Sample", title: "★")
+    check(SongMatcher.best([queueSong("☆"), queueSong("★")], for: symbol) == queueSong("★"),
+          "import: exact symbol-only title without a duration")
     for (wanted, other) in [("Live in Rome", "Live in Oslo"), ("2019 Remaster", "2024 Remaster"),
                             ("feat. Sam", "feat. Kim"), ("Club Mix", "Extended Club Mix")] {
         check(SongMatcher.best([queueSong("Star (\(other))")], for: queueLine("Star (\(wanted))")) == nil,
@@ -148,17 +152,38 @@ private func testCatalogCooldown() async throws {
     }
 }
 
-private func testArtistPage(_ folder: URL) async throws {
+@MainActor private final class CatalogProgress {
+    var phase = ImportPhase.preparing
+}
+
+@MainActor private func testArtistPage(_ folder: URL) async throws {
     let db = LibraryDatabase(folder: folder)
     let names = ["First", "Second", "Third", "Fourth", "Fifth", "First (Live)"]
+    let longer = SongLine(artist: "Sample", title: "First", duration: 209)
     let input = MusicTransfer(name: "Profile", lists: [
-        .init(title: "Songs", key: "p", names: names.map(queueLine))
+        .init(title: "Songs", key: "p", names: names.map(queueLine) + [longer])
     ])
     let pages = CatalogCalls()
     let singles = CatalogCalls()
     let job = try await db.enqueueImport(input, id: UUID(), kind: .profile)
-    let result = try await BulkImport.process(job, in: db, find: { line in
+    let meter = CatalogProgress()
+    do {
+        _ = try await BulkImport.process(job, in: db, find: { queueSong($0.title) }, artistPage: { _ in
+            if await meter.phase == .running { try await db.setImportPhase(.paused, id: job.id) }
+            return names.map { queueSong($0) }
+        }, progress: { meter.phase = $0.phase })
+        check(false, "import: a pause during the first artist lookup must stop its commit")
+    } catch is CancellationError {}
+    let paused = try await db.importJob()
+    check(paused?.progress.phase == .paused && paused?.progress.done == 0,
+          "import: artist lookup publishes running before requests and preserves paused entries")
+    guard let active = try await db.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
+    let result = try await BulkImport.process(active, in: db, find: { line in
         _ = await singles.next()
+        if line == longer {
+            return OnlineTrack(site: .deezer, id: "longer", page: "", title: line.title, artist: line.artist,
+                               album: "", duration: line.duration, cover: nil)
+        }
         return queueSong(line.title)
     }, artistPage: { _ in
         _ = await pages.next()
@@ -166,11 +191,34 @@ private func testArtistPage(_ folder: URL) async throws {
     })
     let pageCount = await pages.count
     let singleCount = await singles.count
-    check(pageCount == 1 && singleCount == 1 && result.progress.found == 6,
-          "import: one artist page supplies five titles and a mismatched edition still needs a direct match")
+    check(pageCount == 1 && singleCount == 2 && result.progress.found == 7,
+          "import: a different edition and a different duration both need direct matches")
     let snapshot = try await db.snapshot()
-    let saved = snapshot.playlists.first?.entries.compactMap { snapshot.items[$0.trackID]?.title }
-    check(saved == names, "import: grouped and single results keep the original playlist order")
+    let saved = snapshot.playlists.first?.entries.compactMap { snapshot.items[$0.trackID]?.playable }
+    check(saved?.map(\.title) == names + [longer.title] && saved?.last?.duration == longer.duration,
+          "import: grouped and single results retain each version in the original order")
+}
+
+private func testRetryEditions(_ folder: URL) async throws {
+    let db = LibraryDatabase(folder: folder)
+    let longer = SongLine(artist: "Sample", title: "First", duration: 204)
+    let input = MusicTransfer(name: "Profile", lists: [
+        .init(title: "Songs", key: "p", names: [queueLine("First"), longer])
+    ])
+    let job = try await db.enqueueImport(input, id: UUID(), kind: .profile)
+    let partial = try await BulkImport.process(job, in: db, find: { line in
+        if line == longer { throw OnlineFailure.unavailable }
+        return queueSong(line.title)
+    })
+    check(partial.progress.incomplete == 1, "import: second edition is pending")
+    let retry = try await db.retryImport(id: UUID(), incompleteOnly: true)
+    let result = try await BulkImport.process(retry, in: db, find: { line in
+        OnlineTrack(site: .deezer, id: "longer", page: "", title: line.title, artist: line.artist,
+                    album: "", duration: line.duration, cover: nil)
+    })
+    let saved = try await db.snapshot()
+    let durations = saved.playlists.first?.entries.compactMap { saved.items[$0.trackID]?.playable?.duration }
+    check(result.progress.retryCount == 0 && durations == [200, 204], "import: retry keeps both close editions")
 }
 
 private func testIncompleteSearches(_ folder: URL) async throws {
@@ -193,6 +241,11 @@ private func testIncompleteSearches(_ folder: URL) async throws {
     let hits = try await db.importLookup([partial.importKey: partial, absent.importKey: absent])
     check(hits[partial.importKey] == nil && hits[absent.importKey] != nil,
           "import: only the confirmed miss enters the negative cache")
+    let next = MusicTransfer(name: "Next", lists: [.init(title: "", key: nil, tracks: [queueSong("Later")])])
+    let second = try await db.enqueueImport(next, id: UUID(), kind: .favorites)
+    let completed = try await BulkImport.process(second, in: db, find: { _ in throw OnlineFailure.noMatch })
+    check(completed.progress.incomplete == 0 && completed.progress.incompleteRetryCount == 1 &&
+          completed.progress.retryCount == 2, "import: later successful jobs preserve both retry options")
     let reopened = LibraryDatabase(folder: folder)
     let retry = try await reopened.retryImport(id: UUID(), incompleteOnly: true)
     let packet = try await reopened.importPacket(retry)

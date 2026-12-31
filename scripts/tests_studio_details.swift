@@ -87,6 +87,12 @@ func testStudioDetails() {
     let narrowed = result.filtered("sud")
     check(narrowed.visible == ["two"] && narrowed.filtered("").visible == result.visible,
           "Studio: clearing a local filter restores all entries in the selected order")
+    let filtered = StudioCollectionQuery(revision: 1, ids: local.ids, tracks: [], text: "sud", order: .newest)
+    let reordered = StudioCollectionQuery(revision: 1, ids: local.ids, tracks: [], text: "sud", order: .title)
+    check(!filtered.canUseResults(from: nil) && !filtered.canUseResults(from: local) &&
+          !local.canUseResults(from: filtered) && !reordered.canUseResults(from: filtered) &&
+          filtered.canUseResults(from: filtered),
+          "library: select all and play wait for the requested filter and order, including clearing a filter")
     check(local.sameSource(local) && !local.sameSource(sorted), "Studio: never reuse ordering across collections")
     let oldest = StudioCollectionQuery(revision: 1, ids: ["one", "two", "one"], tracks: [], text: "", order: .oldest)
     let library = StudioCollectionSongs.prepare(oldest, list: nil, snapshot: snapshot)
@@ -104,6 +110,7 @@ func testStudioDetails() {
     var newer = local
     newer.artworkRevision += 1
     check(newer != local && newer.sameSource(local), "library: artwork updates reuse the order and refresh visible covers")
+    check(newer.canUseResults(from: local), "library: cover repairs keep collection actions available")
     newer.playlistID = "another"
     check(!newer.sameSource(local), "library: different playlists cannot reuse playback attribution")
 }

@@ -21,7 +21,10 @@ struct AutoCachePlan {
     var isOnWiFi: Bool
 
     /// Known before the download only as an estimate.
-    static func size(of track: Track) -> Int64 { Int64((track.duration > 0 ? track.duration : 300) * bytesPerSecond) }
+    static func size(of track: Track) -> Int64 {
+        let bytes = (track.duration > 0 ? track.duration : 300) * bytesPerSecond
+        return Int64(exactly: bytes.rounded(.towardZero)) ?? .max
+    }
 
     /// - Parameters:
     ///   - songs: The most important first.

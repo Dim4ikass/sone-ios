@@ -77,13 +77,18 @@ enum ExportifyCSV {
 
     /// "3:25", milliseconds, or seconds when the column does not name a unit.
     private static func seconds(_ value: String, column: String) -> TimeInterval {
+        let duration: TimeInterval
         if value.contains(":") {
             let parts = value.split(separator: ":", omittingEmptySubsequences: false).map { Double($0) }
             let numbers = parts.compactMap { $0 }.filter { $0.isFinite && $0 >= 0 }
-            return numbers.count == parts.count ? numbers.reduce(0) { $0 * 60 + $1 } : 0
+            guard numbers.count == parts.count else { return 0 }
+            duration = numbers.reduce(0) { $0 * 60 + $1 }
+        } else {
+            guard let number = Double(value), number.isFinite, number >= 0 else { return 0 }
+            duration = column == "duration" && number < 10_000 ? number : number / 1000
         }
-        guard let number = Double(value), number.isFinite, number >= 0 else { return 0 }
-        return column == "duration" && number < 10_000 ? number : number / 1000
+        // Keep the song even if its duration cannot be represented in milliseconds.
+        return duration * 1000 < Double(Int64.max) ? duration : 0
     }
 
     /// RFC 4180: quoted fields may contain commas, line breaks and doubled quotes.

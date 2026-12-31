@@ -106,13 +106,14 @@ private struct ImportBar: View {
                 }
                 .buttonStyle(.pressable)
                 if value.canRetry && !library.isImporting {
-                    if value.incomplete > 0 {
+                    let incomplete = value.incompleteRetryCount ?? value.incomplete
+                    if incomplete > 0 {
                         AccentButton(title: localization[.importRetryIncomplete], symbolName: "arrow.clockwise") {
                             Task { await library.retryUnmatched(incompleteOnly: true) }
                         }
                         .disabled(library.isBusy)
                     }
-                    if value.retryCount > value.incomplete {
+                    if value.retryCount > incomplete {
                         AccentButton(title: localization[.importRetry], symbolName: "arrow.clockwise") {
                             Task { await library.retryUnmatched() }
                         }

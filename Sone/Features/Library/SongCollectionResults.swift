@@ -32,6 +32,12 @@ final class SongCollectionResults: ObservableObject {
 }
 
 extension StudioCollectionQuery {
+    /// Keep old rows visible during debounce, but only act on the requested filter and order.
+    /// A cover repair does not change the songs or their order.
+    func canUseResults(from answer: StudioCollectionQuery?) -> Bool {
+        text == answer?.text && sameSource(answer)
+    }
+
     @MainActor static func collection(
         _ library: LibraryStore, ids: [String]?, tracks: [Track] = [], playlistID: String? = nil,
         text: String, order: ListOrder

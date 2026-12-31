@@ -58,14 +58,15 @@ struct StudioCollectionView<Extra: View>: View {
 
     var body: some View {
         let request = query
+        let ready = request.canUseResults(from: results.answered)
         let visible = active && !paused && phase == .active
         StudioScroll(jump: jump, placement: .navigation, onOffset: { motion.offset($0) }) {
-            header
+            header(ready: ready)
         } content: {
             VStack(alignment: .leading, spacing: 10) {
                 if !searching {
                     StudioCollectionHero(motion: motion, model: model, total: songs.total)
-                    controls
+                    controls(ready: ready)
                     if songs.canDownload, let ids = model.ids { DownloadNote(songs: ids) }
                     if model.artistPage && !songs.queue.isEmpty {
                         Text(localization[model.localArtist ? .inLibrary : .popular])
@@ -87,6 +88,7 @@ struct StudioCollectionView<Extra: View>: View {
                 } else {
                     StudioCollectionRows(songs: songs, chosen: $chosen, remove: model.list == nil ? nil : remove,
                                          radioSource: model.radioSource, isMix: model.isMix)
+                        .disabled(!ready)
                         .padding(.trailing, songs.letters.isEmpty ? 0 : 12)
                 }
                 if !searching && chosen == nil { extra }
@@ -111,7 +113,7 @@ struct StudioCollectionView<Extra: View>: View {
         }
         .onChange(of: active) { _, visible in if !visible { _ = motion.finishPull() } }
         .overlay(alignment: .bottom) {
-            if let chosen { selection(chosen).padding(.bottom, barHeight + 8) }
+            if let chosen { selection(chosen).disabled(!ready).padding(.bottom, barHeight + 8) }
         }
         .playlistDialogs($dialogs) { dismiss() }
         .sheet(isPresented: $menuOpen, onDismiss: runPending) {
@@ -128,7 +130,7 @@ struct StudioCollectionView<Extra: View>: View {
         }
     }
 
-    private var header: some View {
+    private func header(ready: Bool) -> some View {
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 StudioButton(symbol: "chevron.left", title: .back) {
@@ -139,6 +141,7 @@ struct StudioCollectionView<Extra: View>: View {
                 .background(Studio.surface, in: Circle())
                 StudioCollectionTitle(motion: motion, title: model.title, queue: songs.queue, searching: searching,
                                       radioSource: model.radioSource, isMix: model.isMix)
+                    .disabled(!ready)
                 if chosen != nil {
                     Button(localization[.done]) { chosen = nil }.frame(minHeight: 44)
                 } else {
@@ -171,7 +174,7 @@ struct StudioCollectionView<Extra: View>: View {
         jump += 1
     }
 
-    private var controls: some View {
+    private func controls(ready: Bool) -> some View {
         HStack(spacing: 4) {
             if let artist = model.artist, model.artistPage {
                 StudioArtistActions(link: artist, cover: model.picture?.coverURL)
@@ -182,7 +185,7 @@ struct StudioCollectionView<Extra: View>: View {
             } else if model.list != nil {
                 StudioButton(symbol: "plus.circle", title: .addTracks) { sheet = .add }
             }
-            if songs.canDownload && model.ids != nil { DownloadButton(songs: songs.visible) }
+            if songs.canDownload && model.ids != nil { DownloadButton(songs: songs.visible).disabled(!ready) }
             Spacer(minLength: 0)
             if songs.queue.count > 1 {
                 StudioButton(symbol: "shuffle", title: .shuffle) {
@@ -190,8 +193,10 @@ struct StudioCollectionView<Extra: View>: View {
                     StudioCollectionPlayback.play(first, in: songs.queue, using: audio, source: model.radioSource, isMix: model.isMix)
                     if audio.queue.shuffle == .off { audio.setShuffle(.normal) }
                 }
+                .disabled(!ready)
             }
             StudioCollectionPlaySlot(motion: motion, queue: songs.queue, radioSource: model.radioSource, isMix: model.isMix)
+                .disabled(!ready)
         }
     }
 

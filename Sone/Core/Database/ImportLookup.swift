@@ -24,11 +24,20 @@ extension LibraryDatabase {
               SELECT 1 FROM folder_tracks f JOIN library_folders l ON l.id=f.folder_id
               WHERE f.track_id=t.id AND l.path='ios:Documents')))
             """
+        // Old shortcuts accepted other editions up to five seconds away. Only reuse
+        // those entries when the duration agrees, just like a grouped artist match.
+        // A fresh title search may legitimately return a different catalog duration.
+        let durationMatch = """
+            ((j.value->>'$.duration')=0 OR
+             (t.duration_sec>0 AND abs(t.duration_sec-(j.value->>'$.duration'))<1))
+            """
         for row in try db.rows("""
             SELECT j.key,t.id,t.file_path,t.source FROM json_each(?) j
-            CROSS JOIN settings s ON s.key=? || j.key CROSS JOIN tracks t ON t.id=s.value
-            WHERE \(playable)
-            """, [input, ImportKeys.cache]) {
+            CROSS JOIN settings s ON s.key IN (?2 || j.key, ?3 || j.key)
+            CROSS JOIN tracks t ON t.id=s.value
+            WHERE \(playable) AND (s.key=(?3 || j.key) OR \(durationMatch))
+            ORDER BY s.key=(?3 || j.key)
+            """, [input, ImportKeys.cache, ImportKeys.verified]) {
             if let key = row["key"], let id = liveID(row) { hits[key] = .stored(id) }
         }
         if hits.count == lines.count { return hits }
@@ -37,8 +46,7 @@ extension LibraryDatabase {
             SELECT j.key,t.id,t.file_path,t.source FROM json_each(?) j
             CROSS JOIN tracks t INDEXED BY track_title ON t.title=(j.value->>'$.title') COLLATE NOCASE
             WHERE t.artist=(j.value->>'$.artist') COLLATE NOCASE AND \(playable)
-              AND ((j.value->>'$.duration')=0 OR t.duration_sec=0
-                   OR abs(t.duration_sec-(j.value->>'$.duration'))<=5)
+              AND \(durationMatch)
             ORDER BY abs(t.duration_sec-(j.value->>'$.duration')),t.id
             """, [remaining]) {
             if let key = row["key"], hits[key] == nil, let id = liveID(row) { hits[key] = .stored(id) }

@@ -135,6 +135,11 @@ private func testExportify() throws {
     let song = try ExportifyCSV.tracks(Data((bom + header + "\n" + duet).utf8))[0]
     check(song.title == "Песня, часть 2" && song.duration == 185, "title with a comma and the duration")
     check(song.artist == "ФОГЕЛЬ, Вектор А", "several artists are shown with a comma")
+    for (field, expected) in [("1e25", 0.0), ("1e308:00", 0.0), ("3:05.5", 185.5)] {
+        let row = duet.replacingOccurrences(of: "185000", with: field)
+        let parsed = try ExportifyCSV.tracks(Data((header + "\n" + row).utf8))
+        check(parsed.count == 1 && parsed.first?.duration == expected, "CSV: retain song for duration \(field)")
+    }
 
     // Real files without songs have 255 to 258 bytes: the header, sometimes with a mark and a line break.
     for text in [bom + header, bom + header + "\r\n", header + "\n", header + "\r\n\r\n", bom, ""] {
