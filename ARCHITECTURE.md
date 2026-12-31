@@ -290,7 +290,8 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   `StorageSection` — «Хранилище» и `AutoCacheSettings`, `OfflineQuotaRow` — выбор лимита загрузок. `Core/Audio/OfflineQuota` — локальное ограничение в ГБ и резервирование места для параллельных загрузок, `DiagnosticsSection` — копирование, экспорт и очистка лога;
   `SyncSection` — подключение и состояние синхронизации, `SyncLinkQuestion` — вопрос перед подключением по ссылке `sone://sync`
 
-- Features/Player/SilkPlayer handles vinyl controls, system volume and landscape lyrics. PlayerMeters supplies the shared arc geometry.
+- Features/Player/SilkPlayer keeps the stationary tonearm above a rotating record cropped at the upper left in both orientations. PlayerMeters supplies the shared stylus and seek arc geometry. Both Silk time labels remain transparent.
+- All player scroll views reach the top edge. Keep initial header clearance in the scroll content and move controls with the artwork until the compact transport appears. Keep Sketchbook credits and both times transparent. The Neon player uses a solid lower surface with optional cover colours.
 - `Features/Studio/StudioRoot` сохраняет посещённые вкладки, три независимых стека AppRouter, кнопку QuickAdd и нижнюю панель.
   `InterfaceChoice` переносит текущую ветку настроек между меню и активной вкладкой. Для высоты нижней панели и положения мини-плеера используются общие размеры.
   `App/AppRouter` и `App/RouteView` — маршруты радиостанции и музыкального радио.

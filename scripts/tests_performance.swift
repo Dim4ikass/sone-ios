@@ -128,8 +128,8 @@ private func testArtworkFlight() {
         guard let vinyl = ArtworkPath(mini: mini, full: picture, host: host) else { return check(false, "vinyl anchor") }
         check(vinyl.frame(at: 0, travel: 840) == picture && vinyl.frame(at: 1, travel: 840) == path.mini,
               "vinyl: measure the visible artwork rather than the groove ring")
-        check(abs(picture.width / arc.discFrame.width - 0.78) < 0.00001 &&
-              CGRect(x: 0, y: 0, width: 320, height: 320).contains(arc.discFrame),
+        check(abs(picture.width / arc.discFrame.width - 0.905) < 0.00001 &&
+              picture.minX < 0 && picture.minY < 0 && picture.maxX < 320 && picture.maxY < 320,
               "vinyl: visible motif with room for grooves and rim")
     }
     check(frame(0.87) != path.mini && frame(0.98) == path.mini, "flight: the mini and cover arrive together")

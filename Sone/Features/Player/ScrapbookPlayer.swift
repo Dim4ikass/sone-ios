@@ -91,7 +91,7 @@ private struct ScrapbookCaption: View {
             Text(title)
                 .font(.title2.weight(.bold))
                 .fontDesign(.serif)
-                .foregroundStyle(RGB(0x38291E).color)
+                .foregroundStyle(.primary)
                 .lineLimit(3)
                 .minimumScaleFactor(0.88)
                 .fixedSize(horizontal: false, vertical: true)
@@ -104,15 +104,13 @@ private struct ScrapbookCaption: View {
                 artist
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 5)
-        .background(RGB(0xFFF3D8).color, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
+        .modifier(PlayerTextContrast())
     }
 
     private var artist: some View {
         Text(track.map { localization.artist(of: $0) } ?? " ")
             .font(.body.weight(.medium))
-            .foregroundStyle(RGB(0x64472F).color)
+            .foregroundStyle(Color.primary.opacity(0.9))
             .lineLimit(2)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
@@ -130,7 +128,9 @@ struct ScrapbookPlay: View {
                     .fill(RGB(0x403631).color)
                     .shadow(color: Color.black.opacity(0.24), radius: 2, y: 2)
             }
-            .overlay(alignment: .top) { PaperTape(width: 36, height: 8, angle: -13) }
+            .overlay(alignment: .top) {
+                PaperTape(width: 34, height: 8, angle: -6, overhang: 0.20)
+            }
     }
 }
 
@@ -139,13 +139,14 @@ private struct PaperTape: View {
     let width: CGFloat
     let height: CGFloat
     let angle: Double
+    var overhang: CGFloat = 0.48
 
     var body: some View {
         Strip().fill(RGB(0xE2BD70).color.opacity(0.82))
             .frame(width: width, height: height)
             .shadow(color: RGB(0x50371B).color.opacity(0.19), radius: 0.6, y: 0.8)
             .rotationEffect(.degrees(angle))
-            .offset(y: -height * 0.48)
+            .offset(y: -height * overhang)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

@@ -13,7 +13,7 @@ struct AppBackground: View {
     }
 }
 
-/// Keep the selected wallpaper when adaptation is disabled.
+/// Neon uses a solid player surface. Other designs keep their own background treatment.
 struct PlayerBackdrop: View {
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var appearance: AppearanceStore
@@ -23,7 +23,15 @@ struct PlayerBackdrop: View {
     var body: some View {
         let isDark = colorScheme == .dark
         Group {
-            if design == .neon || design == .milk {
+            if design == .neon {
+                Crossfade(appearance.isAdaptive ? theme.coverTones : nil, animation: { _ in Motion.playerColor }) { tones in
+                    if let tones {
+                        ToneCurve(tones, isDark: isDark).color(at: isDark ? 0.29 : 0.63).rgb.color
+                    } else {
+                        (isDark ? RGB(0x101116) : RGB(0xF5F5FA)).color
+                    }
+                }
+            } else if design == .milk {
                 MilkCoverGradient(isStrong: true)
             } else if !appearance.isAdaptive || design == .blockworld || design == .aero {
                 WallpaperView(showsMotion: false)

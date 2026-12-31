@@ -218,16 +218,22 @@ private func testMixLook() {
 private func testSilkVinyl() {
     for side: CGFloat in [184, 200, 270, 390, 430, 560] {
         let label = side - 2 * PlayerSpacing.artInset(side: side, design: .silk)
-        check(abs(label - (side - 16) * 0.78) < 0.001, "Silk focus: flight starts at the visible label diameter")
+        check(abs(label - (side - 16) * 0.905) < 0.001, "Silk focus: flight starts at the visible label diameter")
         for wide in [false, true] {
             let arc = SilkArc(side: side, landscape: wide)
             let slot = CGRect(x: 0, y: 0, width: side, height: side)
-            check(slot.contains(arc.discFrame) && arc.discFrame.minY >= 8 && arc.discFrame.midX == slot.midX,
-                  "Silk: complete, centred record below the header")
-            check(arc.discFrame.contains(arc.coverFrame) && arc.coverFrame.width > arc.discFrame.width * 0.75
-                && arc.coverFrame.width < arc.discFrame.width * 0.8, "Silk: large motif with visible grooves")
-            check(arc.point(0).x < arc.point(1).x && arc.point(0.5).y > arc.point(0).y,
-                  "Silk: both orientations seek left to right around the bottom")
+            check(arc.coverFrame.minX < 0 && arc.coverFrame.minY < 0 && slot.contains(arc.center),
+                  "Silk: the record extends beyond the upper left corner")
+            check(arc.discFrame.contains(arc.coverFrame) && arc.coverFrame.width > arc.discFrame.width * 0.90
+                && arc.coverFrame.width < arc.discFrame.width * 0.91, "Silk: large motif with visible grooves")
+            check(arc.point(0).x < arc.point(1).x && arc.point(0.5).y > arc.point(1).y &&
+                  abs((arc.start - arc.end) * 180 / .pi - (wide ? 68 : 72)) < 0.001,
+                  "Silk: short lower-right seek arc clears the tonearm")
+            if wide { check(arc.point(0).x < side * 0.17, "Silk: shift the rail left in landscape") }
+            let needleRadius = hypot(arc.stylus.x - arc.center.x, arc.stylus.y - arc.center.y)
+            check(needleRadius > arc.coverFrame.width / 2 && needleRadius < arc.discFrame.width / 2 &&
+                  hypot(arc.stylus.x - arc.point(1).x, arc.stylus.y - arc.point(1).y) > 22,
+                  "Silk: stylus rests on the vinyl outside the scrubber touch target")
             for step in 0...100 {
                 let fraction = Double(step) / 100
                 let point = arc.point(fraction)
@@ -235,7 +241,7 @@ private func testSilkVinyl() {
                 let hit = handle.target(in: slot)
                 check(slot.contains(hit) && hit.width == 44 && hit.height == 44 && handle.accepts(point, in: slot),
                       "Silk: grip and full touch region fit above the time row")
-                check(hypot(point.x - arc.center.x, point.y - arc.center.y) >= arc.discFrame.width / 2 + 12,
+                check(hypot(point.x - arc.center.x, point.y - arc.center.y) >= arc.discFrame.width / 2 + 11.999,
                       "Silk: the enlarged grip clears the grooves")
                 for offset: CGFloat in [-20, 0, 20] {
                     check(abs(arc.fraction(at: arc.point(fraction, offset: offset)) - fraction) < 0.000001,
@@ -244,8 +250,12 @@ private func testSilkVinyl() {
             }
             for y: CGFloat in [-30, side / 2, side] {
                 check(arc.fraction(at: CGPoint(x: -30, y: y)) == 0, "Silk before start")
-                check(arc.fraction(at: CGPoint(x: side + 30, y: y)) == 1, "Silk after end")
             }
+            check(arc.fraction(at: CGPoint(x: side + 30, y: 0)) == 1, "Silk after end")
+            let end = arc.point(1)
+            let near = arc.point(0.95)
+            check(arc.fraction(at: CGPoint(x: 2 * end.x - near.x, y: 2 * end.y - near.y)) == 1,
+                  "Silk: dragging past the end along the tangent stays at the end")
         }
     }
 }

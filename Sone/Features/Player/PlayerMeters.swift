@@ -6,24 +6,28 @@ struct SilkArc {
     let radius: CGFloat
     let start: Double
     let end: Double
+    let stylus: CGPoint
 
     init(side: CGFloat, landscape: Bool) {
-        // The entire 44 pt hit target fits below the record even at the bottom of the arc.
-        center = CGPoint(x: side / 2, y: side / 2 - 14)
-        radius = max(1, side / 2 - 8)
-        // A horizontal pan follows the tangent even at the two ends of the rail.
-        let halfSpan = Double.pi * (landscape ? 0.235 : 0.22)
-        start = .pi / 2 + halfSpan
-        end = .pi / 2 - halfSpan
+        // The record bleeds out of the corner, but the entire 44 pt seek target stays inside.
+        center = CGPoint(x: side * 0.29, y: side * (landscape ? 0.22 : 0.26))
+        radius = max(1, side - max(center.x, center.y) - 23)
+        let disc = max(1, radius - 12)
+        stylus = CGPoint(x: center.x + disc * (landscape ? 0.875 : 0.936),
+                         y: center.y + disc * (landscape ? 0.365 : 0.155))
+        let leftLimit = Double((23 - center.x) / radius)
+        let safeAngle = acos(min(1, max(-1, leftLimit)))
+        start = landscape ? min(108 * Double.pi / 180, safeAngle) : 95 * Double.pi / 180
+        end = start - (landscape ? 68.0 : 72.0) * Double.pi / 180
     }
 
     var discFrame: CGRect {
-        let r = max(1, radius - 14)
+        let r = max(1, radius - 12)
         return CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)
     }
 
     /// Keep a full-size picture label with enough vinyl for three visible groove groups.
-    private static let insetRatio: CGFloat = 0.11
+    private static let insetRatio: CGFloat = 0.0475
 
     static func focusLabel(_ side: CGFloat) -> CGFloat {
         max(1, side - 16) * (1 - 2 * insetRatio)
@@ -98,7 +102,7 @@ struct SilkPortraitVinyl: View {
             ], startPoint: UnitPoint(x: 0, y: 1), endPoint: UnitPoint(x: 1, y: 0)))
             Circle().strokeBorder(.black, lineWidth: 3)
             Circle().strokeBorder(Color.white.opacity(0.34), lineWidth: 1)
-            Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1).padding(diameter * 0.10)
+            Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1).padding(diameter * 0.045)
         }
         .frame(width: diameter, height: diameter)
     }
@@ -106,8 +110,8 @@ struct SilkPortraitVinyl: View {
     private struct Rings: Shape {
         nonisolated func path(in rect: CGRect) -> Path {
             var path = Path()
-            for i in 0..<12 {
-                let inset = rect.width * (0.018 + CGFloat(i) * 0.006 + CGFloat(i / 4) * 0.004)
+            for i in 0..<9 {
+                let inset = rect.width * (0.006 + CGFloat(i) * 0.004 + CGFloat(i / 3) * 0.002)
                 path.addEllipse(in: rect.insetBy(dx: inset, dy: inset))
             }
             return path

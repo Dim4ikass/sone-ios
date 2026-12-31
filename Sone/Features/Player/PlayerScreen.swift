@@ -40,9 +40,9 @@ struct PlayerScreen: View {
                                 artwork: { cover(side: $0) }, services: { services })
                 } else {
                     let spacing: CGFloat = design == .blockworld || design.isStudio ? 16 : 22
+                    let header = usesScrollHeader ? insets.top + PlayerHeader.barHeight : 0
                     ScrollView {
                         VStack(spacing: spacing) {
-                            let header = usesScrollHeader ? insets.top + PlayerHeader.barHeight : 0
                             let side = PlayerSpacing.coverSide(width: geometry.size.width, height: geometry.size.height - header - insets.bottom, design: design)
                             let crop = floats ? PlayerSpacing.neonCrop(width: side, height: geometry.size.height) : nil
                             let extra = PlayerSpacing.extra(height: geometry.size.height - insets.bottom,
@@ -51,7 +51,7 @@ struct PlayerScreen: View {
                                 ScrapbookPlayer(width: min(560, geometry.size.width), height: geometry.size.height - header - insets.bottom)
                                 services
                             } else if design == .silk {
-                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom, header: header + 8)
+                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom)
                                 PlayerCredits()
                                 transport
                                 services
@@ -76,14 +76,14 @@ struct PlayerScreen: View {
                         }
                         .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * PlayerSpacing.sideMargin) : nil)
                         .padding(.horizontal, PlayerSpacing.sideMargin)
-                        .padding(.top, floats || design == .silk ? 0 : 8)
+                        .padding(.top, floats ? 0 : header + (design == .silk ? 0 : 8))
                         .padding(.bottom, 24 + insets.bottom)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
                         .background { FeedMomentum() }
                     }
                     .scrollIndicators(.hidden)
-                    .modifier(PlayerScrollEdge(enabled: usesScrollHeader, floating: floats || (usesScrollHeader && design == .silk), top: insets.top, header: playerHeader))
+                    .modifier(PlayerScrollEdge(enabled: usesScrollHeader, compact: compact, top: insets.top, header: playerHeader))
                     .coordinateSpace(.named(DetailPosition.space))
                 }
             }

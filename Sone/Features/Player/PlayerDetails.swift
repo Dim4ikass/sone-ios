@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The details move underneath the fixed, clipped toolbar. Publish only a
+/// The details move underneath the floating controls. Publish only a
 /// threshold crossing, never each individual pixel of a scroll.
 struct DetailPosition: ViewModifier {
     @Binding var compact: Bool
@@ -178,7 +178,7 @@ struct PlayerTextContrast: ViewModifier {
 
     @ViewBuilder func body(content: Content) -> some View {
         if design == .scrapbook {
-            content.playerPaperLabel(true)
+            content.shadow(color: (scheme == .dark ? Color.black : Color.white).opacity(0.9), radius: 2, y: 1)
         } else if design == .aero || design == .blockworld || (!appearance.isAdaptive && design != .neon) {
             content
                 .padding(.horizontal, 7)

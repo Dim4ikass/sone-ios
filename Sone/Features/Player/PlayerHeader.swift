@@ -152,13 +152,13 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
     @EnvironmentObject private var lift: PlayerLift
     @Environment(\.appDesign) private var design
     let enabled: Bool
-    var floating = false
+    var compact = false
     let top: CGFloat
     let header: Header
 
     func body(content: Content) -> some View {
-        if floating {
-            content.sheetScrollEdges().overlay(alignment: .top) { bar }
+        if enabled {
+            content.playerTopBar(compact: compact) { bar }
                 .onChange(of: top, initial: true) { _, inset in
                     lift.slots.status.configure(top: inset, vinyl: design == .silk)
                 }
@@ -166,8 +166,6 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
                     lift.slots.status.configure(top: top, vinyl: style == .silk)
                 }
                 .onDisappear { lift.slots.status.configure(top: 0, vinyl: false) }
-        } else if enabled {
-            content.floatingTopBar { bar }
         } else {
             content.sheetScrollEdges()
         }

@@ -135,6 +135,19 @@ def parity():
         require("ArtistPortrait(" in source("Features/" + path), "Shared profile gallery " + path)
     backdrop = source("SharedUI/AppBackground").split("struct PlayerBackdrop:", 1)[1]
     require(backdrop.index("design == .neon") < backdrop.index("!appearance.isAdaptive"), "Neon has no app photo")
+    neon = backdrop.split("design == .neon", 1)[1].split("else if design == .milk", 1)[0]
+    require("appearance.isAdaptive ? theme.coverTones : nil" in neon and "ToneCurve(" in neon
+            and "WallpaperView(" not in neon and "Gradient(" not in neon, "Solid Neon player surface")
+    player = source("Features/Player/PlayerHeader").split("struct PlayerScrollEdge", 1)[1]
+    studio = source("Features/Studio/StudioComponents").split("case .player:", 1)[1].split("case .navigation:", 1)[0]
+    require(".playerTopBar" in player and ".playerTopBar" in studio and ".floatingTopBar" not in player,
+            "Music, radio and Studio players scroll beneath the header")
+    bar = source("SharedUI/ScrollHeader").split("private struct PlayerTopBar", 1)[1].split("private struct", 1)[0]
+    require(".overlay(alignment: .top)" in bar and ".offset(y: compact ? 0 : -travel)" in bar,
+            "Keep the full player viewport and move controls with the artwork")
+    clock = source("Features/Player/SeekBar").split("private func clock(", 1)[1].split("private func bar(", 1)[0]
+    require("let clearClock = paper || design == .silk" in clock and "if !clearClock" in clock,
+            "Transparent elapsed and remaining time for Silk and Sketchbook")
 
 if __name__ == "__main__":
     for check in (scroll, edges, tiles, vinyl, rotation, outputs, parity):

@@ -34,7 +34,7 @@ struct RadioPlayerScreen: View {
                         .multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, Self.sideMargin)
-                .padding(.top, 8)
+                .padding(.top, insets.top + PlayerHeader.barHeight + 8)
                 .padding(.bottom, 24 + insets.bottom)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)

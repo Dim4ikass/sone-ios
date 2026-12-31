@@ -236,7 +236,7 @@ RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence;+Env{.playbackCovered*}+UIApplication{endEditing}+V{tabEntrance clearsBars*}
 ScreenScaffold 244 TabScaffold;ScreenStack;SectionView;SectionLink;*
-ScrollHeader 216 TabScroll;+Env{.homeStatusClearance}HomeStatusCutouts;+V{navigationTopEdge*}
+ScrollHeader 244 TabScroll;+Env{.homeStatusClearance}HomeStatusCutouts;+V{navigationTopEdge*}
 SearchField ListTools
 SectionCard +Env{.isInCard}+V{listCard}
 SettingControls ValueSlider;HintedToggle;TransitionControls
@@ -329,19 +329,19 @@ PlaybackControls 265 PlayPauseButton;PlaybackGlyph;SkipButton;LikeButton;*
 ~Artwork 221 ArtworkLight;VinylRotation;~Transport
 ~Details 214 DetailPosition;ReadingHeader;ReadingControls;OpenArtwork;*
 ~Focus ~ControlRows;~Column;InlinePlayerLyrics
-~Header 211 +Env{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
+~Header 209 +Env{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
 ~Layer 195 ~Lift{.mounted.settled}~Pull
-~Meters 273 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
+~Meters 277 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
 ~Screen 260
 ~Sheet 226{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
 ~Status 152{.light}~StatusContrast
 QueueSheet 218
 ResumeOffer
 RoutePicker OutputPill
-ScrapbookPlayer 171 ScrapbookLayout;ScrapbookPlay
-SeekBar 196 +TimeInterval{.playbackText}
+ScrapbookPlayer 172 ScrapbookLayout;ScrapbookPlay
+SeekBar 200 +TimeInterval{.playbackText}
 SeekGesture SeekPreview;SeekDrag;SeekHandle
-SilkPlayer SilkLandscape
+SilkPlayer 218 SilkLandscape
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet SpeedControls
@@ -451,7 +451,7 @@ WallpaperPicker 216
 ~Motion ~Anchor;~PlayerLayer
 ~Panel 166 +V{studioPanel*}~ActionRow;~ActionLabel;~ActionHeader;*
 ~PlaybackPanel 156 +~Sheet{.label tools options}~PlayerTools
-~Player 278 ~Layout;~Sheet
+~Player 279 ~Layout;~Sheet
 ~Profile 166 +~{.panel}~ProfileDestination;~ProfilePage
 ~ProfileEditor
 ~Progress

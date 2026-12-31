@@ -55,7 +55,7 @@ struct StudioPlayer: View {
         GeometryReader { proxy in
             let layout = StudioLayout(width: proxy.size.width - insets.leading - insets.trailing,
                                       height: proxy.size.height, top: insets.top, bottom: insets.bottom)
-            StudioScroll(placement: .player) {
+            StudioScroll(placement: .player, compactPlayer: compact) {
                 header.modifier(LiftControls()).padding(.top, insets.top)
             } content: {
                 VStack(spacing: 0) {
@@ -80,6 +80,7 @@ struct StudioPlayer: View {
                             .padding(.top, 4)
                     }
                 }
+                .padding(.top, insets.top + PlayerHeader.barHeight)
                 .padding(.bottom, insets.bottom + 16)
             }
             .padding(.leading, insets.leading)
@@ -159,7 +160,7 @@ struct StudioPlayer: View {
             StudioButton(symbol: "ellipsis", title: .more) { sheet = .menu }
                 .background(Studio.surface, in: Circle())
         }
-        .frame(minHeight: 52)
+        .frame(minHeight: PlayerHeader.barHeight)
         .padding(.horizontal, 14)
     }
 

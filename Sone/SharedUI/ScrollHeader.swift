@@ -133,7 +133,6 @@ private struct FloatingHeader<Bar: View>: ViewModifier {
     init(bar: Bar) { self.bar = bar }
 
     func body(content: Content) -> some View {
-        // Keep essential detail and player actions available while the list moves.
         VStack(spacing: 0) {
             bar.environment(\.headerVisibility, visibility)
                 .fixedSize(horizontal: false, vertical: true)
@@ -143,6 +142,30 @@ private struct FloatingHeader<Bar: View>: ViewModifier {
                     ScrollHeader.visibility(at: geometry.contentOffset.y + geometry.contentInsets.top)
                 } action: { _, value in visibility = value }
         }
+    }
+}
+
+/// Move the buttons with the cover so they cannot cover the title or the seek handle.
+/// Only the compact transport returns while the user is reading the details.
+private struct PlayerTopBar<Bar: View>: ViewModifier {
+    let bar: Bar
+    let compact: Bool
+    @State private var travel: CGFloat = 0
+
+    init(bar: Bar, compact: Bool) {
+        self.bar = bar
+        self.compact = compact
+    }
+
+    func body(content: Content) -> some View {
+        content.sheetScrollEdges()
+            .overlay(alignment: .top) {
+                bar.fixedSize(horizontal: false, vertical: true)
+                    .offset(y: compact ? 0 : -travel)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                min(180, max(0, geometry.contentOffset.y + geometry.contentInsets.top))
+            } action: { _, value in travel = value }
     }
 }
 
@@ -203,6 +226,11 @@ extension View {
 
     func floatingTopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         modifier(FloatingHeader(bar: bar()))
+    }
+
+    /// Player views include any initial clearance inside their scroll content.
+    func playerTopBar<Bar: View>(compact: Bool, @ViewBuilder _ bar: () -> Bar) -> some View {
+        modifier(PlayerTopBar(bar: bar(), compact: compact))
     }
 
     func scrollingTitle() -> some View {

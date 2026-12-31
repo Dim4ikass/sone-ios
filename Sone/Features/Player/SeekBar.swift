@@ -52,8 +52,9 @@ struct SeekBar: View {
 
     private func clock(_ text: String) -> some View {
         let paper = design == .scrapbook
-        let dark = scheme == .dark && !paper
-        let tone = paper ? RGB(0xFFF3D8).color : (dark ? Color.black : Color.white).opacity(0.82)
+        let clearClock = paper || design == .silk
+        let dark = scheme == .dark
+        let edge = dark ? Color.black : Color.white
         return ViewThatFits(in: .horizontal) {
             if design == .neon { LEDClock(text: text) }
             Text(text)
@@ -62,10 +63,13 @@ struct SeekBar: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.65)
         }
-        .foregroundStyle(paper ? RGB(0x38291E).color : (dark ? Color.white : Color.black))
-        .padding(.horizontal, 6)
+        .foregroundStyle(dark ? Color.white : Color.black)
+        .shadow(color: clearClock ? edge.opacity(0.85) : Color.clear, radius: clearClock ? 2 : 0, y: 1)
+        .padding(.horizontal, paper ? 0 : 6)
         .padding(.vertical, 3)
-        .background(tone, in: RoundedRectangle(cornerRadius: paper ? 3 : 8))
+        .background {
+            if !clearClock { RoundedRectangle(cornerRadius: 8).fill(edge.opacity(0.82)) }
+        }
     }
 
     private func bar(fraction: Double, time: TimeInterval) -> some View {
