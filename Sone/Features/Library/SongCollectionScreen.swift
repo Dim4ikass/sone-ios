@@ -61,9 +61,10 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
 
     var body: some View {
         let query = StudioCollectionQuery.collection(library, ids: ids, text: text, order: order)
+        let ready = query.canUseResults(from: results.answered)
         ScreenScaffold(title: title) {
             header
-            list
+            list(ready: ready)
         }
         .modifier(LibraryIndex(display: results.display))
         .task(id: query) { _ = await results.load(query, snapshot: library.data) }
@@ -72,7 +73,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
         }
         .environment(\.barHeight, barHeight + (selection == nil ? 0 : 72))
         .overlay(alignment: .bottom) {
-            if let selection { bar(selection) }
+            if let selection { bar(selection).disabled(!ready) }
         }
         .animation(Motion.smooth, value: selection == nil)
         .sheet(item: $picked) { picked in
@@ -86,7 +87,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
     }
 
     @ViewBuilder
-    private var list: some View {
+    private func list(ready: Bool) -> some View {
         if isLoading {
             LoadingRows()
         } else if ids.isEmpty {
@@ -95,7 +96,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
             let shown = results.songs.visible
             VStack(alignment: .leading, spacing: Metrics.margin) {
                 ListPlaybackActions { results.songs.queue }
-                    .disabled(results.songs.queue.isEmpty)
+                    .disabled(!ready || results.songs.queue.isEmpty)
                 ListTools(text: $text, order: $order, orders: orders)
                 if results.answered == nil {
                     LoadingRows()
@@ -106,6 +107,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
                         songs: results.songs, allowsSwipes: allowsSwipes, selection: selection,
                         onSelect: select, onDelete: onDelete
                     )
+                    .disabled(!ready)
                     .padding(.trailing, (order == .artist || order == .title) && shown.count >= 16 ? 12 : 0)
                 }
             }

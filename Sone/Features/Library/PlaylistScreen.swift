@@ -38,8 +38,9 @@ struct PlaylistScreen: View {
         let entries = list?.entries ?? []
         let ids = songIDs(entries) { entries.map(\.trackID) }
         let query = StudioCollectionQuery.collection(library, ids: ids, playlistID: id, text: text, order: order)
+        let ready = query.canUseResults(from: results.answered)
         ScreenScaffold(title: list?.title ?? localization[.playlists]) {
-            if let list { content(list, ids: ids) }
+            if let list { content(list, ids: ids, ready: ready) }
         }
         .modifier(LibraryIndex(display: results.display))
         .task(id: query) { _ = await results.load(query, list: list, snapshot: library.data) }
@@ -48,7 +49,7 @@ struct PlaylistScreen: View {
         }
         .environment(\.barHeight, barHeight + (selection == nil ? 0 : 72))
         .overlay(alignment: .bottom) {
-            if let selection, let list { bar(selection, of: list) }
+            if let selection, let list { bar(selection, of: list).disabled(!ready) }
         }
         .animation(Motion.smooth, value: selection == nil)
         // A sync can take songs away while they are chosen.
@@ -75,9 +76,9 @@ struct PlaylistScreen: View {
     }
 
     @ViewBuilder
-    private func content(_ list: LibraryPlaylist, ids: [String]) -> some View {
+    private func content(_ list: LibraryPlaylist, ids: [String], ready: Bool) -> some View {
         let shown = results.songs.visible
-        PlaylistHeader(list: list, ids: ids, queue: results.songs.queue) { sheet = .add }
+        PlaylistHeader(list: list, ids: ids, queue: ready ? results.songs.queue : []) { sheet = .add }
         if matchCount > 0 && selection == nil && text.isEmpty {
             Button(action: removeDuplicates) {
                 HStack(spacing: Metrics.gap) {
@@ -110,6 +111,7 @@ struct PlaylistScreen: View {
                         songs: results.songs, allowsSwipes: true, selection: selection,
                         onSelect: select, onRemove: { remove([$0]) }
                     )
+                    .disabled(!ready)
                     .padding(.trailing, (order == .artist || order == .title) && shown.count >= 16 ? 12 : 0)
                 }
             }

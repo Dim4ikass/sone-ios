@@ -12,6 +12,8 @@ struct ImportProgress: Equatable, Codable {
     var listCount = 0
     var phase: ImportPhase = .running
     var retryCount = 0
+    // Retry buttons cover unfinished searches from all jobs. The report covers this job only.
+    var incompleteRetryCount: Int?
     var incompleteCount: Int?
 
     var incomplete: Int { incompleteCount ?? 0 }

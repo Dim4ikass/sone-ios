@@ -159,25 +159,28 @@ enum SongMatcher {
         throw problem ?? OnlineFailure.unexpected
     }
 
-    /// Do not let a loose ranking fallback substitute another artist or another version of the recording.
-    static func best(_ tracks: [OnlineTrack], for line: SongLine) -> OnlineTrack? {
-        // Tokenization can erase an entire artist or title made of symbols.
-        if !line.artist.isEmpty && !line.title.isEmpty {
-            // XML can include milliseconds even when the catalog reports whole seconds.
-            var nearest: OnlineTrack?
-            var gap: TimeInterval = 1
-            for candidate in tracks {
-                let delta = abs(candidate.duration - line.duration)
-                guard delta < 1, delta <= gap, delta == 0 || (candidate.duration > 0 && line.duration > 0),
-                      candidate.artist.caseInsensitiveCompare(line.artist) == .orderedSame,
-                      candidate.title.caseInsensitiveCompare(line.title) == .orderedSame else { continue }
-                if delta < gap || (!candidate.hasGenericCover && candidate.cover?.isEmpty == false) {
-                    nearest = candidate
-                    gap = delta
-                }
+    /// An artist page may omit the requested edition. Only skip the title search on a literal match.
+    static func exact(_ tracks: [OnlineTrack], for line: SongLine) -> OnlineTrack? {
+        guard !line.artist.isEmpty, !line.title.isEmpty else { return nil }
+        var nearest: OnlineTrack?
+        var gap: TimeInterval = 1
+        for candidate in tracks {
+            // Text imports may omit duration. XML can include fractions of a catalog second.
+            let delta = line.duration == 0 ? 0 : abs(candidate.duration - line.duration)
+            guard delta < 1, delta <= gap, line.duration == 0 || candidate.duration > 0,
+                  candidate.artist.caseInsensitiveCompare(line.artist) == .orderedSame,
+                  candidate.title.caseInsensitiveCompare(line.title) == .orderedSame else { continue }
+            if delta < gap || (!candidate.hasGenericCover && candidate.cover?.isEmpty == false) {
+                nearest = candidate
+                gap = delta
             }
-            if let nearest { return nearest }
         }
+        return nearest
+    }
+
+    /// Tokenization can erase an entire artist or title made of symbols.
+    static func best(_ tracks: [OnlineTrack], for line: SongLine) -> OnlineTrack? {
+        if let nearest = exact(tracks, for: line) { return nearest }
         let wanted = Recording(line.artist, line.title)
         let title = SongText.bareTitle(line.title).split(separator: " ").map(String.init)
         guard !wanted.artist.isEmpty, !title.isEmpty else { return nil }

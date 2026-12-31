@@ -53,7 +53,7 @@ LibraryStore 276{.data.collectionRevision*}
 +Covers{cover prioritizeCover*}
 +Duplicates DuplicateQuestion;{offer answer removeReviewed}
 +Folders{folder playlists*}
-+Import 237{importPlaylist importList*}
++Import 239{importPlaylist importList*}
 +Playlists{playlist createPlaylist*}
 ListOrder PlaylistOrders{reset}{arrange}+Lib{arrange}
 LiveRadioPlayer 219{.station.state play*}
@@ -86,7 +86,7 @@ AlbumLikes +DB{transferAlbumLikes*}
 BackupExporter{clear create name}BackupDocument
 BackupImporter 193 +UTType{.soneBackup}ImportSummary;{isBackup load}+DB{merge}
 ImportLookup +SongLine{.importKey}+DB{importLookup rememberMisses}
-ImportRepository 238 +DB{enqueueImport retryImport*}
+ImportRepository 245 +DB{enqueueImport retryImport*}
 ImportWriter 152 +DB{writeImport}
 LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums*}
 LibraryRepository 242 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
@@ -109,10 +109,10 @@ AppleMusicXML{read parser}
 BulkImport ~Progress;~Stop;{run isOffline}
 ExportifyZipReader 162{lists}
 ~Job ~Phase;~Entry;~Packet;~Destination;*;~Keys{json read store}
-~Pipeline 186 +BulkImport{process}
+~Pipeline 187 +BulkImport{process}
 LikedSongs{isName}
 MusicTransfer{selecting spotify load apple}AppleCollection{addTrack addList transfer}
-SongMatcher 236{actor Pages{rows}*}
+SongMatcher 239{actor Pages{rows}*}
 VKAndTextImporter 210 SongLine;{text songs song vk page}
 
 ## Core/Localization
@@ -200,7 +200,7 @@ UIImage+Downscale{downscaled squared}
 Wallpaper 173{presets suits*}WallpaperScene{repainted}
 WallpaperCrop{frame}WallpaperSmoothing
 WallpaperLoops +Wallpaper{.loopAsset.loopAccent}
-WallpaperPainter 247 WallpaperLook;actor{prepare paint}
+WallpaperPainter 249 WallpaperLook;actor{prepare paint}
 WallpaperPhotoStore 161 WallpaperPhoto{Tone{apply}tone}StudioWallpaper{enabled persist clear*}actor{.screenLimit fileURL open*}
 WallpaperPixels 223 PixelPlane{soften}BrightnessLevels;ToneTable{middle}wallpaperByte
 WallpaperThumbnails{cached load clear}
@@ -292,14 +292,14 @@ PlaylistEditSheet 177
 PlaylistFolderScreen FolderActions;FolderRow
 PlaylistHeader 268 ListPlaybackActions;DownloadButton;DownloadNote
 PlaylistRow
-PlaylistScreen 220
+PlaylistScreen 222
 PlaylistSuggestionsSection 245
 PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
 SmartPlaylistScreen +SmartPlaylist{.hintKey}SmartArtwork;+V{loadsSmartPlaylists}
-SongCollectionResults{.songs}+StudioCollectionQuery{collection}
-SongCollectionScreen 173
+SongCollectionResults{.songs}+StudioCollectionQuery{canUseResults collection}
+SongCollectionScreen 175
 SongRows ArrangeKey;NothingFound
 SongScreens FavoritesScreen;SongsScreen;DownloadedScreen;AlbumScreen
 SongSelection SongChoice;SongSelectionBar
@@ -365,7 +365,7 @@ UserProfileStore{.name.avatar}
 WhatsNewSheet 209 WhatsNew;WhatsNewRow;WhatsNewPresentation;WhatsNewButton
 
 ## Features/QuickAdd
-ImportStatus 257 ImportOutcome;+Lib{outcome}CancelImportButton;ImportText
+ImportStatus 258 ImportOutcome;+Lib{outcome}CancelImportButton;ImportText
 ~Import 266 ImportFilesLabel
 ~Option
 ~Sheet
@@ -431,7 +431,7 @@ WallpaperPicker 216
 ~CollectionPanel ~LibraryPin
 ~CollectionRoute 199 ~ExplorePage;~ExploreStatus
 ~CollectionSongs ~CollectionRows;~CollectionSave
-~CollectionView 256
+~CollectionView 261
 ~Components ~;~Icon;~Cover;~Button;~Palette;*
 ~Content 226 ~Backdrop;~Avatar;~Portrait;~Pill;*
 ~Create

@@ -166,8 +166,10 @@ private struct Bitmap {
     /// Three softened channels. `tone` makes a photo a little darker or brighter, so that text stays readable.
     init(_ planes: [PixelPlane], tone: WallpaperPhoto.Tone?) {
         self.init(width: planes[0].width, height: planes[0].height)
-        let table = (0...255).map { index in
-            UInt16(((tone?.apply(Double(index) / 255) ?? Double(index) / 255).clamped(to: 0...1) * 65535).rounded())
+        let table = (0...255).map { index -> UInt16 in
+            let level = Double(index) / 255
+            let adjusted = tone?.apply(level) ?? level
+            return UInt16((adjusted.clamped(to: 0...1) * 65535).rounded())
         }
         for (channel, plane) in planes.enumerated() {
             fill { offset, place, bytes in

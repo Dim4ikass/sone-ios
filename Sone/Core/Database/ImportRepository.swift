@@ -51,7 +51,7 @@ extension LibraryDatabase {
                 try Task.checkCancellation()
                 try db.rows("INSERT INTO settings(key,value) VALUES(?,?)", [ImportKeys.pending + String(index), packet])
             }
-            job.progress.retryCount = try missingCount(db)
+            try updateRetryCounts(&job.progress, db)
             try ImportKeys.store(job, ImportKeys.job, db)
             return job
         }
@@ -105,15 +105,22 @@ extension LibraryDatabase {
             """, [ImportKeys.target + "*", ImportKeys.target, ImportKeys.missing + "*"])
     }
 
-    private func missingCount(_ db: SQLite) throws -> Int {
-        let rows = try db.rows("""
-            SELECT sum(json_array_length(value,'$.entries')) AS total FROM settings WHERE key GLOB ?
-            """, [ImportKeys.missing + "*"])
-        return rows.first?["total"].flatMap(Int.init) ?? 0
+    private func updateRetryCounts(_ progress: inout ImportProgress, _ db: SQLite) throws {
+        let row = try db.rows("""
+            SELECT count(*) AS total, count(*) FILTER (WHERE e.value->>'$.incomplete'=1) AS incomplete
+            FROM settings s CROSS JOIN json_each(s.value,'$.entries') e WHERE s.key GLOB ?
+            """, [ImportKeys.missing + "*"]).first
+        progress.retryCount = row?["total"].flatMap(Int.init) ?? 0
+        progress.incompleteRetryCount = row?["incomplete"].flatMap(Int.init) ?? 0
     }
 
     func importJob() throws -> ImportJob? {
-        try ImportKeys.read(ImportJob.self, ImportKeys.job, open())
+        let db = try open()
+        guard var job = try ImportKeys.read(ImportJob.self, ImportKeys.job, db) else { return nil }
+        if job.progress.canRetry, job.progress.incompleteRetryCount == nil {
+            try updateRetryCounts(&job.progress, db)
+        }
+        return job
     }
 
     func importPacket(_ job: ImportJob) throws -> ImportPacket {
@@ -131,7 +138,7 @@ extension LibraryDatabase {
             guard ![.completed, .cancelled].contains(job.progress.phase) else { return job }
             if phase == .cancelled {
                 try db.rows("DELETE FROM settings WHERE key GLOB ?", [ImportKeys.pending + "*"])
-                job.progress.retryCount = try missingCount(db)
+                try updateRetryCounts(&job.progress, db)
             }
             job.progress.phase = phase
             try ImportKeys.store(job, ImportKeys.job, db)
@@ -218,7 +225,7 @@ extension LibraryDatabase {
             }
             if job.cursor == job.packets {
                 job.progress.phase = .completed
-                job.progress.retryCount = try missingCount(db)
+                try updateRetryCounts(&job.progress, db)
                 try db.rows("""
                     DELETE FROM settings WHERE rowid IN
                     (SELECT rowid FROM settings WHERE key GLOB ? ORDER BY rowid DESC LIMIT -1 OFFSET 100000)

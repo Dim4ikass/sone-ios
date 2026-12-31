@@ -33,6 +33,16 @@ extension BulkImport {
         while job.progress.phase == .running {
             try Task.checkCancellation()
             var packet = try await db.importPacket(job)
+            // Report the active list before any catalog requests, including grouped artist searches.
+            if lastUpdate == .distantPast ||
+                (packet.number != job.progress.listNumber && Date().timeIntervalSince(lastUpdate) >= 0.3) {
+                var step = job.progress
+                step.playlist = packet.key == nil ? nil : packet.title
+                step.listNumber = packet.number
+                await progress(step)
+                lastUpdate = Date()
+            }
+            try Task.checkCancellation()
             let now = Date()
             let keyed = packet.entries.map { entry in entry.line.map { ($0.importKey, $0) } }
             let unique = Dictionary(keyed.compactMap { $0 }, uniquingKeysWith: { first, _ in first })
@@ -63,7 +73,7 @@ extension BulkImport {
                         let titles = Dictionary(grouping: rows) { $0.title.lowercased() }
                         for line in lines {
                             guard let choices = titles[line.title.lowercased()] else { continue }
-                            pageHits[line.importKey] = SongMatcher.best(choices, for: line)
+                            pageHits[line.importKey] = SongMatcher.exact(choices, for: line)
                         }
                     } catch {
                         try Task.checkCancellation()
@@ -93,15 +103,6 @@ extension BulkImport {
                     }
                 }
                 count += 1
-            }
-            // Resuming within a list must show running before the first catalog request.
-            if lastUpdate == .distantPast ||
-                (packet.number != job.progress.listNumber && Date().timeIntervalSince(lastUpdate) >= 0.3) {
-                var step = job.progress
-                step.playlist = packet.key == nil ? nil : packet.title
-                step.listNumber = packet.number
-                await progress(step)
-                lastUpdate = Date()
             }
             try Task.checkCancellation()
             if !requests.isEmpty {

@@ -152,6 +152,8 @@ extension LibraryStore {
             Task(priority: .utility) {
                 let job = try await prepare(id)
                 guard self.importID == id, self.importRequest == nil else { throw CancellationError() }
+                // Once the checkpoint exists, even the first catalog lookup can be paused.
+                if self.importProgress?.phase == .preparing { self.importProgress = job.progress }
                 var nextCoverCheck = Date()
                 return try await BulkImport.process(job, in: self.db, artistPage: SongMatcher.artistPage,
                                                     constrained: { self.importConstrained }) { step in
