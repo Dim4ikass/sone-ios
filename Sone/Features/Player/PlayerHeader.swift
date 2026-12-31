@@ -26,12 +26,15 @@ struct PlayerHeader: View {
     /// Shown in place of the generic heading while a track or artist radio stream is active.
     let radioTitle: String?
     let paper: Bool
+    let more: (() -> Void)?
     let onRadioTap: (() -> Void)?
 
-    init(title: String, radioTitle: String? = nil, paper: Bool = false, onRadioTap: (() -> Void)? = nil) {
+    init(title: String, radioTitle: String? = nil, paper: Bool = false,
+         more: (() -> Void)? = nil, onRadioTap: (() -> Void)? = nil) {
         self.title = title
         self.radioTitle = radioTitle
         self.paper = paper
+        self.more = more
         self.onRadioTap = onRadioTap
     }
 
@@ -69,8 +72,14 @@ struct PlayerHeader: View {
             }
         }
         .overlay(alignment: .trailing) {
-            RoundGlassButton(symbolName: "car.fill", title: localization[.carMode]) { car.open() }
-                .padding(.trailing, Metrics.margin)
+            Group {
+                if let more {
+                    RoundGlassButton(symbolName: "ellipsis", title: localization[.more], action: more)
+                } else {
+                    RoundGlassButton(symbolName: "car.fill", title: localization[.carMode]) { car.open() }
+                }
+            }
+            .padding(.trailing, Metrics.margin)
         }
     }
 
@@ -175,7 +184,9 @@ enum PlayerSpacing {
     static let sideMargin: CGFloat = 24
 
     /// Independent of image availability: the placeholder, preview and full image share a crop.
-    static func neonCrop(width: CGFloat, height: CGFloat) -> CGFloat { min(width, height * 0.56) }
+    static func neonCrop(width: CGFloat, height: CGFloat) -> CGFloat {
+        min(width * 1.22, height * 0.54, max(0, height - 276))
+    }
 
     static func coverSide(width: CGFloat, height: CGFloat, design: AppDesignStyle) -> CGFloat {
         if design == .neon { return width }
@@ -188,7 +199,7 @@ enum PlayerSpacing {
         switch design {
         case .blockworld: return 13
         case .aero: return 6
-        case .silk: return side * 0.3 // The label in PlayerArtwork occupies 40% of the full side.
+        case .silk: return (side - SilkArc.focusLabel(side)) / 2
         default: return 0
         }
     }

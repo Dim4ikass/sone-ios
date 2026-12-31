@@ -14,6 +14,17 @@ enum Wikipedia {
 
     /// Nil when there is no article in this language. A wrong person would be worse than none.
     static func biography(of name: String, language: String) async throws -> Biography? {
+        // An exact title or redirect can supply the complete introduction in one round trip.
+        // Ambiguous names still go through the musician-specific search below.
+        do {
+            if let direct = try await introduction(name, language: language, target: nil),
+               !isWork(String(direct.biography.text.prefix(120))) {
+                return direct.biography
+            }
+        } catch let error as OnlineFailure {
+            guard error == .refused(404) || error == .refused(410) || error == .unexpected else { throw error }
+        }
+        try Task.checkCancellation()
         do {
             if let found = try await article(on: name, language: language) { return await whole(found, language: language) }
         } catch let error as OnlineFailure {
@@ -24,8 +35,7 @@ enum Wikipedia {
         let isCyrillic = name.unicodeScalars.contains { (0x400...0x4FF).contains($0.value) }
         let preferred = isCyrillic ? "ru" : "en"
         let others = [preferred] + languages.filter { $0 != preferred && $0 != language }
-        if let direct = try? await introduction(name, language: preferred, target: language) {
-            if preferred == language { return direct.biography }
+        if preferred != language, let direct = try? await introduction(name, language: preferred, target: language) {
             if let title = direct.link,
                let local = try? await introduction(title, language: language, target: nil) {
                 return local.biography
@@ -104,6 +114,7 @@ enum Wikipedia {
         let sorted = candidates.filter { isMusical($0["description"].string ?? "") }
             + candidates.filter { !isMusical($0["description"].string ?? "") }
         for key in sorted.compactMap({ $0["key"].string }).prefix(3) {
+            try Task.checkCancellation()
             guard let article = try await summary(key, language: language),
                   isMusical(article.description + " " + article.biography.text.prefix(400)) else { continue }
             return article
@@ -130,6 +141,7 @@ enum Wikipedia {
     }
 
     private static func get(_ address: String, _ query: [(String, String)] = []) async throws -> JSON {
+        try Task.checkCancellation()
         var request = URLRequest(url: try HTTP.url("https://" + address, query))
         // Programs without a name are turned away after a few requests.
         request.setValue(userAgent, forHTTPHeaderField: "User-Agent")

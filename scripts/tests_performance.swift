@@ -60,7 +60,12 @@ private func testArtworkFlight() {
         return check(false, "flight: synthetic artwork")
     }
     check(slots.image(for: original) == nil, "flight: no stale artwork before loading")
+    check(slots.displayed(for: original) == nil, "flight: an unresolved image stays a skeleton")
+    slots.rememberMini(late, for: original)
+    check(slots.displayed(for: original) === late && slots.displayed(for: replacement) == nil,
+          "flight: reuse the visible preview before the full cover is available")
     slots.accept(first, for: original)
+    check(slots.displayed(for: original) === first, "flight: the resolved cover takes priority over a preview")
     check(slots.image(for: original) === first && slots.image(for: replacement) == nil &&
           slots.image(for: song(2, cover: nil, file: "A")) == nil, "flight: the song and source must both match")
     slots.accept(late, for: replacement)
@@ -84,16 +89,36 @@ private func testArtworkFlight() {
     check(ArtworkPath(mini: .zero, full: full, host: host) == nil,
           "flight: no ghost artwork when the mini player is absent")
     for t: CGFloat in [0.001, 0.05, 0.1, 0.25, 0.45, 0.5, 0.5001, 0.75, 0.45, 0.25, 0.99, 1] {
-        let moving = frame(t)
-        let flying = ArtworkPath.travelling(t, mounted: true, reduced: false)
-        check(flying == (t > 0.5) && (!flying || ArtworkPath.headerOpacity(t) == 0),
-              "flight: exclusive ownership after the header and rail have cleared")
-        check(flying || moving == full.offsetBy(dx: 0, dy: t * 840),
-              "flight: no drift relative to the header")
+        check(ArtworkPath.travelling(t, mounted: true, reduced: false) && frame(t).width < full.width,
+              "flight: one owner throughout the movement")
     }
+    let h: CGFloat = 0.0001
+    for point: CGFloat in [0.05, 0.5, ArtworkPath.arrival] {
+        let left = frame(point - h), now = frame(point), right = frame(point + h)
+        let dx = abs(right.width + left.width - 2 * now.width)
+        let dy = abs(right.minY + left.minY - 2 * now.minY)
+        check(dx / h < 1 && dy / h < 1, "flight: continuous size and velocity at reversal, midpoint and arrival")
+    }
+    for ratio: CGFloat in [0.4, 0.5, 0.9] {
+        let host = CGRect(x: 0, y: 0, width: 320, height: 480)
+        let mini = CGRect(x: 12, y: host.height * ratio, width: 44, height: 44)
+        guard let tiny = ArtworkPath(mini: mini, full: full, host: host) else { return check(false, "compact flight") }
+        var previous = full
+        for index in 1...100 {
+            let frame = tiny.frame(at: CGFloat(index) / 100, travel: host.height)
+            check(frame.minY.isFinite && frame.minY >= previous.minY && frame.width <= previous.width,
+                  "flight: compact hosts approach the mini monotonically")
+            previous = frame
+        }
+        check(previous == mini, "flight: compact host arrives exactly")
+    }
+    check(NeonCoverEdge.depth(360) == 40 && NeonCoverEdge.depth(540) == 56,
+          "Neon: only the lower strip is softened")
+    check(StreamDecoder.initialBufferCount(at: 0) == 2 && StreamDecoder.initialBufferCount(at: 12) == 4,
+          "stream: initial playback primes less than recovery and seeking")
     let crop = CGRect(x: 0, y: 0, width: 390, height: 325)
     let neon = ArtworkPath(mini: mini, full: crop, host: host)
-    let expected = 325 - (325 - 44) * path.progress(0.75, travel: 840)
+    let expected = 325 - (325 - 44) * path.progress(0.75)
     let actual = neon?.frame(at: 0.75, travel: 840).height ?? 0
     check(neon?.frame(at: 0, travel: 840) == crop && abs(actual - expected) < 0.001,
           "flight: a full-width crop keeps its top and interpolates its height")
@@ -102,16 +127,12 @@ private func testArtworkFlight() {
         let picture = arc.coverFrame
         guard let vinyl = ArtworkPath(mini: mini, full: picture, host: host) else { return check(false, "vinyl anchor") }
         check(vinyl.frame(at: 0, travel: 840) == picture && vinyl.frame(at: 1, travel: 840) == path.mini,
-              "vinyl: the oversized offscreen picture is the actual anchor")
-        check(abs(picture.width / arc.discFrame.width - 0.952) < 0.00001,
-              "vinyl: preserve the narrow rim around the full motif")
-        for t: CGFloat in [0.05, 0.25, 0.5, 0.5001, 0.75, 0.99] {
-            let roof = vinyl.clipTop(at: t, travel: 840)
-            check(roof >= min(path.mini.minY, t * 840) - 0.001 && vinyl.frame(at: t, travel: 840).maxY > roof,
-                  "vinyl: clip the upper crop at handoff without hiding the picture")
-        }
+              "vinyl: measure the visible artwork rather than the groove ring")
+        check(abs(picture.width / arc.discFrame.width - 0.78) < 0.00001 &&
+              CGRect(x: 0, y: 0, width: 320, height: 320).contains(arc.discFrame),
+              "vinyl: visible motif with room for grooves and rim")
     }
-    check(frame(0.87) == path.mini && frame(0.98) == path.mini, "flight: the mini title never sits under a moving cover")
+    check(frame(0.87) != path.mini && frame(0.98) == path.mini, "flight: the mini and cover arrive together")
     check(ArtworkPath.angle(time: 195, origin: 195, closure: 0) == 90 &&
           ArtworkPath.angle(time: 195, origin: 195, closure: 0.5) == 0 &&
           ArtworkPath.angle(time: 195, origin: 195, closure: 0.25) == 45,
@@ -192,8 +213,12 @@ private func testSheet() {
           "sheet: overshoot cannot expose the edge")
     check(zip(steps, steps.dropFirst()).allSatisfy { $1 >= $0 && $1 - $0 < 9.001 },
           "sheet: uninterrupted translation through the last frame")
-    check(SheetMotion.dim(at: 1) == 0 && SheetMotion.dim(at: -0.1) == SheetMotion.backdropDim
-        && abs(SheetMotion.dim(at: 0.5) - SheetMotion.backdropDim / 2) < 0.0001, "sheet: dims smoothly behind the player")
+    for studio in [true, false] {
+        let dock = SheetMotion.dockOpacity(0.7, reduced: false)
+        let sheet = SheetMotion.opacity(at: 0.7, fades: false, docked: studio)
+        check(sheet > 0 && sheet < 1 && dock > 0 && dock < 1 && dock + sheet >= 1,
+              "dock: mini, controls and navigation are coordinated before landing")
+    }
     check(!SheetMotion.closes(offset: 110, velocity: 0) && SheetMotion.closes(offset: 110.5, velocity: 0), "sheet: closes beyond 110 points")
     check(!SheetMotion.closes(offset: 50, velocity: 400) && SheetMotion.closes(offset: 50, velocity: 401), "sheet: a flick that would lead beyond 150")
     check(!SheetMotion.closes(offset: 300, velocity: -400), "sheet: a flick up keeps it open")
@@ -266,7 +291,7 @@ private func testScrapbookLayout() {
     let phone = ScrapbookLayout(width: 390, height: 699, bodySize: 17)
     let small = ScrapbookLayout(width: 320, height: 496, bodySize: 17)
     let largeText = ScrapbookLayout(width: 375, height: 595, bodySize: 34)
-    check(abs(phone.side / 390 - 0.76) < 0.001 && abs(phone.tapeWidth / phone.side - 0.27) < 0.001,
+    check(abs(phone.side / 390 - 0.78) < 0.001 && abs(phone.tapeWidth / phone.side - 0.25) < 0.001,
           "Scrapbook: the print and tape keep their proportions")
     check(small.side < phone.side && small.captionGap < phone.captionGap && small.transportGap < phone.transportGap,
           "Scrapbook: short screens reclaim space for the transport")

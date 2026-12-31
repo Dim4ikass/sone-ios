@@ -69,6 +69,7 @@ struct MenuLayer: View {
 
     private var miniPlayer: some View {
         MiniPlayer()
+            .modifier(PlayerDock())
             .padding(.horizontal, TabBar.margin)
             .padding(.bottom, Self.barMargin)
             .frame(maxWidth: TabBar.maxWidth)

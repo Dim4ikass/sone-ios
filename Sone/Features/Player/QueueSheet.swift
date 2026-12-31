@@ -11,6 +11,7 @@ struct QueueSheet: View {
     @State private var entries: [Entry] = []
     @State private var removing: (row: Entry, key: StudioQueueKey)?
     @State private var confirming = false
+    @State private var activations = 0
 
     var body: some View {
         let key = StudioQueueKey(audio.queue)
@@ -24,7 +25,11 @@ struct QueueSheet: View {
                 EmptyStateView(symbolName: "list.bullet", title: localization[.queue], text: localization[.queueEmpty])
                 Spacer(minLength: 0)
             } else if entries.isEmpty {
-                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
+                VStack(alignment: .leading, spacing: 0) {
+                    header(count: audio.queue.list.count)
+                    LoadingRows().padding(.horizontal, 20)
+                    Spacer(minLength: 0)
+                }
             } else {
                 ScrollViewReader { proxy in
                     List {
@@ -40,6 +45,7 @@ struct QueueSheet: View {
                         }
                         .onMove {
                             guard layout == key.layout, key == StudioQueueKey(audio.queue) else { return }
+                            activations += 1
                             audio.moveInQueue(from: $0, to: $1)
                         }
                     }
@@ -62,7 +68,7 @@ struct QueueSheet: View {
             entries = rows
             layout = key.layout
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: key.layout)
+        .playbackFeedback(trigger: activations)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .glassSheet()
@@ -72,6 +78,7 @@ struct QueueSheet: View {
                 guard let pending = removing else { return }
                 removing = nil
                 if pending.row.canRemove(from: audio.queue, key: pending.key) {
+                    activations += 1
                     audio.removeFromQueue(pending.row.track)
                 }
             }
@@ -89,6 +96,7 @@ struct QueueSheet: View {
             removing = (entry, key)
             confirming = true
         } else {
+            activations += 1
             audio.removeFromQueue(entry.track)
         }
     }
@@ -146,6 +154,7 @@ struct QueueSheet: View {
         let isCurrent = entry.place == key.current
         return Button {
             guard key == StudioQueueKey(audio.queue) else { return }
+            activations += 1
             if isCurrent { audio.togglePlayPause() } else { audio.jump(to: entry.place) }
         } label: {
             HStack(spacing: Metrics.gap) {
@@ -191,10 +200,13 @@ struct QueueSheet: View {
             if !isCurrent, entry.place != key.current + 1 {
                 action(.playNext(localization) {
                     guard key == StudioQueueKey(audio.queue) else { return }
+                    activations += 1
                     audio.moveInQueue(from: IndexSet(integer: entry.place), to: key.current + 1)
                 })
             }
             action(.like(isLiked: library.data.favorites.contains(entry.track.id), localization) {
+                guard !library.isBusy else { return }
+                activations += 1
                 Task { await library.toggle(entry.track.id) }
             })
         }

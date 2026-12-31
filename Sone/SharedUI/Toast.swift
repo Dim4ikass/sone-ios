@@ -13,6 +13,7 @@ final class ToastCenter: ObservableObject {
         let text: String
         let symbolName: String
         let action: Action?
+        let feedback: Bool
 
         static func == (lhs: Toast, rhs: Toast) -> Bool { lhs.id == rhs.id }
     }
@@ -27,8 +28,8 @@ final class ToastCenter: ObservableObject {
         return hasAction ? .seconds(5) : .seconds(3)
     }
 
-    func show(_ text: String, symbolName: String = "checkmark.circle.fill", action: Action? = nil) {
-        toast = Toast(text: text, symbolName: symbolName, action: action)
+    func show(_ text: String, symbolName: String = "checkmark.circle.fill", action: Action? = nil, feedback: Bool = true) {
+        toast = Toast(text: text, symbolName: symbolName, action: action, feedback: feedback)
         UIAccessibility.post(notification: .announcement, argument: text)
         hiding?.cancel()
         hiding = Task { [weak self] in
@@ -60,7 +61,7 @@ struct ToastLayer: View {
         .padding(.top, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .animation(Motion.overlay(reduced: reduceMotion), value: center.toast)
-        .sensoryFeedback(.success, trigger: center.toast) { _, toast in toast != nil }
+        .sensoryFeedback(.success, trigger: center.toast) { _, toast in toast?.feedback == true }
     }
 }
 

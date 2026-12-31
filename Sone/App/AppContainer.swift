@@ -148,7 +148,7 @@ final class AppContainer: ObservableObject {
             }
             let liked = removed.playlist == nil
             toasts.show(localization[liked ? .unliked : .removedSongs],
-                        symbolName: liked ? "heart.slash.fill" : "text.badge.minus", action: undo)
+                        symbolName: liked ? "heart.slash.fill" : "text.badge.minus", action: undo, feedback: !liked)
         }
         downloads.onChange = { [library] in await library.reloadDownloads() }
         downloads.onLimit = { [toasts, localization] in toasts.show(localization[.quotaReached]) }

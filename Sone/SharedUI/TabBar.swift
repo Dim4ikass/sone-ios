@@ -43,12 +43,6 @@ struct TabBar: View {
         min(studio ? 16 : 15, max(0, bottomInset - (studio ? 18 : 19)))
     }
 
-    /// Studio always keeps all three transport controls. Show the output picker when
-    /// the cover, title and its margins still have enough room.
-    nonisolated static func fitsMiniOutput(width: CGFloat) -> Bool {
-        width >= 16 + 44 + 8 + 132 + 4 * Metrics.touchTarget
-    }
-
     private static let items = AppTab.allCases.map { Item.tab($0) } + [.add]
 
     init(pager: TabPager) {

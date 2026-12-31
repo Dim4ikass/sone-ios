@@ -35,7 +35,7 @@ extension AudioEngineManager {
         if radioSource != nil { requestSimilar() }
 
         let isMeasured = enhancements.normalization
-        loadTask = Task { [weak self] in
+        loadTask = Task(priority: .userInitiated) { [weak self] in
             guard !Task.isCancelled else { return }
             await AudioStreamCache.shared.keep([track])
             guard !Task.isCancelled else { return }
@@ -85,7 +85,7 @@ extension AudioEngineManager {
         startsWhenReady = true
         state = .preparing
         updateNowPlaying()
-        loadTask = Task { [weak self] in
+        loadTask = Task(priority: .userInitiated) { [weak self] in
             let result = await Result { try await decoder.prime(at: position) }
             guard !Task.isCancelled else { return }
             switch result {

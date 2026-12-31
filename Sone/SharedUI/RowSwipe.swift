@@ -7,6 +7,8 @@ struct RowAction {
     let color: Color
     /// Takes something away, so it needs a real pull and not only a flick.
     var isDestructive = false
+    /// A favorite has a single light confirmation on release, even if an undo toast follows.
+    var isFavoriteAction = false
     let perform: () -> Void
 }
 
@@ -21,6 +23,7 @@ private struct RowSwipe: ViewModifier {
     @State private var live = LiveValue()
     @State private var isCaught = false
     @State private var doneCount = 0
+    @State private var likes = 0
 
     private var actions: [RowSwipeRule.Stage: RowAction] {
         var actions: [RowSwipeRule.Stage: RowAction] = [:]
@@ -63,12 +66,16 @@ private struct RowSwipe: ViewModifier {
                     let stage = value == nil ? nil : rule.chosen(at: pull, velocity: velocity)
                     withAnimation(Motion.release(velocity: velocity, distance: -pull)) { pull = 0 }
                     guard let action = stage.flatMap({ actions[$0] }) else { return }
-                    doneCount += 1
+                    if action.isFavoriteAction { likes += 1 } else { doneCount += 1 }
                     action.perform()
                 }
             ))
-            .sensoryFeedback(.selection, trigger: armed) { _, new in new != nil }
+            .sensoryFeedback(.selection, trigger: armed) { _, new in
+                guard let new else { return false }
+                return actions[new]?.isFavoriteAction == false
+            }
             .sensoryFeedback(.impact(weight: .medium), trigger: doneCount)
+            .playbackFeedback(trigger: likes)
             .accessibilityActions {
                 if let right { Button(right.title, action: right.perform) }
                 if let farRight { Button(farRight.title, action: farRight.perform) }

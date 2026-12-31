@@ -3,22 +3,28 @@ import SwiftUI
 struct StudioLayout {
     let landscape: Bool
     let cover: CGFloat
+    let coverViewport: CGFloat
+    var focusedSide: CGFloat { min(cover, coverViewport * 0.76) }
     let above: CGFloat
     let below: CGFloat
+    // Reserve room for output, tools, share and queue, including both horizontal margins.
+    static let controlsWidth = CGFloat(StudioSheet.tools(live: false).count + 3) * Metrics.touchTarget + 22
 
     init(width: CGFloat, height: CGFloat, top: CGFloat, bottom: CGFloat) {
         let available = max(0, height - top - bottom)
-        landscape = width > height
+        let split = Studio.margin + 12 + Self.controlsWidth
+        landscape = width > height && width >= split + 144
         if landscape {
-            cover = min(width * 0.42, max(144, available - 64))
+            cover = min(width * 0.42, width - split, max(144, available - 64))
             above = 6
-            below = 8
+            below = 6
         } else {
             cover = max(1, min(width - 48, max(144, available - 302)))
             let slack = min(122, max(0, available - cover - 302))
             above = slack * 0.43
             below = slack - above
         }
+        coverViewport = landscape ? cover : min(width, cover * 1.5)
     }
 }
 
@@ -42,6 +48,7 @@ struct StudioPlayer: View {
     @State private var next: StudioSheet?
     @StateObject private var lyrics = LyricsModel()
     @State private var compact = false
+    @State private var coverFocus = false
     let insets: EdgeInsets
 
     var body: some View {
@@ -53,17 +60,18 @@ struct StudioPlayer: View {
             } content: {
                 VStack(spacing: 0) {
                     if layout.landscape {
-                        HStack(spacing: 8) {
-                            cover(layout.cover)
-                            controls
+                        HStack(spacing: 12) {
+                            cover(layout)
+                            controls(landscape: true)
                         }
-                        .padding(.leading, 16)
-                        .padding(.vertical, 8)
+                        .padding(.leading, Studio.margin)
+                        .padding(.top, layout.above)
+                        .padding(.bottom, layout.below)
                     } else {
-                        cover(layout.cover)
+                        cover(layout)
                             .padding(.top, layout.above)
                             .padding(.bottom, layout.below)
-                        controls
+                        controls(landscape: false)
                     }
                     if radio.station == nil, let track = audio.currentTrack {
                         StudioDetails(track: track, sheet: $sheet, lyrics: lyrics, ready: lift.entered)
@@ -81,14 +89,23 @@ struct StudioPlayer: View {
             .environment(\.playbackCovered, car.isPresented || router.quickAdd != nil || sheet != nil)
         }
         .background {
-            let tones = theme.coverTones
-            LinearGradient(colors: [StudioPalette.color(tones, at: 0.40), StudioPalette.color(tones, at: 0.34),
-                                    StudioPalette.color(tones, at: 0.27)], startPoint: .top, endPoint: .bottom)
+            Crossfade(theme.coverTones, animation: { _ in Motion.playerColor }) { tones in
+                LinearGradient(colors: [StudioPalette.color(tones, at: 0.40), StudioPalette.color(tones, at: 0.34),
+                                        StudioPalette.color(tones, at: 0.27)], startPoint: .top, endPoint: .bottom)
+            }
+        }
+        .task(id: lyricRequest) {
+            guard let request = lyricRequest, let track = audio.currentTrack, request.track == track.id else { return }
+            lyrics.clear()
+            await audio.waitForSkips()
+            guard !Task.isCancelled, request == lyricRequest else { return }
+            await lyrics.load(for: track)
         }
         .onChange(of: sheet != nil || next != nil, initial: true) { _, shown in
             router.playerPanelPresented = shown
         }
         .onDisappear { router.playerPanelPresented = false }
+        .modifier(PlayerArtworkPreview())
         .sheet(item: $sheet, onDismiss: resumeMenu) { destination in
             Group {
                 switch destination {
@@ -102,11 +119,26 @@ struct StudioPlayer: View {
             }
             .tint(Studio.green)
         }
-        .onChange(of: router.isPlayerPresented) { _, open in if !open { next = nil; sheet = nil } }
-        .onChange(of: radio.station?.id) { _, _ in next = nil; sheet = nil }
+        .onChange(of: router.isPlayerPresented) { _, open in if !open { resetPresentation() } }
+        .onChange(of: radio.station?.id) { _, _ in resetPresentation() }
+        .onChange(of: audio.currentTrack == nil && radio.station == nil) { _, empty in
+            if empty { resetPresentation() }
+        }
+    }
+
+    private func resetPresentation() {
+        next = nil
+        sheet = nil
+        coverFocus = false
     }
 
     private func close() { lift.move(open: false, router: router, reduced: reduced) }
+
+    /// The one request serves portrait, landscape and the expanded reader across rotations.
+    private var lyricRequest: LyricsModel.Request? {
+        guard lift.entered, radio.station == nil, let track = audio.currentTrack else { return nil }
+        return LyricsModel.Request(track: track.id, attempt: lyrics.attempt)
+    }
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -114,13 +146,15 @@ struct StudioPlayer: View {
                 .background(Studio.surface, in: Circle())
             if compact && radio.station == nil {
                 ReadingControls().frame(maxWidth: .infinity)
+            } else if radio.station == nil, let link = PlayerHeader.radioArtist(audio.radioSource) {
+                Button { router.open(.artist(link)) } label: {
+                    contextLabel.frame(minHeight: Metrics.touchTarget).contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable)
+                .accessibilityHint(localization[.goToArtist])
+                .scrollingTitle()
             } else {
-                Text(context)
-                    .font(.caption.weight(.bold)).lineLimit(1)
-                    .modifier(PlayerTitle())
-                    .scrollingTitle()
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
+                contextLabel.scrollingTitle()
             }
             StudioButton(symbol: "ellipsis", title: .more) { sheet = .menu }
                 .background(Studio.surface, in: Circle())
@@ -129,11 +163,19 @@ struct StudioPlayer: View {
         .padding(.horizontal, 14)
     }
 
+    private var contextLabel: some View {
+        Text(context)
+            .font(.caption.weight(.bold)).lineLimit(1)
+            .modifier(PlayerTitle())
+            .frame(maxWidth: .infinity)
+            .accessibilityAddTraits(.isHeader)
+    }
+
     @ViewBuilder private var menu: some View {
         if let station = radio.station {
             StudioStationPanel(station: station, playerActions: present, drive: drive)
         } else if let track = audio.currentTrack {
-            StudioTrackPanel(track: track, playerActions: present, drive: drive)
+            StudioTrackPanel(track: track, playerActions: present, drive: drive, coverFocus: $coverFocus)
         }
     }
 
@@ -149,7 +191,7 @@ struct StudioPlayer: View {
     }
 
     private func resumeMenu() {
-        if router.isPlayerPresented, let next { sheet = next }
+        if router.isPlayerPresented, let next, next != .lyrics || audio.currentTrack != nil { sheet = next }
         next = nil
     }
 
@@ -165,9 +207,12 @@ struct StudioPlayer: View {
         return localization[.nowPlaying]
     }
 
-    @ViewBuilder private func cover(_ side: CGFloat) -> some View {
+    @ViewBuilder private func cover(_ layout: StudioLayout) -> some View {
+        let side = layout.cover
         if let station = radio.station {
             StationLogo(station: station, cornerRadius: 4, size: .full).frame(width: side, height: side)
+        } else if coverFocus {
+            StudioFocusedArtwork(layout: layout)
         } else if let track = audio.currentTrack {
             StudioSwipe(track: track) { visible in
                 StudioCover(track: visible, size: .full)
@@ -175,48 +220,47 @@ struct StudioPlayer: View {
             }
             .frame(width: side, height: side)
             .modifier(ArtworkEndpoint())
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(localization[.swipeArtCover])
-            .accessibilityValue(localization.title(of: track))
-            .accessibilityAdjustableAction { direction in
-                switch direction {
-                case .increment: audio.skipForward()
-                case .decrement: audio.skipToPrevious()
-                @unknown default: break
-                }
-            }
+            .modifier(CoverAdjustment())
             .modifier(OpenArtwork())
         }
     }
 
-    private var controls: some View {
+    private func controls(landscape: Bool) -> some View {
         VStack(spacing: 0) {
             StudioTrackTitle()
-                .padding(.leading, 24)
+                .padding(.leading, landscape ? Studio.margin : 24)
                 .padding(.trailing, 16)
             if radio.station == nil {
-                StudioProgress(compact: false).padding(.horizontal, 25).padding(.top, 4)
+                if landscape, let track = audio.currentTrack {
+                    StudioLyricLine(lyrics.content(for: track.id)) { sheet = .lyrics }
+                        .id(lyrics.textID)
+                        .environment(\.visualsPaused, paused || compact || sheet != nil)
+                        .padding(.horizontal, Studio.margin)
+                }
+                StudioProgress(compact: false).padding(.horizontal, landscape ? 20 : 25)
+                    .padding(.top, landscape ? 0 : 4)
             }
             HStack(spacing: 0) {
                 if radio.station == nil {
                     ShuffleButton(iconSize: 20)
                     Spacer(minLength: 0)
-                    StudioButton(symbol: "backward.end.fill", title: .previousTrack) { audio.skipBack() }
+                    SkipButton(direction: .back, iconSize: 22)
                     Spacer(minLength: 0)
                 }
                 StudioPlay(large: true)
                 if radio.station == nil {
                     Spacer(minLength: 0)
-                    StudioButton(symbol: "forward.end.fill", title: .nextTrack) { audio.skipForward() }
-                        .disabled(!audio.canSkipForward)
+                    SkipButton(direction: .forward, iconSize: 22)
                     Spacer(minLength: 0)
                     RepeatButton(iconSize: 20)
                 }
             }
             .padding(.horizontal, 14)
-            .padding(.top, 16)
+            .padding(.top, landscape ? 4 : 16)
             HStack(spacing: 0) {
                 StudioOutput(ready: lift.entered)
+                Spacer(minLength: 0)
+                StudioPlayerTools(live: radio.station != nil) { sheet = $0 }
                 Spacer(minLength: 0)
                 if radio.station == nil, let track = audio.currentTrack {
                     StudioShare(track: track, ready: lift.entered)
@@ -227,7 +271,8 @@ struct StudioPlayer: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 10)
-            .padding(.top, 8)
+            .padding(.top, landscape ? 4 : 8)
         }
+        .modifier(LiftControls())
     }
 }

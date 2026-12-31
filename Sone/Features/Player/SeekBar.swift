@@ -3,6 +3,7 @@ import SwiftUI
 /// Progress bar that follows the finger. The engine seeks once, when the finger lifts.
 struct SeekBar: View {
     @Environment(\.appDesign) private var design
+    @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -10,8 +11,7 @@ struct SeekBar: View {
     @State private var scrub: SeekDrag?
 
     private var isScrubbing: Bool { scrub?.preview(in: audio.queue) != nil }
-    /// Edge of the cover slot for the curved rail of Silk portrait, which lies over the whole slot. Nil for a
-    /// straight bar.
+    /// The square shared with the Silk record. The time row lies directly below it.
     let diameter: CGFloat?
 
     let landscape: Bool
@@ -30,52 +30,42 @@ struct SeekBar: View {
                                            step: { audio.seek(to: audio.currentTime + $0) })
             let fraction = sample.fraction
             let remaining = duration > 0 ? "-" + (duration - time).playbackText : "--:--"
-            Group {
-                if let side = diameter {
-                    let arc = SilkArc(side: side, landscape: landscape)
-                    bar(fraction: fraction, time: time)
-                        .overlay {
-                            ZStack {
-                                stamp(time.playbackText, arc: arc, at: 0)
-                                stamp(remaining, arc: arc, at: 1)
-                            }
-                            .allowsHitTesting(false)
-                        }
-                } else {
-                    VStack(spacing: 2) {
-                        bar(fraction: fraction, time: time)
-                        HStack {
-                            clock(time.playbackText)
-                            Spacer()
-                            LiveEnvelope()
-                            Spacer()
-                            clock(remaining)
-                        }
-                        .font(ActiveDesign.tokens.clockFont)
-                        .monospacedDigit()
-                        .foregroundStyle(isScrubbing ? .primary : .secondary)
+            VStack(spacing: 2) {
+                bar(fraction: fraction, time: time)
+                HStack(spacing: 4) {
+                    clock(time.playbackText)
+                    Spacer(minLength: 0)
+                    if diameter == nil {
+                        LiveEnvelope()
+                        Spacer(minLength: 0)
                     }
+                    clock(remaining)
                 }
+                .padding(.horizontal, diameter == nil ? 0 : (landscape ? 8 : PlayerSpacing.sideMargin))
+                .frame(width: diameter)
+                .allowsHitTesting(false)
             }
             .modifier(spoken)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: isScrubbing) { _, active in active }
     }
 
-    private func stamp(_ value: String, arc: SilkArc, at fraction: Double) -> some View {
-        let pt = arc.point(fraction, offset: 15)
-        return Text(value).font(.caption2).monospacedDigit().foregroundStyle(.secondary)
-            .rotationEffect(.degrees(arc.angle(fraction) * 180 / .pi - 90))
-            .position(x: pt.x, y: pt.y)
-    }
-
-    @ViewBuilder
     private func clock(_ text: String) -> some View {
-        if design == .neon {
-            LEDClock(text: text)
-        } else {
+        let paper = design == .scrapbook
+        let dark = scheme == .dark && !paper
+        let tone = paper ? RGB(0xFFF3D8).color : (dark ? Color.black : Color.white).opacity(0.82)
+        return ViewThatFits(in: .horizontal) {
+            if design == .neon { LEDClock(text: text) }
             Text(text)
+                .font(paper || diameter != nil ? .footnote.weight(.semibold) : ActiveDesign.tokens.clockFont)
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
         }
+        .foregroundStyle(paper ? RGB(0x38291E).color : (dark ? Color.white : Color.black))
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(tone, in: RoundedRectangle(cornerRadius: paper ? 3 : 8))
     }
 
     private func bar(fraction: Double, time: TimeInterval) -> some View {
@@ -116,7 +106,8 @@ struct SeekBar: View {
                 }
             }
             .overlay {
-                if isScrubbing { SeekPreview(time: time, handle: handle, bounds: bounds) }
+                // The curved rail previews time in the unobstructed row below the finger.
+                if isScrubbing && diameter == nil { SeekPreview(time: time, handle: handle, bounds: bounds) }
             }
             .modifier(SeekGesture(handle: handle, bounds: bounds, scrub: $scrub))
         }

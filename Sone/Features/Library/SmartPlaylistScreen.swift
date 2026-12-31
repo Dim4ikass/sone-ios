@@ -36,13 +36,13 @@ struct SmartPlaylistScreen: View {
         SongCollectionScreen(
             title: localization[list.titleKey], ids: ids ?? [], isLoading: ids == nil, symbolName: list.symbolName,
             orders: [.original, .title, .artist], emptyText: list.hintKey, allowsSwipes: true,
-            header: { if let ids, !ids.isEmpty { header(ids) } },
+            header: { header(ids) },
             menuItems: { EmptyView() }
         )
         .loadsSmartPlaylists()
     }
 
-    private func header(_ ids: [String]) -> some View {
+    private func header(_ ids: [String]?) -> some View {
         HStack(spacing: Metrics.margin) {
             SmartArtwork(list: list).frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 6) {
@@ -51,46 +51,48 @@ struct SmartPlaylistScreen: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
-                Text(String(format: localization[.trackCount], ids.count))
+                Text(String(format: localization[.trackCount], ids?.count ?? 0))
                     .font(.footnote)
                     .monospacedDigit()
                     .foregroundStyle(.secondary)
+                    .opacity(ids == nil ? 0 : 1)
             }
             Spacer(minLength: 0)
         }
     }
 }
 
-/// A miniature chart or the grooves of an old record. Both keep their
-/// identity while listening history is loading or still empty.
+/// Reuse the same artwork on the shelf and detail page, including Studio.
 struct SmartArtwork: View {
+    @EnvironmentObject private var library: LibraryStore
+    @Environment(\.appDesign) private var design
     let list: SmartPlaylist
 
+    private var art: CoverArt {
+        let ids = library.smartPlaylists[list] ?? []
+        let art = library.art(ofSongs: ids.prefix(40))
+        return list == .top ? art : CoverArt(art.tracks.first)
+    }
+
     var body: some View {
-        GeometryReader { proxy in
-            let side = min(proxy.size.width, proxy.size.height)
-            let top = list == .top
-            ZStack {
-                LinearGradient(colors: top ? [RGB(0x5426A0).color, RGB(0xF25778).color] :
-                    [RGB(0x0B414E).color, RGB(0x409F94).color], startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1))
-                if top {
-                    HStack(alignment: .bottom, spacing: side * 0.045) {
-                        ForEach(0..<5, id: \.self) { i in
-                            let heights: [CGFloat] = [0.17, 0.31, 0.48, 0.34, 0.62]
-                            Capsule().fill(Color.white.opacity(0.65 + Double(i) * 0.08))
-                                .frame(width: side * 0.09, height: side * heights[i])
-                        }
+        let cover = art
+        let radius: CGFloat = design == .blockworld ? 0 : Metrics.coverRadius
+        Group {
+            if library.smartPlaylists[list] == nil {
+                CoverSkeleton().clipShape(RoundedRectangle(cornerRadius: radius))
+            } else if cover.tracks.first?.coverKey != nil {
+                ArtCover(art: cover, cornerRadius: radius, size: .card)
+            } else {
+                WallpaperView(showsMotion: false)
+                    .overlay {
+                        Image(systemName: list.symbolName)
+                            .font(.title3.weight(.semibold))
+                            .foregroundStyle(.white)
+                            .padding(9)
+                            .background(Color.black.opacity(0.64), in: Circle())
                     }
-                } else {
-                    ForEach(0..<4, id: \.self) { i in
-                        Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: side * 0.012)
-                            .padding(side * (0.08 + CGFloat(i) * 0.045))
-                    }
-                    Image(systemName: "clock.arrow.circlepath").font(.system(size: side * 0.38, weight: .medium))
-                        .foregroundStyle(Color.white)
-                }
+                    .clipShape(RoundedRectangle(cornerRadius: radius))
             }
-            .clipShape(RoundedRectangle(cornerRadius: side * 0.075))
         }
         .aspectRatio(1, contentMode: .fit)
         .accessibilityHidden(true)

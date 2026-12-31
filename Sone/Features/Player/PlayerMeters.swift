@@ -8,26 +8,29 @@ struct SilkArc {
     let end: Double
 
     init(side: CGFloat, landscape: Bool) {
-        center = landscape ? CGPoint(x: -0.12 * side, y: 0.5 * side)
-                           : CGPoint(x: -0.16 * side, y: -0.52 * side)
-        radius = max(1, side * (landscape ? 1.04 : 1.49))
-        if landscape {
-            start = asin(0.39 / 1.04)
-            end = -start
-        } else {
-            start = acos(0.26 / 1.49)
-            end = acos(1.07 / 1.49)
-        }
+        // The entire 44 pt hit target fits below the record even at the bottom of the arc.
+        center = CGPoint(x: side / 2, y: side / 2 - 14)
+        radius = max(1, side / 2 - 8)
+        // A horizontal pan follows the tangent even at the two ends of the rail.
+        let halfSpan = Double.pi * (landscape ? 0.235 : 0.22)
+        start = .pi / 2 + halfSpan
+        end = .pi / 2 - halfSpan
     }
 
     var discFrame: CGRect {
-        let r = radius * 0.968
+        let r = max(1, radius - 14)
         return CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)
     }
 
-    /// The record remains oversized and off-centre. Only a narrow ring surrounds the picture.
+    /// Keep a full-size picture label with enough vinyl for three visible groove groups.
+    private static let insetRatio: CGFloat = 0.11
+
+    static func focusLabel(_ side: CGFloat) -> CGFloat {
+        max(1, side - 16) * (1 - 2 * insetRatio)
+    }
+
     var coverFrame: CGRect {
-        let inset = discFrame.width * (1 - 0.952) / 2
+        let inset = discFrame.width * Self.insetRatio
         return discFrame.insetBy(dx: inset, dy: inset)
     }
 
@@ -42,68 +45,60 @@ struct SilkArc {
     }
 
     func fraction(at point: CGPoint) -> Double {
+        // Above the centre atan2 jumps at -pi. Stay at the nearest end when the finger overshoots.
+        if point.y <= center.y { return point.x < center.x ? 0 : 1 }
         let a = atan2(Double(point.y - center.y), Double(point.x - center.x))
         return min(1, max(0, (a - start) / (end - start)))
     }
 }
 
-/// An oversized picture record, cut off by the left and upper edge of the display. It takes the room of a normal cover.
+/// One square local coordinate space for the record, its moving picture and the matching seek rail.
 struct SilkPortraitVinyl: View {
     let side: CGFloat
     var landscape = false
-    var viewport: CGFloat?
-    var top: CGFloat = 0
 
     var body: some View {
-        let width = viewport ?? side
-        let height = side + top
         let arc = SilkArc(side: side, landscape: landscape)
-        let x = (width - side) / 2
-        let disc = arc.discFrame.offsetBy(dx: x, dy: top)
-        let art = arc.coverFrame.offsetBy(dx: x, dy: top)
+        let disc = arc.discFrame
+        let art = arc.coverFrame
         Color.clear
-            .frame(width: width, height: height)
+            .frame(width: side, height: side)
             .overlay(alignment: .topLeading) {
-                record(diameter: disc.width)
+                Self.record(diameter: disc.width)
                     .offset(x: disc.minX, y: disc.minY)
                     .modifier(LiftControls())
                     .allowsHitTesting(false)
             }
-            // Separate overlays keep the page, its mask and flight anchor at the viewport origin.
-            // A shared overlay would centre the page inside the much larger record.
             .overlay(alignment: .topLeading) {
-                // Page only the motif. The grip, rail, rim and single circular mask stay still.
-                InteractiveCover(side: width, height: height, spacing: 0) { track in
-                    Color.clear.frame(width: width, height: height)
-                        .overlay(alignment: .topLeading) {
-                            CoverView(track: track, cornerRadius: 0, showsProgress: true)
-                                .frame(width: art.width, height: art.height)
-                                .modifier(VinylRotation(track: track))
-                                .offset(x: art.minX, y: art.minY)
-                        }
+                InteractiveCover(side: art.width, spacing: 0) { track in
+                    CoverView(track: track, cornerRadius: 0, showsProgress: true)
+                        .frame(width: art.width, height: art.height)
+                        .modifier(VinylRotation(track: track))
                         .clipped()
                 }
-                .mask(alignment: .topLeading) {
-                    Circle().frame(width: art.width, height: art.height)
-                        .offset(x: art.minX, y: art.minY)
-                }
+                .clipShape(Circle())
+                .offset(x: art.minX, y: art.minY)
+                .frame(width: side, height: side, alignment: .topLeading)
                 .modifier(ArtworkEndpoint(vinyl: art))
             }
-            .padding(.top, -top)
     }
 
-    private func record(diameter: CGFloat) -> some View {
+    static func record(diameter: CGFloat) -> some View {
         ZStack {
-            Circle().fill(.black)
-            Rings().stroke(Color.white.opacity(0.09), style: StrokeStyle(lineWidth: 0.6))
+            Circle().fill(RGB(0x101115).color)
+            Rings().stroke(Color.white.opacity(0.16), style: StrokeStyle(lineWidth: 0.7))
             // The light stands still while the record turns below it.
             Circle().fill(LinearGradient(stops: [
-                .init(color: .clear, location: 0.3),
-                .init(color: .white.opacity(0.14), location: 0.5),
-                .init(color: .clear, location: 0.7)
+                .init(color: .clear, location: 0.30),
+                .init(color: .white.opacity(0.09), location: 0.45),
+                .init(color: .white.opacity(0.24), location: 0.49),
+                .init(color: .clear, location: 0.59),
+                .init(color: .white.opacity(0.07), location: 0.63),
+                .init(color: .clear, location: 0.72)
             ], startPoint: UnitPoint(x: 0, y: 1), endPoint: UnitPoint(x: 1, y: 0)))
-            Circle().strokeBorder(.black, lineWidth: 1.5)
-            Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1)
+            Circle().strokeBorder(.black, lineWidth: 3)
+            Circle().strokeBorder(Color.white.opacity(0.34), lineWidth: 1)
+            Circle().strokeBorder(Color.white.opacity(0.24), lineWidth: 1).padding(diameter * 0.10)
         }
         .frame(width: diameter, height: diameter)
     }
@@ -111,8 +106,8 @@ struct SilkPortraitVinyl: View {
     private struct Rings: Shape {
         nonisolated func path(in rect: CGRect) -> Path {
             var path = Path()
-            for i in 0..<36 {
-                let inset = rect.width * (0.005 + CGFloat(i) * 0.009)
+            for i in 0..<12 {
+                let inset = rect.width * (0.018 + CGFloat(i) * 0.006 + CGFloat(i / 4) * 0.004)
                 path.addEllipse(in: rect.insetBy(dx: inset, dy: inset))
             }
             return path
@@ -120,8 +115,9 @@ struct SilkPortraitVinyl: View {
     }
 }
 
-/// The curved seek rail around the lower right of the record. Drawn in the slot of the cover.
+/// The contrasting rim stays local to the rail, including over patterned backgrounds.
 struct SilkMeter: View {
+    @Environment(\.colorScheme) private var scheme
     let fraction: Double
     var landscape: Bool
     var isHeld = false
@@ -131,12 +127,14 @@ struct SilkMeter: View {
             let arc = SilkArc(side: geo.size.width, landscape: landscape)
             let end = arc.point(fraction)
             let thumb: CGFloat = isHeld ? 24 : 17
+            let edge: Color = scheme == .dark ? .black : .white
             ZStack {
-                Rail(arc: arc).stroke(Color.primary.opacity(0.3), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-                Rail(arc: arc).trim(to: fraction).stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Rail(arc: arc).stroke(edge.opacity(0.8), style: StrokeStyle(lineWidth: 7, lineCap: .round))
+                Rail(arc: arc).stroke(Color.primary.opacity(0.52), style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                Rail(arc: arc).trim(to: fraction).stroke(.tint, style: StrokeStyle(lineWidth: 4, lineCap: .round))
                 Circle().fill(.primary)
                     .frame(width: thumb, height: thumb)
-                    .shadow(color: .black.opacity(0.3), radius: 3)
+                    .overlay { Circle().strokeBorder(edge, lineWidth: 1.5) }
                     .position(x: end.x, y: end.y)
             }
             // A chord between two places would leave the rail.

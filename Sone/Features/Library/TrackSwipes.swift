@@ -14,6 +14,7 @@ extension RowAction {
     static func like(isLiked: Bool, _ localization: LocalizationManager, perform: @escaping () -> Void) -> RowAction {
         RowAction(
             title: localization[isLiked ? .unlike : .like], symbolName: isLiked ? "heart.slash" : "heart", color: .pink,
+            isFavoriteAction: true,
             perform: perform
         )
     }
@@ -65,7 +66,9 @@ struct TrackSwipes: ViewModifier {
                 await library.toggle(track.id)
                 let isNowLiked = library.data.favorites.contains(track.id)
                 // Removing a favorite has its own undo action, shared by every surface.
-                if !hasHeart, isNowLiked, !isLiked { toasts.show(localization[.liked], symbolName: "heart.fill") }
+                if !hasHeart, isNowLiked, !isLiked {
+                    toasts.show(localization[.liked], symbolName: "heart.fill", feedback: false)
+                }
             }
         }
     }

@@ -104,6 +104,7 @@ struct StudioLibrary: View {
             .padding(.bottom, 20)
         }
         .modifier(LibraryIndex(display: display))
+        .loadsSmartPlaylists()
         .scrollDismissesKeyboard(.immediately)
         .task(id: request) {
             guard let request, request != answered else { return }

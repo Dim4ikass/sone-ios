@@ -88,17 +88,15 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
 
     @ViewBuilder
     private func list(ready: Bool) -> some View {
-        if isLoading {
-            LoadingRows()
-        } else if ids.isEmpty {
+        if !isLoading && ids.isEmpty {
             EmptyStateView(symbolName: symbolName, title: localization[.emptyList], text: localization[emptyText])
         } else {
             let shown = results.songs.visible
             VStack(alignment: .leading, spacing: Metrics.margin) {
                 ListPlaybackActions { results.songs.queue }
-                    .disabled(!ready || results.songs.queue.isEmpty)
+                    .disabled(isLoading || !ready || results.songs.queue.isEmpty)
                 ListTools(text: $text, order: $order, orders: orders)
-                if results.answered == nil {
+                if isLoading || results.answered == nil || (results.songs.visible.isEmpty && !ready) {
                     LoadingRows()
                 } else if shown.isEmpty {
                     NothingFound()

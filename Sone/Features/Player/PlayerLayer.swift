@@ -79,7 +79,7 @@ final class PlayerLift: ObservableObject {
             if !router.isPlayerPresented { router.isPlayerPresented = true }
         }
         let target: CGFloat = open ? 0 : 1
-        let distance = (target - sheet.closure) * travel
+        let distance = (target - sheet.live.value) * travel
         let movement = speed == 0 ? Motion.sheet : Motion.sheetRelease(velocity: speed, distance: distance)
         withAnimation(reduced ? .easeOut(duration: 0.12) : movement, completionCriteria: .removed) {
             sheet.closure = target
@@ -152,7 +152,11 @@ struct PlayerPull: ViewModifier {
                     (!lift.settled || (value.velocity.y > 0 && view?.isScrolledToTop != false)) &&
                     lift.beginPull(fromMini: false)
             },
-            onChange: { lift.pull($0, fromMini: false) },
+            onChange: { value in
+                lift.pull(value, fromMini: false)
+                // Revoke rotation on the first actual drag. Keep loaded details through a reversal.
+                if !lift.settled && router.playerHasEntered { router.playerHasEntered = false }
+            },
             onEnd: { lift.release($0, fromMini: false, router: router, reduced: reduced) }
         ))
         .onChange(of: phase) { _, state in

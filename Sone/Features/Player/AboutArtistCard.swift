@@ -11,9 +11,10 @@ struct AboutArtistCard: View {
 
     let name: String
 
-    /// Nil while it is on its way.
-    @State private var profile: ArtistProfile?
+    @State private var portrait: (name: String, artist: DeezerArtist)?
+    @State private var article: (request: Request, text: ArtistProfiles.Text)?
     @State private var isExpanded = false
+    @State private var userToggles = 0
     /// How much room the text needs folded and as a whole.
     @State private var foldedHeight: CGFloat = 0
     @State private var fullHeight: CGFloat = 0
@@ -25,11 +26,18 @@ struct AboutArtistCard: View {
 
     private static let photoSize: CGFloat = 92
 
-    private var title: String { profile?.artist?.name ?? name }
+    private var request: Request { Request(name: name, language: localization.language) }
+    private var artist: DeezerArtist? { portrait?.name == name ? portrait?.artist : nil }
+    private var answer: ArtistProfiles.Text? { article?.request == request ? article?.text : nil }
+    private var title: String { artist?.name ?? name }
+    private var saved: Subscription? {
+        let key = Credits.key(name)
+        return recommendations.subscriptions.first { $0.key == key }
+    }
 
     /// Short texts fit into the card anyway.
     private var isFoldable: Bool {
-        if case .biography? = profile?.text { return fullHeight > foldedHeight + 1 }
+        if case .biography? = answer { return fullHeight > foldedHeight + 1 }
         return false
     }
 
@@ -58,78 +66,100 @@ struct AboutArtistCard: View {
         .contentShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
         // The buttons in the card come first.
         .onTapGesture(perform: toggleText)
-        .animation(Motion.smooth, value: profile)
-        .sensoryFeedback(.selection, trigger: isExpanded)
-        .task(id: Request(name: name, language: localization.language)) {
-            profile = nil
-            isExpanded = false
+        .sensoryFeedback(.selection, trigger: userToggles)
+        .task(id: name) {
+            guard portrait?.name != name else { return }
             await audio?.waitForSkips()
             guard !Task.isCancelled else { return }
-            let found = await ArtistProfiles.shared.profile(of: name, language: localization.language.rawValue)
-            if !Task.isCancelled { profile = found }
+            let found = try? await ArtistProfiles.shared.artist(named: name, id: saved?.deezerID)
+            if !Task.isCancelled, let found { portrait = (name, found) }
+        }
+        .task(id: request) {
+            let key = request
+            guard article?.request != key || article?.text == .failed else { return }
+            isExpanded = false
+            foldedHeight = 0
+            fullHeight = 0
+            await audio?.waitForSkips()
+            guard !Task.isCancelled else { return }
+            let result = await ArtistProfiles.shared.biography(of: key.name, language: key.language.rawValue)
+            if !Task.isCancelled { article = (key, result) }
         }
     }
 
     // MARK: - Parts
 
     private var header: some View {
-        HStack(spacing: Metrics.margin) {
-            Button(action: openArtist) {
-                CoverView(track: .picture(profile?.artist?.photo, seed: name), cornerRadius: Self.photoSize / 2, size: .covering(Self.photoSize))
-                    .frame(width: Self.photoSize, height: Self.photoSize)
-            }
-            .buttonStyle(.pressable)
-            .accessibilityHidden(true)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Button(action: openArtist) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(title).font(.title3.weight(.bold)).lineLimit(2)
-                        if let fans = profile?.artist?.fans, fans > 0 {
-                            Text(String(format: localization[.artistFans], localization.compact(fans)))
-                                .font(.footnote)
-                                .monospacedDigit()
-                                .foregroundStyle(.secondary)
-                        }
-                    }
-                    .multilineTextAlignment(.leading)
-                    .contentShape(Rectangle())
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Metrics.margin) {
+                photo
+                VStack(alignment: .leading, spacing: 8) {
+                    artistButton
+                    followButton.fixedSize(horizontal: true, vertical: false)
                 }
-                .buttonStyle(.pressable)
-                .accessibilityHint(localization[.goToArtist])
+                Spacer(minLength: 0)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                photo
+                artistButton
                 followButton
             }
-            Spacer(minLength: 0)
         }
     }
 
+    private var photo: some View {
+        Button(action: openArtist) {
+            Group {
+                if let image = artist?.cover ?? saved?.portraitURL {
+                    CoverView(track: .picture(image, seed: name), cornerRadius: Self.photoSize / 2, size: .card,
+                              portraitName: name)
+                } else {
+                    ArtistMonogram(name: name)
+                }
+            }
+            .frame(width: Self.photoSize, height: Self.photoSize)
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHidden(true)
+    }
+
+    private var artistButton: some View {
+        Button(action: openArtist) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 6) {
+                    Text(title).font(.title3.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                    Image(systemName: "chevron.right").font(.caption.weight(.bold)).accessibilityHidden(true)
+                }
+                if let fans = artist?.fans, fans > 0 {
+                    Text(String(format: localization[.artistFans], localization.compact(fans)))
+                        .font(.footnote).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .frame(minHeight: Metrics.touchTarget)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.pressable)
+        .accessibilityHint(localization[.goToArtist])
+    }
+
     private var followButton: some View {
-        let id = profile?.artist?.id
+        let id = artist?.id ?? saved?.deezerID
         let isFollowed = recommendations.isFollowed(title, id: id)
         return AccentButton(
             title: localization[isFollowed ? .following : .follow],
             symbolName: isFollowed ? "checkmark" : "plus"
         ) {
-            Task { await recommendations.toggleSubscription(title, id: id, cover: profile?.artist?.cover) }
+            Task { await recommendations.toggleSubscription(title, id: id, cover: artist?.cover ?? saved?.portraitURL) }
         }
         .accessibilityHint(localization[isFollowed ? .unfollowHint : .followHint])
     }
 
     @ViewBuilder
     private var text: some View {
-        switch profile?.text {
+        switch answer {
         case nil:
-            // As tall as a folded text, so that the page does not jump.
-            VStack(alignment: .leading, spacing: 9) {
-                ForEach(0..<4, id: \.self) { line in
-                    Capsule()
-                        .fill(Color.primary.opacity(0.1))
-                        .frame(maxWidth: line == 3 ? 160 : .infinity)
-                        .frame(height: 10)
-                }
-            }
-            .padding(.vertical, 4)
-            .accessibilityHidden(true)
+            ArtistBioPlaceholder()
         case .biography(let biography)?:
             self.biography(biography)
         case .missing?:
@@ -144,27 +174,7 @@ struct AboutArtistCard: View {
             FoldingText(
                 text: biography.text, isExpanded: isExpanded, foldedHeight: $foldedHeight, fullHeight: $fullHeight
             )
-            HStack(spacing: Metrics.gap) {
-                if isFoldable {
-                    Button(action: toggleText) {
-                        Text(localization[isExpanded ? .showLess : .showMore])
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.tint)
-                            .frame(minHeight: Metrics.touchTarget)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.pressable)
-                }
-                Spacer(minLength: 0)
-                if let page = biography.page {
-                    Link(destination: page) {
-                        Text(verbatim: "Wikipedia · CC BY-SA")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .frame(minHeight: Metrics.touchTarget)
-                    }
-                }
-            }
+            ArtistBioActions(source: biography.page, expanded: isExpanded, showsToggle: isFoldable, toggle: toggleText)
         }
     }
 
@@ -177,11 +187,12 @@ struct AboutArtistCard: View {
 
     private func toggleText() {
         guard isFoldable else { return }
+        userToggles += 1
         withAnimation(reduceMotion ? nil : Motion.smooth) { isExpanded.toggle() }
     }
 
     private func openArtist() {
-        router.open(.artist(ArtistLink(name: title, deezerID: profile?.artist?.id)))
+        router.open(.artist(ArtistLink(name: title, deezerID: artist?.id ?? saved?.deezerID)))
     }
 }
 
@@ -195,13 +206,20 @@ private struct FoldingText: View {
 
     private static let foldedLines = 4
     /// Until the text has been measured, so that the page does not jump.
-    private static let expectedHeight: CGFloat = 84
+    @ScaledMetric(relativeTo: .body) private var expectedHeight: CGFloat = 84
+
+    init(text: String, isExpanded: Bool, foldedHeight: Binding<CGFloat>, fullHeight: Binding<CGFloat>) {
+        self.text = text
+        self.isExpanded = isExpanded
+        self._foldedHeight = foldedHeight
+        self._fullHeight = fullHeight
+    }
 
     var body: some View {
         let isFolded = !isExpanded && fullHeight > foldedHeight + 1
         words(lines: nil)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { fullHeight = $0 }
-            .frame(height: isExpanded ? fullHeight : (foldedHeight > 0 ? foldedHeight : Self.expectedHeight), alignment: .top)
+            .frame(height: isExpanded ? fullHeight : (foldedHeight > 0 ? foldedHeight : expectedHeight), alignment: .top)
             .mask {
                 VStack(spacing: 0) {
                     Color.black

@@ -57,6 +57,7 @@ final class AppRouter: ObservableObject {
     /// Orientation and the background follow completed presentations, not the tap that starts one.
     @Published var playerHasEntered = false
     @Published var playerPanelPresented = false
+    @Published var playerArtworkPresented = false
     @Published var isDrawerOpen = false
     @Published var quickAdd: QuickAddPage?
     /// The screen that was opened from the menu of the profile. It covers the tabs together with their bar.

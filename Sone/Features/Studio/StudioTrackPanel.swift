@@ -9,11 +9,12 @@ struct StudioTrackPanel: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var toasts: ToastCenter
     @Environment(\.dismiss) private var dismiss
-    @State private var choosing = false
+    @State private var choosing: Track?
     let track: Track
     var extras = TrackMenuExtras()
     var playerActions: ((StudioSheet) -> Void)?
     var drive: (() -> Void)?
+    var coverFocus: Binding<Bool>?
 
     var body: some View {
         StudioScroll {
@@ -23,6 +24,14 @@ struct StudioTrackPanel: View {
         } content: {
             VStack(spacing: 0) {
                 libraryActions
+                if let coverFocus {
+                    StudioActionRow(symbol: coverFocus.wrappedValue ? "checkmark.circle.fill" : "rectangle.stack",
+                                    title: .coverFocus) {
+                        coverFocus.wrappedValue.toggle()
+                        dismiss()
+                    }
+                    .accessibilityAddTraits(coverFocus.wrappedValue ? .isSelected : [])
+                }
                 playbackActions
                 if let playerActions, let drive {
                     StudioPlayerOptions(live: false, present: playerActions, drive: drive)
@@ -43,19 +52,22 @@ struct StudioTrackPanel: View {
             .padding(.bottom, 16)
         }
         .studioPanel()
-        .sheet(isPresented: $choosing) {
-            StudioPlaylistPicker(ids: [track.id]) { dismiss() }
+        .sheet(item: $choosing) { selected in
+            StudioPlaylistPicker(ids: [selected.id]) { dismiss() }
         }
     }
 
     private var libraryActions: some View {
         let liked = library.data.favorites.contains(track.id)
         return Group {
-            StudioActionRow(symbol: liked ? "checkmark.circle.fill" : "plus.circle", title: liked ? .unlike : .like) {
+            PlaybackButton {
                 dismiss()
                 Task { await library.toggle(track.id) }
+            } label: {
+                StudioActionLabel(symbol: liked ? "checkmark.circle.fill" : "plus.circle",
+                                  title: localization[liked ? .unlike : .like])
             }
-            StudioActionRow(symbol: "text.badge.plus", title: .addToPlaylist) { choosing = true }
+            StudioActionRow(symbol: "text.badge.plus", title: .addToPlaylist) { choosing = track }
         }
         .disabled(library.isBusy)
     }
@@ -95,10 +107,16 @@ struct StudioTrackPanel: View {
             dismiss()
             router.open(.studioRadio(.track(track)))
         }
-        if let artist = track.artist.flatMap(Credits.primary) {
+        if let artist = StudioRadioSeed.track(track).artist {
+            if playerActions != nil {
+                StudioActionRow(symbol: "dot.radiowaves.left.and.right", title: .artistRadio) {
+                    dismiss()
+                    router.open(.studioRadio(.artist(artist)))
+                }
+            }
             StudioActionRow(symbol: "music.mic", title: .goToArtist) {
                 dismiss()
-                router.open(.artist(ArtistLink(name: artist)))
+                router.open(.artist(artist))
             }
         }
     }
@@ -140,14 +158,12 @@ struct StudioPlayerOptions: View {
     let drive: () -> Void
 
     var body: some View {
-        if !live {
-            StudioActionRow(symbol: "list.bullet", title: .queue) { present(.queue) }
-            StudioActionRow(symbol: "quote.bubble", title: .lyrics) { present(.lyrics) }
-            StudioActionRow(symbol: "slider.horizontal.3", title: .equalizer) { present(.equalizer) }
-            StudioActionRow(symbol: "speedometer", title: .speed) { present(.speed) }
+        ForEach(StudioSheet.options(live: live)) { item in
+            StudioActionRow(symbol: item.label.symbol, title: item.label.title) { present(item) }
         }
-        StudioActionRow(symbol: "moon", title: .sleepTimer) { present(.timer) }
+        StudioOutput(menu: true)
         StudioActionRow(symbol: "car", title: .carOpen, action: drive)
+        if !live { EngineStatusView().padding(.horizontal, 20) }
     }
 }
 

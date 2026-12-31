@@ -24,6 +24,17 @@ final class ArtworkSlots: ObservableObject {
         return picture.image
     }
 
+    private var preview: (id: String, key: String?, image: UIImage)?
+    func rememberMini(_ image: UIImage?, for track: Track) {
+        preview = image.map { (track.id, track.coverKey, $0) }
+    }
+
+    func displayed(for track: Track) -> UIImage? {
+        if let full = image(for: track) { return full }
+        guard let preview, preview.id == track.id, preview.key == track.coverKey else { return nil }
+        return preview.image
+    }
+
     func reset() {
         full = .zero
         picture = nil
@@ -47,39 +58,39 @@ struct ArtworkPath: Equatable {
         self.full = full
     }
 
-    /// Keep the native composition until the controls have cleared the image.
-    static let handoff: CGFloat = 0.50
+    // Only the fallback without a measured path needs a discrete switch.
+    static let handoff: CGFloat = 0.5
+    static let arrival: CGFloat = 0.96
 
-    /// Reach the mini before its text or buttons are exposed behind the moving sheet.
-    func progress(_ closure: CGFloat, travel: CGFloat) -> CGFloat {
-        let arrival = min(1, max(Self.handoff + 0.01, mini.minY / max(1, travel)))
-        return min(1, max(0, (closure - Self.handoff) / (arrival - Self.handoff)))
+    static func smooth(_ value: CGFloat) -> CGFloat {
+        let u = min(1, max(0, value))
+        return u * u * (3 - 2 * u)
     }
 
-    /// The sheet and the artwork share their translation through the handoff frame.
+    func progress(_ closure: CGFloat) -> CGFloat {
+        Self.smooth(closure / Self.arrival)
+    }
+
+    /// Interpolate between stationary anchors, never add the sheet translation twice.
     func frame(at closure: CGFloat, travel: CGFloat) -> CGRect {
-        let p = progress(closure, travel: travel)
+        let p = progress(closure)
+        if p == 0 { return full }
         if p == 1 { return mini }
-        let start = full.offsetBy(dx: 0, dy: min(Self.handoff, max(0, closure)) * travel)
-        return CGRect(x: start.minX + (mini.minX - start.minX) * p,
-                      y: start.minY + (mini.minY - start.minY) * p,
-                      width: start.width + (mini.width - start.width) * p,
-                      height: start.height + (mini.height - start.height) * p)
-    }
-
-    func clipTop(at closure: CGFloat, travel: CGFloat) -> CGFloat {
-        let p = progress(closure, travel: travel)
-        let top = min(Self.handoff, max(0, closure)) * travel
-        return top + (mini.minY - top) * p
+        // The initial tangent follows the finger. Approach the dock with zero velocity.
+        let u = closure / Self.arrival
+        let tangent = min(max(0, mini.minY - full.minY) * 2, max(0, travel) * Self.arrival)
+        let y = full.minY + (mini.minY - full.minY) * p + tangent * u * (1 - u) * (1 - u)
+        return CGRect(x: full.minX + (mini.minX - full.minX) * p, y: y,
+                      width: full.width + (mini.width - full.width) * p,
+                      height: full.height + (mini.height - full.height) * p)
     }
 
     static func headerOpacity(_ closure: CGFloat) -> Double {
-        Double(max(0, min(1, (handoff - closure) / (handoff - 0.36))))
+        Double(1 - smooth(closure / 0.28))
     }
 
-    /// The same interpolated sample chooses both the endpoint and the moving image.
     static func travelling(_ closure: CGFloat, mounted: Bool, reduced: Bool) -> Bool {
-        mounted && !reduced && closure > handoff
+        mounted && !reduced && closure > 0
     }
 
     /// During the round part of the lift the actual record angle unwinds, at most half a turn.
@@ -143,6 +154,7 @@ struct ArtworkEndpoint: ViewModifier {
         if mini {
             content.modifier(MiniArtworkVisibility(mounted: lift.mounted, reduced: reduced,
                                                    sheet: lift.sheet, slots: lift.slots))
+                .environment(\.miniArtworkSlots, lift.slots)
         } else {
             let margin = inset
             let crop = cropHeight
@@ -207,31 +219,37 @@ struct ArtworkFlight: View {
     @Environment(\.appDesign) private var design
     let studio: Bool
     let path: ArtworkPath
-    let picture: UIImage
+    let picture: UIImage?
     let closure: CGFloat
     let travel: CGFloat
 
     var body: some View {
-        let t = path.progress(closure, travel: travel)
+        let t = path.progress(closure)
         let frame = path.frame(at: closure, travel: travel)
         let vinyl = !studio && design == .silk
         let progress = vinyl ? max(0, t * 2 - 1) : t
         let start = vinyl ? frame.width / 2 : corner
         let end = studio ? Studio.radius : MiniPlayer.coverRadius
         let radius = start + (end - start) * progress
-        let image = Image(uiImage: picture).resizable().scaledToFill()
-            .frame(width: path.full.width, height: path.full.width)
-            .scaleEffect(frame.width / path.full.width)
+        let sourceSide = max(path.full.width, path.full.height)
+        let side = max(frame.width, frame.height)
+        let image = Group {
+            if let picture { Image(uiImage: picture).resizable().scaledToFill() }
+            else { CoverSkeleton() }
+        }
+            .frame(width: sourceSide, height: sourceSide)
+            .scaleEffect(side / sourceSide)
         // Keep the vinyl clock on the visible image even when a drag pauses between samples.
         Group {
             if vinyl { image.modifier(VinylRotation(track: audio.currentTrack, flight: t)) }
             else { image }
         }
-            .frame(width: frame.width, height: frame.width)
+            .frame(width: side, height: side)
             .frame(width: frame.width, height: frame.height, alignment: .top)
+            .modifier(NeonCoverEdge(size: !studio && design == .neon && path.full.minY <= 1 ? frame.size : nil,
+                                    strength: 1 - ArtworkPath.smooth(t * 3)))
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .circular))
             .position(x: frame.midX, y: frame.midY)
-            .clipShape(FlightViewport(top: path.clipTop(at: closure, travel: travel), radius: 24 * (1 - t)))
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }
@@ -247,13 +265,13 @@ struct ArtworkFlight: View {
     }
 }
 
-/// Preserve the corner and upper crop of a full-bleed picture or oversized vinyl.
-private struct FlightViewport: Shape {
-    let top: CGFloat
-    let radius: CGFloat
+private struct MiniSlotKey: EnvironmentKey {
+    static let defaultValue: ArtworkSlots? = nil
+}
 
-    nonisolated func path(in rect: CGRect) -> Path {
-        let visible = CGRect(x: rect.minX, y: rect.minY + top, width: rect.width, height: rect.height)
-        return RoundedRectangle(cornerRadius: radius, style: .continuous).path(in: visible)
+extension EnvironmentValues {
+    var miniArtworkSlots: ArtworkSlots? {
+        get { self[MiniSlotKey.self] }
+        set { self[MiniSlotKey.self] = newValue }
     }
 }

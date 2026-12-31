@@ -20,7 +20,6 @@ struct InteractiveCover<Cover: View>: View {
     }
 
     @EnvironmentObject private var audio: AudioEngineManager
-    @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.visualsPaused) private var paused
     @Environment(\.scenePhase) private var phase
@@ -81,7 +80,7 @@ struct InteractiveCover<Cover: View>: View {
             onChange: drag,
             onEnd: release
         ))
-        .sensoryFeedback(.impact(weight: .light), trigger: swipes)
+        .playbackFeedback(trigger: swipes)
         .onChange(of: pitch) { _, _ in invalidate() }
         .onChange(of: audio.currentTrack?.id) { _, id in
             if let expected = landing ?? touch?.anchor, expected.id != id { invalidate() }
@@ -92,16 +91,7 @@ struct InteractiveCover<Cover: View>: View {
         .onChange(of: paused || phase != .active) { _, stopped in if stopped { invalidate() } }
         .onChange(of: reduceMotion) { _, _ in invalidate() }
         .onDisappear(perform: letGo)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(localization[.swipeArtCover])
-        .accessibilityValue(audio.currentTrack.map { localization.title(of: $0) } ?? "")
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: audio.skipForward()
-            case .decrement: audio.skipToPrevious()
-            @unknown default: break
-            }
-        }
+        .modifier(CoverAdjustment())
         .modifier(OpenArtwork())
     }
 
@@ -226,6 +216,27 @@ struct InteractiveCover<Cover: View>: View {
         generation += 1
         touch?.isVoid = true
         land()
+    }
+}
+
+struct CoverAdjustment: ViewModifier {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var localization: LocalizationManager
+    @State private var skips = 0
+
+    func body(content: Content) -> some View {
+        content.accessibilityElement(children: .ignore)
+            .accessibilityLabel(localization[.swipeArtCover])
+            .accessibilityValue(audio.currentTrack.map { localization.title(of: $0) } ?? "")
+            .accessibilityAdjustableAction { direction in
+                switch direction {
+                case .increment where audio.canSkipForward: audio.skipForward()
+                case .decrement where audio.canSkipToPrevious: audio.skipToPrevious()
+                default: return
+                }
+                skips += 1
+            }
+            .playbackFeedback(trigger: skips)
     }
 }
 

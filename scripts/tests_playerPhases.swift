@@ -3,14 +3,22 @@ import Foundation
 func testPlayerPhases() {
     testSilkVinyl()
     testSeekHandle()
+    check(PlayerPanel.lyrics.requiresTrack && PlayerPanel.playlist.requiresTrack &&
+          ![PlayerPanel.more, .queue, .equalizer, .speed, .timer].contains(where: { $0.requiresTrack }),
+          "Player menu: no track-specific sheet can outlive an empty queue")
     check(SheetMotion.cornerRadius(offset: -5) == 0 && SheetMotion.cornerRadius(offset: 0) == 0,
           "sheet: flat when settled or overshooting")
     check(SheetMotion.cornerRadius(offset: 7) == 7 && SheetMotion.cornerRadius(offset: 100) == 24,
           "sheet: only exposed corners round while moving")
-    for height: CGFloat in [568, 667, 844, 874, 932] {
-        check(PlayerSpacing.neonCrop(width: 720, height: height) == height * 0.56 &&
-              PlayerSpacing.neonCrop(width: 320, height: height) == min(320, height * 0.56),
-              "Neon: stable crop for a placeholder, preview and late full image")
+    for (width, height): (CGFloat, CGFloat) in [(320,568), (375,667), (390,844), (393,852), (402,874), (430,932)] {
+        let edge = PlayerSpacing.neonCrop(width: width, height: height)
+        let sharp = edge - NeonCoverEdge.depth(edge)
+        check(height - edge >= 276 && sharp >= height * 0.45 && edge <= width * 1.22,
+              "Neon: keep compact controls reachable and limit the crop")
+        if height > 667 {
+            check(abs(sharp / height - 0.48) < 0.001 && abs((edge + 18) / height - 0.56) < 0.003,
+                  "Neon: sharp to 48 percent, then local transition and title")
+        }
     }
     for design in AppDesignStyle.allCases {
         check(PlayerSpacing.extra(height: 620, header: 100, cover: 355, design: design) == 0, "compact player: \(design)")
@@ -208,24 +216,36 @@ private func testMixLook() {
 }
 
 private func testSilkVinyl() {
-    for side: CGFloat in [200, 270, 390, 430, 560] {
+    for side: CGFloat in [184, 200, 270, 390, 430, 560] {
         let label = side - 2 * PlayerSpacing.artInset(side: side, design: .silk)
-        check(abs(label - side * 0.4) < 0.001, "Silk focus: flight starts at the visible label diameter")
+        check(abs(label - (side - 16) * 0.78) < 0.001, "Silk focus: flight starts at the visible label diameter")
         for wide in [false, true] {
             let arc = SilkArc(side: side, landscape: wide)
-            check(arc.center.x < 0 && arc.discFrame.minY < 0, "Silk crop")
-            check(arc.point(0).y > arc.point(1).y, "Silk arc direction")
+            let slot = CGRect(x: 0, y: 0, width: side, height: side)
+            check(slot.contains(arc.discFrame) && arc.discFrame.minY >= 8 && arc.discFrame.midX == slot.midX,
+                  "Silk: complete, centred record below the header")
+            check(arc.discFrame.contains(arc.coverFrame) && arc.coverFrame.width > arc.discFrame.width * 0.75
+                && arc.coverFrame.width < arc.discFrame.width * 0.8, "Silk: large motif with visible grooves")
+            check(arc.point(0).x < arc.point(1).x && arc.point(0.5).y > arc.point(0).y,
+                  "Silk: both orientations seek left to right around the bottom")
             for step in 0...100 {
                 let fraction = Double(step) / 100
                 let point = arc.point(fraction)
-                check(point.x >= 0 && point.x <= side && point.y >= 0 && point.y <= side, "Silk rail in slot")
+                let handle = SeekHandle(fraction: fraction, isCurved: true, landscape: wide)
+                let hit = handle.target(in: slot)
+                check(slot.contains(hit) && hit.width == 44 && hit.height == 44 && handle.accepts(point, in: slot),
+                      "Silk: grip and full touch region fit above the time row")
+                check(hypot(point.x - arc.center.x, point.y - arc.center.y) >= arc.discFrame.width / 2 + 12,
+                      "Silk: the enlarged grip clears the grooves")
                 for offset: CGFloat in [-20, 0, 20] {
                     check(abs(arc.fraction(at: arc.point(fraction, offset: offset)) - fraction) < 0.000001,
                           "Silk seek projection")
                 }
             }
-            check(arc.fraction(at: CGPoint(x: -30, y: side)) == 0, "Silk before start")
-            check(arc.fraction(at: CGPoint(x: side, y: -30)) == 1, "Silk after end")
+            for y: CGFloat in [-30, side / 2, side] {
+                check(arc.fraction(at: CGPoint(x: -30, y: y)) == 0, "Silk before start")
+                check(arc.fraction(at: CGPoint(x: side + 30, y: y)) == 1, "Silk after end")
+            }
         }
     }
 }

@@ -70,23 +70,31 @@ struct ArtistListeningSection: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     let listening: ArtistListening
+    let studio: Bool
 
     private struct Figure: Identifiable {
         let id: L10nKey
         let value: String
     }
 
-    init(listening: ArtistListening) {
+    init(listening: ArtistListening, studio: Bool = false) {
         self.listening = listening
+        self.studio = studio
     }
 
     var body: some View {
         if listening.plays > 0 {
-            SectionView(localization[.artistPhaseStats]) { numbers }
+            SectionView(localization[.artistPhaseStats]) {
+                if studio { numbers } else { numbers.padding(Metrics.margin).glassPanel() }
+            }
         }
         if !listening.favorites.isEmpty {
             SectionView(localization[.artistPhaseFavorites]) {
-                TrackList(tracks: listening.favorites, queue: listening.favorites, linksArtist: false)
+                if studio {
+                    StudioExploreTracks(tracks: listening.favorites)
+                } else {
+                    TrackList(tracks: listening.favorites, queue: listening.favorites, linksArtist: false)
+                }
             }
         }
     }
@@ -109,8 +117,6 @@ struct ArtistListeningSection: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .padding(Metrics.margin)
-        .glassPanel()
     }
 
     private func number(_ figure: Figure) -> some View {

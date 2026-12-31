@@ -7,15 +7,15 @@ struct ScrapbookLayout {
     let top: CGFloat
     let captionGap: CGFloat
     let transportGap: CGFloat
-    var tapeWidth: CGFloat { side * 0.27 }
+    var tapeWidth: CGFloat { min(88, side * 0.25) }
 
     init(width: CGFloat, height: CGFloat, bodySize: CGFloat) {
-        let controls = 328 + min(68, max(0, bodySize - 17) * 2)
-        side = max(1, min(width * 0.76, 424, max(168, height - controls)))
-        let slack = min(90, max(0, height - side - controls))
-        top = 12 + slack * 0.16
-        captionGap = 16 + slack * 0.54
-        transportGap = 13 + slack * 0.18
+        let controls = 336 + min(88, max(0, bodySize - 17) * 3)
+        side = max(1, min(width * 0.78, 414, max(164, height - controls)))
+        let slack = min(84, max(0, height - side - controls))
+        top = 11 + slack * 0.18
+        captionGap = 14 + slack * 0.22
+        transportGap = 12 + slack * 0.12
     }
 }
 
@@ -43,9 +43,9 @@ struct ScrapbookPlayer: View {
             .animation(reduced ? nil : Motion.smooth, value: audio.isActive)
             .padding(.top, layout.top)
             .padding(.bottom, layout.captionGap)
-            credits
-            SeekBar()
-            PlayerTransport().padding(.top, layout.transportGap)
+            credits.modifier(LiftControls())
+            SeekBar().padding(.top, 4)
+            PlayerTransport().padding(.top, layout.transportGap).modifier(LiftControls())
         }
     }
 
@@ -70,7 +70,9 @@ struct ScrapbookPlayer: View {
                 HStack(spacing: 0) {
                     DislikeButton(track: track)
                         .frame(width: Metrics.touchTarget)
+                        .modifier(PlayerIconContrast())
                     LikeButton(trackID: track.id, isLiked: library.data.favorites.contains(track.id), iconSize: 21)
+                        .modifier(PlayerIconContrast())
                 }
                 .fixedSize()
             }
@@ -85,18 +87,14 @@ private struct ScrapbookCaption: View {
 
     var body: some View {
         let title = track.map { localization.title(of: $0) } ?? localization[.nothingPlaying]
-        VStack(alignment: .leading, spacing: 4) {
+        VStack(alignment: .leading, spacing: 3) {
             Text(title)
-                .font(.title3.weight(.bold))
+                .font(.title2.weight(.bold))
                 .fontDesign(.serif)
                 .foregroundStyle(RGB(0x38291E).color)
                 .lineLimit(3)
                 .minimumScaleFactor(0.88)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 8)
-                .padding(.vertical, 4)
-                .background(RGB(0xFFF3D8).color, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
-                .shadow(color: RGB(0x38291E).color.opacity(0.20), radius: 1, y: 1)
                 .accessibilityLabel(title)
             if let name = track?.artist.flatMap(Credits.primary) {
                 Button { router.open(.artist(ArtistLink(name: name))) } label: { artist }
@@ -106,17 +104,19 @@ private struct ScrapbookCaption: View {
                 artist
             }
         }
+        .padding(.horizontal, 9)
+        .padding(.vertical, 5)
+        .background(RGB(0xFFF3D8).color, in: RoundedRectangle(cornerRadius: 3, style: .continuous))
     }
 
     private var artist: some View {
         Text(track.map { localization.artist(of: $0) } ?? " ")
-            .font(.body)
-            .foregroundStyle(Color.primary.opacity(0.82))
+            .font(.body.weight(.medium))
+            .foregroundStyle(RGB(0x64472F).color)
             .lineLimit(2)
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(.leading, 8)
-            .frame(minHeight: Metrics.touchTarget, alignment: .topLeading)
+            .frame(minHeight: Metrics.touchTarget, alignment: .leading)
             .contentShape(Rectangle())
     }
 }

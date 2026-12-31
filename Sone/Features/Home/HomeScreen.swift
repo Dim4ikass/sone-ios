@@ -3,9 +3,7 @@ import SwiftUI
 struct HomeScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.appDesign) private var design
-
     fileprivate static let shelfLimit = 12
-
     /// Grows with every pull, so that covers that have failed are tried again.
     @State private var refreshCount = 0
     @State private var layout = HomeLayout.load()
@@ -20,6 +18,7 @@ struct HomeScreen: View {
                     switch section {
                     case .pins: StartGrid()
                     case .resume: HomeResumeShelf(store: .shared, skipsShortcuts: layout[shows: .pins])
+                    case .artists: HomeArtistRadio()
                     case .mixes: HomeMixes()
                     case .finds: HomeFinds()
                     case .releases: HomeReleases()
@@ -37,6 +36,8 @@ struct HomeScreen: View {
             .modifier(HomeArt(enabled: layout[shows: .finds]))
             .environment(\.coverRefresh, refreshCount)
         }
+        .environment(\.homeStatusClearance, true)
+        .modifier(ArtistRadioViewport())
         .sheet(isPresented: $editing) { HomeLayoutEditor(layout: $layout) }
     }
 }

@@ -27,9 +27,11 @@ struct StudioProgress: View {
                         Spacer(minLength: 0)
                         Text(duration > 0 ? "−" + (duration - time).playbackText : "–:––")
                     }
-                    .font(.caption2)
+                    .font(.caption.weight(.medium))
                     .monospacedDigit()
-                    .foregroundStyle(Color.white.opacity(0.86))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                    .foregroundStyle(Color.white.opacity(0.92))
                     .allowsHitTesting(false)
                 }
                 .accessibilityElement(children: .ignore)

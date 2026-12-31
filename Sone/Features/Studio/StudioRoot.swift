@@ -80,6 +80,7 @@ private struct StudioTabs: View {
                 .sensoryFeedback(.selection, trigger: router.tab)
                 .background(Studio.background.opacity(reduceTransparency ? 1 : 0.94), in: Capsule())
             }
+            .modifier(PlayerDock())
             .padding(.horizontal, TabBar.margin)
             .frame(maxWidth: TabBar.maxWidth)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }

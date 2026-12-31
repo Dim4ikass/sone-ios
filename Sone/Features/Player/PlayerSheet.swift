@@ -77,9 +77,6 @@ struct PlaybackClock<Content: View>: View {
 
 /// The numbers of the sheet, without any view.
 enum SheetMotion {
-    /// The app behind the open player stays still at full size and only dims smoothly.
-    static let backdropDim: CGFloat = 0.4
-
     private static let closingDistance: CGFloat = 110
     private static let closingProjection: CGFloat = 150
     /// A flick up means "stay", however far the sheet has been pulled.
@@ -93,14 +90,16 @@ enum SheetMotion {
         min(1, max(0, closure)) * height
     }
 
-    static func dim(at closure: CGFloat) -> CGFloat {
-        backdropDim * (1 - min(1, max(0, closure)))
+    /// Uncover the dock while the artwork is still travelling. Both layers
+    /// derive their opacity from the interpolated closure, including on reversal.
+    static func opacity(at closure: CGFloat, fades: Bool, docked: Bool) -> CGFloat {
+        if fades { return 1 - min(1, max(0, closure)) }
+        let start: CGFloat = docked ? 0.35 : 0.43
+        return 1 - ArtworkPath.smooth((closure - start) / (ArtworkPath.arrival - start))
     }
 
-    /// Studio stops at the mini-player. Blend the last bit of travel into the bars below.
-    static func opacity(at closure: CGFloat, fades: Bool, docked: Bool) -> CGFloat {
-        guard fades || docked else { return 1 }
-        return min(1, max(0, (1 - closure) * (fades ? 1 : 7)))
+    static func dockOpacity(_ closure: CGFloat, reduced: Bool) -> CGFloat {
+        reduced ? min(1, max(0, closure)) : ArtworkPath.smooth((closure - 0.36) / 0.54)
     }
 
     static func opens(_ value: PanValue?) -> Bool {
@@ -121,7 +120,7 @@ enum SheetMotion {
     }
 }
 
-/// Only this modifier and the dimming overlay observe the pan. In particular the gesture
+/// Only the moving sheet and dock observe the pan. In particular the gesture
 /// recognizer and the view that hosts the player don't need updating with every drag sample.
 struct MovingPlayer: ViewModifier {
     @ObservedObject var sheet: PlayerSheet
@@ -177,14 +176,14 @@ struct SheetPlace: ViewModifier, Animatable {
         let anchored = track != nil && path != nil && !fades
         let flying = ArtworkPath.travelling(t, mounted: anchored, reduced: fades)
         content
-            .environment(\.artworkTravelling, track != nil && t > ArtworkPath.handoff)
+            .environment(\.artworkTravelling, flying || (!anchored && track != nil && t > ArtworkPath.handoff))
             .environment(\.liftHeaderOpacity, anchored ? ArtworkPath.headerOpacity(t) : 1)
             .clipShape(RoundedRectangle(cornerRadius: SheetMotion.cornerRadius(offset: offset), style: .continuous))
             .offset(y: offset)
             .opacity(SheetMotion.opacity(at: t, fades: fades, docked: docked))
             .overlay {
                 if flying, let path, let track {
-                    let image = slots.image(for: track) ?? PlaceholderArtwork.image(for: track)
+                    let image = slots.displayed(for: track)
                     ArtworkFlight(studio: docked, path: path, picture: image, closure: t, travel: height)
                         .id(track.id)
                         .transition(.identity)
@@ -193,22 +192,35 @@ struct SheetPlace: ViewModifier, Animatable {
     }
 }
 
-/// Dims the app behind the player while the sheet is open or moving, keeping the base layer full-bleed.
-struct BehindPlayer: ViewModifier {
-    let sheet: PlayerSheet
+/// Keep the measured mini frame stationary. Only the dock content fades.
+struct PlayerDock: ViewModifier {
+    @EnvironmentObject private var lift: PlayerLift
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     func body(content: Content) -> some View {
-        content.overlay { SheetDim(sheet: sheet) }
+        content.modifier(AnimatedDock(sheet: lift.sheet, reduced: reduced))
     }
 }
 
-private struct SheetDim: View {
+private struct AnimatedDock: ViewModifier {
     @ObservedObject var sheet: PlayerSheet
+    let reduced: Bool
 
-    var body: some View {
-        Color.black
-            .opacity(SheetMotion.dim(at: sheet.closure))
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
+    func body(content: Content) -> some View {
+        content.modifier(DockVisibility(closure: sheet.closure, reduced: reduced))
+    }
+}
+
+private struct DockVisibility: ViewModifier, Animatable {
+    var closure: CGFloat
+    let reduced: Bool
+
+    var animatableData: CGFloat {
+        get { closure }
+        set { closure = newValue }
+    }
+
+    func body(content: Content) -> some View {
+        content.opacity(SheetMotion.dockOpacity(closure, reduced: reduced))
     }
 }

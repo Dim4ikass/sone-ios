@@ -5,26 +5,20 @@ struct PlayerArtwork: View {
     let track: Track?
     let design: AppDesignStyle
     let side: CGFloat
+    var crop: CGFloat?
 
     var body: some View {
         Group {
             switch design {
             case .silk:
+                let label = SilkArc.focusLabel(side)
                 ZStack {
-                    Circle().fill(LinearGradient(
-                        colors: [.black, RGB(0x333640).color, .black, RGB(0x42454F).color, .black],
-                        startPoint: UnitPoint(x: 0.1, y: 0), endPoint: UnitPoint(x: 0.9, y: 1)
-                    ))
-                    Grooves().stroke(Color.white.opacity(0.11), style: StrokeStyle(lineWidth: 0.6))
-                    Circle().strokeBorder(.black, lineWidth: 4)
-                    CoverView(track: track, cornerRadius: side / 5, showsProgress: true)
-                        .frame(width: side * 0.4, height: side * 0.4)
+                    SilkPortraitVinyl.record(diameter: max(1, side - 16))
+                    CoverView(track: track, cornerRadius: 0, showsProgress: true)
+                        .frame(width: label, height: label)
                         .clipShape(Circle())
                         .modifier(VinylRotation(track: track))
-                        .padding(6)
-                        .background { Circle().fill(.black) }
-                        .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1) }
-                    Circle().fill(.black).frame(width: 14, height: 14)
+                    Circle().fill(.black).frame(width: 12, height: 12)
                         .overlay { Circle().strokeBorder(Color.white.opacity(0.6), lineWidth: 1) }
                 }
                 .padding(8)
@@ -38,11 +32,10 @@ struct PlayerArtwork: View {
                             startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1)
                         ))
                     }
-                    .overlay { RoundedRectangle(cornerRadius: 28).fill(Self.shine) }
-                    .overlay { ArtworkLight(design: design) }
                     .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.8), lineWidth: 1) }
             case .neon, .milk:
-                CoverView(track: track, cornerRadius: 0, showsProgress: true)
+                CoverView(track: track, cornerRadius: 0, showsProgress: true,
+                          neonSize: crop.map { CGSize(width: side, height: $0) })
             default:
                 CoverView(track: track, cornerRadius: 27, showsProgress: true)
                     .overlay { ArtworkLight(design: design) }
@@ -53,12 +46,6 @@ struct PlayerArtwork: View {
         .accessibilityHidden(true)
     }
 
-    private static let shine = LinearGradient(stops: [
-        .init(color: .white.opacity(0.63), location: 0),
-        .init(color: .clear, location: 0.3),
-        .init(color: .white.opacity(0.16), location: 0.43),
-        .init(color: .clear, location: 0.434)
-    ], startPoint: UnitPoint(x: 0.2, y: 0), endPoint: UnitPoint(x: 0.8, y: 1))
 }
 
 /// The clock redraws only the reflection. The decoded cover and its shadow stay still.
@@ -91,16 +78,6 @@ struct ArtworkLight: View {
             }
             .allowsHitTesting(false)
         }
-    }
-}
-
-private struct Grooves: Shape {
-    nonisolated func path(in rect: CGRect) -> Path {
-        var path = Path()
-        for i in stride(from: 6, to: rect.width * 0.26, by: 3) {
-            path.addEllipse(in: rect.insetBy(dx: i, dy: i))
-        }
-        return path
     }
 }
 
@@ -141,6 +118,7 @@ struct PlayerTransport: View {
     var body: some View {
         HStack(spacing: 0) {
             ShuffleButton(iconSize: 20)
+                .modifier(PlayerIconContrast(hasAeroDisc: true))
                 .background { AeroTransportGlass() }
             Spacer(minLength: 0)
             skip(.back)
@@ -151,7 +129,8 @@ struct PlayerTransport: View {
                 ScrapbookPlay()
             } else {
                 PlayPauseButton(iconSize: isGlass ? 27 : 24, targetSize: isGlass ? 66 : 58)
-                    .glassSurface(in: ControlShape(), interactive: true)
+                    .foregroundStyle(Color.primary)
+                    .glassSurface(in: ControlShape(), interactive: true, isDense: true)
                     // The larger glass reaches over its place, so that no button of the row moves.
                     .frame(width: 58, height: 58)
             }
@@ -159,6 +138,7 @@ struct PlayerTransport: View {
             skip(.forward)
             Spacer(minLength: 0)
             RepeatButton(iconSize: 20)
+                .modifier(PlayerIconContrast(hasAeroDisc: true))
                 .background { AeroTransportGlass() }
         }
         .frame(maxWidth: 420)
@@ -170,7 +150,7 @@ struct PlayerTransport: View {
     private func skip(_ direction: SkipButton.Direction) -> some View {
         SkipButton(direction: direction, iconSize: design == .aero ? 20 : (isGlass ? 25 : 22), targetSize: isGlass ? 54 : 48)
             .frame(width: 48, height: 48)
-            .foregroundStyle(design == .aero ? RGB(0x084C86).color : Color.primary)
+            .modifier(PlayerIconContrast(hasAeroDisc: true))
             .background { if design == .aero { AeroDisc().frame(width: 42, height: 42) } }
     }
 }
@@ -231,7 +211,7 @@ private struct AeroTransportGlass: View {
     var body: some View {
         if design == .aero {
             Circle()
-                .fill(LinearGradient(colors: [.white.opacity(0.44), .clear, .white.opacity(0.21)],
+                .fill(LinearGradient(colors: [.white, RGB(0xC4E7F7).color, .white.opacity(0.92)],
                                      startPoint: .top, endPoint: .bottom))
                 .overlay { Circle().strokeBorder(Color.white.opacity(0.68), lineWidth: 1) }
                 .frame(width: 40, height: 40)

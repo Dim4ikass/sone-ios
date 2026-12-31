@@ -77,15 +77,23 @@ struct StudioSeedPage: View {
     @State private var problem: L10nKey?
     @State private var attempt = 0
     let seed: StudioRadioSeed
+    let classic: Bool
+
+    init(seed: StudioRadioSeed, classic: Bool = false) {
+        self.seed = seed
+        self.classic = classic
+    }
 
     var body: some View {
         let title = seed.title(localization)
         let visible = active && phase == .active
         Group {
-            if let first = songs.first {
+            if classic {
+                HomeRadioPage(seed: seed, songs: songs, problem: problem) { attempt += 1 }
+            } else if problem == nil {
                 StudioCollectionView(StudioCollectionData(
-                    title: title, artist: seed.artist, picture: first, tracks: songs, radioSource: seed.source
-                ))
+                    title: title, artist: seed.artist, picture: songs.first, tracks: songs, radioSource: seed.source
+                ), loading: songs.isEmpty)
             } else {
                 StudioExploreStatus(title: title, problem: problem) { attempt += 1 }
             }

@@ -1,48 +1,72 @@
 import SwiftUI
 
 struct StudioArtist: View {
+    let link: ArtistLink
+
+    var body: some View { StudioArtistPage(link: link).id(link) }
+}
+
+private struct StudioArtistPage: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.isActiveTab) private var active
-    @State private var page: ArtistPage?
+    @State private var page = ArtistPage()
     @State private var lists: [LibraryPlaylist] = []
+    @State private var listening: ArtistListening?
+    @State private var releases: [ArtistReleaseGroup] = []
     @State private var problem: L10nKey?
     @State private var attempt = 0
     let link: ArtistLink
 
-    private var name: String { page?.artist?.name ?? Credits.primary(link.name) ?? link.name }
+    init(link: ArtistLink) { self.link = link }
+
+    private var name: String { page.artist?.name ?? Credits.primary(link.name) ?? link.name }
 
     var body: some View {
         Group {
-            if let page {
-                StudioCollectionView(model(page)) {
-                    StudioArtistSections(page: page, name: name, lists: lists)
-                }
-            } else {
+            if let problem {
                 StudioExploreStatus(title: name, problem: problem) { attempt += 1 }
+            } else {
+                StudioCollectionView(model(page), loading: page.waitingForSongs) {
+                    StudioArtistSections(page: page, name: name, lists: lists, listening: listening, releases: releases)
+                }
             }
         }
         .task(id: active ? attempt : -1) {
-            guard active, page == nil else { return }
+            guard active, !page.complete else { return }
             problem = nil
             do {
-                let found = try await CatalogLoader.artist(link)
+                let found = try await CatalogLoader.artist(link) { partial in
+                    guard !Task.isCancelled, page.loadingPopular else { return }
+                    if !page.library.isEmpty && partial.library.isEmpty { return }
+                    page = partial
+                }
                 guard !Task.isCancelled else { return }
                 page = found
-                lists = await CatalogLoader.playlists(in: library.data.playlists, containing: found.library)
+                releases = ArtistReleaseGroup.grouped(found.releases)
             } catch {
                 if !Task.isCancelled { problem = .artistFailed }
             }
         }
+        .historyTask(id: active && !page.waitingForSongs ? library.revision : nil) {
+            guard active, !page.waitingForSongs else { return }
+            let result = try? await LibraryDatabase.shared.artistListening(of: Credits.primary(link.name) ?? link.name)
+            if !Task.isCancelled { listening = result }
+        }
+        .task(id: active && !page.library.isEmpty ? library.revision : nil) {
+            guard active, !page.library.isEmpty else { return }
+            let matches = await CatalogLoader.playlists(in: library.data.playlists, containing: page.library)
+            if !Task.isCancelled { lists = matches }
+        }
     }
 
     private func model(_ page: ArtistPage) -> StudioCollectionData {
-        let tracks = page.popular.isEmpty ? page.library : page.popular
-        let image = page.artist?.photo.map { Track.picture($0, seed: name) } ?? tracks.first
+        let image = page.portrait.map { Track.picture($0, seed: name) }
         let link = ArtistLink(name: name, deezerID: page.artist?.id ?? self.link.deezerID)
         return StudioCollectionData(
             title: name, description: page.isOffline ? localization[.artistOffline] : "",
-            artist: link, picture: image, artistPage: true, localArtist: page.popular.isEmpty, tracks: tracks
+            artist: link, picture: image, profile: page,
+            tracks: page.playbackTracks
         )
     }
 }
@@ -56,13 +80,28 @@ struct StudioArtistActions: View {
 
     var body: some View {
         let followed = recommendations.isFollowed(link.name, id: link.deezerID)
-        StudioPill(title: followed ? .following : .follow, selected: followed) {
-            Task { await recommendations.toggleSubscription(link.name, id: link.deezerID, cover: cover) }
+        ViewThatFits(in: .horizontal) {
+            StudioPill(title: followed ? .following : .follow, selected: followed, action: toggle)
+                .fixedSize(horizontal: true, vertical: false)
+            StudioButton(symbol: followed ? "checkmark" : "plus", title: followed ? .following : .follow, action: toggle)
         }
         .accessibilityHint(localization[followed ? .unfollowHint : .followHint])
         StudioButton(symbol: "dot.radiowaves.left.and.right", title: .artistRadio) {
             router.open(.studioRadio(.artist(link)))
         }
+    }
+
+    private func toggle() {
+        Task { await recommendations.toggleSubscription(link.name, id: link.deezerID, cover: cover) }
+    }
+}
+
+extension StudioCollectionSongs {
+    /// Keep the full playback order even when only the first few rows are visible.
+    func artistPreview() -> StudioCollectionSongs {
+        var preview = self
+        preview.rows = Array(rows.prefix(5))
+        return preview
     }
 }
 
@@ -72,13 +111,21 @@ private struct StudioArtistSections: View {
     let page: ArtistPage
     let name: String
     let lists: [LibraryPlaylist]
+    let listening: ArtistListening?
+    let releases: [ArtistReleaseGroup]
 
     var body: some View {
-        if !page.releases.isEmpty {
-            heading(.releases)
+        if let listening, !listening.isEmpty {
+            ArtistListeningSection(listening: listening, studio: true)
+        }
+        if active, page.artist != nil || page.complete {
+            LazyVStack(alignment: .leading, spacing: 0) { ArtistBiography(artist: page.artist, name: name) }
+        }
+        ForEach(releases) { group in
+            heading(group.kind.title)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 16) {
-                    ForEach(page.releases, id: \.id) { release in
+                    ForEach(group.releases, id: \.id) { release in
                         NavigationLink(value: AppRoute.release(release, artist: name)) {
                             VStack(alignment: .leading, spacing: 6) {
                                 StudioCover(track: .picture(release.cover, seed: release.title), size: .card)
@@ -94,13 +141,13 @@ private struct StudioArtistSections: View {
                 }
             }
         }
-        if !page.related.isEmpty {
-            heading(.relatedArtists)
-            StudioExploreArtists(artists: page.related)
-        }
         if !page.library.isEmpty && !page.popular.isEmpty {
             heading(.inLibrary)
             StudioExploreTracks(tracks: page.library)
+        }
+        if !page.related.isEmpty {
+            heading(.relatedArtists)
+            StudioExploreArtists(artists: page.related)
         }
         if !lists.isEmpty {
             heading(.playlists)
@@ -114,10 +161,6 @@ private struct StudioArtistSections: View {
                     .buttonStyle(.pressable)
                 }
             }
-        }
-        if active, let artist = page.artist, !page.isOffline {
-            // Only a resolved catalog artist can be looked up, and only at the end of the page.
-            LazyVStack(alignment: .leading, spacing: 0) { ArtistBiography(artist: artist) }
         }
     }
 

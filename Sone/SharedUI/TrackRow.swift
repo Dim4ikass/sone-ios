@@ -34,6 +34,7 @@ struct TrackRow: View {
     var isLiked = false
     var extras = TrackMenuExtras()
     var onPlay: ((Track) -> Void)? = nil
+    var radioSource: RadioSource? = nil
 
     @State private var tapCount = 0
 
@@ -46,10 +47,10 @@ struct TrackRow: View {
         Button {
             tapCount += 1
             onPlay?(track)
-            if isCurrent {
+            if isCurrent && (radioSource == nil || radioSource == audio?.radioSource) {
                 audio?.togglePlayPause()
             } else {
-                audio?.play(track, in: queue, isMix: isMix)
+                StudioCollectionPlayback.play(track, in: queue, using: audio, source: radioSource, isMix: isMix)
             }
         } label: {
             HStack(spacing: Metrics.gap) {
