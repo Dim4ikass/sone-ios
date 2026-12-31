@@ -69,8 +69,17 @@ extension MixPicks {
     }
 
     private static func interleave(_ lists: [[DeezerSong]], day: Int) -> [DeezerSong] {
-        (0..<(lists.map(\.count).max() ?? 0)).flatMap { place in
-            lists.compactMap { list in list.count > place ? list[(place + day % list.count) % list.count] : nil }
+        let counts = lists.map(\.count)
+        let rounds = counts.max() ?? 0
+        var songs: [DeezerSong] = []
+        songs.reserveCapacity(counts.reduce(0, +))
+        for place in 0..<rounds {
+            for list in lists where place < list.count {
+                let offset = day % list.count
+                let index = (place + offset) % list.count
+                songs.append(list[index])
+            }
         }
+        return songs
     }
 }
