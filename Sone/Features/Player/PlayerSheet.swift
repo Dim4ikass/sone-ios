@@ -108,6 +108,12 @@ enum SheetMotion {
         return Motion.projected(value.translation.y, velocity: value.velocity.y) <= -40
     }
 
+    /// When a moving sheet is caught, only the new pull counts toward reversing its direction.
+    static func resumesOpen(start: CGFloat, translation: CGFloat, velocity: CGFloat) -> Bool {
+        let pull = Motion.projected(translation, velocity: velocity)
+        return abs(pull) >= 40 ? pull < 0 : start < 0.5
+    }
+
     /// Whether the player closes when the finger lets go.
     static func closes(offset: CGFloat, velocity: CGFloat) -> Bool {
         guard velocity > openingVelocity else { return false }

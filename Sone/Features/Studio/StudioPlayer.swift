@@ -171,9 +171,9 @@ struct StudioPlayer: View {
         } else if let track = audio.currentTrack {
             StudioSwipe(track: track) { visible in
                 StudioCover(track: visible, size: .full)
-                    .id(visible.id)
                     .frame(width: side, height: side)
             }
+            .frame(width: side, height: side)
             .modifier(ArtworkEndpoint())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(localization[.swipeArtCover])

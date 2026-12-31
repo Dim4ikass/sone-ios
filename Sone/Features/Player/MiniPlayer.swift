@@ -56,14 +56,10 @@ private struct MiniPlayerBar: View {
     @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var scenePhase
 
-    @State private var handover: TrackHandover?
-
     private let track: Track
     private let padding: CGFloat
     private let coverSide: CGFloat
     private let isCovered: Bool
-
-    private static let titleChange: TimeInterval = 0.14
 
     init(track: Track, padding: CGFloat, coverSide: CGFloat, isCovered: Bool) {
         self.track = track
@@ -95,19 +91,14 @@ private struct MiniPlayerBar: View {
     private var row: some View {
         HStack(spacing: 0) {
             Button(action: open) {
-                StudioSwipe(track: track, compact: true, onHandover: accept) { visible in
-                    let shown = visible.id == handover?.track?.id ? handover : nil
+                StudioSwipe(track: track, compact: true) { visible in
                     HStack(spacing: design == .aero ? 6 : 8) {
-                        TrackTurn(track: visible, handover: shown, style: .thumbnail) { track in
-                            CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
-                        }
-                        .frame(width: coverSide, height: coverSide)
-                        .modifier(ArtworkEndpoint(mini: true))
-                        TrackTurn(track: visible, handover: shown, style: .text(duration: Self.titleChange)) {
-                            title($0 ?? visible)
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .clipped()
+                        CoverView(track: visible, cornerRadius: MiniPlayer.coverRadius, size: .row)
+                            .frame(width: coverSide, height: coverSide)
+                            .modifier(ArtworkEndpoint(mini: true))
+                        title(visible)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .clipped()
                     }
                 }
                 .overlay(alignment: .leading) { MiniArtworkAnchor() }
@@ -207,11 +198,6 @@ private struct MiniPlayerBar: View {
     }
 
     // MARK: - Gestures
-
-    /// The swipe already showed the new art. Avoid a second title and cover transition.
-    private func accept(_ visible: Track) {
-        handover = TrackHandover(number: (handover?.number ?? 0) + 1, track: visible)
-    }
 
     private func open() {
         lift.move(open: true, router: router, reduced: reduced)

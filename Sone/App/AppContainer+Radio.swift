@@ -57,6 +57,12 @@ extension AppContainer {
             artwork: radio.artwork ?? PlaceholderArtwork.image(for: station),
             isPlaying: radio.state == .playing
         ))
-        if let artwork = radio.artwork { theme.updateCover(artwork, key: "radio \(station.id)") } else { theme.clearCover() }
+        if let artwork = radio.artwork {
+            let key = "radio \(station.id)"
+            theme.awaitCover(key: key)
+            theme.updateCover(artwork, key: key)
+        } else {
+            theme.clearCover()
+        }
     }
 }

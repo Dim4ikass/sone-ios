@@ -46,7 +46,7 @@ struct PlayerBackdrop: View {
                                        startPoint: .top, endPoint: .bottom)
                     }
             } else {
-                Crossfade(theme.coverTones) { tones in
+                Crossfade(theme.coverTones, animation: { _ in Motion.playerColor }) { tones in
                     if let tones {
                         BackdropMesh(
                             colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark),
@@ -126,7 +126,7 @@ struct MilkCoverGradient: View {
         let places: [Double] = isStrong
             ? (dark ? [0.54, 0.43, 0.22] : [0.6, 0.44, 0.7])
             : (dark ? [0.45, 0.32, 0.11] : [0.87, 0.72, 0.92])
-        Crossfade(theme.coverTones) { tones in
+        Crossfade(theme.coverTones, animation: { _ in Motion.playerColor }) { tones in
             if let tones {
                 let curve = ToneCurve(tones, isDark: dark)
                 LinearGradient(colors: places.map { curve.color(at: $0).rgb.color },

@@ -57,7 +57,12 @@ final class PlayerLift: ObservableObject {
         let offset = max(0, start * travel + (value?.translation.y ?? 0))
         let close = studio ? StudioMotion.closes(offset, height: travel, velocity: speed)
                            : SheetMotion.closes(offset: offset, velocity: speed)
-        let open = value == nil ? opening : (fromMini ? SheetMotion.opens(value) : !close)
+        let open: Bool
+        if let value, start > 0, start < 1 {
+            open = SheetMotion.resumesOpen(start: start, translation: value.translation.y, velocity: speed)
+        } else {
+            open = value == nil ? opening : (fromMini ? SheetMotion.opens(value) : !close)
+        }
         move(open: open, router: router, reduced: reduced, speed: speed)
     }
 
@@ -75,9 +80,7 @@ final class PlayerLift: ObservableObject {
         }
         let target: CGFloat = open ? 0 : 1
         let distance = (target - sheet.closure) * travel
-        let movement = studio
-            ? Motion.release(velocity: speed, distance: distance, duration: 0.285)
-            : (speed == 0 ? Motion.sheet : Motion.sheetRelease(velocity: speed, distance: distance))
+        let movement = speed == 0 ? Motion.sheet : Motion.sheetRelease(velocity: speed, distance: distance)
         withAnimation(reduced ? .easeOut(duration: 0.12) : movement, completionCriteria: .removed) {
             sheet.closure = target
         } completion: {

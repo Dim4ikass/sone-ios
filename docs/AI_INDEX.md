@@ -214,7 +214,7 @@ BlockTitle
 BlockWeather
 CoverArt +Track{.coverKey}CoverComposition
 CoverShelf 169 CoverCard;CardGrid;CompactCard;+Track{picture}
-CoverView 211 +Env{.coverRefresh}CoverSkeleton
+CoverView 229 CoverEntrance;+Env{.coverEntrance.coverRefresh}CoverSkeleton
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue;+UIView{.usesSidewaysTouches*}
@@ -322,16 +322,16 @@ InteractiveCover 267 CoverSwipe
 LocalSoundProfiles
 LyricsCard 213 LyricsModel{.content.textID}+[LyricLine]{.joinedText.isSynced}LyricsClock
 LyricsScreen 278 +V{playerPaperLabel}
-MiniPlayer 245 MiniLift
+MiniPlayer 231 MiniLift
 PlaybackControls 266 PlayPauseButton;PlaybackGlyph;SkipButton;LikeButton;*
 ~Artwork 241 ArtworkLight;VinylRotation;~Transport
 ~Details DetailPosition;ReadingHeader;ReadingControls;OpenArtwork;*
 ~Focus
 ~Header 200 +Env{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
-~Layer 188 ~Lift{.mounted.settled}~Pull
+~Layer 191 ~Lift{.mounted.settled}~Pull
 ~Meters 275 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
 ~Screen 278
-~Sheet 208{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
+~Sheet 214{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
 ~Status 151{.light}~StatusContrast
 QueueSheet 206
 ResumeOffer
@@ -462,6 +462,6 @@ WallpaperPicker 216
 ~Shelves 158 ~Shelf;~Card;~TrackShelf;~PlaylistShelf;*
 ~StationPanel ~StartPin
 ~Stats 240 +StatsPeriod{.studioLabel}
-~Swipe 174 ~Shift{.x}
+~Swipe 172 ~Shift{.x}
 ~TrackPanel 207 ~PlayerOptions;~PlaylistPicker
 ~Transfer 280 ~TransferSelection
