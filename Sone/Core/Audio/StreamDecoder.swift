@@ -16,6 +16,9 @@ final class StreamDecoder: @unchecked Sendable {
 
     private static let bufferLength: TimeInterval = 0.5
     private static let bufferCount = 4
+    // Start with two buffers, then fill the remaining slots on the decoder queue.
+    // Keep the full safety margin when recovering from a stall or seeking.
+    static func initialBufferCount(at time: TimeInterval) -> Int { time == 0 ? 2 : bufferCount }
 
     let format: AVAudioFormat
 
@@ -111,7 +114,13 @@ final class StreamDecoder: @unchecked Sendable {
         // Does not wait: `prime` was the last work on the queue.
         queue.sync {
             for buffer in primed { schedule(buffer, on: node, run: run) }
+            let reserve = Self.bufferCount - primed.count
             primed = []
+            if reserve > 0 {
+                queue.async { [weak self] in
+                    for _ in 0..<reserve { self?.refill(node, run: run) }
+                }
+            }
         }
     }
 
@@ -136,12 +145,13 @@ final class StreamDecoder: @unchecked Sendable {
             throw PlaybackError.unreadableSource
         }
         lock.withLock { state = Progress(end: time) }
-        while primed.count < Self.bufferCount, let buffer = try decode() {
+        let target = Self.initialBufferCount(at: time)
+        while primed.count < target, let buffer = try decode() {
             guard lock.withLock({ self.run == run }) else { throw CancellationError() }
             primed.append(buffer)
             append(buffer)
         }
-        if primed.count < Self.bufferCount { lock.withLock { state.isLast = true } }
+        if primed.count < target { lock.withLock { state.isLast = true } }
     }
 
     private func refill(_ node: AVAudioPlayerNode, run: Int) {

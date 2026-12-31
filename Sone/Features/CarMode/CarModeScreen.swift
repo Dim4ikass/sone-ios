@@ -200,7 +200,7 @@ struct CarModeScreen: View {
         CarButton(
             symbolName: isLiked ? "heart.fill" : "heart", title: localization[isLiked ? .unlike : .like],
             iconSize: 29, height: 64, tint: isLiked ? theme.accent(for: .dark) : nil,
-            isEnabled: radio.station != nil || audio.currentTrack != nil
+            isEnabled: radio.station != nil || (audio.currentTrack != nil && !library.isBusy)
         ) {
             if let station = radio.station {
                 stations.toggleFavorite(station)
@@ -208,8 +208,6 @@ struct CarModeScreen: View {
                 Task { await library.toggle(track.id) }
             }
         }
-        .allowsHitTesting(!library.isBusy)
-        .sensoryFeedback(.success, trigger: isLiked)
     }
 
     private var tabs: some View {

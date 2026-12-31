@@ -65,6 +65,7 @@ struct TabPages: View {
             MiniPlayer(isCovered: router.menuRoot != nil)
             TabBar(pager: pager)
         }
+        .modifier(PlayerDock())
         .padding(.horizontal, TabBar.margin)
         .frame(maxWidth: TabBar.maxWidth)
         .onGeometryChange(for: CGFloat.self) { geometry in

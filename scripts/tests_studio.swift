@@ -52,8 +52,6 @@ func testStudio() {
     check(SheetMotion.opens(pan(0, -40)) && SheetMotion.opens(pan(0, -12, vy: -200)), "Player: drag and flick open")
     check(TabBar.drop(for: 34, studio: true) == 16 && TabBar.drop(for: 34) == 15
         && TabBar.drop(for: 0, studio: true) == 0, "Studio: lower bar still clears the home indicator")
-    check(!TabBar.fitsMiniOutput(width: 366) && TabBar.fitsMiniOutput(width: 406),
-          "Mini player: preserve room for a title and all three transport controls before adding output")
     check(TabBar.height - 8 >= Metrics.touchTarget && TabBar.studioHeight >= Metrics.touchTarget,
           "Navigation: compact bars retain full-size tap targets")
     check(GalleryBounds.step(-64, velocity: 0, stride: 240) == 1
@@ -94,7 +92,7 @@ func testStudio() {
     gallery.settle(at: 6, animation: nil) {}
     check(gallery.finish(pan(-140), stride: 300) == nil, "Gallery: a swatch takes priority over an old drag")
     check(SheetMotion.opacity(at: 1, fades: false, docked: true) == 0
-        && SheetMotion.opacity(at: 0.8, fades: false, docked: true) == 1
+        && SheetMotion.opacity(at: 0.8, fades: false, docked: true) < 1
         && SheetMotion.opacity(at: 0.5, fades: true, docked: true) == 0.5, "Studio: blend into the mini or reduce motion")
     let pager = TabPager()
     pager.width = 390

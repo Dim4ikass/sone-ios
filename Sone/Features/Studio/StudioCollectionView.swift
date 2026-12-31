@@ -15,6 +15,7 @@ struct StudioCollectionView<Extra: View>: View {
     @State private var temporaryOrder = ListOrder.original
     @State private var text = ""
     @State private var searching = false
+    @State private var showAllArtist = false
     @State private var jump = 0
     @StateObject private var results = SongCollectionResults()
     private var songs: StudioCollectionSongs { results.songs }
@@ -39,10 +40,12 @@ struct StudioCollectionView<Extra: View>: View {
     }
 
     let model: StudioCollectionData
+    let loading: Bool
     let extra: Extra
 
-    init(_ model: StudioCollectionData, @ViewBuilder extra: () -> Extra) {
+    init(_ model: StudioCollectionData, loading: Bool = false, @ViewBuilder extra: () -> Extra) {
         self.model = model
+        self.loading = loading
         self.extra = extra()
     }
 
@@ -58,23 +61,32 @@ struct StudioCollectionView<Extra: View>: View {
 
     var body: some View {
         let request = query
-        let ready = request.canUseResults(from: results.answered)
+        let ready = !loading && request.canUseResults(from: results.answered)
+        let changingArtistRows = model.artistPage && results.answered?.tracks != request.tracks
+        let canFold = model.artistPage && !searching && chosen == nil && temporaryOrder == .original && songs.rows.count > 5
         let visible = active && !paused && phase == .active
         StudioScroll(jump: jump, placement: .navigation, onOffset: { motion.offset($0) }) {
             header(ready: ready)
         } content: {
             VStack(alignment: .leading, spacing: 10) {
                 if !searching {
-                    StudioCollectionHero(motion: motion, model: model, total: songs.total)
+                    StudioCollectionHero(motion: motion, model: model, total: ready ? songs.total : nil, loading: loading)
                     controls(ready: ready)
                     if songs.canDownload, let ids = model.ids { DownloadNote(songs: ids) }
-                    if model.artistPage && !songs.queue.isEmpty {
-                        Text(localization[model.localArtist ? .inLibrary : .popular])
-                            .font(.headline.weight(.bold)).padding(.top, 12)
+                    if model.artistPage && (loading || !model.tracks.isEmpty) {
+                        HStack(spacing: 8) {
+                            Text(localization[model.localArtist ? .inLibrary : .popular])
+                                .font(.headline.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 0)
+                            if canFold && !changingArtistRows {
+                                ArtistDisclosure(count: songs.rows.count, expanded: $showAllArtist)
+                            }
+                        }
+                        .frame(minHeight: Metrics.touchTarget)
                     }
                 }
-                if results.answered == nil {
-                    ProgressView().frame(maxWidth: .infinity, minHeight: 80)
+                if loading || changingArtistRows || results.answered == nil || (!ready && songs.rows.isEmpty) {
+                    LoadingRows(count: 5)
                 } else if songs.rows.isEmpty {
                     Text(localization[text.isEmpty ? .emptyList : .searchEmptyTitle])
                         .foregroundStyle(Studio.secondary).padding(.vertical, 16)
@@ -86,7 +98,8 @@ struct StudioCollectionView<Extra: View>: View {
                             .frame(minHeight: 44).foregroundStyle(Studio.green)
                     }
                 } else {
-                    StudioCollectionRows(songs: songs, chosen: $chosen, remove: model.list == nil ? nil : remove,
+                    StudioCollectionRows(songs: canFold && !showAllArtist ? songs.artistPreview() : songs,
+                                         chosen: $chosen, remove: model.list == nil ? nil : remove,
                                          radioSource: model.radioSource, isMix: model.isMix)
                         .disabled(!ready)
                         .padding(.trailing, songs.letters.isEmpty ? 0 : 12)
@@ -97,7 +110,9 @@ struct StudioCollectionView<Extra: View>: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.bottom, 20)
             .background(alignment: .top) {
-                StudioCollectionWash(track: model.picture, custom: model.list?.customCover)
+                if !model.artistPage {
+                    StudioCollectionWash(track: model.picture, custom: model.list?.customCover)
+                }
             }
         }
         .modifier(LibraryIndex(display: results.display))
@@ -123,10 +138,11 @@ struct StudioCollectionView<Extra: View>: View {
             }
         }
         .sheet(item: $sheet) { page($0) }
-        .task(id: visible ? request : nil) {
-            guard visible else { return }
+        .task(id: visible && !loading ? request : nil) {
+            guard visible, !loading else { return }
             guard await results.load(request, list: model.list, snapshot: library.data) else { return }
             if let ids = request.ids, chosen != nil { chosen?.formIntersection(ids) }
+            if model.artistPage, chosen != nil { chosen?.formIntersection(request.tracks.map(\.id)) }
         }
     }
 
@@ -257,5 +273,5 @@ struct StudioCollectionView<Extra: View>: View {
 }
 
 extension StudioCollectionView where Extra == EmptyView {
-    init(_ model: StudioCollectionData) { self.init(model) { EmptyView() } }
+    init(_ model: StudioCollectionData, loading: Bool = false) { self.init(model, loading: loading) { EmptyView() } }
 }

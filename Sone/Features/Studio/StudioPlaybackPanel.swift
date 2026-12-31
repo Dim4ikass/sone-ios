@@ -1,5 +1,55 @@
 import SwiftUI
 
+extension StudioSheet {
+    static func tools(live: Bool) -> [Self] {
+        live ? [.timer] : [.equalizer, .speed, .timer]
+    }
+
+    static func options(live: Bool) -> [Self] {
+        (live ? [] : [.queue, .lyrics]) + tools(live: live)
+    }
+
+    var label: (symbol: String, title: L10nKey) {
+        switch self {
+        case .menu: return ("ellipsis", .more)
+        case .queue: return ("list.bullet", .queue)
+        case .lyrics: return ("quote.bubble", .lyrics)
+        case .equalizer: return ("slider.horizontal.3", .equalizer)
+        case .speed: return ("speedometer", .speed)
+        case .timer: return ("moon", .sleepTimer)
+        }
+    }
+}
+
+/// The same actions have full text labels in the scrollable player menu.
+struct StudioPlayerTools: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var sound: SoundStore
+    @EnvironmentObject private var playback: PlaybackPreferences
+    @EnvironmentObject private var timer: SleepTimer
+    let live: Bool
+    let present: (StudioSheet) -> Void
+
+    var body: some View {
+        ForEach(StudioSheet.tools(live: live)) { item in
+            let selected = active(item)
+            StudioButton(symbol: item.label.symbol, title: item.label.title) { present(item) }
+                .foregroundStyle(selected ? Studio.green : Color.white)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityValue(item == .speed ? localization.speed(playback.rate) : "")
+        }
+    }
+
+    private func active(_ item: StudioSheet) -> Bool {
+        switch item {
+        case .equalizer: return sound.equalizer.isEnabled
+        case .timer: return timer.mode != .off
+        case .speed: return playback.rate != 1
+        default: return false
+        }
+    }
+}
+
 struct StudioPlaybackPanel: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
@@ -28,10 +78,9 @@ private struct StudioSpeed: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            HStack(spacing: 8) {
-                preset(0.8, .speedSlowed)
-                preset(1, .speedNormal)
-                preset(1.25, .speedSpedUp)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { presets }
+                VStack(spacing: 8) { presets }
             }
             .animation(reduced ? nil : Motion.snappy, value: playback.rate)
             Text(localization.speed(playback.rate)).font(.title2.weight(.bold))
@@ -45,12 +94,18 @@ private struct StudioSpeed: View {
         .padding(20)
     }
 
+    @ViewBuilder private var presets: some View {
+        preset(0.8, .speedSlowed)
+        preset(1, .speedNormal)
+        preset(1.25, .speedSpedUp)
+    }
+
     private func preset(_ rate: Double, _ name: L10nKey) -> some View {
         let selected = playback.rate == rate
         return Button { playback.rate = rate } label: {
             VStack(spacing: 2) {
                 Text(localization.speed(rate)).font(.headline.weight(.bold)).monospacedDigit()
-                Text(localization[name]).font(.caption.weight(.medium)).lineLimit(2)
+                Text(localization[name]).font(.caption.weight(.medium)).fixedSize(horizontal: false, vertical: true)
             }
             .foregroundStyle(selected ? Color.black : Color.white)
             .padding(.vertical, 8)

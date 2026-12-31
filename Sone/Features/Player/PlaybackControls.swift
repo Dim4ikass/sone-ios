@@ -13,14 +13,13 @@ struct PlayPauseButton: View {
     }
 
     var body: some View {
-        Button {
+        PlaybackButton {
             audio.togglePlayPause()
         } label: {
             PlaybackGlyph(active: audio.isActive, side: iconSize)
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
-        .buttonStyle(.control)
         .accessibilityLabel(localization[audio.isActive ? .pause : .play])
     }
 }
@@ -91,7 +90,7 @@ struct SkipButton: View {
     var targetWidth: CGFloat? = nil
 
     var body: some View {
-        Button {
+        PlaybackButton {
             switch direction {
             case .back: audio.skipBack()
             case .forward: audio.skipForward()
@@ -102,7 +101,6 @@ struct SkipButton: View {
                 .frame(width: targetWidth ?? targetSize, height: targetSize)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.control)
         .disabled(!isEnabled)
         .accessibilityLabel(localization[direction == .back ? .previousTrack : .nextTrack])
     }
@@ -148,12 +146,12 @@ struct LikeButton: View {
                     Image(systemName: isLiked ? "heart.fill" : "heart")
                         .font(.system(size: iconSize, weight: .medium))
                         .contentTransition(.opacity)
-                        .foregroundStyle(isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                        .foregroundStyle(isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
                 }
             }
                 .phaseAnimator([false, true], trigger: beatCount) { heart, isBeating in
                     heart
-                        .scaleEffect(isBeating && !reduceMotion ? 1.18 : 1)
+                        .scaleEffect(isBeating && !reduceMotion ? 1.10 : 1)
                         .background {
                             Circle()
                                 .fill(.tint)
@@ -162,16 +160,17 @@ struct LikeButton: View {
                                 .opacity(isBeating && !reduceMotion ? 0.18 : 0)
                         }
                 } animation: { isBeating in
-                    isBeating ? .spring(response: 0.16, dampingFraction: 1) : Motion.bouncy
+                    isBeating ? .spring(response: 0.14, dampingFraction: 1) : Motion.press
                 }
                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
+        .playbackFeedback(trigger: tapCount)
         .onChange(of: Mark(trackID: trackID, isLiked: isLiked)) { old, new in
             // In the player the next track may bring its own heart, which was not given just now.
-            if new.isLiked, !old.isLiked, new.trackID == old.trackID { beatCount += 1 }
+            if new.isLiked, !old.isLiked, new.trackID == old.trackID,
+               !reduceMotion, !ProcessInfo.processInfo.isLowPowerModeEnabled { beatCount += 1 }
         }
         .accessibilityLabel(localization[isLiked ? .unlike : .like])
     }
@@ -260,7 +259,7 @@ struct ModeIcon: View {
                     .padding(.bottom, 4)
                     .opacity(isOn ? 1 : 0)
             }
-            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+            .foregroundStyle(isOn ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
             .contentShape(Circle())
     }
 }

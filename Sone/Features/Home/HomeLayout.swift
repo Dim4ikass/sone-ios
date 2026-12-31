@@ -7,13 +7,14 @@ protocol FeedShelf: CaseIterable, Hashable, RawRepresentable where RawValue == S
 }
 
 enum ClassicShelf: String, FeedShelf {
-    case pins, resume, mixes, finds, releases, recent, charts
+    case pins, resume, artists, mixes, finds, releases, recent, charts
     static let key = "home."
 
     var title: L10nKey {
         switch self {
         case .pins: return .pinned
         case .resume: return .resumeRowTitle
+        case .artists: return .artistRadio
         case .mixes: return .mixes
         case .finds: return .mixReleases
         case .releases: return .newReleases
@@ -26,6 +27,10 @@ enum ClassicShelf: String, FeedShelf {
         if !saved.contains(Self.resume.rawValue) {
             order.removeAll { $0 == .resume }
             order.insert(.resume, at: (order.firstIndex(of: .pins) ?? -1) + 1)
+        }
+        if !saved.contains(Self.artists.rawValue), let resume = order.firstIndex(of: .resume) {
+            order.removeAll { $0 == .artists }
+            order.insert(.artists, at: resume + 1)
         }
     }
 }

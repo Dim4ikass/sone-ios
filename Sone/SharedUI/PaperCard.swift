@@ -63,6 +63,7 @@ private struct PaperCard: ViewModifier {
     @Environment(\.appDesign) private var design
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.paperIndex) private var index
+    let aligned: Bool
 
     func body(content: Content) -> some View {
         let isPaper = design == .scrapbook
@@ -71,7 +72,7 @@ private struct PaperCard: ViewModifier {
             .padding(isPaper ? Paper.padding : 0)
             .background { if isPaper { sheet } }
             .overlay { if isPaper { tape } }
-            .rotationEffect(.degrees(isPaper ? Paper.tilt[index % Paper.tilt.count] : 0))
+            .rotationEffect(.degrees(isPaper && !aligned ? Paper.tilt[index % Paper.tilt.count] : 0))
             .padding(isPaper ? Paper.room : EdgeInsets())
     }
 
@@ -135,7 +136,7 @@ private struct PaperLabel: ViewModifier {
 
 extension View {
     /// Around a picture and its text.
-    func paperCard() -> some View { modifier(PaperCard()) }
+    func paperCard(aligned: Bool = false) -> some View { modifier(PaperCard(aligned: aligned)) }
 
     /// The font of a section headline, on a paper label in Scrapbook.
     func sectionLabel() -> some View { modifier(PaperLabel()) }

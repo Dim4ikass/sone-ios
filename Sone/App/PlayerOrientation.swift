@@ -10,7 +10,7 @@ struct PlayerRotationPolicy: ViewModifier {
 
     func body(content: Content) -> some View {
         let enabled = router.isPlayerPresented && router.playerHasEntered && !router.playerPanelPresented
-            && !router.isDrawerOpen && router.quickAdd == nil && !car.isPresented && radio.station == nil
+            && !router.playerArtworkPresented && !router.isDrawerOpen && router.quickAdd == nil && !car.isPresented && radio.station == nil
         content
             .onChange(of: enabled, initial: true) { _, value in
                 #if os(iOS)

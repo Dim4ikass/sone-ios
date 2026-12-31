@@ -19,7 +19,7 @@ enum RemoteCovers {
     }
 
     /// A collage, mini player and list frequently need the same artwork at once.
-    private actor Pending<Value: Sendable> {
+    actor Pending<Value: Sendable> {
         private struct Request {
             let task: Task<Value?, Never>
             var views = Set<UUID>()

@@ -99,7 +99,7 @@ struct StudioSwipe<Content: View>: View {
             }
             .onChange(of: active) { _, ready in if !ready { clear() } }
             .onChange(of: reduced) { _, _ in clear() }
-            .sensoryFeedback(.impact(weight: .light), trigger: handover?.number ?? 0)
+            .playbackFeedback(trigger: handover?.number ?? 0)
             .onDisappear(perform: clear)
     }
 

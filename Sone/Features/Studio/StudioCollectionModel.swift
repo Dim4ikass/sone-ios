@@ -10,8 +10,9 @@ struct StudioCollectionData {
     var remote: DeezerPlaylist?
     var pin: Pin?
     var album: LibraryAlbum?
-    var artistPage = false
-    var localArtist = false
+    var profile: ArtistPage?
+    var artistPage: Bool { profile != nil }
+    var localArtist: Bool { profile?.popular.isEmpty == true && profile?.waitingForSongs == false }
     var isMix = false
     var favorites = false
     var smart: SmartPlaylist?

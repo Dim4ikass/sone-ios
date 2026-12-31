@@ -46,7 +46,7 @@ struct SeekGesture: ViewModifier {
     func body(content: Content) -> some View {
         content.contentShape(handle)
             .gesture(DirectionalPan(
-                axis: handle.isCurved && handle.landscape ? .vertical : .horizontal,
+                axis: .horizontal,
                 isExclusive: true,
                 canBegin: { value, _ in
                     guard active, handle.accepts(value.start, in: bounds) else { return false }

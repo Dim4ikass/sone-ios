@@ -22,7 +22,7 @@ final class TabScrollTests: XCTestCase {
         root.layoutIfNeeded()
     }
 
-    /// Exercise SwiftUI's actual overlay layout, including the oversized record.
+    /// The centred record and the flight anchor must use the same local origin.
     func testSilkArtworkUsesViewportOrigin() {
         let engine = AudioEngineManager()
         let labels = LocalizationManager()
@@ -30,9 +30,10 @@ final class TabScrollTests: XCTestCase {
             let lift = PlayerLift()
             let side: CGFloat = wide ? 320 : 390
             let top: CGFloat = wide ? 0 : 125
-            let page = SilkPortraitVinyl(side: side, landscape: wide, viewport: side, top: top)
+            let page = SilkPortraitVinyl(side: side, landscape: wide)
                 .padding(.top, top)
                 .coordinateSpace(.named(ArtworkSlots.surface))
+                .environmentObject(AppRouter())
                 .environmentObject(engine)
                 .environmentObject(labels)
                 .environmentObject(lift)
@@ -42,10 +43,55 @@ final class TabScrollTests: XCTestCase {
             defer { window.isHidden = true }
             settle(window)
             let expected = SilkArc(side: side, landscape: wide).coverFrame.offsetBy(dx: 0, dy: top)
+            XCTAssertTrue(CGRect(x: 0, y: top, width: side, height: side).contains(expected))
             XCTAssertEqual(lift.slots.full.minX, expected.minX, accuracy: 0.5)
             XCTAssertEqual(lift.slots.full.minY, expected.minY, accuracy: 0.5)
             XCTAssertEqual(lift.slots.full.width, expected.width, accuracy: 0.5)
             XCTAssertEqual(lift.slots.full.height, expected.height, accuracy: 0.5)
+        }
+    }
+
+    /// Simulate regular and enlarged control rows beside a record on a short phone.
+    func testShortPlayerWithMissingLyrics() async throws {
+        let model = LyricsModel()
+        await model.load(for: nil)
+        let audio = AudioEngineManager()
+        let appearance = AppearanceStore()
+        let labels = LocalizationManager()
+        for rows: CGFloat in [174, 310] {
+            let page = PlayerColumn {
+                InlinePlayerLyrics(model: model).background { Marker(marker: 3201) }
+            } controls: {
+                Marker(marker: 3202).frame(height: rows)
+            }
+            .frame(width: 278, height: 247)
+            .background { Marker(marker: 3200) }
+            .environmentObject(audio)
+            .environmentObject(appearance)
+            .environmentObject(labels)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 568, height: 320))
+            window.rootViewController = UIHostingController(rootView: page)
+            window.isHidden = false
+            defer { window.isHidden = true }
+            settle(window)
+            let host = try XCTUnwrap(window.viewWithTag(3200))
+            let lyrics = try XCTUnwrap(window.viewWithTag(3201))
+            let controls = try XCTUnwrap(window.viewWithTag(3202))
+            let bounds = host.convert(host.bounds, to: window)
+            let text = lyrics.convert(lyrics.bounds, to: window)
+            XCTAssertGreaterThanOrEqual(text.height, 63.5)
+            XCTAssertGreaterThanOrEqual(text.minY, bounds.minY - 0.5)
+            XCTAssertGreaterThanOrEqual(controls.convert(controls.bounds, to: window).minY, text.maxY)
+            if rows > bounds.height {
+                var ancestor = controls.superview
+                while let view = ancestor, !(view is UIScrollView) { ancestor = view.superview }
+                let scroll = try XCTUnwrap(ancestor as? UIScrollView)
+                let end = scroll.contentSize.height - scroll.bounds.height
+                XCTAssertGreaterThan(end, 0)
+                scroll.setContentOffset(CGPoint(x: 0, y: end), animated: false)
+                settle(window)
+            }
+            XCTAssertLessThanOrEqual(controls.convert(controls.bounds, to: window).maxY, bounds.maxY + 0.5)
         }
     }
 
@@ -59,6 +105,7 @@ final class TabScrollTests: XCTestCase {
             Marker(marker: 3144).frame(height: 70)
             Color.clear.frame(height: 156)
         })
+        .environment(\.homeStatusClearance, true)
         let host = UIHostingController(rootView: page)
         let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
         window.rootViewController = host

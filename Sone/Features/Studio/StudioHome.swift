@@ -66,6 +66,8 @@ struct StudioHome: View {
     @ObservedObject private var resume = HomeResumeStore.shared
     let jump: Int
 
+    init(jump: Int) { self.jump = jump }
+
     private var active: Bool { !paused && phase == .active && router.isAtFirstScreen }
     private var follows: Bool { !recommendations.subscriptions.isEmpty }
     private var playlists: [LibraryPlaylist] { library.data.playlists }
@@ -112,6 +114,8 @@ struct StudioHome: View {
                 entering || reduced ? nil : Motion.tab
             }
         }
+        .modifier(ArtistRadioViewport())
+        .environment(\.homeStatusClearance, true)
         .modifier(HomeArt(enabled: active && (section == .music || section == .all)))
         .onChange(of: section) { _, _ in change += 1 }
         .task(id: active ? history.revision : nil) {

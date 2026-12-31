@@ -77,7 +77,7 @@ struct RadioPlayButton: View {
     }
 
     var body: some View {
-        Button {
+        PlaybackButton {
             radio.togglePlayPause()
         } label: {
             Image(systemName: radio.isActive ? "pause.fill" : "play.fill")
@@ -87,7 +87,6 @@ struct RadioPlayButton: View {
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
-        .buttonStyle(.control)
         .accessibilityLabel(localization[radio.isActive ? .pause : .play])
     }
 }
@@ -96,12 +95,13 @@ struct RadioPlayButton: View {
 struct StationStar: View {
     @EnvironmentObject private var stations: RadioStore
     @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.accessibilityReduceMotion) private var reduced
 
     let station: RadioStation
 
     var body: some View {
         let isFavorite = stations.isFavorite(station)
-        Button { withAnimation(Motion.smooth) { stations.toggleFavorite(station) } } label: {
+        PlaybackButton { withAnimation(reduced ? nil : Motion.press) { stations.toggleFavorite(station) } } label: {
             Image(systemName: isFavorite ? "star.fill" : "star")
                 .font(.system(size: 18, weight: .medium))
                 .contentTransition(.symbolEffect(.replace))
@@ -109,8 +109,6 @@ struct StationStar: View {
                 .frame(width: Metrics.touchTarget, height: Metrics.touchTarget)
                 .contentShape(Circle())
         }
-        .buttonStyle(.pressable)
-        .sensoryFeedback(.impact(weight: .medium), trigger: isFavorite)
         .accessibilityLabel(localization[isFavorite ? .radioRemoveFavorite : .radioAddFavorite])
     }
 }

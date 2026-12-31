@@ -67,7 +67,7 @@ final class PlayerStatus: ObservableObject {
     }
 
     /// Read only the clock and signal areas. The measured rectangle includes scroll offset.
-    /// Neon clips the bottom of a square; Silk crops an off-centre rotating circle.
+    /// Neon centres a tall crop horizontally, aligning shorter crops at the top.
     nonisolated static func background(_ values: [Double], side: Int, frame: CGRect,
                                        width: CGFloat, top: CGFloat, vinylTurn: Int?,
                                        previous: Bool? = nil) -> Bool? {
@@ -81,8 +81,9 @@ final class PlayerStatus: ObservableObject {
             for x: CGFloat in [0.10, 0.16, 0.22, 0.78, 0.84, 0.90] {
                 let point = CGPoint(x: x * width, y: y * top)
                 guard frame.contains(point) else { continue }
-                let dx = Double((point.x - frame.minX) / frame.width) - 0.5
-                let dy = Double((point.y - frame.minY) / frame.width) - 0.5
+                let extent = max(frame.width, frame.height)
+                let dx = Double((point.x - frame.midX) / extent)
+                let dy = Double((point.y - frame.minY) / extent) - 0.5
                 if vinylTurn != nil && dx * dx + dy * dy > 0.25 { continue }
                 let column = Int((0.5 + c * dx + s * dy) * Double(side))
                 let row = Int((0.5 - s * dx + c * dy) * Double(side))
@@ -119,7 +120,7 @@ struct PlayerStatusContrast: ViewModifier {
     }
 
     private var requested: Bool? {
-        let covered = router.playerPanelPresented || router.quickAdd != nil || car.isPresented
+        let covered = router.playerPanelPresented || router.playerArtworkPresented || router.quickAdd != nil || car.isPresented
         return PlayerStatus.requested(status.light, settled: lift.settled, active: phase == .active, covered: covered)
     }
 

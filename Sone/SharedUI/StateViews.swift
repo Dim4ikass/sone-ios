@@ -44,7 +44,6 @@ struct EmptyStateView: View {
 /// Outlines of track rows while the list is loading, so that nothing jumps when it arrives.
 struct LoadingRows: View {
     @EnvironmentObject private var localization: LocalizationManager
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var count = 6
 
@@ -71,11 +70,6 @@ struct LoadingRows: View {
             }
         }
         .listCard()
-        .phaseAnimator(reduceMotion ? [1.0] : [1.0, 0.5]) { content, opacity in
-            content.opacity(opacity)
-        } animation: { _ in
-            .easeInOut(duration: 0.8)
-        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(localization[.loading])
     }

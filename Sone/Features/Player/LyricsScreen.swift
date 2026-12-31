@@ -25,6 +25,7 @@ struct LyricsScreen: View {
     @State private var isCopied = false
 
     private let sideMargin: CGFloat = 28
+    private var content: LyricsModel.Content { model.content(for: audio.currentTrack?.id) }
 
     var body: some View {
         if inline { page } else { standalone }
@@ -38,7 +39,7 @@ struct LyricsScreen: View {
                 .padding(.bottom, Metrics.gap)
             page
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .animation(Motion.reveal, value: model.content)
+                .animation(content == .loading ? nil : Motion.reveal, value: content)
             controls
                 .padding(.horizontal, sideMargin)
                 .padding(.bottom, Metrics.gap)
@@ -65,7 +66,7 @@ struct LyricsScreen: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .accessibilityElement(children: .combine)
 
-            if !model.lines.isEmpty { copyButton(model.lines.joinedText) }
+            if case .lines(let lines) = content, !lines.isEmpty { copyButton(lines.joinedText) }
             RoundGlassButton(symbolName: "chevron.down", title: localization[.done], shift: 1) { dismiss() }
         }
     }
@@ -89,10 +90,10 @@ struct LyricsScreen: View {
 
     @ViewBuilder
     private var page: some View {
-        switch model.content {
+        switch content {
         case .loading:
             VStack(spacing: Metrics.gap) {
-                ProgressView()
+                Image(systemName: "quote.bubble").accessibilityHidden(true)
                 Text(localization[.lyricsLoading])
                     .font(.subheadline)
                     .foregroundStyle(.secondary)

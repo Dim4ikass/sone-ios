@@ -47,7 +47,7 @@ struct CoverView: View {
     var cornerRadius: CGFloat = Metrics.coverRadius
     /// Rows of a list get by with a small picture.
     var size = CoverImageCache.Size.full
-    /// For large covers. In lists many spinners would only flicker.
+    /// Prioritize artwork that is already in focus.
     var showsProgress = false
     var composition: CoverComposition? = nil
     /// Gets the address of a cover that did not load.
@@ -55,6 +55,8 @@ struct CoverView: View {
 
     /// During an interactive transition, reuse decoded artwork until the player settles.
     var deferLoading = false
+    var neonSize: CGSize?
+    var portraitName: String?
 
     @State private var held = HeldImage()
     @State private var arrivals = 0
@@ -65,6 +67,7 @@ struct CoverView: View {
     @Environment(\.coverEntrance) private var entrance
     @Environment(\.libraryActions) private var library
     @Environment(\.playerArtworkSlots) private var playerSlots
+    @Environment(\.miniArtworkSlots) private var miniSlots
     @Environment(\.engine) private var audio
     @Environment(\.tabPresence) private var tab
 
@@ -88,21 +91,21 @@ struct CoverView: View {
         let _ = arrivals
         let current = playerSlots != nil && track?.id == audio?.currentTrack?.id &&
             track?.coverKey == audio?.currentTrack?.coverKey
-        let picture = picture ?? (current ? PlaceholderArtwork.image(for: track) : nil)
+        let miniature = miniSlots != nil && track?.id == audio?.currentTrack?.id
+        let picture = picture ?? (current ? track.flatMap { playerSlots?.displayed(for: $0) } : nil)
         let active = !deferLoading && tab != .hidden && phase != .background
         Color.clear
-            .aspectRatio(1, contentMode: .fit)
+            .aspectRatio(neonSize.map { $0.width / max(1, $0.height) } ?? 1, contentMode: .fit)
             .overlay {
                 if let picture {
                     Image(uiImage: picture).resizable().scaledToFill()
                         .scaleEffect(entrance.scale, anchor: entrance.anchor)
+                        .modifier(NeonCoverEdge(size: neonSize))
                         .transition(.opacity)
+                } else if let portraitName {
+                    ArtistMonogram(name: portraitName)
                 } else {
-                    ZStack {
-                        CoverSkeleton()
-                        if showsProgress { ProgressView() }
-                    }
-                    .transition(.opacity)
+                    CoverSkeleton().transition(.opacity)
                 }
             }
             .animation(Motion.cover, value: picture == nil)
@@ -115,6 +118,9 @@ struct CoverView: View {
                 if failedKey != nil, failedKey == track?.coverKey, track?.coverURL != nil, !deferLoading {
                     CoverReconnect { retry += 1 }
                 }
+            }
+            .onChange(of: miniature ? picture : nil, initial: true) { _, image in
+                if miniature, let track { miniSlots?.rememberMini(image, for: track) }
             }
             .onChange(of: current ? picture : nil, initial: true) { _, image in
                 if let image, let track { playerSlots?.accept(image, for: track) }
@@ -131,12 +137,15 @@ struct CoverView: View {
 
     /// Nil while the cover is on its way. Asks only the memory: reading and decoding is left to `load`.
     private var picture: UIImage? {
-        guard let track, let key = track.coverKey else { return PlaceholderArtwork.image(for: track) }
+        guard let track, let key = track.coverKey else {
+            return portraitName == nil ? PlaceholderArtwork.image(for: track) : nil
+        }
         if let cached = track.cachedArtwork(size) {
             // A sharp one is not given up for a small one.
             if held.image(for: key) == nil || track.hasCachedArtwork(size) { held.hold(cached, for: key) }
         }
-        return held.image(for: key) ?? (key == failedKey ? PlaceholderArtwork.image(for: track) : nil)
+        let failed = key == failedKey && playerSlots == nil && miniSlots == nil && portraitName == nil
+        return held.image(for: key) ?? (failed ? PlaceholderArtwork.image(for: track) : nil)
     }
 
     private func load() async {
@@ -196,34 +205,50 @@ private struct CoverReconnect: View {
     }
 }
 
-/// Takes the place of a cover that is on its way: a soft light wanders over it.
+/// Keep the final artwork bounds without scheduling animation frames for every pending image.
 struct CoverSkeleton: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.scenePhase) private var scenePhase
-    @Environment(\.tabPresence) private var tab
-    @Environment(\.visualsPaused) private var covered
+    @Environment(\.appDesign) private var design
 
     var body: some View {
         Rectangle()
-            .fill(Color.primary.opacity(0.08))
-            .overlay {
-                if !reduceMotion, !covered, scenePhase == .active, tab == .shown,
-                   !ProcessInfo.processInfo.isLowPowerModeEnabled {
-                    GeometryReader { geometry in
-                        let width = geometry.size.width
-                        LinearGradient(
-                            colors: [.clear, Color.primary.opacity(0.1), .clear], startPoint: .leading, endPoint: .trailing
-                        )
-                        .frame(width: width)
-                        .phaseAnimator([-1.0, 1.0]) { content, place in
-                            content.offset(x: width * place)
-                        } animation: { place in
-                            // Back to the start at once, where it cannot be seen.
-                            place > 0 ? .easeInOut(duration: 1.2) : .easeInOut(duration: 0.01)
+            .fill(design == .scrapbook ? RGB(0xD6C8AE).color : Color.primary.opacity(0.085))
+            .accessibilityHidden(true)
+    }
+}
+
+/// Only applied to the decoded image. The top and both screen edges are untouched.
+/// The strip samples the same pixels as the original without another image request.
+struct NeonCoverEdge: ViewModifier {
+    let size: CGSize?
+    var strength: CGFloat = 1
+
+    nonisolated static func depth(_ height: CGFloat) -> CGFloat { min(56, max(0, height) / 9) }
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if let size, strength > 0, size.height > 0 {
+            let depth = Self.depth(size.height)
+            let crop = content.frame(width: size.width, height: size.height, alignment: .top).clipped()
+            crop
+                .overlay(alignment: .bottom) {
+                    crop.frame(height: depth, alignment: .bottom)
+                        .clipped()
+                        .blur(radius: depth * 0.14, opaque: true)
+                        .mask {
+                            LinearGradient(colors: [.clear, .white, .white], startPoint: .top, endPoint: .bottom)
                         }
+                        .opacity(strength)
+                        .allowsHitTesting(false)
+                }
+                .mask {
+                    VStack(spacing: 0) {
+                        Color.white
+                        LinearGradient(colors: [.white, .white.opacity(1 - strength)],
+                                       startPoint: .top, endPoint: .bottom)
+                            .frame(height: depth * 0.8)
                     }
                 }
-            }
-            .clipped()
+        } else {
+            content
+        }
     }
 }

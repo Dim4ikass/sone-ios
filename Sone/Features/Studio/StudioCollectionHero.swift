@@ -90,7 +90,7 @@ struct StudioCollectionPlay: View {
         let current = focus.trackID != nil && audio?.radioSource == radioSource &&
             (radioSource != nil || audio?.queue.list == queue)
         let playing = current && focus.isPlaying
-        Button {
+        PlaybackButton {
             if current { audio?.togglePlayPause() }
             else if let first = queue.first {
                 StudioCollectionPlayback.play(first, in: queue, using: audio, source: radioSource, isMix: isMix)
@@ -101,7 +101,6 @@ struct StudioCollectionPlay: View {
                 .frame(width: side, height: side)
                 .background(Studio.green, in: Circle())
         }
-        .buttonStyle(.pressable(haptic: true))
         .accessibilityLabel(localization[playing ? .pause : .play])
     }
 }
@@ -127,25 +126,30 @@ struct StudioCollectionPlaySlot: View {
 struct StudioCollectionHero: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var router: AppRouter
     let motion: StudioCollectionMotion
     let model: StudioCollectionData
     let total: TimeInterval?
+    let loading: Bool
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            artwork
-                .aspectRatio(1, contentMode: .fit)
-                .frame(maxWidth: 250, maxHeight: 250)
-                .modifier(StudioArtworkTransform(progress: motion.progress))
-                .frame(maxWidth: .infinity)
-                .accessibilityHidden(model.list == nil && model.picture == nil)
-                .padding(.bottom, 12)
-            Text(model.title)
-                .font(model.artistPage || model.isMix || model.radioSource != nil
-                      ? .largeTitle.weight(.heavy) : .title2.weight(.bold))
-                .accessibilityAddTraits(.isHeader)
-                .fixedSize(horizontal: false, vertical: true)
+            if let profile = model.profile {
+                ArtistPortrait(name: model.title, page: profile, height: 108, progress: motion.progress)
+            } else {
+                artwork
+                    .aspectRatio(1, contentMode: .fit)
+                    .frame(maxWidth: 250, maxHeight: 250)
+                    .modifier(StudioArtworkTransform(progress: motion.progress))
+                    .frame(maxWidth: .infinity)
+                    .accessibilityHidden(model.list == nil && model.picture == nil)
+                    .padding(.bottom, 12)
+                Text(model.title)
+                    .font(model.isMix || model.radioSource != nil ? .largeTitle.weight(.heavy) : .title2.weight(.bold))
+                    .accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             if let artist = model.artist, !model.artistPage {
                 Button(artist.name) { router.open(.artist(artist)) }
                     .font(.subheadline.weight(.semibold))
@@ -159,6 +163,7 @@ struct StudioCollectionHero: View {
             if !model.artistPage {
                 Text(String(format: localization[.trackCount], model.count) + (total.map { " · " + $0.playbackText } ?? ""))
                     .font(.footnote).monospacedDigit().foregroundStyle(Studio.secondary)
+                    .opacity(loading ? 0 : 1)
             }
         }
         .padding(.top, 4)
@@ -172,6 +177,12 @@ struct StudioCollectionHero: View {
                 .modifier(PreviewArtwork(art: library.art(of: list), title: list.title))
         } else if model.favorites {
             StudioFavoriteArt()
+        } else if case .artist(let name, let id)? = model.radioSource {
+            let key = Credits.key(name)
+            let address = recommendations.subscriptions.first { $0.key == key }?.portraitURL
+            StudioHomePortrait(link: ArtistLink(name: name, deezerID: id), address: address)
+        } else if loading {
+            CoverSkeleton().clipShape(RoundedRectangle(cornerRadius: Studio.radius))
         } else if (model.isMix || model.radioSource != nil) && model.tracks.count >= 3 {
             GeometryReader { frame in
                 let side = frame.size.width * 0.65
@@ -188,7 +199,7 @@ struct StudioCollectionHero: View {
             }
         } else if let track = model.picture {
             StudioCover(track: track, size: .full)
-                .clipShape(RoundedRectangle(cornerRadius: model.artistPage ? 128 : Studio.radius))
+                .clipShape(RoundedRectangle(cornerRadius: Studio.radius))
                 .modifier(PreviewArtwork(art: CoverArt(track), title: model.title))
         } else {
             ZStack {

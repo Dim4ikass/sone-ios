@@ -46,7 +46,6 @@ struct RootView: View {
                     .environment(\.visualsPaused, car.isPresented || router.playerHasEntered)
                     .accessibilityHidden(router.isPlayerPresented)
             }
-            .modifier(BehindPlayer(sheet: lift.sheet))
             PlayerLayer()
                 .environment(\.visualsPaused, car.isPresented)
                 .environment(\.playbackCovered, car.isPresented || router.quickAdd != nil)

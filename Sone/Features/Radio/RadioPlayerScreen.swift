@@ -27,13 +27,14 @@ struct RadioPlayerScreen: View {
                     RadioPlayButton(iconSize: 24, targetSize: 58)
                         .glassSurface(in: ControlShape(), interactive: true)
                     services
+                    SleepTimerMenu()
                     Text(localization[.radioSoundHint])
                         .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                 }
                 .padding(.horizontal, Self.sideMargin)
-                .padding(.top, 8)
+                .padding(.top, insets.top + PlayerHeader.barHeight + 8)
                 .padding(.bottom, 24 + insets.bottom)
                 .frame(maxWidth: 560)
                 .frame(maxWidth: .infinity)
@@ -52,7 +53,7 @@ struct RadioPlayerScreen: View {
             .shadow(color: PlayerScreen.coverShadow(isDark: colorScheme == .dark), radius: 18, y: 10)
             .frame(width: side, height: side)
             .scaleEffect(radio.isActive ? 1 : PlayerScreen.pausedScale)
-            .animation(Motion.smooth, value: radio.isActive)
+            .animation(reduceMotion ? nil : Motion.smooth, value: radio.isActive)
     }
 
     private func logoSide(in size: CGSize) -> CGFloat {
@@ -70,6 +71,7 @@ struct RadioPlayerScreen: View {
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            .modifier(PlayerTextContrast())
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
             .contextMenu { StartPinButton(.station(station)) }

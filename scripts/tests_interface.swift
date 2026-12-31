@@ -5,6 +5,8 @@ import Foundation
 func testInterface() {
     testInterfaceChoice()
     testSharedNavigation()
+    testHomeLayout()
+    testHomeRadio()
     testStudio()
     testStudioPages()
     testStudioDetails()
@@ -17,6 +19,83 @@ func testInterface() {
     testListSearch()
     testSearchFilters()
     testRowSwipe()
+}
+
+private func testHomeLayout() {
+    check(HomeStatusCutouts.regions(width: 390, top: 0).isEmpty, "home: no extra inset in a parent that consumes the status area")
+    let signal = HomeStatusCutouts.regions(width: 393, top: 59).last
+    check((signal?.minX ?? 393) <= 273 && (signal?.maxX ?? 0) >= 379,
+          "home: leave room for the first cellular bar and the curved mask corners")
+    for (width, top): (CGFloat, CGFloat) in [(320, 20), (375, 44), (393, 59), (430, 62)] {
+        let areas = HomeStatusCutouts.regions(width: width, top: top)
+        let status = CGRect(x: 0, y: 0, width: width, height: top)
+        check(areas.count == (top == 20 ? 3 : 2) && areas.allSatisfy { status.contains($0) },
+              "home: clock and indicators stay inside the status area")
+        check(zip(areas, areas.dropFirst()).allSatisfy { $0.maxX < $1.minX },
+              "home: the wallpaper is revealed only under separate groups of status icons")
+        let centre = CGPoint(x: width / 2, y: top / 2)
+        check(areas.contains { $0.contains(centre) } == (top == 20), "home: only legacy iPhones have a centre clock")
+    }
+
+    check(StudioCard<StudioCover>.side(in: 320, small: false) == 132 &&
+          StudioCard<StudioCover>.side(in: 375, small: false) == 138.75 &&
+          StudioCard<StudioCover>.side(in: 640, small: false) == 180, "home: one bounded square size for artists and mixes")
+    let viewport = CGSize(width: 390, height: 720)
+    let card = CGRect(x: 16, y: 180, width: 144, height: 144)
+    check(StudioHomePortrait.isVisible(card, in: viewport) &&
+          StudioHomePortrait.isVisible(card.offsetBy(dx: 300, dy: 0), in: viewport),
+          "home: visible and partly visible portraits can load")
+    check(!StudioHomePortrait.isVisible(card, in: .zero) &&
+          !StudioHomePortrait.isVisible(card.offsetBy(dx: 370, dy: 0), in: viewport) &&
+          !StudioHomePortrait.isVisible(card.offsetBy(dx: -165, dy: 0), in: viewport) &&
+          !StudioHomePortrait.isVisible(card.offsetBy(dx: 0, dy: 550), in: viewport) &&
+          !StudioHomePortrait.isVisible(card.offsetBy(dx: 0, dy: -325), in: viewport),
+          "home: no requests before layout, beyond the viewport or just peeking in")
+    let album = Subscription(key: "a", name: "A", deezerID: 1, cover: "https://cdn-images.dzcdn.net/images/cover/test/250.jpg")
+    let artist = Subscription(key: "a", name: "A", deezerID: 1, cover: "https://cdn-images.dzcdn.net/images/artist/test/250.jpg")
+    check(album.portraitURL == nil && artist.portraitURL == artist.cover, "home: never reuse an album cover as an artist portrait")
+}
+
+@MainActor
+private func testHomeRadio() {
+    let suite = "sone.tests.home-radio." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let saved = ["recent", "pins", "resume", "charts", "finds", "mixes", "releases"]
+    defaults.set(saved, forKey: "home.order")
+    defaults.set(["resume", "mixes"], forKey: "home.hidden")
+    var layout = HomeLayout.load(defaults)
+    check(layout.order.filter { $0 != .artists }.map(\.rawValue) == saved &&
+          layout.visible.contains(.artists) && layout.hidden == [.resume, .mixes],
+          "home radio: insertion preserves the custom section order and hidden sections")
+    layout[shows: .artists] = false
+    layout.reorder(IndexSet(integer: 3), 0)
+    layout.save(defaults)
+    check(HomeLayout.load(defaults) == layout && FeedOrder<StudioShelfKind>.load(defaults)[shows: .artists],
+          "home radio: separate visibility and custom position survive a reload")
+
+    let url = "https://cdn-images.dzcdn.net/images/artist/test/250.jpg"
+    let subscription = Subscription(key: "iris", name: "Iris", deezerID: 8, cover: url)
+    let followed = Subscription(key: "violet", name: "Violet", deezerID: 9, cover: nil)
+    let stations = HomeRadioStation.list([track("a", "Iris"), track("b", "IRIS"), track("c", nil)],
+                                         following: [subscription, followed])
+    check(stations.map(\.link.deezerID) == [8, 9] && stations.first?.portrait == url &&
+          stations.last?.song == nil, "home radio: deduplicate seeds, reuse portraits and add followed artists")
+    check(HomeRadioStation.list([], following: [followed]).first?.link.name == "Violet",
+          "home radio: followed artists also work before the first local play")
+
+    for language: AppLanguage in [.en, .de, .ru] {
+        let labels = language.strings
+        let request = StudioLibraryEntry.Request(revision: 1, catalog: nil, filter: nil, query: "",
+                                                 reversed: false, pins: [], subscriptions: [], language: language)
+        let page = StudioLibraryEntry.page(request, data: LibrarySnapshot(), catalog: nil, labels: labels)
+        for list in SmartPlaylist.allCases {
+            check(page.entries.contains {
+                if case .smart(let item) = $0.target { return item == list && $0.title == labels[list.titleKey] }
+                return false
+            }, "Studio: each localized smart playlist is visible without filters or tracks")
+        }
+    }
 }
 
 @MainActor

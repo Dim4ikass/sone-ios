@@ -13,47 +13,34 @@ struct AppBackground: View {
     }
 }
 
-/// Keep the selected wallpaper when adaptation is disabled.
+/// Neon uses a solid player surface. Other designs keep their own background treatment.
 struct PlayerBackdrop: View {
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.appDesign) private var design
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
-    @Environment(\.visualsPaused) private var covered
-    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         let isDark = colorScheme == .dark
         Group {
-            if !appearance.isAdaptive {
-                WallpaperView(allowsVideo: true)
-            } else if design == .blockworld {
-                WallpaperView()
-                    .overlay {
-                        LinearGradient(
-                            colors: [.clear, .clear, Color.black.opacity(0.73), Color.black.opacity(0.55)],
-                            startPoint: .top, endPoint: .bottom
-                        )
+            if design == .neon {
+                Crossfade(appearance.isAdaptive ? theme.coverTones : nil, animation: { _ in Motion.playerColor }) { tones in
+                    if let tones {
+                        ToneCurve(tones, isDark: isDark).color(at: isDark ? 0.29 : 0.63).rgb.color
+                    } else {
+                        (isDark ? RGB(0x101116) : RGB(0xF5F5FA)).color
                     }
-            } else if design == .neon || design == .milk {
+                }
+            } else if design == .milk {
                 MilkCoverGradient(isStrong: true)
-            } else if design.isStudio && design != .silk {
-                WallpaperView()
-                    .overlay {
-                        let shade = isDark ? Color.black : Color.white
-                        LinearGradient(colors: [shade.opacity(0.08), shade.opacity(0.2), shade.opacity(0.55)],
-                                       startPoint: .top, endPoint: .bottom)
-                    }
+            } else if !appearance.isAdaptive || design == .blockworld || design == .aero {
+                WallpaperView(showsMotion: false)
             } else {
                 Crossfade(theme.coverTones, animation: { _ in Motion.playerColor }) { tones in
                     if let tones {
-                        BackdropMesh(
-                            colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark),
-                            isMoving: !covered && scenePhase == .active && !reduceMotion && !ProcessInfo.processInfo.isLowPowerModeEnabled
-                        )
+                        BackdropMesh(colors: BackdropMesh.colors(of: ToneCurve(tones, isDark: isDark), isDark: isDark))
                     } else {
-                        WallpaperView()
+                        WallpaperView(showsMotion: false)
                     }
                 }
             }
@@ -66,20 +53,12 @@ struct PlayerBackdrop: View {
 /// A mesh blends its colors by itself, so it needs no blur, which would cost far more.
 private struct BackdropMesh: View {
     let colors: [Color]
-    let isMoving: Bool
-
     var body: some View {
-        // The light drifts slowly. More frames would cost power and not be visible.
-        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !isMoving)) { context in
-            MeshGradient(
-                width: 3, height: 3,
-                points: Self.points(at: context.date.timeIntervalSinceReferenceDate),
-                colors: colors
-            )
-            // A picture of its own, so that the texts and the glass above it are not drawn again with every step of the
-            // light. There is no material in it: a material would lose what it has to blur.
-            .drawingGroup()
-        }
+        MeshGradient(width: 3, height: 3, points: [
+            SIMD2<Float>(0, 0), SIMD2(0.52, 0), SIMD2(1, 0),
+            SIMD2(0, 0.39), SIMD2(0.42, 0.57), SIMD2(1, 0.46),
+            SIMD2(0, 1), SIMD2(0.55, 1), SIMD2(1, 1)
+        ], colors: colors)
     }
 
     /// Never brighter than the middle of the curve in the dark theme and never darker than its first third in
@@ -93,23 +72,6 @@ private struct BackdropMesh: View {
         return places.map { curve.color(at: isDark ? $0 : $0 + 0.4).rgb.color }
     }
 
-    /// The corners stay in place, the points between them wander on slow, uneven waves.
-    private static func points(at time: TimeInterval) -> [SIMD2<Float>] {
-        func wave(_ middle: Double, _ size: Double, period: Double, phase: Double) -> Float {
-            Float(middle + size * sin(time * 2 * .pi / period + phase))
-        }
-        let top = wave(0.5, 0.24, period: 17, phase: 0)
-        let left = wave(0.45, 0.18, period: 15, phase: 1)
-        let centerX = wave(0.5, 0.24, period: 13, phase: 2)
-        let centerY = wave(0.48, 0.18, period: 16, phase: 4)
-        let right = wave(0.42, 0.18, period: 21, phase: 3)
-        let bottom = wave(0.5, 0.24, period: 19, phase: 5)
-        return [
-            SIMD2(0, 0), SIMD2(top, 0), SIMD2(1, 0),
-            SIMD2(0, left), SIMD2(centerX, centerY), SIMD2(1, right),
-            SIMD2(0, 1), SIMD2(bottom, 1), SIMD2(1, 1)
-        ]
-    }
 }
 
 /// Both player sizes use the same contrast-limited palette, even with adaptive wallpapers off.

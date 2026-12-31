@@ -3,6 +3,12 @@ import SwiftUI
 /// Popular songs, releases from new to old and similar artists. The songs of the library are shown
 /// without the network too.
 struct ArtistScreen: View {
+    let link: ArtistLink
+
+    var body: some View { ArtistPageContent(link: link).id(link) }
+}
+
+private struct ArtistPageContent: View {
     @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
@@ -36,14 +42,12 @@ struct ArtistScreen: View {
 
     var body: some View {
         GeometryReader { frame in
-            let screen = frame.size.height + frame.safeAreaInsets.top + frame.safeAreaInsets.bottom
-            let height = max(230, min(520, screen * 0.52))
+            let height = max(88, min(144, frame.size.width * 0.31, frame.size.height * 0.21))
             ScreenScaffold(title: "") {
-                ArtistPortrait(name: name, page: page, height: height, scroll: scroll)
-                    .padding(.horizontal, -Metrics.margin)
-                    .padding(.top, -Metrics.gap)
-                    .padding(.bottom, -Metrics.gap)
-                actions
+                VStack(alignment: .leading, spacing: Metrics.gap) {
+                    ArtistPortrait(name: name, page: page, height: height, scroll: scroll)
+                    actions
+                }
                 sections
             }
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
@@ -55,18 +59,23 @@ struct ArtistScreen: View {
             }
         }
         .task(id: Request(link: link, attempt: attempt)) {
-            guard page == nil else { return }
+            guard page?.complete != true else { return }
             hasFailed = false
             do {
-                let result = try await CatalogLoader.artist(link)
+                let result = try await CatalogLoader.artist(link) { partial in
+                    guard !Task.isCancelled, page?.loadingPopular != false else { return }
+                    if page?.library.isEmpty == false && partial.library.isEmpty { return }
+                    page = partial
+                }
                 if !Task.isCancelled {
                     releaseGroups = ArtistReleaseGroup.grouped(result.releases)
                     page = result
                 }
-            } catch { hasFailed = !Task.isCancelled }
+            } catch { if !Task.isCancelled { hasFailed = true } }
         }
         // The revision of the library changes with likes, the history with every play.
-        .historyTask(id: library.revision) {
+        .historyTask(id: page?.waitingForSongs == false ? library.revision : nil) {
+            guard page?.waitingForSongs == false else { return }
             // The same name as for the songs of the library, so it works without the network too.
             let result = try? await LibraryDatabase.shared.artistListening(of: Credits.primary(link.name) ?? link.name)
             if !Task.isCancelled, let result { listening = result }
@@ -75,9 +84,7 @@ struct ArtistScreen: View {
 
     @ViewBuilder
     private var sections: some View {
-        if let page {
-            content(page)
-        } else if hasFailed {
+        if hasFailed {
             EmptyStateView(
                 symbolName: "exclamationmark.triangle",
                 title: localization[.artistFailed],
@@ -85,31 +92,41 @@ struct ArtistScreen: View {
                 retry: { attempt += 1 }
             )
         } else {
-            LoadingRows()
+            content(page ?? ArtistPage())
         }
     }
 
     private var actions: some View {
         let isFollowed = recommendations.isFollowed(name, id: deezerID)
-        let queue = page?.popular.isEmpty == false ? page?.popular : page?.library
-        // Always one row. In a long language or with large text the buttons lose their words, not their place.
+        let queue = page?.playbackTracks
         return ViewThatFits(in: .horizontal) {
-            actionRow(queue: queue, isFollowed: isFollowed, namesFollow: true, namesRadio: true)
-            actionRow(queue: queue, isFollowed: isFollowed, namesFollow: true, namesRadio: false)
-            actionRow(queue: queue, isFollowed: isFollowed, namesFollow: false, namesRadio: false)
+            HStack(spacing: 8) {
+                playButton(queue)
+                followButton(isFollowed: isFollowed, isNamed: true)
+                radioButton(isNamed: true)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(spacing: 8) {
+                    playButton(queue)
+                    followButton(isFollowed: isFollowed, isNamed: true)
+                }
+                radioButton(isNamed: true)
+            }
+            .fixedSize(horizontal: true, vertical: false)
+            HStack(spacing: Metrics.gap) {
+                playButton(queue)
+                followButton(isFollowed: isFollowed, isNamed: false)
+                radioButton(isNamed: false)
+            }
         }
     }
 
-    private func actionRow(queue: [Track]?, isFollowed: Bool, namesFollow: Bool, namesRadio: Bool) -> some View {
-        HStack(spacing: 8) {
-            if let queue, let first = queue.first {
-                RoundGlassButton(symbolName: "play.fill", title: localization[.play]) {
-                    audio?.play(first, in: queue)
-                }
-            }
-            followButton(isFollowed: isFollowed, isNamed: namesFollow)
-            radioButton(isNamed: namesRadio)
+    private func playButton(_ queue: [Track]?) -> some View {
+        RoundGlassButton(symbolName: "play.fill", title: localization[.play]) {
+            if let queue, let first = queue.first { audio?.play(first, in: queue) }
         }
+        .disabled(queue?.first == nil)
     }
 
     @ViewBuilder
@@ -128,7 +145,7 @@ struct ArtistScreen: View {
 
     private func toggleFollow() {
         Task {
-            await recommendations.toggleSubscription(name, id: deezerID, cover: page?.artist?.cover)
+            await recommendations.toggleSubscription(name, id: deezerID, cover: page?.portrait)
         }
     }
 
@@ -170,7 +187,7 @@ struct ArtistScreen: View {
         if page.isOffline {
             Text(localization[.artistOffline]).font(.footnote).foregroundStyle(.secondary)
         }
-        if !page.popular.isEmpty {
+        if page.loadingPopular || !page.popular.isEmpty {
             SectionView(localization[.popular]) {
                 if page.popular.count > 5 {
                     Button(localization[allPopular ? .showLess : .showAll]) { allPopular.toggle() }
@@ -178,18 +195,13 @@ struct ArtistScreen: View {
                         .frame(minHeight: Metrics.touchTarget)
                 }
             } content: {
-                TrackList(tracks: allPopular ? page.popular : Array(page.popular.prefix(5)),
-                          queue: page.popular, linksArtist: false)
+                if page.loadingPopular {
+                    LoadingRows(count: 5)
+                } else {
+                    TrackList(tracks: allPopular ? page.popular : Array(page.popular.prefix(5)),
+                              queue: page.popular, linksArtist: false)
+                }
             }
-        }
-        if let listening, !listening.isEmpty {
-            ArtistListeningSection(listening: listening)
-        }
-        ForEach(releaseGroups) { group in
-            ArtistReleaseSection(group: group, artist: name)
-        }
-        if let artist = page.artist, !page.isOffline {
-            ArtistBiography(artist: artist)
         }
         if !page.library.isEmpty {
             SectionView(localization[.library]) {
@@ -202,6 +214,15 @@ struct ArtistScreen: View {
             }
             ArtistPlaylists(tracks: page.library)
         }
+        if let listening, !listening.isEmpty {
+            ArtistListeningSection(listening: listening)
+        }
+        if page.artist != nil || page.complete {
+            ArtistBiography(artist: page.artist, name: name)
+        }
+        ForEach(releaseGroups) { group in
+            ArtistReleaseSection(group: group, artist: name)
+        }
         if !page.related.isEmpty {
             SectionView(localization[.relatedArtists]) {
                 CoverShelf(items: page.related.map { ArtistCard(name: $0.name, deezerID: $0.id, cover: $0.cover) }) {
@@ -209,7 +230,7 @@ struct ArtistScreen: View {
                 }
             }
         }
-        if page.artist == nil, !page.isOffline, page.library.isEmpty {
+        if page.complete, page.artist == nil, !page.isOffline, page.library.isEmpty {
             EmptyStateView(symbolName: "music.mic", title: localization[.artistUnknown], text: localization[.artistUnknownText])
         }
     }

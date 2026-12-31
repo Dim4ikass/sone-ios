@@ -14,38 +14,43 @@ final class LyricsModel: ObservableObject {
         case lines([LyricLine])
     }
 
-    @Published private(set) var content = Content.loading
+    @Published private var content = Content.loading
+    private var owner: Track.ID?
+    private var generation = 0
     /// Changes with every text, so that a new one never starts at the scroll position of the last.
     @Published private(set) var textID = UUID()
     /// Goes up when the user wants to try again.
     @Published private(set) var attempt = 0
 
-    /// Empty while there is nothing to read.
-    var lines: [LyricLine] {
-        if case .lines(let lines) = content { return lines }
-        return []
+    /// Hide the old text immediately, even before SwiftUI starts the next loading task.
+    func content(for song: Track.ID?) -> Content {
+        owner == song ? content : .loading
     }
 
     func retry() { attempt += 1 }
 
     /// The old text must not stand below a new title.
     func clear() {
+        generation += 1
+        owner = nil
         if content != .loading { content = .loading }
     }
 
     func load(for track: Track?) async {
         clear()
+        let current = generation
         guard let track else {
             content = .lines([])
             return
         }
+        owner = track.id
         do {
             let lines = try await LyricsLoader.lines(for: track)
-            guard !Task.isCancelled else { return }
+            guard !Task.isCancelled, generation == current else { return }
             textID = UUID()
             content = .lines(lines)
         } catch {
-            if !Task.isCancelled { content = .failed(isOffline: error is URLError) }
+            if !Task.isCancelled, generation == current { content = .failed(isOffline: error is URLError) }
         }
     }
 }
@@ -118,7 +123,7 @@ struct LyricsCard: View {
             Button(action: onExpand) {
                 room
                     .overlay(alignment: .topLeading) { text }
-                    .animation(Motion.reveal, value: content)
+                    .animation(content == .loading ? nil : Motion.reveal, value: content)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.pressable)

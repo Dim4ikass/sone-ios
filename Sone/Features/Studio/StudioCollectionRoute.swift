@@ -59,16 +59,10 @@ private struct StudioLocalCollection: View {
             .recordsHomeResume(of: album)
         case .smartPlaylist(let list):
             let ids = library.smartPlaylists[list]
-            Group {
-                if let ids {
-                    StudioCollectionView(StudioCollectionData(
-                        title: localization[list.titleKey], description: localization[list.hintKey],
-                        picture: library.cover(ofSongs: ids), smart: list, ids: ids
-                    ))
-                } else {
-                    StudioExplorePage(title: localization[list.titleKey]) { ProgressView() }
-                }
-            }
+            StudioCollectionView(StudioCollectionData(
+                title: localization[list.titleKey], description: localization[list.hintKey],
+                picture: library.cover(ofSongs: ids ?? []), smart: list, ids: ids ?? []
+            ), loading: ids == nil)
             .loadsSmartPlaylists()
         case .mix(let kind):
             let mix = recommendations.mixes.first { $0.kind == kind }

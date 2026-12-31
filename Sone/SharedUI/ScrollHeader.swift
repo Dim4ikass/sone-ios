@@ -23,6 +23,7 @@ enum ScrollHeader {
 /// One full-height viewport shared by the three main pages in both interfaces.
 /// The first row, its initial clearance and the feed always travel together.
 struct TabScroll<Header: View, Content: View>: View {
+    @Environment(\.homeStatusClearance) private var home
     let header: Header
     let content: Content
 
@@ -38,8 +39,68 @@ struct TabScroll<Header: View, Content: View>: View {
                 .background { FeedMomentum() }
             }
             .withoutScrollEffects()
+            .modifier(HomeStatusSpace(enabled: home, top: top))
             .ignoresSafeArea(edges: .top)
         }
+    }
+}
+
+private struct HomeStatusKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    var homeStatusClearance: Bool {
+        get { self[HomeStatusKey.self] }
+        set { self[HomeStatusKey.self] = newValue }
+    }
+}
+
+/// Reveal the existing wallpaper only at the status glyphs. The scroll view, including its
+/// gesture area and the centre between the glyphs, still reaches the very top of the display.
+private struct HomeStatusSpace: ViewModifier {
+    let enabled: Bool
+    let top: CGFloat
+
+    @ViewBuilder func body(content: Content) -> some View {
+        if enabled {
+            content.mask { HomeStatusCutouts(top: top).fill(Color.white, style: FillStyle(eoFill: true)) }
+        } else {
+            content
+        }
+    }
+}
+
+struct HomeStatusCutouts: Shape {
+    let top: CGFloat
+
+    /// Older phones place the clock in the middle, with a carrier on the left.
+    nonisolated static func regions(width: CGFloat, top: CGFloat) -> [CGRect] {
+        guard top > 0, width > 0 else { return [] }
+        if top <= 24 {
+            let side = min(112, width * 0.30)
+            let clock = min(66, width * 0.20)
+            return [CGRect(x: 0, y: 0, width: side, height: top),
+                    CGRect(x: (width - clock) / 2, y: 0, width: clock, height: top),
+                    CGRect(x: width - side, y: 0, width: side, height: top)]
+        }
+        let height = min(25, top * 0.58)
+        let y = top * 0.55 - height / 2
+        let clock = min(84, width * 0.215)
+        let indicators = min(112, width * 0.285)
+        return [CGRect(x: width * 0.16 - clock / 2, y: y, width: clock, height: height),
+                CGRect(x: width * 0.83 - indicators / 2, y: y, width: indicators, height: height)]
+    }
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addRect(rect)
+        for area in Self.regions(width: rect.width, top: top) {
+            let radius = area.height / 2
+            path.addRoundedRect(in: area.offsetBy(dx: rect.minX, dy: rect.minY),
+                                cornerSize: CGSize(width: radius, height: radius))
+        }
+        return path
     }
 }
 
@@ -72,7 +133,6 @@ private struct FloatingHeader<Bar: View>: ViewModifier {
     init(bar: Bar) { self.bar = bar }
 
     func body(content: Content) -> some View {
-        // Keep essential detail and player actions available while the list moves.
         VStack(spacing: 0) {
             bar.environment(\.headerVisibility, visibility)
                 .fixedSize(horizontal: false, vertical: true)
@@ -82,6 +142,30 @@ private struct FloatingHeader<Bar: View>: ViewModifier {
                     ScrollHeader.visibility(at: geometry.contentOffset.y + geometry.contentInsets.top)
                 } action: { _, value in visibility = value }
         }
+    }
+}
+
+/// Move the buttons with the cover so they cannot cover the title or the seek handle.
+/// Only the compact transport returns while the user is reading the details.
+private struct PlayerTopBar<Bar: View>: ViewModifier {
+    let bar: Bar
+    let compact: Bool
+    @State private var travel: CGFloat = 0
+
+    init(bar: Bar, compact: Bool) {
+        self.bar = bar
+        self.compact = compact
+    }
+
+    func body(content: Content) -> some View {
+        content.sheetScrollEdges()
+            .overlay(alignment: .top) {
+                bar.fixedSize(horizontal: false, vertical: true)
+                    .offset(y: compact ? 0 : -travel)
+            }
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                min(180, max(0, geometry.contentOffset.y + geometry.contentInsets.top))
+            } action: { _, value in travel = value }
     }
 }
 
@@ -142,6 +226,11 @@ extension View {
 
     func floatingTopBar<Bar: View>(@ViewBuilder _ bar: () -> Bar) -> some View {
         modifier(FloatingHeader(bar: bar()))
+    }
+
+    /// Player views include any initial clearance inside their scroll content.
+    func playerTopBar<Bar: View>(compact: Bool, @ViewBuilder _ bar: () -> Bar) -> some View {
+        modifier(PlayerTopBar(bar: bar(), compact: compact))
     }
 
     func scrollingTitle() -> some View {

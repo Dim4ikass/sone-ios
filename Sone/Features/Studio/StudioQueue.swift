@@ -10,6 +10,7 @@ struct StudioQueue: View {
     @State private var removing: StudioQueuePlan.Entry?
     @State private var pending: StudioQueueKey?
     @State private var confirming = false
+    @State private var activations = 0
 
     var body: some View {
         let key = StudioQueueKey(audio.queue)
@@ -40,6 +41,7 @@ struct StudioQueue: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .sheetScrollEdges()
+        .playbackFeedback(trigger: activations)
         .studioPanel()
         .task(id: key) {
             let queue = audio.queue
@@ -87,7 +89,7 @@ struct StudioQueue: View {
     private func nowPlaying(_ track: Track) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(localization[.nowPlaying]).font(.headline.weight(.bold)).accessibilityAddTraits(.isHeader)
-            Button { audio.togglePlayPause() } label: {
+            Button { activations += 1; audio.togglePlayPause() } label: {
                 HStack(spacing: 12) {
                     song(track, active: true)
                     StudioIcon(symbol: audio.isPlaying ? "pause.fill" : "play.fill").frame(width: 44, height: 44)
@@ -121,6 +123,7 @@ struct StudioQueue: View {
         HStack(spacing: 4) {
             Button {
                 guard plan.key == StudioQueueKey(audio.queue) else { return }
+                activations += 1
                 audio.jump(to: entry.place)
             } label: { song(entry.track, active: false) }
             .buttonStyle(.pressable)
@@ -142,6 +145,8 @@ struct StudioQueue: View {
                 Button(localization[.playNext]) { moveToFront(entry, plan) }.tint(Studio.green)
             }
             Button(localization[library.data.favorites.contains(entry.track.id) ? .unlike : .like]) {
+                guard !library.isBusy else { return }
+                activations += 1
                 Task { await library.toggle(entry.track.id) }
             }
         }

@@ -68,14 +68,16 @@ struct StudioScroll<Header: View, Content: View>: View {
     enum Placement { case tab, scrolling, navigation, player }
     let jump: Int
     let placement: Placement
+    let compactPlayer: Bool
     let onOffset: ((CGFloat) -> Void)?
     let header: Header
     let content: Content
 
-    init(jump: Int = 0, placement: Placement = .scrolling, onOffset: ((CGFloat) -> Void)? = nil,
+    init(jump: Int = 0, placement: Placement = .scrolling, compactPlayer: Bool = false, onOffset: ((CGFloat) -> Void)? = nil,
          @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
         self.jump = jump
         self.placement = placement
+        self.compactPlayer = compactPlayer
         self.onOffset = onOffset
         self.header = header()
         self.content = content()
@@ -90,7 +92,7 @@ struct StudioScroll<Header: View, Content: View>: View {
                 case .scrolling:
                     scroll.sheetScrollEdges()
                 case .player:
-                    scroll.floatingTopBar { row }
+                    scroll.playerTopBar(compact: compactPlayer) { row }
                 case .navigation:
                     // This destination owns the only back button. NavigationStack still owns the edge gesture.
                     scroll.floatingTopBar { row }

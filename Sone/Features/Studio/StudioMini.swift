@@ -8,7 +8,6 @@ struct StudioMini: View {
     @EnvironmentObject private var car: CarModeController
     @EnvironmentObject private var theme: ThemeManager
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var showsOutput = false
 
     var body: some View {
         panel
@@ -26,7 +25,6 @@ struct StudioMini: View {
             } else if radio.station != nil || audio.currentTrack != nil {
                 HStack(spacing: 0) {
                     StudioMiniTitle()
-                    if radio.station != nil || showsOutput { StudioOutput() }
                     if radio.station == nil {
                         SkipButton(direction: .back, iconSize: 16)
                     }
@@ -38,7 +36,6 @@ struct StudioMini: View {
                 .padding(.horizontal, 8)
                 .frame(minHeight: 60)
                 .modifier(MiniLift())
-                .onGeometryChange(for: Bool.self) { TabBar.fitsMiniOutput(width: $0.size.width) } action: { showsOutput = $0 }
                 .background(StudioPalette.color(theme.coverTones, at: 0.335), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .bottom) {
                     if radio.station == nil {
@@ -123,14 +120,13 @@ struct StudioSave: View {
     }
 
     private func button(_ saved: Bool, title: L10nKey, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+        PlaybackButton(action: action) {
             Image(systemName: saved ? "checkmark.circle.fill" : "plus.circle")
                 .font(.system(size: large ? 28 : 21, weight: .medium))
                 .foregroundStyle(saved ? Studio.green : Color.white)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.pressable)
         .accessibilityLabel(localization[title])
         .accessibilityAddTraits(saved ? .isSelected : [])
     }
@@ -146,7 +142,7 @@ struct StudioPlay: View {
         let live = radio.station != nil
         let active = live ? radio.isActive : audio.isActive
         let side: CGFloat = large ? 64 : 44
-        return Button {
+        return PlaybackButton {
             if live { radio.togglePlayPause() } else { audio.togglePlayPause() }
         } label: {
             PlaybackGlyph(active: active, side: large ? 25 : 19, studio: true)
@@ -155,7 +151,6 @@ struct StudioPlay: View {
                 .background(large ? Color.white : Color.clear, in: Circle())
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.control)
         .accessibilityLabel(localization[active ? .pause : .play])
     }
 }
@@ -165,17 +160,26 @@ struct StudioOutput: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var audio: AudioEngineManager
     var ready = true
+    var menu = false
 
     var body: some View {
-        ZStack {
-            StudioIcon(symbol: audio.outputInfo.kind == .headphones ? "headphones" : "airplayaudio")
-                .foregroundStyle(audio.outputInfo.kind == .wireless ? Studio.green : Color.white)
+        let symbol = audio.outputInfo.kind == .headphones ? "headphones" : "airplayaudio"
+        Group {
+            if menu {
+                StudioActionLabel(symbol: symbol, title: localization[.outputDevice])
+                    .accessibilityHidden(true)
+            } else {
+                StudioIcon(symbol: symbol)
+                    .foregroundStyle(audio.outputInfo.kind == .wireless ? Studio.green : Color.white)
+                    .frame(width: 44, height: 44)
+            }
+        }
+        .overlay {
             if ready {
                 RoutePicker()
                     .accessibilityLabel(localization[.outputDevice])
                     .accessibilityValue(audio.outputInfo.name ?? "")
             }
         }
-        .frame(width: 44, height: 44)
     }
 }

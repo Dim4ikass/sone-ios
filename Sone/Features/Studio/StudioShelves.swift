@@ -35,20 +35,29 @@ struct StudioCard<Art: View>: View {
     var small = false
     @ViewBuilder let art: () -> Art
 
+    nonisolated static func side(in width: CGFloat, small: Bool) -> CGFloat {
+        small ? min(112, max(84, width * 0.234)) : min(180, max(132, width * 0.37))
+    }
+
     var body: some View {
+        let lines = small ? 1 : 2
         VStack(alignment: .leading, spacing: 10) {
-            art().aspectRatio(1, contentMode: .fit)
+            // Only the shelf width sizes the square. A collage, placeholder or long title
+            // cannot ask for space from another card's artwork.
+            Color.clear.aspectRatio(1, contentMode: .fit)
+                .overlay { art() }
             VStack(alignment: .leading, spacing: 4) {
-                Text(verbatim: title).font(.footnote.weight(.semibold)).lineLimit(small ? 1 : 2)
-                if !detail.isEmpty {
-                    Text(verbatim: detail).font(.caption)
-                        .foregroundStyle(Studio.secondary).lineLimit(small ? 1 : 2)
-                }
+                Text(verbatim: title).font(.footnote.weight(.semibold))
+                    .lineLimit(lines, reservesSpace: true)
+                Text(verbatim: detail).font(.caption)
+                    .foregroundStyle(Studio.secondary)
+                    .lineLimit(lines, reservesSpace: true)
             }
             .multilineTextAlignment(.leading)
         }
-        .containerRelativeFrame(.horizontal) { width, _ in
-            small ? min(112, max(84, width * 0.234)) : min(180, max(132, width * 0.37))
+        .fixedSize(horizontal: false, vertical: true)
+        .containerRelativeFrame(.horizontal, alignment: .topLeading) { width, _ in
+            Self.side(in: width, small: small)
         }
         .contentShape(Rectangle())
     }

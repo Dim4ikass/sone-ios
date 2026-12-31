@@ -2,6 +2,27 @@ import Foundation
 
 @MainActor
 func testStudioDetails() {
+    let tools = StudioSheet.tools(live: false)
+    let music = StudioSheet.options(live: false)
+    check(tools == [.equalizer, .speed, .timer] && music == [.queue, .lyrics] + tools,
+          "Studio: each music shortcut also has a named action in the scrollable player menu")
+    check(music.map { $0.label.title } == [.queue, .lyrics, .equalizer, .speed, .sleepTimer],
+          "Studio: menu and shortcuts use the same accessible labels")
+    check(StudioSheet.tools(live: true) == [.timer] && StudioSheet.options(live: true) == [.timer],
+          "Studio: live radio keeps the timer without unsupported track effects")
+    for (width, height) in [(320, 568), (568, 320), (667, 375), (740, 390), (850, 430)] {
+        let frame = StudioLayout(width: CGFloat(width), height: CGFloat(height), top: 0, bottom: 21)
+        let controls = frame.landscape ? CGFloat(width) - Studio.margin - 12 - frame.cover : CGFloat(width)
+        check(frame.landscape == (width > height) && controls >= StudioLayout.controlsWidth,
+              "Studio: six full-size controls fit at \(width) × \(height)")
+        check(frame.focusedSide > 0 && frame.focusedSide <= frame.cover &&
+              frame.focusedSide * 1.1 < frame.coverViewport &&
+              (!frame.landscape || frame.coverViewport == frame.cover),
+              "Studio: both adjacent previews fit without entering the control column at \(width) × \(height)")
+    }
+    let narrow = StudioLayout(width: 414, height: 375, top: 0, bottom: 0)
+    check(!narrow.landscape && narrow.cover > 0, "Studio: a narrow window stacks the player before controls can clip")
+
     var pull = StudioCollectionPull()
     pull.update(-64)
     check(!pull.finish(), "Studio: a geometry change alone cannot show the filter")
@@ -54,6 +75,23 @@ func testStudioDetails() {
                       artist: "North", duration: 70, coverName: nil)
     let second = Track(id: "two", source: .file(URL(fileURLWithPath: "/two")), title: "Sommer",
                        artist: "Süd", duration: 55, coverName: nil)
+    let anonymous = Track(id: "no-artist", source: first.source, title: "Solo", artist: nil, duration: 60, coverName: nil)
+    let portrait = "https://cdn-images.dzcdn.net/images/artist/portrait/250.jpg"
+    let album = "https://cdn-images.dzcdn.net/images/cover/album/250.jpg"
+    let song = Track.picture(album, seed: "Song")
+    var page = ArtistPage(library: [song, song], savedPortrait: portrait, loadingPopular: false, complete: true)
+    let gallery = ArtistPortrait(name: "North", page: page, height: 108, progress: StudioFraction())
+    check(gallery.slides.count == 2 && gallery.slides[0]?.coverKey == portrait && gallery.slides[1]?.coverKey == album,
+          "Artist: real portrait first and no duplicate album in the shared gallery")
+    page.savedPortrait = nil
+    let fallback = ArtistPortrait(name: "North", page: page, height: 108, scroll: ArtistScroll())
+    check(fallback.slides.count == 2 && fallback.slides[0] == nil && fallback.slides[1]?.coverKey == album,
+          "Artist: initials stay first when only a record sleeve is available")
+    check(StudioCollectionData(title: "North", profile: page).localArtist, "Artist: library only, no empty popular heading")
+    page.popular = [second]
+    check(!StudioCollectionData(title: "North", profile: page).localArtist, "Artist: show popular songs as soon as available")
+    check(StudioRadioSeed.track(second).artist == ArtistLink(name: "Süd") &&
+          StudioRadioSeed.track(anonymous).artist == nil, "Studio: offer artist radio only for a named performer")
     testStudioQueue(first, second)
     let query = StudioCollectionQuery(revision: 1, ids: nil, tracks: [first, second, first], text: "", order: .original)
     let online = StudioCollectionSongs.prepare(query, list: nil, snapshot: LibrarySnapshot())

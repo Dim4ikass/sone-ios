@@ -59,8 +59,14 @@ def edges():
             shared.split("struct TabScroll<")[1].split("private struct")[0], "Suppress both native edges")
     for path in [*root.glob("Features/**/*.swift"), *root.glob("App/**/*.swift"), *root.glob("SharedUI/**/*.swift")]:
         for line in path.read_text(encoding="utf-8").splitlines():
+            if path.name == "CoverView.swift" and line.strip() == ".blur(radius: depth * 0.14, opaque: true)":
+                continue
             require(not re.search(r"scrollEdgeEffectHidden\(false|ScrollHaze|BarBackdrop\(|\.blur\(", line)
                     or "appearance.wallpaperBlurred ?" in line, "Unexpected overlay " + path.name)
+    edge = source("SharedUI/CoverView").split("struct NeonCoverEdge:", 1)[1]
+    require(re.search(r"crop\.frame\(height: depth, alignment: \.bottom\)\s*\.clipped\(\)\s*\.blur\(", edge)
+            and "min(56, max(0, height) / 9)" in edge and edge.count(".blur(") == 1,
+            "Neon softening is confined to the bottom strip of the image")
     require("LinearGradient" not in shared and "LinearGradient" not in source("Features/Player/PlayerHeader"), "No substitute edge gradient")
 
 def tiles():
@@ -100,9 +106,51 @@ def rotation():
     require("router.playerPanelPresented = shown" in source("Features/Player/PlayerScreen")
             and "router.playerPanelPresented = shown" in source("Features/Studio/StudioPlayer"), "Portrait player menus")
     require("if !open && router.playerHasEntered" in source("Features/Player/PlayerLayer"), "Restore on close")
+    require("!lift.settled && router.playerHasEntered" in source("Features/Player/PlayerLayer"), "Restore during a drag")
+
+def outputs():
+    for path in ["Player/MiniPlayer", "Studio/StudioMini", "Radio/RadioMiniBar"]:
+        bar = source("Features/" + path).split("struct StudioOutput:", 1)[0]
+        require(not re.search(r"\b(?:OutputPill|RoutePicker|StudioOutput)\(", bar), "Unexpected mini output in " + path)
+    for path, button in [("Player/PlayerScreen", "OutputPill("), ("Player/SilkPlayer", "OutputPill("),
+                         ("Studio/StudioPlayer", "StudioOutput("), ("Radio/RadioPlayerScreen", "OutputPill(")]:
+        require(button in source("Features/" + path), "Missing full player output in " + path)
+
+def parity():
+    menu = source("Features/Player/PlayerActions")
+    for action in ("DislikeButton(", "LikeButton(", "RoundShareButton(", "present(.playlist)", "present(.lyrics)"):
+        require(action in menu, "Missing shared music action " + action)
+    for path in ("Player/PlayerFocus", "Player/SilkPlayer"):
+        column = source("Features/" + path)
+        require("PlayerColumn {" in column and "InlinePlayerLyrics(model:" in column, "Short landscape layout " + path)
+    require("coverFocus: $coverFocus" in source("Features/Studio/StudioPlayer") and
+            "title: .coverFocus" in source("Features/Studio/StudioTrackPanel"), "Studio cover carousel")
+    for path in ("Home/HomeScreen", "Studio/StudioHome"):
+        home = source("Features/" + path)
+        require("homeStatusClearance, true" in home and "ArtistRadioViewport()" in home,
+                "Local status clearance and portrait visibility " + path)
+    for path in ("Studio/StudioLibrary", "Library/LibraryShelves", "Studio/StudioCollectionHero"):
+        require("SmartArtwork(" in source("Features/" + path), "Shared smart art " + path)
+    for path in ("Player/ArtistScreen", "Studio/StudioCollectionHero"):
+        require("ArtistPortrait(" in source("Features/" + path), "Shared profile gallery " + path)
+    backdrop = source("SharedUI/AppBackground").split("struct PlayerBackdrop:", 1)[1]
+    require(backdrop.index("design == .neon") < backdrop.index("!appearance.isAdaptive"), "Neon has no app photo")
+    neon = backdrop.split("design == .neon", 1)[1].split("else if design == .milk", 1)[0]
+    require("appearance.isAdaptive ? theme.coverTones : nil" in neon and "ToneCurve(" in neon
+            and "WallpaperView(" not in neon and "Gradient(" not in neon, "Solid Neon player surface")
+    player = source("Features/Player/PlayerHeader").split("struct PlayerScrollEdge", 1)[1]
+    studio = source("Features/Studio/StudioComponents").split("case .player:", 1)[1].split("case .navigation:", 1)[0]
+    require(".playerTopBar" in player and ".playerTopBar" in studio and ".floatingTopBar" not in player,
+            "Music, radio and Studio players scroll beneath the header")
+    bar = source("SharedUI/ScrollHeader").split("private struct PlayerTopBar", 1)[1].split("private struct", 1)[0]
+    require(".overlay(alignment: .top)" in bar and ".offset(y: compact ? 0 : -travel)" in bar,
+            "Keep the full player viewport and move controls with the artwork")
+    clock = source("Features/Player/SeekBar").split("private func clock(", 1)[1].split("private func bar(", 1)[0]
+    require("let clearClock = paper || design == .silk" in clock and "if !clearClock" in clock,
+            "Transparent elapsed and remaining time for Silk and Sketchbook")
 
 if __name__ == "__main__":
-    for check in (scroll, edges, tiles, vinyl, rotation):
+    for check in (scroll, edges, tiles, vinyl, rotation, outputs, parity):
         if len(sys.argv) == 1 or check.__name__ in sys.argv[1:]:
             check()
             print("ok    " + check.__name__)

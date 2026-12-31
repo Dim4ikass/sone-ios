@@ -30,14 +30,6 @@ struct DeezerSong: Equatable, Codable {
     var date: String?
 }
 
-/// What Deezer knows about one artist.
-struct DeezerCatalog {
-    let artist: DeezerArtist
-    let releases: [DeezerRelease]
-    let popular: [DeezerSong]
-    let related: [DeezerArtist]
-}
-
 /// The public catalog of Deezer. Nothing about the listener is sent, only names and numbers of artists.
 enum Deezer {
     private static let api = "https://api.deezer.com/"
@@ -80,22 +72,10 @@ enum Deezer {
     static func artist(_ row: JSON) -> DeezerArtist? {
         guard let id = row["id"].int, let name = row["name"].string else { return nil }
         // Artists without a photo have an address with an empty name in it.
-        let cover = row["picture_medium"].string.flatMap { $0.contains("/artist//") ? nil : $0 }
+        let cover = ["picture_medium", "picture_big", "picture_xl", "picture", "picture_small"]
+            .compactMap { row[$0].string }
+            .first { RemoteCovers.isAllowed($0) && URL(string: $0)?.path.contains("/artist/") == true }
         return DeezerArtist(id: id, name: name, cover: cover, fans: row["nb_fan"].int ?? 0)
-    }
-
-    static func catalog(_ name: String, id: Int64?, today: String) async throws -> DeezerCatalog? {
-        guard let artist = try await artist(name, id: id) else { return nil }
-        async let top = rows("artist/\(artist.id)/top", limit: 30)
-        async let related = related(artist.id, limit: 20)
-        // Announced releases cannot be played yet.
-        let releases = try await releases(artist.id, pages: 3).filter { ($0.date ?? "") <= today }
-        return DeezerCatalog(
-            artist: artist,
-            releases: newestFirst(releases),
-            popular: try await top.compactMap { song($0, album: $0["album"]) },
-            related: (try? await related) ?? []
-        )
     }
 
     // MARK: - Releases
