@@ -9,6 +9,7 @@ func testImportCatalog(_ root: URL) async throws {
     try await testImportPages(root.appendingPathComponent("shared-pages"))
     try await testSelectiveProviders(root.appendingPathComponent("only-pending"))
     try await testArtistPage(root.appendingPathComponent("artist-page"))
+    try await testRetryEditions(root.appendingPathComponent("editions"))
     try await testCatalogCooldown()
     try await testSharedCooldown()
     try await testIncompleteSearches(root.appendingPathComponent("partial"))
@@ -196,6 +197,28 @@ private func testCatalogCooldown() async throws {
     let saved = snapshot.playlists.first?.entries.compactMap { snapshot.items[$0.trackID]?.playable }
     check(saved?.map(\.title) == names + [longer.title] && saved?.last?.duration == longer.duration,
           "import: grouped and single results retain each version in the original order")
+}
+
+private func testRetryEditions(_ folder: URL) async throws {
+    let db = LibraryDatabase(folder: folder)
+    let longer = SongLine(artist: "Sample", title: "First", duration: 204)
+    let input = MusicTransfer(name: "Profile", lists: [
+        .init(title: "Songs", key: "p", names: [queueLine("First"), longer])
+    ])
+    let job = try await db.enqueueImport(input, id: UUID(), kind: .profile)
+    let partial = try await BulkImport.process(job, in: db, find: { line in
+        if line == longer { throw OnlineFailure.unavailable }
+        return queueSong(line.title)
+    })
+    check(partial.progress.incomplete == 1, "import: second edition is pending")
+    let retry = try await db.retryImport(id: UUID(), incompleteOnly: true)
+    let result = try await BulkImport.process(retry, in: db, find: { line in
+        OnlineTrack(site: .deezer, id: "longer", page: "", title: line.title, artist: line.artist,
+                    album: "", duration: line.duration, cover: nil)
+    })
+    let saved = try await db.snapshot()
+    let durations = saved.playlists.first?.entries.compactMap { saved.items[$0.trackID]?.playable?.duration }
+    check(result.progress.retryCount == 0 && durations == [200, 204], "import: retry keeps both close editions")
 }
 
 private func testIncompleteSearches(_ folder: URL) async throws {

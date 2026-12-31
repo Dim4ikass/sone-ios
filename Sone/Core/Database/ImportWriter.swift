@@ -140,7 +140,7 @@ extension LibraryDatabase {
             } else if let new = next.next() {
                 id = new
             } else { throw LibraryFailure.invalid }
-            if let line = entry.line { cache[ImportKeys.cache + line.importKey] = id }
+            if let line = entry.line { cache[ImportKeys.verified + line.importKey] = id }
             members.append(Member(slot: entry.index, id: id))
         }
         if !cache.isEmpty {

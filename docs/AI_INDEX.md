@@ -337,7 +337,7 @@ QueueSheet 206
 ResumeOffer
 RoutePicker OutputPill
 ScrapbookPlayer 171 ScrapbookLayout;ScrapbookPlay
-SeekBar 206 +TimeInterval{.playbackText}
+SeekBar 205 +TimeInterval{.playbackText}
 SeekGesture SeekPreview;SeekDrag;SeekHandle
 SilkPlayer SilkLandscape
 SleepTimerMenu SleepTimerNote

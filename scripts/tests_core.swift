@@ -231,6 +231,19 @@ private func testStreamingPieces() {
 }
 
 private func testAudioRanges() {
+    let length = Int64(7 * 3600) * 192_000
+    var ranges: [Range<Int64>] = []
+    var completions: [Bool] = []
+    Voice.segments(length: length, from: 12.75) { offset, count, last in
+        ranges.append(offset..<(offset + Int64(count)))
+        completions.append(last)
+    }
+    let split = 12 + Int64(UInt32.max)
+    check(ranges == [12..<split, split..<length] && completions == [false, true],
+          "audio: long high-resolution files schedule contiguous segments and finish only once")
+    Voice.segments(length: 80, from: .infinity) { offset, count, last in
+        check(offset == 0 && count == 80 && last, "audio: invalid start falls back to one full segment")
+    }
     let range: Range<Int64> = 10..<20
     check(HTTP.contentSize("bytes 10-19/30", for: range, count: 10) == 30, "audio: exact range")
     check(HTTP.contentSize("Bytes  10-16/17", for: range, count: 7) == 17, "audio: last partial range")
@@ -460,6 +473,11 @@ private func testAutoCache() {
     check(!queue.isMix, "mix: the same songs in a manual playlist must keep playing")
     let size = AutoCachePlan.size(of: songs[0])
     var plan = AutoCachePlan(limit: size * 100, used: 0, isOnWiFi: true)
+    for duration in [1e15, Double.greatestFiniteMagnitude] {
+        let large = Track(id: "long", source: songs[0].source, title: "", artist: nil, duration: duration, coverName: nil)
+        check(AutoCachePlan.size(of: large) == .max && plan.next(of: [large] + songs, without: []) == .load(songs[0]),
+              "auto cache: an overflowing estimate cannot prevent the next song from loading")
+    }
     check(plan.next(of: songs, without: []) == .load(songs[0]), "auto cache: begins with the first song")
     check(plan.next(of: songs, without: ["deezer:0", "deezer:1"]) == .load(songs[2]), "auto cache: leaves out what is there")
     check(plan.next(of: songs, without: Set((0..<4).map { "deezer:\($0)" })) == .done, "auto cache: ends with the last song")
@@ -485,6 +503,10 @@ private func testAutoCache() {
 // MARK: - Transitions
 
 private func testTransitions() {
+    for value in [Double(Int.max), Double.greatestFiniteMagnitude, .infinity, .nan, -1] {
+        check(value.playbackText == "0:00", "clock: invalid duration has a safe fallback")
+    }
+    check(TimeInterval(3723.9).playbackText == "1:02:03", "clock: fractional seconds are truncated")
     let lengths = [-1, 0, 0.3, 0.5, 1, 2.4, 5, 10, 60, .nan].map(PlaybackEnhancements.crossfade)
     check(lengths == [0, 0, 1, 1, 1, 2, 5, 10, 10, 0], "crossfade: whole seconds from 1 to 10, or none, was \(lengths)")
     check(PlaybackEnhancements().gapless && PlaybackEnhancements().crossfade == 0, "gapless is on and the crossfade off at first")

@@ -149,8 +149,7 @@ private struct SeekAccessibility: ViewModifier {
 extension TimeInterval {
     /// "3:07" or "1:02:45".
     var playbackText: String {
-        guard isFinite else { return "0:00" }
-        let total = Int(max(0, self))
+        guard self >= 0, let total = Int(exactly: rounded(.towardZero)) else { return "0:00" }
         let hours = total / 3600
         let minutes = total / 60 % 60
         let seconds = String(format: "%02d", total % 60)

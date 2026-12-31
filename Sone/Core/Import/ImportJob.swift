@@ -107,6 +107,7 @@ enum ImportKeys {
     static let missing = root + "missing:"
     static let target = root + "target:"
     static let cache = root + "match:"
+    static let verified = cache + "v2:"
     static let negative = root + "negative:"
 
     static func json<T: Encodable>(_ value: T) throws -> String {

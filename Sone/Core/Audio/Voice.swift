@@ -45,19 +45,31 @@ final class Voice {
         let node = deck.node
         switch item.source.content {
         case .file(let file):
-            let frame = AVAudioFramePosition(start * file.processingFormat.sampleRate)
-            let startFrame = min(max(0, frame), file.length - 1)
-            node.scheduleSegment(
-                file,
-                startingFrame: startFrame,
-                frameCount: AVAudioFrameCount(file.length - startFrame),
-                at: nil,
-                completionCallbackType: .dataPlayedBack
-            ) { _ in onEnd() }
+            Self.segments(length: file.length, from: start * file.processingFormat.sampleRate) { offset, count, last in
+                node.scheduleSegment(
+                    file, startingFrame: offset, frameCount: count, at: nil, completionCallbackType: .dataPlayedBack
+                ) { _ in if last { onEnd() } }
+            }
 
         case .stream(let decoder, _):
             // The engine watches `decoder.progress`, which also tells a slow network from the end.
             decoder.start(on: node)
+        }
+    }
+
+    /// File positions are 64-bit, but each player node segment has a 32-bit frame count.
+    nonisolated static func segments(
+        length: AVAudioFramePosition, from frame: Double,
+        enqueue: (AVAudioFramePosition, AVAudioFrameCount, Bool) -> Void
+    ) {
+        guard length > 0 else { return }
+        let requested = AVAudioFramePosition(exactly: frame.rounded(.towardZero)) ?? 0
+        var offset = min(max(0, requested), length - 1)
+        while offset < length {
+            let count = AVAudioFrameCount(clamping: length - offset)
+            let next = offset + AVAudioFramePosition(count)
+            enqueue(offset, count, next == length)
+            offset = next
         }
     }
 
