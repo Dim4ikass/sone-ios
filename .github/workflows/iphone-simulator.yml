@@ -1,0 +1,331 @@
+name: Sone iPhone Simulator
+run-name: Sone • ${{ inputs.designs }} • ${{ inputs.size }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      designs:
+        description: Player-Auswahl
+        type: choice
+        required: true
+        default: Alle
+        options:
+          - Alle
+          - Silk
+      size:
+        description: iPhone-Größe (aus den installierten Simulatoren)
+        type: choice
+        default: Standard
+        required: true
+        options:
+          - Standard
+          - Klein
+          - Gross
+      video:
+        description: Bildschirmaufnahme der Tests hinzufügen
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sone-manual-iphone
+  cancel-in-progress: false
+
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      DESIGNS: ${{ inputs.designs }}
+      SIZE: ${{ inputs.size }}
+      VIDEO: ${{ inputs.video }}
+      HOMEBREW_NO_AUTO_UPDATE: '1'
+    steps:
+      - name: Quellcode von ci/codemagic-ios laden
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ci/codemagic-ios
+          persist-credentials: false
+
+      - name: Xcode und iPhone auswählen
+        run: |
+          set -euo pipefail
+          mkdir -p Report
+          echo "### Sone • ci/codemagic-ios • $(git rev-parse --short HEAD)" >> "$GITHUB_STEP_SUMMARY"
+          git rev-parse HEAD > Report/commit.txt
+          xcodebuild -version | tee Report/xcode.txt
+          xcrun simctl list devices available --json > "$RUNNER_TEMP/phones.json"
+          python3 - "$RUNNER_TEMP/phones.json" <<'PY'
+          import json, os, re, sys
+          groups = json.load(open(sys.argv[1]))["devices"]
+          options = {}
+          for runtime, entries in groups.items():
+              if ".iOS-" not in runtime:
+                  continue
+              version = tuple(map(int, runtime.rsplit("iOS-", 1)[1].split("-")))
+              phones = [p for p in entries if p["name"].startswith("iPhone") and p.get("isAvailable", True)]
+              if version >= (18,) and phones:
+                  options[version] = phones
+          if not options:
+              sys.exit("Kein installierter iPhone-Simulator mit iOS 18 oder neuer.")
+          version = max(options)
+          phones = options[version]
+          def score(p):
+              n = p["name"]
+              gen = int((re.findall(r"\d+", n) or [0])[0])
+              large = "Max" in n or "Plus" in n
+              if os.environ["SIZE"] == "Gross":
+                  return (large, "Max" in n, gen)
+              if os.environ["SIZE"] == "Klein":
+                  return ("SE" in n or "mini" in n, not large, n.endswith("e"), -gen)
+              return (bool(re.fullmatch(r"iPhone \d+", n)), not large, gen)
+          phone = max(phones, key=score)
+          label = phone["name"] + " • iOS " + ".".join(map(str, version))
+          print(label)
+          with open(os.environ["GITHUB_ENV"], "a") as out:
+              print("PHONE=" + phone["udid"], file=out)
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as out:
+              print(label, file=out)
+          PY
+          command -v xcodegen || brew install xcodegen
+
+      - name: Simulator-Vorschau mit lokalen Testdaten ergänzen
+        run: |
+          set -euo pipefail
+          # Everything generated here stays in the disposable test checkout.
+          cat > "$RUNNER_TEMP/Preview.swift" <<'SWIFT'
+          import SwiftUI
+          import XCTest
+          @testable import Sone
+
+          #if targetEnvironment(simulator)
+          @MainActor
+          final class SoneSimulatorTests: XCTestCase {
+              private func settle(_ ms: Int) async throws {
+                  try await Task.sleep(for: .milliseconds(ms))
+              }
+
+              private func waitFor(_ condition: () -> Bool) async throws -> Bool {
+                  for _ in 0..<80 {
+                      if condition() { return true }
+                      try await settle(50)
+                  }
+                  return condition()
+              }
+
+              private func capture(_ window: UIWindow, _ name: String) throws {
+                  window.layoutIfNeeded()
+                  let format = UIGraphicsImageRendererFormat()
+                  format.scale = 2
+                  let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in
+                      XCTAssertTrue(window.drawHierarchy(in: window.bounds, afterScreenUpdates: true), name)
+                  }
+                  let bytes = try XCTUnwrap(image.jpegData(compressionQuality: 0.93))
+                  let directory = URL.documentsDirectory.appendingPathComponent("SoneScreens", isDirectory: true)
+                  try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+                  try bytes.write(to: directory.appendingPathComponent(name + ".jpg"), options: .atomic)
+              }
+
+              private func page(_ container: AppContainer) -> some View {
+                  RootView(container: container)
+                  // APP_ENVIRONMENT
+              }
+
+              private func preview(_ style: AppDesignStyle?, scene: UIWindowScene) async throws {
+                  let defaults = UserDefaults.standard
+                  let design = style ?? .liquidGlass
+                  let name = style?.rawValue ?? "studio"
+                  let keys = ["ui.shell.v1", "settings.design", "settings.wallpaper",
+                              "settings.adaptiveWallpaper", "navigation.lastTab"]
+                  let original = keys.map { defaults.object(forKey: $0) }
+                  let previous = ActiveDesign.shared.style
+                  defer {
+                      for (key, value) in zip(keys, original) { defaults.set(value, forKey: key) }
+                      ActiveDesign.shared.style = previous
+                  }
+                  defaults.set(style == nil ? "studio" : "classic", forKey: keys[0])
+                  defaults.set(design.rawValue, forKey: keys[1])
+                  defaults.set(design.defaultWallpaper.rawValue, forKey: keys[2])
+                  defaults.set(style == .neon || style == .silk, forKey: keys[3])
+                  defaults.set("home", forKey: keys[4])
+
+                  let app = AppContainer()
+                  app.isLaunched = true  // No library restore or account sync for the fixture.
+                  app.updates.showWhatsNewOnce()
+                  app.updates.isWhatsNewPresented = false
+                  XCTAssertEqual(app.appearance.design, design)
+                  XCTAssertEqual(InterfaceChoice().mode, style == nil ? .studio : .classic)
+                  let url = try XCTUnwrap(Bundle.main.url(forResource: "Mix-\(design.rawValue)-0", withExtension: "jpg"))
+                  let data = try await Task.detached { try Data(contentsOf: url) }.value
+                  let saved = await Task.detached { CoverCache.save(data) }.value
+                  let cover = try XCTUnwrap(saved)
+                  let track = Track(id: "qa-\(name)", source: .file(URL(fileURLWithPath: "/fixture.wav")),
+                                    title: "Licht am Horizont", artist: "Sone QA", duration: 180, coverName: cover)
+                  var queue = PlaybackQueue()
+                  queue.start([track], at: 0)
+                  app.audio.restore(queue, at: 63)
+                  let window = UIWindow(windowScene: scene)
+                  let oldWindow = scene.windows.first(where: { $0.isKeyWindow })
+                  let host = UIHostingController(rootView: page(app))
+                  window.rootViewController = host
+                  window.makeKeyAndVisible()
+                  defer {
+                      window.isHidden = true
+                      window.rootViewController = nil
+                      oldWindow?.makeKey()
+                  }
+                  try await settle(950)
+                  for tab in [AppTab.home, .search, .library] {
+                      if app.router.tab != tab { app.router.select(tab) }
+                      try await settle(520)
+                      XCTAssertEqual(app.router.tab, tab)
+                      try capture(window, "\(name)-\(tab.rawValue)")
+                  }
+
+                  for cycle in 1...2 {
+                      app.router.isPlayerPresented = true
+                      let entered = try await waitFor { app.router.playerHasEntered }
+                      XCTAssertTrue(entered, "\(name) open \(cycle)")
+                      try await settle(350)
+                      if cycle == 1 {
+                          try capture(window, "\(name)-player")
+                      } else {
+                          host.setNeedsUpdateOfSupportedInterfaceOrientations()
+                          scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight))
+                          let rotated = try await waitFor { window.bounds.width > window.bounds.height }
+                          XCTAssertTrue(rotated, "\(name) landscape")
+                          try await settle(500)
+                          if rotated { try capture(window, "\(name)-landscape") }
+                      }
+                      app.router.isPlayerPresented = false
+                      let closed = try await waitFor {
+                          !app.router.playerHasEntered && window.bounds.height > window.bounds.width
+                      }
+                      XCTAssertTrue(closed, "\(name) close \(cycle)")
+                      try await settle(780)
+                      XCTAssertEqual(app.audio.currentTrack?.id, track.id)
+                  }
+                  try capture(window, "\(name)-mini")
+              }
+
+              func testPlayerScreens() async throws {
+                  let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+                      .first { $0.activationState == .foregroundActive })
+                  let styles: [AppDesignStyle?] = [/* STYLES */]
+                  for style in styles { try await preview(style, scene: scene) }
+              }
+          }
+          #endif
+          SWIFT
+          python3 - "$RUNNER_TEMP/Preview.swift" <<'PY'
+          from pathlib import Path
+          import os, sys, textwrap
+
+          # Keep simulator dependencies identical to the app's own scene, including Studio.
+          source = Path("Sone/App/SoneApp.swift").read_text()
+          env = source.split("RootView(container: container)", 1)[1].split(".onChange(of: scenePhase", 1)[0].strip("\n")
+          if ".modifier(PlayerRotationPolicy())" not in env or ".environmentObject(container.router)" not in env:
+              sys.exit("SoneApp environment changed. Check the preview fixture.")
+          test = Path(sys.argv[1]).read_text()
+          styles = ".silk" if os.environ["DESIGNS"] == "Silk" else ".liquidGlass, .scrapbook, .blockworld, .silk, .aero, .neon, nil"
+          test = test.replace("        // APP_ENVIRONMENT", textwrap.indent(textwrap.dedent(env).rstrip(), " " * 12))
+          test = test.replace("/* STYLES */", styles)
+          with Path("LayoutTests/SoneSimulatorTests.swift").open("x") as output:
+              output.write(test)
+
+          # Compatibility with 9cbf27e, whose old test still expects a fully visible disc.
+          # Only adapt this specific assertion. Keep all four artwork-flight checks.
+          path = Path("LayoutTests/TabScrollTests.swift")
+          code = path.read_text()
+          old = "            XCTAssertTrue(CGRect(x: 0, y: top, width: side, height: side).contains(expected))"
+          if old in code:
+              if code.count(old) != 1 or "let expected = SilkArc(" not in code:
+                  sys.exit("Unexpected Silk test. Check the updated viewport geometry.")
+              print("Applying the corner-vinyl assertion for the older simulator suite.")
+              path.write_text(code.replace(old, """            let viewport = CGRect(x: 0, y: top, width: side, height: side)
+                      XCTAssertLessThan(expected.minX, viewport.minX)
+                      XCTAssertLessThan(expected.minY, viewport.minY)
+                      XCTAssertTrue(viewport.contains(CGPoint(x: expected.midX, y: expected.midY)))
+                      XCTAssertLessThanOrEqual(expected.maxX, viewport.maxX)
+                      XCTAssertLessThanOrEqual(expected.maxY, viewport.maxY)"""))
+          PY
+          git diff --exit-code -- Sone Controls project.yml
+          xcodegen generate
+
+      - name: Simulator-App und Tests kompilieren
+        run: |
+          set -euo pipefail
+          xcodebuild build-for-testing -project Sone.xcodeproj -scheme Sone -configuration Debug \
+            -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -resultBundlePath "$RUNNER_TEMP/Build.xcresult" -quiet 2>&1 | tee Report/build.log
+
+      - name: Layout, Wiedergabe und Player auf dem iPhone prüfen
+        run: |
+          set -euo pipefail
+          if ! xcrun simctl boot "$PHONE"; then
+            xcrun simctl list devices booted | grep -F "$PHONE"
+          fi
+          xcrun simctl bootstatus "$PHONE" -b
+          recorder=""
+          finish() {
+            if [[ -n "$recorder" ]]; then
+              kill -INT "$recorder" 2>/dev/null || true
+              wait "$recorder" || echo "::warning::Die optionale Videoaufnahme war nicht vollständig."
+            fi
+          }
+          trap finish EXIT
+          if [[ "$VIDEO" == "true" ]]; then
+            xcrun simctl io "$PHONE" recordVideo --codec=h264 "$PWD/Report/Player.mp4" > Report/video.log 2>&1 &
+            recorder=$!
+          fi
+          xcodebuild test-without-building -project Sone.xcodeproj -scheme Sone -configuration Debug \
+            -destination "platform=iOS Simulator,id=$PHONE" -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/Tests.xcresult" \
+            -test-timeouts-enabled YES -default-test-execution-time-allowance 360 \
+            2>&1 | tee Report/tests.log
+
+      - name: Bilder und Diagnose sichern
+        if: always()
+        env:
+          PRIOR_STATUS: ${{ job.status }}
+        run: |
+          set -euo pipefail
+          mkdir -p Report/Bilder
+          if [[ -d "$RUNNER_TEMP/Tests.xcresult" ]]; then
+            xcrun xcresulttool get test-results summary --path "$RUNNER_TEMP/Tests.xcresult" \
+              > Report/summary.json || echo "::warning::Keine XCTest-Zusammenfassung."
+            ditto -c -k --keepParent "$RUNNER_TEMP/Tests.xcresult" Report/Tests.xcresult.zip
+          elif [[ -d "$RUNNER_TEMP/Build.xcresult" && "$PRIOR_STATUS" != "success" ]]; then
+            ditto -c -k --keepParent "$RUNNER_TEMP/Build.xcresult" Report/Build.xcresult.zip
+          fi
+          if [[ -n "${PHONE:-}" ]]; then
+            data="$(xcrun simctl get_app_container "$PHONE" com.dim4ikass.sone data 2>/dev/null || true)"
+            if [[ -n "$data" && -d "$data/Documents/SoneScreens" ]]; then
+              cp -R "$data/Documents/SoneScreens/." Report/Bilder/
+            fi
+          fi
+          grep -hE 'error:|Test Case .* failed|Fatal error|TEST FAILED|BUILD FAILED' \
+            Report/*.log | tail -n 40 > Report/Fehler.txt || true
+          count="$(find Report/Bilder -name '*.jpg' | wc -l | tr -d ' ')"
+          expected=6
+          if [[ "$DESIGNS" == "Alle" ]]; then expected=42; fi
+          echo "Screenshots: $count / $expected. Details im Artefakt Sone-iPhone." >> "$GITHUB_STEP_SUMMARY"
+          if [[ "$PRIOR_STATUS" == "success" && "$count" != "$expected" ]]; then
+            echo "::error::Unvollständige Vorschau ($count von $expected Bildern)."
+            exit 1
+          fi
+
+      - name: Ergebnis für den Download bereitstellen
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: Sone-iPhone-${{ github.run_id }}-${{ github.run_attempt }}
+          path: Report/
+          retention-days: 3
+          compression-level: 1
+          if-no-files-found: warn
