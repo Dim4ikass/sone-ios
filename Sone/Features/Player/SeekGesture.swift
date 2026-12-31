@@ -38,34 +38,39 @@ struct SeekGesture: ViewModifier {
     let bounds: CGRect
     @Binding var scrub: SeekDrag?
 
+    private var active: Bool {
+        !paused && phase == .active && audio.duration.isFinite && audio.duration > 0 &&
+            audio.currentTrack != nil && audio.currentTrack?.id == audio.queue.current?.id
+    }
+
     func body(content: Content) -> some View {
         content.contentShape(handle)
             .gesture(DirectionalPan(
                 axis: handle.isCurved && handle.landscape ? .vertical : .horizontal,
                 isExclusive: true,
                 canBegin: { value, _ in
-                    !paused && phase == .active && audio.duration > 0 &&
-                        handle.accepts(value.start, in: bounds)
+                    guard active, handle.accepts(value.start, in: bounds) else { return false }
+                    // A later movement cannot restart a gesture cancelled by the system or a queue edit.
+                    scrub = SeekDrag(initial: handle, anchor: StudioAnchor(audio.queue))
+                    return true
                 },
                 onChange: { value in
-                    guard !paused, phase == .active else { return }
-                    let anchor = StudioAnchor(audio.queue)
-                    if let scrub, scrub.anchor != anchor { return }
-                    let initial = scrub?.initial ?? handle
-                    let shift = CGSize(width: value.translation.x, height: value.translation.y)
-                    scrub = SeekDrag(initial: initial, anchor: anchor,
-                                     fraction: initial.position(shift, width: bounds.width))
+                    guard active else { return }
+                    SeekDrag.update(&scrub, value, width: bounds.width, queue: audio.queue)
                 },
                 onEnd: { value in
-                    let release = paused || phase != .active ? nil : value
+                    let release = active ? value : nil
                     if let time = SeekDrag.finish(&scrub, release, width: bounds.width,
                                                   duration: audio.duration, queue: audio.queue) {
                         audio.seek(to: time)
                     }
                 }
             ))
-            .onChange(of: phase) { _, value in if value != .active { scrub = nil } }
-            .onChange(of: paused) { _, value in if value { scrub = nil } }
+            .onChange(of: active) { _, ready in if !ready { scrub = nil } }
+            .onChange(of: bounds.size) { _, _ in scrub = nil }
+            .onChange(of: StudioAnchor(audio.queue)) { _, now in
+                if let scrub, scrub.anchor != now { self.scrub = nil }
+            }
             .onDisappear { scrub = nil }
     }
 }
@@ -73,9 +78,16 @@ struct SeekGesture: ViewModifier {
 struct SeekDrag: Equatable {
     let initial: SeekHandle
     let anchor: StudioAnchor
-    let fraction: Double
+    var fraction: Double?
 
-    /// Keep ownership until release, but show the new song's actual clock immediately.
+    static func update(_ scrub: inout SeekDrag?, _ value: PanValue, width: CGFloat, queue: PlaybackQueue) {
+        guard let drag = scrub else { return }
+        guard drag.anchor == StudioAnchor(queue) else { scrub = nil; return }
+        let shift = CGSize(width: value.translation.x, height: value.translation.y)
+        scrub?.fraction = drag.initial.position(shift, width: width)
+    }
+
+    /// Keep the clock live until the first movement and when a new track takes over.
     func preview(in queue: PlaybackQueue) -> Double? {
         anchor == StudioAnchor(queue) ? fraction : nil
     }

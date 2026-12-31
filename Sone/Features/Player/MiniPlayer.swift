@@ -222,15 +222,21 @@ private struct MiniPlayerBar: View {
 struct MiniLift: ViewModifier {
     @EnvironmentObject private var lift: PlayerLift
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduced
 
     func body(content: Content) -> some View {
         content.gesture(DirectionalPan(
             axis: .vertical,
-            canBegin: { value, _ in value.velocity.y < -abs(value.velocity.x) * 1.2 },
+            canBegin: { value, _ in
+                phase == .active && value.velocity.y < -abs(value.velocity.x) * 1.2 && lift.beginPull(fromMini: true)
+            },
             onChange: { lift.pull($0, fromMini: true) },
             onEnd: { lift.release($0, fromMini: true, router: router, reduced: reduced) }
         ))
+        .onChange(of: phase) { _, state in
+            if state != .active { lift.release(nil, fromMini: true, router: router, reduced: reduced) }
+        }
         .onDisappear {
             // A station can stop or a track can disappear while the gesture is still active.
             if !router.isPlayerPresented { lift.release(nil, fromMini: true, router: router, reduced: reduced) }

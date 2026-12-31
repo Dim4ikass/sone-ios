@@ -88,15 +88,7 @@ struct StudioPlayerLayer: View {
             .modifier(MovingPlayer(sheet: lift.sheet, slots: lift.slots, height: travel, fades: reduced, docked: true))
             .ignoresSafeArea()
             .onChange(of: travel, initial: true) { _, value in lift.travel = value }
-            .gesture(DirectionalPan(
-                axis: .vertical, isExclusive: true,
-                canBegin: { value, view in
-                    lift.mounted && StudioMotion.vertical(value.velocity)
-                        && (!lift.settled || (value.velocity.y > 0 && view?.isScrolledToTop != false))
-                },
-                onChange: { lift.pull($0, fromMini: false) },
-                onEnd: { lift.release($0, fromMini: false, router: router, reduced: reduced) }
-            ))
+            .modifier(PlayerPull(studio: true))
         }
         .allowsHitTesting(lift.mounted)
         .accessibilityHidden(!router.isPlayerPresented)

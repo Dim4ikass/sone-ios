@@ -160,6 +160,18 @@ private func testLibraryPreferences(_ tracks: [Track]) {
     store.forget("wind")
     check(store.history.art.isEmpty && defaults.stringArray(forKey: "searchHistory") == ["unclaimed"],
           "search: removing one item removes its art and leaves old data untouched")
+    store.query = "rain"
+    store.filter = .artists
+    let oldSelection = store.captureSelection()
+    store.query = "rainy"
+    check(store.filter == .artists, "search: editing a query keeps the active filter")
+    store.query = " \n "
+    check(store.filter == .all && !store.isSearching, "search: clearing the field resets the filter immediately")
+    store.query = "rain"
+    oldSelection(tracks[0])
+    check(store.history.queries.isEmpty, "search: retyping the same text cannot revive a stale selection")
+    store.captureSelection()(tracks[2])
+    check(store.history.art["rain"] == "c", "search: the new selection still updates history")
     check(LocalSpelling.matches(["муызка"], words: ["музыка"]) &&
           !LocalSpelling.matches(["abc"], words: ["abd"]) &&
           !LocalSpelling.matches(["wind", "nord"], words: ["wing", "word"]),

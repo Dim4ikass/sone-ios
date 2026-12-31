@@ -6,6 +6,17 @@ func testStudioQueue(_ one: Track, _ two: Track) {
     check(StudioQueuePlan(queue).upcoming.isEmpty, "Studio: empty queue")
     queue.start([one, two, one, one, two], at: 1)
     let plan = StudioQueuePlan(queue)
+    let rows = StudioQueuePlan.entries(in: queue, from: 0)
+    check(rows.map(\.place) == [0, 1, 2, 3, 4] && Set(rows.map(\.id)).count == 5,
+          "full queue: history and upcoming duplicates have distinct identities")
+    check(rows.map(\.removable) == [true, false, true, true, false] && rows[0].copies == 3,
+          "full queue: protect every active copy and count removals across history")
+    var moved = queue
+    moved.move(from: IndexSet(integer: rows[0].place), to: plan.key.current + 1)
+    check(moved.index == 0 && moved.playingOrder == [two, one, one, one, two],
+          "full queue: play next from history moves only the chosen occurrence")
+    check(!rows[0].canRemove(from: moved, key: plan.key),
+          "full queue: stale removal confirmation cannot delete moved songs")
     check(plan.upcoming.map(\.place) == [2, 3, 4], "Studio: only songs after the current entry")
     check(Set(plan.upcoming.map(\.id)).count == 3, "Studio: stable, distinct row identities")
     let row = plan.upcoming[0]

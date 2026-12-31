@@ -28,8 +28,8 @@ extension BulkImport {
         while job.progress.phase == .running {
             try Task.checkCancellation()
             let packet = try await db.importPacket(job)
-            let lines = packet.entries.compactMap(\.line)
-            let unique = Dictionary(lines.map { ($0.importKey, $0) }, uniquingKeysWith: { first, _ in first })
+            let keyed = packet.entries.map { entry in entry.line.map { ($0.importKey, $0) } }
+            let unique = Dictionary(keyed.compactMap { $0 }, uniquingKeysWith: { first, _ in first })
             var hits = try await db.importLookup(unique)
             let limited = await constrained()
             let parallel = limited ? 2 : window.lanes
@@ -37,9 +37,8 @@ extension BulkImport {
             var keys = Set<String>()
             var count = 0
             // A warm portion can be written in full. An uncached portion checkpoints after two waves.
-            for entry in packet.entries {
-                if let line = entry.line {
-                    let key = line.importKey
+            for item in keyed {
+                if let (key, line) = item {
                     if hits[key] == nil, keys.insert(key).inserted {
                         if requests.count == parallel * 2 { break }
                         requests.append((key, line))
@@ -59,22 +58,22 @@ extension BulkImport {
             try Task.checkCancellation()
             if !requests.isEmpty {
                 let sent = Date()
-                let jobAttempts = job.backoff
                 let answers = try await requests.concurrentMap(limit: parallel) { pair -> ImportAnswer in
                     do {
                         try Task.checkCancellation()
                         return .online(try await find(pair.1))
                     } catch {
-                        return failure(error, attempts: jobAttempts)
+                        return failure(error)
                     }
                 }
                 for (request, answer) in zip(requests, answers) { hits[request.0] = answer }
                 window.record(requests.count, elapsed: Date().timeIntervalSince(sent), constrained: limited)
             }
-            let answers = try packet.entries.prefix(count).map { entry -> ImportAnswer in
+            let answers = try packet.entries.prefix(count).enumerated().map { index, entry -> ImportAnswer in
                 if let track = entry.track { return .online(track) }
-                if let line = entry.line, let answer = hits[line.importKey] { return answer }
-                throw LibraryFailure.invalid
+                guard let key = keyed[index]?.0, let answer = hits[key] else { throw LibraryFailure.invalid }
+                if case .deferred(_, true) = answer, (entry.catalogFailures ?? 0) >= 3 { return .missing }
+                return answer
             }
             let seconds = Date().timeIntervalSince(started)
             let advanced = answers.reduce(0) { count, answer in
@@ -92,7 +91,7 @@ extension BulkImport {
         return job
     }
 
-    private static func failure(_ error: Error, attempts: Int) -> ImportAnswer {
+    private static func failure(_ error: Error) -> ImportAnswer {
         if Task.isCancelled || error is CancellationError { return .deferred(.interrupted) }
         if let network = error as? URLError {
             switch network.code {
@@ -115,6 +114,6 @@ extension BulkImport {
             default: break
             }
         }
-        return attempts < 3 ? .deferred(.rateLimited) : .missing
+        return .deferred(.rateLimited, catalogFailure: true)
     }
 }

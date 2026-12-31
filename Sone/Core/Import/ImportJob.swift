@@ -54,6 +54,8 @@ struct ImportEntry: Codable {
     let index: Int
     var line: SongLine?
     var track: OnlineTrack?
+    // Absent in older checkpoints. Offline waits and server cooldowns do not spend this budget.
+    var catalogFailures: Int?
 }
 
 /// The order of these entries is the order in the source, including gaps left by earlier attempts.
@@ -87,7 +89,7 @@ enum ImportAnswer: Sendable {
     case stored(String)
     case online(OnlineTrack)
     case missing
-    case deferred(ImportPhase)
+    case deferred(ImportPhase, catalogFailure: Bool = false)
 }
 
 /// These keys are private to this device. Sync allowlists other keys, and BackupExporter removes this prefix.

@@ -19,7 +19,27 @@ func testCore() async throws {
     await testFavoritePreference()
     testTransitions()
     testSkipTargets()
+    testPendingSmartShuffle()
     try await testPausedDeck()
+}
+
+private func testPendingSmartShuffle() {
+    let tracks = (0..<4).map { song($0, cover: nil) }
+    let queue = PlaybackQueue(list: tracks, positions: [0, 1, 2, 3], current: 0, shuffle: .smart, repeatMode: .off)
+    let result = [0, 3, 2, 1]
+    var changed = queue
+    changed.move(to: 1)
+    check(changed.applySmartOrder(result, layout: queue.layoutID, revision: queue.revision)
+          && changed.positions == [0, 1, 3, 2] && changed.index == 1,
+          "shuffle: a late answer reorders only upcoming songs after a skip")
+    changed = queue
+    changed.insertNext(tracks[2])
+    check(!changed.applySmartOrder(result, layout: queue.layoutID, revision: queue.revision)
+          && changed[1] == tracks[2], "shuffle: a late answer cannot override play next")
+    changed = queue
+    changed.show(covers: [tracks[0].id: "new"])
+    check(changed.applySmartOrder(result, layout: queue.layoutID, revision: queue.revision)
+          && changed.positions == result, "shuffle: artwork updates preserve the pending order")
 }
 
 private func testSkipTargets() {

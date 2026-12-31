@@ -32,8 +32,6 @@ struct SearchScreen: View {
         }
         .animation(Motion.reveal, value: isIdle)
         .task(id: Request(query: search.query, attempt: attempt)) { await search.search() }
-        // The next search begins with everything again.
-        .onChange(of: isIdle) { _, isIdle in if isIdle { search.filter = .all } }
     }
 }
 

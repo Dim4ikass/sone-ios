@@ -185,6 +185,7 @@ private func testProgress() {
         for cycle in 0..<10 {
             check(cadence(lift, mini: true) == .steady && cadence(lift, mini: false) == .stopped,
                   "progress: closed player leaves only the mini clock")
+            check(lift.beginPull(fromMini: true), "progress: a fresh mini gesture owns this lift")
             var previous = 73.0 + Double(cycle)
             for offset in [-40, -255, -640, -450, -710, -55] {
                 let pan = PanValue(start: .zero, screenStart: .zero, translation: CGPoint(x: 0, y: CGFloat(offset)), velocity: .zero)

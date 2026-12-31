@@ -20,6 +20,7 @@ final class ImportExecution {
     private var opening: Task<Void, Never>?
     private var ready = false
     private var restoring = false
+    private var wakePending = false
     private var run: UUID?
     private var grant: BGTask?
     private var requestID: UUID?
@@ -85,17 +86,34 @@ final class ImportExecution {
     }
 
     private func resume() {
-        guard ready, foreground || grant != nil, run == nil, !restoring else { return }
+        guard ready, foreground || grant != nil else { return }
+        guard run == nil, !restoring else {
+            // Foreground can return while the old worker is checkpointing an interruption.
+            // A retry timer can also fire while restoreImport is reloading the library.
+            if library.importRequest == .interrupted || run == nil { wakePending = true }
+            return
+        }
+        wakePending = false
         restoring = true
         Task {
             await library.restoreImport()
             restoring = false
+            if consumeWake() { return }
             // A stale request may find a paused, cancelled or already completed job.
             if run == nil, let grant {
                 if shouldResume { schedule() } else { cancel(wakeID) }
                 complete(grant, success: !shouldResume)
             }
         }
+    }
+
+    @discardableResult
+    private func consumeWake() -> Bool {
+        guard wakePending, run == nil, !restoring else { return false }
+        wakePending = false
+        guard shouldResume, foreground || grant != nil else { return false }
+        resume()
+        return true
     }
 
     private var shouldResume: Bool {
@@ -236,6 +254,7 @@ final class ImportExecution {
         let token = short
         short = .invalid
         let cleanup = display.finish(completed: completed ? value : nil)
+        consumeWake()
         Task {
             await cleanup.value
             task?.setTaskCompleted(success: completed)

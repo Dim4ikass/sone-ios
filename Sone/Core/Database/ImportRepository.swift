@@ -155,12 +155,18 @@ extension LibraryDatabase {
             var retryIndices = Set<Int>()
             for (entry, answer) in zip(packet.entries, answers) {
                 switch answer {
-                case .deferred(let reason):
-                    pending.entries.append(entry)
+                case .deferred(let reason, let catalogFailure):
+                    var retry = entry
+                    if catalogFailure { retry.catalogFailures = (entry.catalogFailures ?? 0) + 1 }
+                    pending.entries.append(retry)
                     phase = phase ?? reason
                     continue
                 case .missing:
-                    if !job.retrying { missed.entries.append(entry) }
+                    if !job.retrying {
+                        var missedEntry = entry
+                        missedEntry.catalogFailures = nil
+                        missed.entries.append(missedEntry)
+                    }
                 case .stored, .online:
                     matches.append((entry, answer))
                     retryIndices.insert(entry.index)

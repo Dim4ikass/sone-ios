@@ -13,7 +13,7 @@ final class PlayerLift: ObservableObject {
     // Keep the system route picker alive during a cancelled dismissal.
     private(set) var entered = false
     private(set) var opening = false
-    private var start: CGFloat?
+    private var gesture: (fromMini: Bool, start: CGFloat?)?
     private var generation = 0
     var travel: CGFloat = 1
 
@@ -21,7 +21,7 @@ final class PlayerLift: ObservableObject {
     func dismissIfEmpty(track: Track?, live: Bool, router: AppRouter) {
         guard track == nil, !live else { return }
         generation += 1
-        start = nil
+        gesture = nil
         opening = false
         entered = false
         if mounted { mounted = false }
@@ -32,31 +32,39 @@ final class PlayerLift: ObservableObject {
         if router.isPlayerPresented { router.isPlayerPresented = false }
     }
 
+    /// Only a new recognizer may take hold. A late movement after dismissal has no owner.
+    func beginPull(fromMini: Bool) -> Bool {
+        guard gesture?.start == nil, fromMini || mounted else { return false }
+        gesture = (fromMini, nil)
+        return true
+    }
+
     func pull(_ value: PanValue, fromMini: Bool) {
-        if start == nil {
+        guard gesture?.fromMini == fromMini else { return }
+        if gesture?.start == nil {
             generation += 1
             if settled { settled = false }
-            start = fromMini && !mounted ? 1 : sheet.live.value
+            gesture?.start = fromMini && !mounted ? 1 : sheet.live.value
             if !mounted { mounted = true }
         }
-        let next = min(1, max(0, (start ?? 0) + value.translation.y / travel))
+        let next = min(1, max(0, (gesture?.start ?? 0) + value.translation.y / travel))
         if sheet.closure != next { sheet.closure = next }
     }
 
     func release(_ value: PanValue?, fromMini: Bool, router: AppRouter, reduced: Bool) {
-        guard start != nil else { return }
+        guard gesture?.fromMini == fromMini, let start = gesture?.start else { return }
         let speed = value?.velocity.y ?? 0
-        let offset = sheet.closure * travel
+        let offset = max(0, start * travel + (value?.translation.y ?? 0))
         let close = studio ? StudioMotion.closes(offset, height: travel, velocity: speed)
                            : SheetMotion.closes(offset: offset, velocity: speed)
-        let open = fromMini ? SheetMotion.opens(value) : (value == nil || !close)
+        let open = value == nil ? opening : (fromMini ? SheetMotion.opens(value) : !close)
         move(open: open, router: router, reduced: reduced, speed: speed)
     }
 
     func move(open: Bool, router: AppRouter, reduced: Bool, speed: CGFloat = 0) {
         generation += 1
         let ticket = generation
-        start = nil
+        gesture = nil
         opening = open
         if !open && router.playerHasEntered { router.playerHasEntered = false }
         if !mounted { mounted = true }
@@ -89,7 +97,6 @@ final class PlayerLift: ObservableObject {
 struct PlayerLayer: View {
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.engine) private var audio
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.visualsPaused) private var covered
     @EnvironmentObject private var lift: PlayerLift
@@ -110,15 +117,7 @@ struct PlayerLayer: View {
             .modifier(MovingPlayer(sheet: lift.sheet, slots: lift.slots, height: height, fades: reduceMotion))
             .ignoresSafeArea()
             .onChange(of: height, initial: true) { _, value in lift.travel = value }
-            .gesture(DirectionalPan(
-                axis: .vertical,
-                isExclusive: true,
-                canBegin: { value, view in
-                    lift.mounted && (!lift.settled || (value.velocity.y > 0 && view?.isScrolledToTop != false))
-                },
-                onChange: { lift.pull($0, fromMini: false) },
-                onEnd: { lift.release($0, fromMini: false, router: router, reduced: reduceMotion) }
-            ))
+            .modifier(PlayerPull(studio: false))
         }
         .allowsHitTesting(lift.mounted)
         .accessibilityHidden(!router.isPlayerPresented)
@@ -127,16 +126,35 @@ struct PlayerLayer: View {
         .onChange(of: router.isPlayerPresented, initial: true) { _, open in
             if open != lift.opening { lift.move(open: open, router: router, reduced: reduceMotion) }
         }
-        .onChange(of: radio.station != nil) { _, live in
-            // A remote stop can arrive mid-lift. A paused queue still owns the player.
-            guard !live, let audio, lift.mounted || router.isPlayerPresented else { return }
-            lift.dismissIfEmpty(track: audio.currentTrack, live: radio.station != nil, router: router)
-        }
     }
 
     private func close() {
         guard lift.opening else { return }
         lift.move(open: false, router: router, reduced: reduceMotion)
+    }
+}
+
+struct PlayerPull: ViewModifier {
+    @EnvironmentObject private var lift: PlayerLift
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    let studio: Bool
+
+    func body(content: Content) -> some View {
+        content.gesture(DirectionalPan(
+            axis: .vertical, isExclusive: true,
+            canBegin: { value, view in
+                phase == .active && (!studio || StudioMotion.vertical(value.velocity)) &&
+                    (!lift.settled || (value.velocity.y > 0 && view?.isScrolledToTop != false)) &&
+                    lift.beginPull(fromMini: false)
+            },
+            onChange: { lift.pull($0, fromMini: false) },
+            onEnd: { lift.release($0, fromMini: false, router: router, reduced: reduced) }
+        ))
+        .onChange(of: phase) { _, state in
+            if state != .active { lift.release(nil, fromMini: false, router: router, reduced: reduced) }
+        }
     }
 }
 

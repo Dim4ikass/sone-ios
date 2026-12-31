@@ -17,7 +17,13 @@ func testImportQueue() async throws {
     try await testImportArtwork(root.appendingPathComponent("artwork"))
     try await testImportRateLimit(root.appendingPathComponent("backoff"))
     try await testImportURLFailures(root.appendingPathComponent("url-errors"))
+    try await testImportIndependentBudgets(root.appendingPathComponent("independent"))
     let original = queueLine("Original")
+    let symbolic = SongLine(artist: "☆", title: "♡", duration: 200)
+    let symbols = queueSong("♡", by: "☆")
+    check(SongMatcher.best([symbols], for: symbolic) == symbols, "import: keep literal symbol names")
+    check(SongMatcher.best([queueSong("♡", by: "★")], for: symbolic) == nil,
+          "import: two tokenless artists are distinct")
     for suffix in [" (DJ Remix)", " - Slowed", " (Sped Up)", " (Live)", " (Cover)", " (Acoustic)"] {
         let version = queueSong("Original" + suffix)
         check(SongMatcher.best([version], for: original) == nil, "import: reject unexpected " + suffix)
@@ -130,6 +136,28 @@ private func testImportURLFailures(_ folder: URL) async throws {
     let retry = try await db.retryImport(id: UUID())
     let final = try await BulkImport.process(retry, in: db, find: { queueSong($0.title) })
     check(final.progress.found == 2 && !final.progress.canRetry, "import: retry only failed catalog entries")
+}
+
+private func testImportIndependentBudgets(_ folder: URL) async throws {
+    let db = LibraryDatabase(folder: folder)
+    let input = MusicTransfer(name: "Profile", lists: [.init(title: "Test", key: "p", names: ["A", "B"].map(queueLine))])
+    var job = try await db.enqueueImport(input, id: UUID(), kind: .profile)
+    for _ in 0..<3 {
+        _ = try await BulkImport.process(job, in: db, find: { line in
+            if line.title == "A" { throw URLError(.cannotParseResponse) }
+            throw OnlineFailure.rateLimited
+        })
+        guard let next = try await db.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
+        job = next
+    }
+    let reopened = LibraryDatabase(folder: folder)
+    let mixed = try await BulkImport.process(job, in: reopened, find: { _ in throw URLError(.badServerResponse) })
+    check(mixed.progress.phase == .rateLimited && mixed.progress.missing == 1 && mixed.progress.remaining == 1,
+          "import: only the entry with three malformed responses exhausts its retries after relaunch")
+    guard let active = try await reopened.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
+    let result = try await BulkImport.process(active, in: reopened, find: { queueSong($0.title) })
+    check(result.progress.found == 1 && result.progress.retryCount == 1,
+          "import: a server cooldown does not consume another entry's retry budget")
 }
 
 private func testImportOrdering(_ folder: URL) async throws {

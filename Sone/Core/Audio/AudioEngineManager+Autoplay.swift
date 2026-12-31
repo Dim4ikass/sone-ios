@@ -37,6 +37,7 @@ extension AudioEngineManager {
             autoplaySeed = marker
             let known = queue.list
             autoplayTask = Task { [weak self] in
+                guard !Task.isCancelled else { return }
                 let found = await findRadioMore(radioSource, seed, known)
                 guard !Task.isCancelled else { return }
                 self?.appendRadio(found, for: radioSource)
@@ -50,24 +51,40 @@ extension AudioEngineManager {
         let known = queue.list
         autoplayTask?.cancel()
         autoplayTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             let found = await findSimilar(seed, known)
             guard !Task.isCancelled else { return }
             self?.add(found, behind: seed)
         }
     }
 
-    /// The last track is over. Returns false when nothing can follow.
+    /// The last track ended or was hidden during radio playback. Returns false when nothing can follow.
     func waitForSimilar() -> Bool {
         // A search that found nothing gets a second chance, the network may be back.
         if autoplayTask == nil { autoplaySeed = nil }
         requestSimilar()
         guard autoplayTask != nil else { return false }
+        // A hidden track may still be playing or opening. Neither may outlive the wait.
+        startsWhenReady = isActive
+        loadTask?.cancel()
+        loadTask = nil
+        endListening()
+        haltVoices()
+        disarm()
         waitsForSimilar = true
         basePosition = 0
-        startsWhenReady = true
         state = .preparing
         updateNowPlaying()
         return true
+    }
+
+    /// A manual queue edit or repeat change can supply the next track before the search returns.
+    func finishWaitingForSimilar() {
+        guard waitsForSimilar else { return }
+        stopAutoplay()
+        guard let place = queue.following else { return endQueue() }
+        queue.move(to: place)
+        load(queue[place], starts: startsWhenReady)
     }
 
     func stopAutoplay() {
@@ -79,34 +96,22 @@ extension AudioEngineManager {
 
     private func appendRadio(_ tracks: [Track], for source: RadioSource) {
         autoplayTask = nil
-        let waited = waitsForSimilar
-        waitsForSimilar = false
         if radioSource == source, queue.repeatMode == .off {
             let existing = Set(queue.list.map(\.id))
             let additions = tracks.filter { !existing.contains($0.id) }
             for track in additions { queue.append(track) }
-            if !additions.isEmpty { followingChanged() }
+            if !waitsForSimilar, !additions.isEmpty { followingChanged() }
         }
-        guard waited else { return }
-        guard let place = queue.following else { return endQueue() }
-        queue.move(to: place)
-        guard let track = queue.current else { return }
-        load(track, starts: startsWhenReady)
+        finishWaitingForSimilar()
     }
 
     private func add(_ tracks: [Track], behind seed: Track) {
         autoplayTask = nil
-        let waited = waitsForSimilar
-        waitsForSimilar = false
         // The user has gone on to something else in the meantime.
         if currentTrack?.id == seed.id, queue.following == nil, queue.repeatMode == .off {
             for track in tracks { queue.append(track) }
-            if !tracks.isEmpty { followingChanged() }
+            if !waitsForSimilar, !tracks.isEmpty { followingChanged() }
         }
-        guard waited else { return }
-        guard let place = queue.following else { return endQueue() }
-        queue.move(to: place)
-        guard let track = queue.current else { return }
-        load(track, starts: startsWhenReady)
+        finishWaitingForSimilar()
     }
 }

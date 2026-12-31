@@ -37,6 +37,16 @@ enum SongMatcher {
 
     /// Do not let a loose ranking fallback substitute another artist or another version of the recording.
     static func best(_ tracks: [OnlineTrack], for line: SongLine) -> OnlineTrack? {
+        // Tokenization can erase an entire artist or title made of symbols.
+        if !line.artist.isEmpty && !line.title.isEmpty {
+            let literal = tracks.filter {
+                $0.duration == line.duration && $0.artist.caseInsensitiveCompare(line.artist) == .orderedSame &&
+                $0.title.caseInsensitiveCompare(line.title) == .orderedSame
+            }
+            if let exact = literal.first(where: { !$0.hasGenericCover && $0.cover?.isEmpty == false }) ?? literal.first {
+                return exact
+            }
+        }
         let wanted = Recording(line.artist, line.title)
         let candidates = tracks.filter { candidate in
             let actual = Recording(candidate.artist, candidate.title)

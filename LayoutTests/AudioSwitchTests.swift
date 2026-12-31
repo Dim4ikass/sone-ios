@@ -113,6 +113,74 @@ final class AudioSwitchTests: XCTestCase {
         XCTAssertFalse(engine.isActive)
     }
 
+    private func waitingPlayer() -> AudioEngineManager {
+        let engine = AudioEngineManager()
+        var queue = PlaybackQueue()
+        queue.start([tracks[0]], at: 0)
+        engine.restore(queue, at: tracks[0].duration)
+        engine.findSimilar = { _, _ in [] }
+        engine.setAutoplay(true)
+        engine.state = .playing
+        engine.playFollowing()
+        return engine
+    }
+
+    func testManualQueueChoiceEndsAutoplayWaitAndPreservesPause() throws {
+        for paused in [false, true] {
+            let engine = waitingPlayer()
+            let pending = try XCTUnwrap(engine.autoplayTask)
+            defer {
+                pending.cancel()
+                engine.loadTask?.cancel()
+            }
+            if paused {
+                engine.pause()
+                engine.enqueue(tracks[1])
+            } else {
+                engine.playNext(tracks[1])
+            }
+            XCTAssertTrue(pending.isCancelled)
+            XCTAssertFalse(engine.waitsForSimilar)
+            engine.setAutoplay(false)
+            XCTAssertEqual(engine.currentTrack, tracks[1])
+            XCTAssertEqual(engine.queue.index, 1)
+            XCTAssertNotNil(engine.loadTask)
+            XCTAssertEqual(engine.isActive, !paused)
+        }
+    }
+
+    func testRepeatDuringAutoplayWaitRespectsInterruption() throws {
+        let engine = waitingPlayer()
+        let pending = try XCTUnwrap(engine.autoplayTask)
+        defer {
+            pending.cancel()
+            engine.loadTask?.cancel()
+        }
+        engine.handle(.interruptionBegan)
+        engine.setRepeat(.one)
+        XCTAssertTrue(pending.isCancelled)
+        XCTAssertNotNil(engine.loadTask)
+        XCTAssertEqual(engine.currentTrack, tracks[0])
+        XCTAssertFalse(engine.isActive)
+        engine.handle(.interruptionEnded(shouldResume: true))
+        XCTAssertTrue(engine.isActive)
+    }
+
+    func testHidingLastRadioSongCancelsItsLoadWithoutOverridingPause() throws {
+        let engine = AudioEngineManager()
+        engine.findRadioMore = { _, _, _ in [] }
+        engine.playRadio([tracks[0]], source: .artist(name: "Test", deezerID: nil))
+        let opening = try XCTUnwrap(engine.loadTask)
+        defer {
+            opening.cancel()
+            engine.autoplayTask?.cancel()
+        }
+        engine.pause()
+        XCTAssertTrue(engine.waitForSimilar())
+        XCTAssertTrue(opening.isCancelled)
+        XCTAssertFalse(engine.isActive)
+    }
+
     func testSleepTimerWinsBeforeAndDuringAutoplayWait() throws {
         for alreadyWaiting in [false, true] {
             let engine = AudioEngineManager()

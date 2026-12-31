@@ -146,6 +146,18 @@ struct PlaybackQueue {
         index = order.firstIndex(of: position) ?? 0
     }
 
+    /// Manual edits supersede a pending shuffle. Skips keep their history and shuffle only what remains.
+    mutating func applySmartOrder(_ order: [Int], layout: UUID, revision: Int) -> Bool {
+        guard shuffle == .smart, layout == layoutID, order.count == list.count, !order.isEmpty else { return false }
+        if revision == self.revision {
+            apply(order)
+        } else {
+            let played = Set(self.order.prefix(index + 1))
+            self.order.replaceSubrange((index + 1)..., with: order.filter { !played.contains($0) })
+        }
+        return true
+    }
+
     mutating func remove(_ id: Track.ID) {
         guard let position = currentPosition else { return }
         let kept = list.indices.filter { list[$0].id != id }
