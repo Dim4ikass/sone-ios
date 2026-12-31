@@ -41,14 +41,15 @@ struct StudioPlayer: View {
     @State private var sheet: StudioSheet?
     @State private var next: StudioSheet?
     @StateObject private var lyrics = LyricsModel()
+    @State private var compact = false
     let insets: EdgeInsets
 
     var body: some View {
         GeometryReader { proxy in
             let layout = StudioLayout(width: proxy.size.width - insets.leading - insets.trailing,
                                       height: proxy.size.height, top: insets.top, bottom: insets.bottom)
-            StudioScroll(pinned: true) {
-                header.padding(.top, insets.top)
+            StudioScroll(placement: .player) {
+                header.modifier(LiftControls()).padding(.top, insets.top)
             } content: {
                 VStack(spacing: 0) {
                     if layout.landscape {
@@ -65,7 +66,8 @@ struct StudioPlayer: View {
                         controls
                     }
                     if radio.station == nil, let track = audio.currentTrack {
-                        StudioDetails(track: track, sheet: $sheet, lyrics: lyrics)
+                        StudioDetails(track: track, sheet: $sheet, lyrics: lyrics, ready: lift.entered)
+                            .modifier(DetailPosition(compact: $compact, top: insets.top))
                             .padding(.horizontal, 16)
                             .padding(.top, 4)
                     }
@@ -74,13 +76,19 @@ struct StudioPlayer: View {
             }
             .padding(.leading, insets.leading)
             .padding(.trailing, insets.trailing)
+            .coordinateSpace(.named(DetailPosition.space))
             .environment(\.visualsPaused, paused || sheet != nil)
+            .environment(\.playbackCovered, car.isPresented || router.quickAdd != nil || sheet != nil)
         }
         .background {
             let tones = theme.coverTones
             LinearGradient(colors: [StudioPalette.color(tones, at: 0.40), StudioPalette.color(tones, at: 0.34),
                                     StudioPalette.color(tones, at: 0.27)], startPoint: .top, endPoint: .bottom)
         }
+        .onChange(of: sheet != nil || next != nil, initial: true) { _, shown in
+            router.playerPanelPresented = shown
+        }
+        .onDisappear { router.playerPanelPresented = false }
         .sheet(item: $sheet, onDismiss: resumeMenu) { destination in
             Group {
                 switch destination {
@@ -110,12 +118,16 @@ struct StudioPlayer: View {
         HStack(spacing: 6) {
             StudioButton(symbol: "chevron.down", title: .closePlayer, action: close)
                 .background(Studio.surface, in: Circle())
-            Text(context)
-                .font(.caption.weight(.bold)).lineLimit(1)
-                .modifier(PlayerTitle())
-                .scrollingTitle()
-                .frame(maxWidth: .infinity)
-                .accessibilityAddTraits(.isHeader)
+            if compact && radio.station == nil {
+                ReadingControls().frame(maxWidth: .infinity)
+            } else {
+                Text(context)
+                    .font(.caption.weight(.bold)).lineLimit(1)
+                    .modifier(PlayerTitle())
+                    .scrollingTitle()
+                    .frame(maxWidth: .infinity)
+                    .accessibilityAddTraits(.isHeader)
+            }
             StudioButton(symbol: "ellipsis", title: .more) { sheet = .menu }
                 .background(Studio.surface, in: Circle())
         }
@@ -165,8 +177,10 @@ struct StudioPlayer: View {
         } else if let track = audio.currentTrack {
             StudioSwipe(track: track) { visible in
                 StudioCover(track: visible, size: .full)
+                    .id(visible.id)
                     .frame(width: side, height: side)
             }
+            .modifier(ArtworkEndpoint())
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(localization[.swipeArtCover])
             .accessibilityValue(localization.title(of: track))
@@ -177,6 +191,7 @@ struct StudioPlayer: View {
                 @unknown default: break
                 }
             }
+            .modifier(OpenArtwork())
         }
     }
 
@@ -185,7 +200,7 @@ struct StudioPlayer: View {
             StudioTrackTitle()
                 .padding(.leading, 24)
                 .padding(.trailing, 16)
-            if radio.station == nil && audio.duration > 0 {
+            if radio.station == nil {
                 StudioProgress(compact: false).padding(.horizontal, 25).padding(.top, 4)
             }
             HStack(spacing: 0) {

@@ -6,10 +6,8 @@ extension AudioEngineManager {
 
     /// Plays the track at a place of the playing order.
     func jump(to place: Int) {
-        guard queue.playingOrder.indices.contains(place), place != queue.index else { return }
-        limits.didPlay()
-        queue.move(to: place, isBack: place < queue.index)
-        loadCurrent()
+        guard queue.positions.indices.contains(place), place != queue.index else { return }
+        skip(to: place, isBack: place < queue.index)
     }
 
     /// Starts the track when nothing else is there.
@@ -50,10 +48,10 @@ extension AudioEngineManager {
 
     /// The next track is often the same as before. Then it stays lined up, and nothing is interrupted.
     private func editQueue(_ change: (inout PlaybackQueue) -> Void) {
-        let before = queue.following.map { queue[$0].id }
+        let before = queue.following.map { queue[$0] }
         change(&queue)
         let place = queue.following
-        guard let place, queue[place].id == before else { return followingChanged() }
+        guard let place, queue[place].hasSameAudio(as: before) else { return followingChanged() }
         transition?.place = place
         updateNowPlaying()
     }
@@ -102,6 +100,7 @@ extension AudioEngineManager {
     }
 
     func followingChanged() {
+        if let ahead, !ahead.track.hasSameAudio(as: queue.skipTarget.map({ queue[$0] })) { stopPrefetch() }
         disarm()
         updateNowPlaying()
     }

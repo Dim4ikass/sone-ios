@@ -11,7 +11,7 @@ extension RecommendationStore {
         guard !entries.isEmpty else { return true }
         do {
             try await db.removeDislikes(entries)
-            try await reloadHidden()
+            try await reloadFilteredMixes()
             return true
         } catch {
             problem = .libraryFailure

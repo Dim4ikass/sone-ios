@@ -28,6 +28,7 @@ struct StudioTrackPanel: View {
                     StudioPlayerOptions(live: false, present: playerActions, drive: drive)
                 }
                 StudioShare(track: track, menu: true)
+                MixTrackActions(track: track, leavePanel: { dismiss() })
                 recommendationActions
                 if let select = extras.onSelect {
                     StudioActionRow(symbol: "checkmark.circle", title: .select) { dismiss(); select() }
@@ -109,6 +110,14 @@ struct StudioTrackPanel: View {
                 Task { await recommendations.allow(track) }
             }
         } else {
+            StudioActionRow(symbol: "hand.thumbsup", title: .tasteMore) {
+                dismiss()
+                recommendations.rate(track, more: true, toasts: toasts, localization: localization)
+            }
+            StudioActionRow(symbol: "hand.thumbsdown", title: .tasteLess) {
+                dismiss()
+                recommendations.rate(track, more: false, toasts: toasts, localization: localization)
+            }
             StudioActionRow(symbol: "minus.circle", title: .dislike) { hide(false) }
             if track.artist.flatMap(Credits.primary) != nil {
                 StudioActionRow(symbol: "nosign", title: .blockArtist) { hide(true) }

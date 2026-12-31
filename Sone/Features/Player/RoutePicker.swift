@@ -20,6 +20,8 @@ struct RoutePicker: UIViewRepresentable {
 struct OutputPill: View {
     var borderless = false
     var iconOnly = false
+    var album = false
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
 
@@ -36,13 +38,18 @@ struct OutputPill: View {
             if iconOnly {
                 label
             } else if borderless {
-                label.foregroundStyle(Color.green)
+                label
+                    .foregroundStyle(album ? RGB(0x38291E).color : Color.white)
+                    .background {
+                        Capsule().fill(album ? RGB(0xFFF3D8).color : RGB(0x101926).color.opacity(0.84))
+                            .frame(height: 32)
+                    }
             } else {
                 label.glassSurface(in: ControlShape(), interactive: true)
             }
         }
         .contentShape(Rectangle())
-        .animation(Motion.snappy, value: audio.outputInfo)
+        .animation(reduced ? nil : Motion.snappy, value: audio.outputInfo)
         .overlay {
             RoutePicker()
                 .accessibilityLabel(localization[.outputDevice])
@@ -58,11 +65,11 @@ struct OutputPill: View {
 
     private var routeLabel: some View {
         HStack(spacing: 6) {
-            symbol
+            symbol.foregroundStyle(borderless ? RGB(album ? 0x38291E : 0x93F0BF).color : Color.primary)
             Text(audio.outputInfo.name ?? localization[.output])
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
         }
-        .padding(.horizontal, borderless ? 0 : 12)
+        .padding(.horizontal, borderless ? 8 : 12)
     }
 }

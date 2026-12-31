@@ -9,7 +9,8 @@ struct PlayerRotationPolicy: ViewModifier {
     @Environment(\.scenePhase) private var phase
 
     func body(content: Content) -> some View {
-        let enabled = router.playerHasEntered && !car.isPresented && radio.station == nil
+        let enabled = router.isPlayerPresented && router.playerHasEntered && !router.playerPanelPresented
+            && !router.isDrawerOpen && router.quickAdd == nil && !car.isPresented && radio.station == nil
         content
             .onChange(of: enabled, initial: true) { _, value in
                 #if os(iOS)

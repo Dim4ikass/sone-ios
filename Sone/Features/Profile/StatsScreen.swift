@@ -8,9 +8,18 @@ struct StatsScreen: View {
 
     var body: some View {
         ScreenScaffold(title: localization[.stats]) {
-            LensPicker(title: localization[.statsPeriod], selection: period, items: Array(StatsPeriod.allCases)) {
-                localization[$0.titleKey]
+            Menu {
+                ForEach(StatsPeriod.allCases) { choice in
+                    Button { period.wrappedValue = choice } label: {
+                        Label(localization[choice.titleKey], systemImage: service.period == choice ? "checkmark" : "calendar")
+                    }
+                }
+            } label: {
+                Label(localization[service.period.titleKey], systemImage: "calendar")
+                    .font(.headline).frame(minHeight: 48)
             }
+            .accessibilityLabel(localization[.statsPeriod])
+            .accessibilityValue(localization[service.period.titleKey])
 
             if let problem = service.problem {
                 EmptyStateView(
@@ -19,7 +28,7 @@ struct StatsScreen: View {
                     text: localization[.statsLocal],
                     retry: { Task { await service.load() } }
                 )
-            } else if let stats = service.stats {
+            } else if let stats = service.stats, stats.period == service.period {
                 if stats.isEmpty {
                     EmptyStateView(
                         symbolName: "chart.bar",

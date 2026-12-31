@@ -17,6 +17,9 @@ struct MarqueeText: View {
     @State private var room: CGFloat = 0
     @State private var length: CGFloat = 0
     @State private var start = Date()
+    @State private var presented = LiveValue()
+    @State private var measuredText: String?
+
 
     /// Points per second, slow enough to read along.
     private static let speed: Double = 32
@@ -47,9 +50,16 @@ struct MarqueeText: View {
             .overlay(alignment: .leading) { if isMoving { strip } }
             .task(id: running && isMoving ? text : nil) {
                 ticking = false
+                if measuredText != text {
+                    measuredText = text
+                    presented.value = 0
+                }
                 guard running && isMoving else { return }
-                start = Date()
-                try? await Task.sleep(for: .seconds(Self.pause))
+                let elapsed = Double(presented.value)
+                start = Date().addingTimeInterval(-elapsed)
+                if elapsed < Self.pause {
+                    try? await Task.sleep(for: .seconds(Self.pause - elapsed))
+                }
                 guard !Task.isCancelled else { return }
                 ticking = true
             }
@@ -73,7 +83,10 @@ struct MarqueeText: View {
     private var strip: some View {
         let distance = length + Self.gap
         return TimelineView(.animation(minimumInterval: ProcessInfo.processInfo.isLowPowerModeEnabled ? 1.0 / 30 : 1.0 / 60, paused: !running || !ticking)) { context in
-            let place = ticking && running ? Self.place(at: context.date.timeIntervalSince(start), distance: distance) : 0
+            // The first paused frame reuses the actual last offset, even before a task resumes.
+            let time = ticking && running ? context.date.timeIntervalSince(start) : Double(presented.value)
+            let _ = presented.value = CGFloat(time)
+            let place = Self.place(at: measuredText == text ? time : 0, distance: distance)
             HStack(spacing: Self.gap) {
                 Text(text)
                 Text(text)

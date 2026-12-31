@@ -20,6 +20,12 @@ func testStudio() {
     router.isPlayerPresented = true
     router.open(.playlist("b"))
     check(!router.isPlayerPresented && router[path: .search] == [.playlist("b")], "Studio: player link opens selected stack")
+    let artist = AppRoute.artist(ArtistLink(name: "Example"))
+    router.open(artist)
+    router.open(artist)
+    check(router[path: .search] == [.playlist("b"), artist], "Studio: repeated artist taps add one destination")
+    router[path: .search].removeLast()
+    check(router[path: .search] == [.playlist("b")], "Studio: one back navigation restores the playlist")
 
     let portrait = StudioLayout(width: 402, height: 874, top: 62, bottom: 34)
     check(!portrait.landscape && portrait.cover == 354 && abs(portrait.above - 52) < 1 &&
@@ -97,6 +103,8 @@ func testStudio() {
     check(StudioMotion.seek(0.5, duration: 180, started: first, queue: queue) == 90, "Studio: seek maps to duration")
     let thumb = SeekHandle(fraction: 0.25, isCurved: false)
     let drag = SeekDrag(initial: thumb, anchor: first, fraction: 0.25)
+    check(drag.preview(in: queue) == 0.25 && drag.preview(in: changed) == nil,
+          "seek: a reordered queue immediately releases the display to the playback clock")
     let shift = CGSize(width: 80, height: 0)
     check(drag.time(.zero, width: 320, duration: 180, queue: queue) == nil, "seek: ignore tap even inside thumb")
     check(drag.time(shift, width: 320, duration: 180, queue: queue) == 90, "seek: drag retains pickup offset")
@@ -115,6 +123,7 @@ func testStudio() {
     check(StudioMotion.seek(.nan, duration: 180, started: first, queue: queue) == nil &&
           StudioMotion.seek(0.5, duration: 0, started: first, queue: queue) == nil, "Studio: reject invalid seek")
     queue.move(to: 1)
+    check(drag.preview(in: queue) == nil, "seek: duplicate track IDs cannot retain a stale preview")
     check(drag.time(shift, width: 320, duration: 180, queue: queue) == nil, "seek: changed queue cancels drag")
     check(StudioMotion.step(pan(-120), started: first, queue: queue) == 0 &&
           StudioMotion.seek(0.5, duration: 180, started: first, queue: queue) == nil,

@@ -23,13 +23,14 @@ enum GalleryBounds {
 /// that would start playback observers, network requests or navigation while flipping between designs.
 struct DesignSample: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var appearance: AppearanceStore
     let design: AppDesignStyle
     let page: L10nKey
     let dark: Bool
 
     private var isDark: Bool { design == .blockworld || dark }
     private var tokens: DesignTokens { design.tokens }
-    private var wallpaper: Wallpaper { design.defaultWallpaper.resolvedBlock() }
+    private var wallpaper: Wallpaper { appearance.preferences(for: design).wallpaper.resolvedBlock() }
     private var accent: Color { wallpaper.accent.readable(on: tokens.palette(isDark: isDark).surface).color }
 
     var body: some View {
@@ -58,7 +59,7 @@ struct DesignSample: View {
         .padding(14)
         .frame(width: 244, height: 374)
         .background {
-            WallpaperPreview(wallpaper: wallpaper, isDark: isDark, flattenScene: true)
+            DesignBackdrop(style: design, dark: isDark)
                 .overlay { (isDark ? Color.black : Color.white).opacity(0.3) }
         }
         .clipShape(shape)

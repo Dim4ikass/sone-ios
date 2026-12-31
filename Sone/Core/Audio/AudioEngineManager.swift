@@ -25,7 +25,7 @@ final class AudioEngineManager: ObservableObject {
     @Published var speed = PlaybackSpeed()
     /// Set by the sleep timer. The queue does not go on by itself then.
     var stopsAfterTrack = false {
-        didSet { if stopsAfterTrack, !oldValue { disarm() } }
+        didSet { if stopsAfterTrack, !oldValue { stopPrefetch(); disarm() } }
     }
 
     /// Similar tracks follow when the queue ends.
@@ -94,7 +94,7 @@ final class AudioEngineManager: ObservableObject {
 
     var next: NextTrack?
     /// The track that is loaded to the disk long before its turn, see `cacheNext`.
-    var ahead: (track: Track.ID, task: Task<Void, Never>)?
+    var ahead: (track: Track, task: Task<Void, Never>)?
     var transition: Transition?
     /// The previous track during a crossfade.
     var outgoing: (voice: Voice, fade: TimeInterval, curve: CrossfadeCurve)?
@@ -111,6 +111,8 @@ final class AudioEngineManager: ObservableObject {
 
     var autoplayTask: Task<Void, Never>?
     var loadTask: Task<Void, Never>?
+    var networkAttempt = 0
+    var networkResumeAt: TimeInterval = 0
     /// See `SkipCoalescer`.
     var skips = SkipCoalescer()
     var skipTask: Task<Void, Never>?

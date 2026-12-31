@@ -38,12 +38,10 @@ struct ArtistScreen: View {
         GeometryReader { frame in
             let screen = frame.size.height + frame.safeAreaInsets.top + frame.safeAreaInsets.bottom
             let height = max(230, min(520, screen * 0.52))
-            // What the status bar and the navigation bar take. The portrait reaches up behind both of them.
-            let top = max(0, frame.safeAreaInsets.top, frame.frame(in: .global).minY)
-            ScreenScaffold(title: "", artworkInset: top) {
-                ArtistPortrait(name: name, page: page, height: height, topInset: top, scroll: scroll)
+            ScreenScaffold(title: "") {
+                ArtistPortrait(name: name, page: page, height: height, scroll: scroll)
                     .padding(.horizontal, -Metrics.margin)
-                    .padding(.top, -(Metrics.gap + top))
+                    .padding(.top, -Metrics.gap)
                     .padding(.bottom, -Metrics.gap)
                 actions
                 sections
@@ -51,7 +49,7 @@ struct ArtistScreen: View {
             .onScrollGeometryChange(for: CGFloat.self) { geometry in
                 // Beyond the portrait nothing changes any more. Below zero the page is pulled down.
                 let distance = (geometry.contentOffset.y + geometry.contentInsets.top).rounded()
-                return max(-height, min(height + top, distance))
+                return max(-height, min(height, distance))
             } action: { _, distance in
                 scroll.show(distance)
             }

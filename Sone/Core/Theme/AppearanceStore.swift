@@ -6,26 +6,26 @@ import UIKit
 /// current cover.
 @MainActor
 final class AppearanceStore: ObservableObject {
-    private enum StorageKey {
-        static let design = "settings.design"
-        static let wallpaper = "settings.wallpaper"
-        static let isAdaptive = "settings.adaptiveWallpaper"
-        static let blurred = "settings.wallpaperBlurred"
-        static let legacySolid = "settings.opaqueSurfaces"
-        static let crop = "settings.wallpaperCrop"
-    }
-
     /// The design of the last tap, a moment before the app shows it.
     @Published private(set) var chosenDesign: AppDesignStyle
 
-    /// A wallpaper of another design gives way to the default one. The user's photo stays.
+    func preferences(for style: AppDesignStyle) -> DesignPreferences {
+        let active = DesignPreferences(wallpaper: wallpaper, adaptive: isAdaptive, blurred: wallpaperBlurred)
+        return design == style ? active : active.resolve(style, in: defaults)
+    }
+
     @Published private(set) var design: AppDesignStyle {
         didSet {
             guard design != oldValue else { return }
             defaults.set(design.rawValue, forKey: StorageKey.design)
             ActiveDesign.shared.style = design
             chosenDesign = design
-            if !wallpaper.suits(design) { wallpaper = design.defaultWallpaper }
+            let previous = DesignPreferences(wallpaper: wallpaper, adaptive: isAdaptive, blurred: wallpaperBlurred)
+            previous.save(oldValue, in: defaults)
+            let next = previous.resolve(design, in: defaults)
+            wallpaper = next.wallpaper
+            isAdaptive = next.adaptive
+            wallpaperBlurred = next.blurred
         }
     }
 
@@ -46,7 +46,7 @@ final class AppearanceStore: ObservableObject {
     @Published var isAdaptive: Bool {
         didSet {
             defaults.set(isAdaptive, forKey: StorageKey.isAdaptive)
-            if isAdaptive != oldValue, tones != nil, canRepaint(wallpaper) { render() }
+            if !isSwitching, isAdaptive != oldValue, tones != nil, canRepaint(wallpaper) { render() }
         }
     }
 
@@ -55,6 +55,8 @@ final class AppearanceStore: ObservableObject {
     }
 
     @Published private(set) var photo: WallpaperPhoto?
+    @Published var studio: StudioWallpaper { didSet { studio.persist(in: defaults) } }
+    @Published private(set) var photoBusy = false
     /// The part of the photo that is shown.
     @Published private(set) var crop: WallpaperCrop
     @Published private(set) var look: WallpaperLook
@@ -74,26 +76,12 @@ final class AppearanceStore: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        let storedDesign = defaults.string(forKey: StorageKey.design)
-        let design = storedDesign.flatMap(AppDesignStyle.init(stored:))?.available ?? .standard
-        if storedDesign != nil, storedDesign != design.rawValue {
-            defaults.set(design.rawValue, forKey: StorageKey.design)
-        }
+        let (design, wallpaper) = StorageKey.restore(in: defaults)
         self.design = design
         chosenDesign = design
         ActiveDesign.shared.style = design
-        let stored = defaults.string(forKey: StorageKey.wallpaper).flatMap(Wallpaper.init(rawValue:))
-        let wallpaper = stored.flatMap { $0.suits(design) ? $0 : nil } ?? design.defaultWallpaper
-        if defaults.string(forKey: StorageKey.wallpaper) != wallpaper.rawValue {
-            defaults.set(wallpaper.rawValue, forKey: StorageKey.wallpaper)
-        }
-        // Keep the user's old preference once, then decouple wallpapers from card opacity.
-        if defaults.object(forKey: StorageKey.blurred) == nil,
-           let previous = defaults.object(forKey: StorageKey.legacySolid) as? Bool {
-            defaults.set(previous, forKey: StorageKey.blurred)
-        }
-        defaults.removeObject(forKey: StorageKey.legacySolid)
         wallpaperBlurred = defaults.bool(forKey: StorageKey.blurred)
+        studio = StudioWallpaper(defaults: defaults)
         self.wallpaper = wallpaper
         let resolved = wallpaper.resolvedBlock()
         resolvedWallpaper = resolved
@@ -105,7 +93,7 @@ final class AppearanceStore: ObservableObject {
     }
 
     func preheat(_ selection: AppDesignStyle?) async {
-        let next = selection?.defaultWallpaper
+        let next = selection.map { preferences(for: $0).wallpaper }
         let target = next.flatMap { wallpaper == .photo || (tones != nil && paintsCover(on: $0)) ? nil : $0.resolvedBlock() }
         await painter.prepare(target, isDark: isDark)
     }
@@ -118,10 +106,10 @@ final class AppearanceStore: ObservableObject {
         switchTask?.cancel()
         // Back to the design that is still shown.
         guard change != nil || style != design else { return }
-        let next = wallpaper.suits(style) ? wallpaper : style.defaultWallpaper
+        let next = preferences(for: style)
         switchTask = Task { [weak self] in
             guard let self else { return }
-            let content = style == design ? nil : await paint(next)
+            let content = style == design ? nil : await paint(next.wallpaper, adaptive: next.adaptive)
             guard !Task.isCancelled else { return }
             isCovered = true
             await DesignSwitch.run(close: close) {
@@ -145,9 +133,7 @@ final class AppearanceStore: ObservableObject {
         look = WallpaperLook(id: look.id + 1, content: content, isOfDesign: true)
     }
 
-    // MARK: - Input
-
-    /// Runs once at the design root while active. Recalculate after a foreground change or local clock boundary.
+    /// Recalculate after a foreground change or local clock boundary.
     func followBlockClock() async {
         while !Task.isCancelled && wallpaper == .blockAuto {
             let now = Date()
@@ -185,22 +171,30 @@ final class AppearanceStore: ObservableObject {
 
     func loadPhoto() async {
         guard !isPhotoLoaded else { return }
-        let limit = WallpaperPhotoStore.screenLimit
-        let stored = await Task.detached(priority: .userInitiated) { WallpaperPhotoStore.load(limit: limit) }.value
+        let (stored, own) = await WallpaperPhotoStore.restore(in: defaults)
         // The user may have picked a new one in the meantime.
         guard !isPhotoLoaded else { return }
         isPhotoLoaded = true
         photo = stored
+        if let own { studio.photo = own }
         guard wallpaper == .photo else { return }
         if stored == nil { wallpaper = design.defaultWallpaper } else { photoChanged() }
     }
 
-    /// - Parameter isWallpaper: False for Studio, which leaves the wallpaper of the classic design alone.
-    func setPhoto(_ image: UIImage, crop: WallpaperCrop, isWallpaper: Bool = true) async throws {
-        photo = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.save(image) }.value
-        isPhotoLoaded = true
+    func setPhoto(_ image: UIImage, crop: WallpaperCrop, forStudio: Bool) async throws {
+        guard !photoBusy else { throw CancellationError() }
+        photoBusy = true
+        defer { photoBusy = false }
+        await loadPhoto()
+        let saved = try await WallpaperPhotoStore.shared.save(image, studio: forStudio)
+        if forStudio {
+            studio.crop = crop
+            studio.photo = saved
+            return
+        }
+        photo = saved
         setCrop(crop)
-        if wallpaper == .photo { photoChanged() } else if isWallpaper { wallpaper = .photo }
+        if wallpaper == .photo { photoChanged() } else { wallpaper = .photo }
     }
 
     func setCrop(_ crop: WallpaperCrop) {
@@ -208,24 +202,30 @@ final class AppearanceStore: ObservableObject {
         defaults.set(try? JSONEncoder().encode(crop), forKey: StorageKey.crop)
     }
 
-    /// Back to the default wallpaper of the design. The photo is deleted.
-    func reset() {
-        removePhoto()
-        wallpaper = design.defaultWallpaper
-    }
-
-    func removePhoto() {
-        WallpaperPhotoStore.delete()
-        isPhotoLoaded = true
-        photo = nil
-        if wallpaper == .photo { wallpaper = design.defaultWallpaper }
+    func resetPhoto(forStudio: Bool) async {
+        guard !photoBusy else { return }
+        photoBusy = true
+        defer { photoBusy = false }
+        if forStudio {
+            studio.clear()
+            defaults.set(false, forKey: StudioWallpaper.key)
+        } else {
+            photo = nil
+            wallpaper = design.defaultWallpaper
+        }
+        await WallpaperPhotoStore.shared.delete(studio: forStudio)
     }
 
     /// Everything as after installing.
-    func resetAll() {
+    func resetAll() async {
         switchTask?.cancel()
-        reset()
+        isPhotoLoaded = true
+        await resetPhoto(forStudio: true)
+        await resetPhoto(forStudio: false)
+        studio.wallpaperBlurred = false
         design = .standard
+        DesignPreferences.removeAll(in: defaults)
+        wallpaper = design.defaultWallpaper
         isAdaptive = false
         wallpaperBlurred = false
         setCrop(WallpaperCrop())
@@ -253,14 +253,14 @@ final class AppearanceStore: ObservableObject {
         return wallpaper.design != .blockworld && wallpaper.design != .aero && wallpaper.design != .neon
     }
 
-    private func paint(_ wallpaper: Wallpaper) async -> WallpaperLook.Content {
+    private func paint(_ wallpaper: Wallpaper, adaptive: Bool? = nil) async -> WallpaperLook.Content {
         let scene = wallpaper == self.wallpaper ? resolvedWallpaper : wallpaper.resolvedBlock()
         return await painter.paint(WallpaperPainter.Request(
             wallpaper: scene,
             photo: photo,
             isDark: isDark,
             smoothing: .off,
-            tones: paintsCover(on: wallpaper) ? tones : nil
+            tones: (adaptive ?? isAdaptive) && canRepaint(wallpaper) ? tones : nil
         ))
     }
 

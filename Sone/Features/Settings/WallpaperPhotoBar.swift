@@ -18,16 +18,22 @@ struct WallpaperPhotoBar: View {
     @State private var place: Action = .choose
     @State private var isQuestionPresented = false
     @State private var resetPhotoID: UUID?
+    @State private var resetDesign: AppDesignStyle?
 
     init(onChoose: @escaping () -> Void) {
         self.onChoose = onChoose
+    }
+
+    private var selectedPhoto: WallpaperPhoto? {
+        if choice.mode == .studio { return choice.showsStudioPhoto ? appearance.studio.photo : nil }
+        return appearance.photo
     }
 
     var body: some View {
         let custom = choice.mode == .classic && appearance.wallpaper != appearance.design.defaultWallpaper
         let height = max(Metrics.touchTarget, barHeight)
         Group {
-            if appearance.photo != nil || custom {
+            if selectedPhoto != nil || custom {
                 LensBar(items: [Action.choose, .reset], selection: place, height: height, onSelect: select) { action, _ in
                     label(action)
                 }
@@ -46,18 +52,17 @@ struct WallpaperPhotoBar: View {
             Button(localization[.cancel], role: .cancel) {}
             Button(localization[.wallpaperResetConfirm], role: .destructive) {
                 // Never remove a photo that arrived after the confirmation appeared.
-                guard appearance.photo?.id == resetPhotoID else { return }
-                if choice.mode == .studio {
-                    choice.showsStudioPhoto = false
-                    appearance.removePhoto()
-                } else if resetPhotoID != nil {
-                    appearance.reset()
-                } else {
-                    appearance.wallpaper = appearance.design.defaultWallpaper
+                Task {
+                    let studio = choice.mode == .studio
+                    guard !appearance.photoBusy, selectedPhoto?.id == resetPhotoID,
+                          resetDesign == (studio ? nil : appearance.design) else { return }
+                    if studio { choice.showsStudioPhoto = false }
+                    if resetPhotoID != nil { await appearance.resetPhoto(forStudio: studio) }
+                    else if !studio { appearance.wallpaper = appearance.design.defaultWallpaper }
                 }
             }
         } message: {
-            if resetPhotoID != nil { Text(localization[.wallpaperResetText]) }
+            if resetPhotoID != nil { Text(localization[choice.mode == .studio ? .studioResetText : .wallpaperResetText]) }
         }
         // However the question was closed, the lens goes back.
         .onChange(of: isQuestionPresented) { _, isPresented in
@@ -67,8 +72,10 @@ struct WallpaperPhotoBar: View {
 
     private func label(_ action: Action) -> some View {
         let coral = RGB(scheme == .dark ? 0xFF8980 : 0xB6322B).color
+        let choose: L10nKey = choice.mode == .studio && selectedPhoto != nil ? .changePhoto : .choosePhoto
+        let reset: L10nKey = choice.mode == .studio ? .wallpaperResetConfirm : .wallpaperReset
         return Label(
-            localization[action == .choose ? .choosePhoto : .wallpaperReset],
+            localization[action == .choose ? choose : reset],
             systemImage: action == .choose ? "photo" : "arrow.uturn.backward"
         )
         .font(.footnote.weight(.semibold))
@@ -84,7 +91,8 @@ struct WallpaperPhotoBar: View {
         case .choose:
             onChoose()
         case .reset:
-            resetPhotoID = appearance.photo?.id
+            resetDesign = choice.mode == .studio ? nil : appearance.design
+            resetPhotoID = selectedPhoto?.id
             place = .reset
             isQuestionPresented = true
         }

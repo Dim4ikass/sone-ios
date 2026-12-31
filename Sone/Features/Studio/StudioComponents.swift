@@ -63,18 +63,19 @@ enum StudioPalette {
     }
 }
 
-/// Ordinary headings move with the list. Only navigation and player controls need a pinned row.
+/// Only detail and player actions stay pinned. Tab headings and filters travel with the feed.
 struct StudioScroll<Header: View, Content: View>: View {
+    enum Placement { case tab, scrolling, navigation, player }
     let jump: Int
-    let pinned: Bool
+    let placement: Placement
     let onOffset: ((CGFloat) -> Void)?
     let header: Header
     let content: Content
 
-    init(jump: Int = 0, pinned: Bool = false, onOffset: ((CGFloat) -> Void)? = nil,
+    init(jump: Int = 0, placement: Placement = .scrolling, onOffset: ((CGFloat) -> Void)? = nil,
          @ViewBuilder header: () -> Header, @ViewBuilder content: () -> Content) {
         self.jump = jump
-        self.pinned = pinned
+        self.placement = placement
         self.onOffset = onOffset
         self.header = header()
         self.content = content()
@@ -83,20 +84,26 @@ struct StudioScroll<Header: View, Content: View>: View {
     var body: some View {
         ScrollViewReader { reader in
             Group {
-                if pinned {
-                    scroll.floatingTopBar { row }
-                } else {
+                switch placement {
+                case .tab:
+                    TabScroll(header: row, content: content)
+                case .scrolling:
                     scroll.sheetScrollEdges()
+                case .player:
+                    scroll.floatingTopBar { row }
+                case .navigation:
+                    // This destination owns the only back button. NavigationStack still owns the edge gesture.
+                    scroll.floatingTopBar { row }
+                        .toolbar(.hidden, for: .navigationBar)
                 }
             }
             .clearsBars()
-            .onChange(of: jump) { _, _ in reader.scrollTo("studio.top", anchor: .top) }
+            .onChange(of: jump) { _, _ in reader.scrollTo(ScrollHeader.start, anchor: .top) }
         }
     }
 
     private var row: some View {
         header.frame(maxWidth: .infinity, minHeight: Studio.target)
-            .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var scroll: some View {
@@ -112,8 +119,8 @@ struct StudioScroll<Header: View, Content: View>: View {
     private var list: some View {
         ScrollView {
             VStack(spacing: 0) {
-                Color.clear.frame(height: 0).id("studio.top")
-                if !pinned { row }
+                Color.clear.frame(height: 0).id(ScrollHeader.start)
+                if placement == .scrolling { row }
                 content
             }
             .background { FeedMomentum() }

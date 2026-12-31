@@ -2,13 +2,9 @@ import SwiftUI
 
 /// TrackTurn owns transitions; only the vinyl label needs a playback clock.
 struct PlayerArtwork: View {
-    @EnvironmentObject private var audio: AudioEngineManager
     let track: Track?
     let design: AppDesignStyle
     let side: CGFloat
-    var titleY: CGFloat?
-    var headerHeight: CGFloat = 0
-    @Environment(\.colorScheme) private var scheme
 
     var body: some View {
         Group {
@@ -24,7 +20,7 @@ struct PlayerArtwork: View {
                     CoverView(track: track, cornerRadius: side / 5, showsProgress: true)
                         .frame(width: side * 0.4, height: side * 0.4)
                         .clipShape(Circle())
-                        .modifier(VinylRotation())
+                        .modifier(VinylRotation(track: track))
                         .padding(6)
                         .background { Circle().fill(.black) }
                         .overlay { Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: 1) }
@@ -46,36 +42,7 @@ struct PlayerArtwork: View {
                     .overlay { ArtworkLight(design: design) }
                     .overlay { RoundedRectangle(cornerRadius: 28).strokeBorder(Color.white.opacity(0.8), lineWidth: 1) }
             case .neon, .milk:
-                if let titleY {
-                    let height = titleY + 92
-                    let shade = scheme == .dark ? Color.black : Color.white
-                    let square = max(side, height)
-                    let focus = ArtworkFocus(side: square, height: height, header: headerHeight, caption: titleY - 12)
-                    CoverView(track: track, cornerRadius: 0, showsProgress: true, edgeFocus: focus)
-                        .frame(width: square, height: square)
-                        .frame(width: side, height: height)
-                        .clipped()
-                        .overlay {
-                            LinearGradient(stops: [
-                                .init(color: .clear, location: max(0, titleY - 130) / height),
-                                .init(color: shade.opacity(0.12), location: (titleY - 78) / height),
-                                .init(color: shade.opacity(0.56), location: titleY / height),
-                                .init(color: shade.opacity(0.64), location: 1)
-                            ], startPoint: .top, endPoint: .bottom)
-                        }
-                        .mask {
-                            LinearGradient(stops: [
-                                .init(color: .white, location: (titleY - 72) / height),
-                                .init(color: .white.opacity(0.92), location: (titleY - 38) / height),
-                                .init(color: .white.opacity(0.52), location: titleY / height),
-                                .init(color: .white.opacity(0.09), location: (titleY + 53) / height),
-                                .init(color: .clear, location: 1)
-                            ], startPoint: .top, endPoint: .bottom)
-                        }
-                        .frame(width: side, height: side, alignment: .top)
-                } else {
-                    CoverView(track: track, cornerRadius: 0, showsProgress: true)
-                }
+                CoverView(track: track, cornerRadius: 0, showsProgress: true)
             default:
                 CoverView(track: track, cornerRadius: 27, showsProgress: true)
                     .overlay { ArtworkLight(design: design) }
@@ -83,7 +50,6 @@ struct PlayerArtwork: View {
             }
         }
         .contentShape(Rectangle())
-        .onTapGesture { if track != nil { audio.togglePlayPause() } }
         .accessibilityHidden(true)
     }
 
@@ -96,7 +62,7 @@ struct PlayerArtwork: View {
 }
 
 /// The clock redraws only the reflection. The decoded cover and its shadow stay still.
-private struct ArtworkLight: View {
+struct ArtworkLight: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var phase
@@ -108,9 +74,12 @@ private struct ArtworkLight: View {
             TimelineView(.animation(minimumInterval: 1.0 / 15)) { context in
                 let time = context.date.timeIntervalSinceReferenceDate
                 let wave = 0.5 + 0.5 * sin(time * 0.8)
-                if design == .neon || design == .milk {
-                    LinearGradient(colors: [.clear, Color.white.opacity(0.04 + wave * 0.13)],
-                                   startPoint: .center, endPoint: .bottom)
+                if design == .liquidGlass {
+                    let x = CGFloat(wave * 1.4 - 0.2)
+                    RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [.clear, .white.opacity(0.44), .clear],
+                                                     startPoint: UnitPoint(x: x - 0.22, y: 0),
+                                                     endPoint: UnitPoint(x: x + 0.22, y: 1)), lineWidth: 1)
                 } else {
                     let x = CGFloat(wave * 1.6 - 0.3)
                     RoundedRectangle(cornerRadius: 28).fill(LinearGradient(
@@ -135,17 +104,26 @@ private struct Grooves: Shape {
     }
 }
 
-private struct VinylRotation: ViewModifier {
+struct VinylRotation: ViewModifier {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.visualsPaused) private var visualsPaused
+    @Environment(\.playbackCovered) private var covered
+    @Environment(\.artworkTravelling) private var travelling
+    @Environment(\.playerArtworkSlots) private var slots
     @Environment(\.scenePhase) private var phase
+    let track: Track?
 
     func body(content: Content) -> some View {
-        let moving = audio.isPlaying && !visualsPaused && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        let current = track?.id == audio.currentTrack?.id
+        let enabled = current && !covered && !travelling && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled
+        let moving = audio.isPlaying && enabled
         // At 6 degrees per second a step is 0.4 degrees, more frames would only cost power.
         TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !moving)) { _ in
-            content.rotationEffect(.degrees(reduced ? 0 : audio.currentTime * 6))
+            let degrees = reduced || !current ? 0 : audio.currentTime * 6
+            content.rotationEffect(.degrees(degrees))
+                .onChange(of: PlayerStatus.turn(degrees), initial: true) { _, step in
+                    if current { slots?.status.vinylStep = step }
+                }
         }
     }
 }
@@ -162,6 +140,8 @@ struct PlayerTransport: View {
             Spacer(minLength: 0)
             if design.isStudio {
                 StudioPlayButton(design: design)
+            } else if design == .scrapbook {
+                ScrapbookPlay()
             } else {
                 PlayPauseButton(iconSize: isGlass ? 27 : 24, targetSize: isGlass ? 66 : 58)
                     .glassSurface(in: ControlShape(), interactive: true)

@@ -126,6 +126,7 @@ struct StudioCollectionPlaySlot: View {
 
 struct StudioCollectionHero: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var router: AppRouter
     let motion: StudioCollectionMotion
     let model: StudioCollectionData
@@ -138,7 +139,7 @@ struct StudioCollectionHero: View {
                 .frame(maxWidth: 250, maxHeight: 250)
                 .modifier(StudioArtworkTransform(progress: motion.progress))
                 .frame(maxWidth: .infinity)
-                .accessibilityHidden(true)
+                .accessibilityHidden(model.list == nil && model.picture == nil)
                 .padding(.bottom, 12)
             Text(model.title)
                 .font(model.artistPage || model.isMix || model.radioSource != nil
@@ -164,8 +165,11 @@ struct StudioCollectionHero: View {
     }
 
     @ViewBuilder private var artwork: some View {
-        if let list = model.list {
+        if let smart = model.smart {
+            SmartArtwork(list: smart)
+        } else if let list = model.list {
             StudioPlaylistArt(list: list, radius: Studio.radius, size: .full)
+                .modifier(PreviewArtwork(art: library.art(of: list), title: list.title))
         } else if model.favorites {
             StudioFavoriteArt()
         } else if (model.isMix || model.radioSource != nil) && model.tracks.count >= 3 {
@@ -185,6 +189,7 @@ struct StudioCollectionHero: View {
         } else if let track = model.picture {
             StudioCover(track: track, size: .full)
                 .clipShape(RoundedRectangle(cornerRadius: model.artistPage ? 128 : Studio.radius))
+                .modifier(PreviewArtwork(art: CoverArt(track), title: model.title))
         } else {
             ZStack {
                 Studio.surface

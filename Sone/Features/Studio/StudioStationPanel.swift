@@ -38,6 +38,7 @@ struct StudioStationPanel: View {
 }
 
 struct StudioStartPin: View {
+    @State private var sorting = false
     @Environment(\.dismiss) private var dismiss
     @EnvironmentObject private var pins: StartPinStore
     @EnvironmentObject private var localization: LocalizationManager
@@ -47,7 +48,7 @@ struct StudioStartPin: View {
     var body: some View {
         let pin = StartPin(target)
         let saved = pins.contains(pin)
-        return StudioActionRow(symbol: saved ? "pin.slash" : "pin", title: saved ? .unpinFromStart : .pinToStart) {
+        StudioActionRow(symbol: saved ? "pin.slash" : "pin", title: saved ? .unpinFromStart : .pinToStart) {
             dismiss()
             switch pins.toggle(pin) {
             case .pinned: toasts.show(localization[.pinned], symbolName: "pin.fill")
@@ -55,6 +56,11 @@ struct StudioStartPin: View {
             case .full:
                 toasts.show(String(format: localization[.pinLimit], StartPinStore.limit), symbolName: "exclamationmark.circle.fill")
             }
+        }
+        if saved && pins.pins.count > 1 {
+            StudioActionRow(symbol: "line.3.horizontal", title: .sortPins) { sorting = true }
+                .accessibilityHint(localization[.home])
+                .sheet(isPresented: $sorting) { PinOrder(home: true) }
         }
     }
 }

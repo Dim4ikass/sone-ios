@@ -7,6 +7,25 @@ extension AudioEngineManager {
         guard let track = currentTrack else { return }
         // The next attempt has to open the track again.
         loaded = nil
+        if track.site != nil, startsWhenReady,
+           let delay = LinkRepair.reconnectDelay(after: error, attempt: networkAttempt) {
+            networkAttempt += 1
+            state = .preparing
+            updateNowPlaying()
+            // A new selection cancels loadTask. Read the latest seek and pause state after the wait.
+            loadTask = Task { [weak self] in
+                do { try await Task.sleep(for: .milliseconds(delay)) } catch { return }
+                guard !Task.isCancelled, let self, currentTrack?.id == track.id, state == .preparing else { return }
+                guard startsWhenReady else {
+                    state = .paused
+                    updateNowPlaying()
+                    return
+                }
+                networkResumeAt = basePosition
+                load(track, at: basePosition, reconnecting: true)
+            }
+            return
+        }
         guard track.site != nil, LinkRepair.isBroken(error), let repair else { return giveUp(track, error) }
         state = .preparing
         updateNowPlaying()

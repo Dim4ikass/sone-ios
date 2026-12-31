@@ -64,10 +64,8 @@ struct TrackSwipes: ViewModifier {
             Task {
                 await library.toggle(track.id)
                 let isNowLiked = library.data.favorites.contains(track.id)
-                guard !hasHeart, isNowLiked != isLiked else { return }
-                toasts.show(
-                    localization[isNowLiked ? .liked : .unliked], symbolName: isNowLiked ? "heart.fill" : "heart.slash.fill"
-                )
+                // Removing a favorite has its own undo action, shared by every surface.
+                if !hasHeart, isNowLiked, !isLiked { toasts.show(localization[.liked], symbolName: "heart.fill") }
             }
         }
     }

@@ -30,11 +30,34 @@ func testRecommendations() async throws {
 
     testOfflineQuota()
     testOfflineQuotaFull()
+    try await testStudioWallpaper(folder)
     try await testHomeResume(folder)
     try await testReviewedDuplicates(folder)
+    try await testLibraryUndo(folder)
     try await testDislikesDatabase(folder)
     try await testRadioDatabase(folder)
     try await testPlaylistSuggestionsDatabase(folder)
+    try await testMixQuality(folder)
+    try await testListeningRecap(folder)
+}
+
+private func testListeningRecap(_ folder: URL) async throws {
+    let db = makeLibrary(folder)
+    try await db.sync("test") { journal in
+        try journal.db.script("""
+        INSERT INTO play_history(started_at,listened_sec) VALUES
+          (unixepoch('now','localtime','start of month','-12 months','+2 days','utc'),180),
+          (unixepoch('now','localtime','start of month','-1 month','utc'),60),
+          (unixepoch('now','localtime','start of month','utc')-1,60),
+          (unixepoch('now','localtime','start of month','utc'),240)
+        """)
+    }
+    let last = try await db.listeningStats(.previousMonth)
+    let year = try await db.listeningStats(.lastYear)
+    check(last.totalMinutes == 2 && last.playCount == 2 && (28...31).contains(last.dayCount),
+          "recap: include both ends of previous month, exclude this month")
+    check(year.totalMinutes == 3 && year.playCount == 1 && year.hours.reduce(0, +) == 3,
+          "recap: same local month last year")
 }
 
 private func makeLibrary(_ folder: URL) -> LibraryDatabase {
@@ -252,6 +275,47 @@ private func testPlaylistSuggestionsDatabase(_ folder: URL) async throws {
           "playlist suggestions offline fallback: orders fresh match, fresh other, then excluded and skips members/dislikes")
 }
 
+private func testLibraryUndo(_ folder: URL) async throws {
+    let db = makeLibrary(folder)
+    let list = try await db.createPlaylist("Undo")
+    let a = try await seedOnlineTrack(db, externalID: "u1", title: "Northern", artist: "Alpha")
+    let b = try await seedOnlineTrack(db, externalID: "u2", title: "Southern", artist: "Beta")
+    let c = try await seedOnlineTrack(db, externalID: "u3", title: "Midday", artist: "Beta")
+    try await db.add([a,b,c], toPlaylist: list)
+    _ = try await db.toggleFavorite(b)
+    _ = try await db.toggleFavorite(c)
+    let before = try await db.snapshot()
+    for preview in ["0","1"] {
+        _ = try await db.sync("test") { journal in
+            try journal.db.rows("UPDATE tracks SET preview=? WHERE id=?", [preview,b])
+        }
+        let result = try await db.editFavorite(b)
+        guard let removed = result.removed, let songs = try await db.remove([a,b], fromPlaylist: list) else {
+            check(false, "undo: deleted rows provide receipts")
+            return
+        }
+        try await db.restoreRemoval(removed)
+        try await db.restoreRemoval(songs)
+        try await db.restoreRemoval(songs)
+        let after = try await db.snapshot()
+        check(before.favorites == after.favorites && before.playlists == after.playlists,
+              "undo: keep favorite dates and multi-selection position, preview \(preview)")
+    }
+    let fuzzy = try await db.search(["nrothern"], suggest: true)
+    let literal = try await db.search(["southern"], suggest: true)
+    check(fuzzy.map(\.track.id) == [a] && literal.map(\.track.id) == [b], "search: local typo, literal result wins")
+    guard let removed = try await db.editFavorite(b).removed,
+          let songs = try await db.remove([b], fromPlaylist: list) else { return }
+    _ = try await db.sync("test") { journal in
+        try journal.db.rows("UPDATE tracks SET external_id='replacement' WHERE id=?", [b])
+    }
+    try await db.restoreRemoval(removed)
+    try await db.restoreRemoval(songs)
+    let changed = try await db.snapshot()
+    check(!changed.favorites.contains(b) && changed.playlists.first?.entries.contains(where: { $0.trackID == b }) == false,
+          "undo: a different source with the old row number cannot inherit a membership")
+}
+
 private func testReviewedDuplicates(_ folder: URL) async throws {
     let db = makeLibrary(folder)
     let id = try await db.createPlaylist("Review")
@@ -309,11 +373,71 @@ private func testOfflineQuota() {
 }
 
 @MainActor
+private func testStudioWallpaper(_ folder: URL) async throws {
+    let suite = "sone.tests.wallpaper.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let original = WallpaperCrop(zoom: 1.7, x: 0.3, y: 0.55)
+    let replacement = WallpaperCrop(zoom: 2.1, x: 0.6, y: 0.4)
+    defaults.set(try JSONEncoder().encode(original), forKey: "settings.wallpaperCrop")
+    defaults.set(true, forKey: "ui.studio.wallpaper")
+    check(!StudioWallpaper.migrateSharedPhoto(in: defaults), "Studio stays black with a legacy classic preset")
+    defaults.set("photo", forKey: "settings.wallpaper")
+    check(!StudioWallpaper.enabled(in: defaults), "Choosing a classic photo later cannot activate Studio")
+    defaults.removeObject(forKey: StudioWallpaper.key)
+    check(StudioWallpaper.migrateSharedPhoto(in: defaults), "Studio accepts a legacy shared selection")
+    let directory = folder.appendingPathComponent("wallpaper", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let files = WallpaperPhotoStore(directory: directory)
+    let classic = await files.fileURL(studio: false)
+    let studio = await files.fileURL(studio: true)
+    let first = Data([1, 2, 3]), second = Data([4, 5, 6])
+    try first.write(to: classic)
+    try await files.migrateStudioCopy()
+    check(try Data(contentsOf: studio) == first, "Studio migrates the private JPEG byte for byte")
+    let appearance = AppearanceStore(defaults: defaults)
+    check(appearance.studio.crop == original, "Studio starts with the legacy crop")
+    appearance.studio.crop = replacement
+    appearance.studio.wallpaperBlurred = true
+    try second.write(to: studio)
+    try await files.migrateStudioCopy()
+    let restored = AppearanceStore(defaults: defaults)
+    check(!StudioWallpaper.migrateSharedPhoto(in: defaults) && restored.studio.crop == replacement
+          && restored.studio.wallpaperBlurred && !restored.wallpaperBlurred, "Studio retains its own sharpness and crop on restart")
+    check(try Data(contentsOf: studio) == second, "Migration never overwrites a newer Studio photo")
+    await files.delete(studio: true)
+    restored.studio.clear()
+    InterfaceChoice(defaults: defaults).showsStudioPhoto = false
+    let reset = AppearanceStore(defaults: defaults)
+    check(!StudioWallpaper.enabled(in: defaults) && reset.studio.crop == WallpaperCrop()
+          && reset.crop == original && reset.wallpaper == .photo, "Studio reset is local to Studio")
+    check(try Data(contentsOf: classic) == first, "Studio reset keeps the classic JPEG")
+    check(!FileManager.default.fileExists(atPath: studio.path), "Studio reset clears its own private copy")
+}
+
+@MainActor
 private func testHomeResume(_ folder: URL) async throws {
     let suite = "sone.tests.home.resume"
     let defaults = UserDefaults(suiteName: suite)!
     defaults.removePersistentDomain(forName: suite)
     defer { defaults.removePersistentDomain(forName: suite) }
+
+    let labels = LocalizationManager(defaults: defaults)
+    let personal = MixKind.personal.map { Mix(kind: $0, tracks: []) }
+    let genres = MixKind.genres.reversed().map { Mix(kind: $0, tracks: []) }
+    let shelf = personal + genres
+    for language in AppLanguage.allCases {
+        labels.language = language
+        let word = language == .ru ? "Микс " : "Mix "
+        for (index, mix) in genres.enumerated() {
+            let expected = word + String(index + 1)
+            check(mix.kind.displayName(labels, in: shelf) == expected, "genre: title includes only its personal number")
+            check(mix.kind.displayName(labels, in: genres) == expected, "genre: named cards never change numbering")
+        }
+        for mix in personal {
+            check(mix.kind.displayName(labels, in: shelf) == labels[mix.kind.titleKey], "named mixes keep their title")
+        }
+    }
 
     // Saved layouts from before the shelf existed.
     defaults.set(["mixes", "pins", "finds", "releases", "recent", "charts"], forKey: "home.order")

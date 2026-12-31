@@ -8,7 +8,9 @@ func testPlayerPhases() {
     check(SheetMotion.cornerRadius(offset: 7) == 7 && SheetMotion.cornerRadius(offset: 100) == 24,
           "sheet: only exposed corners round while moving")
     for height: CGFloat in [568, 667, 844, 874, 932] {
-        check(PlayerSpacing.neonTitle(height: height) == height * 0.56, "Neon title below midpoint")
+        check(PlayerSpacing.neonCrop(width: 720, height: height) == height * 0.56 &&
+              PlayerSpacing.neonCrop(width: 320, height: height) == min(320, height * 0.56),
+              "Neon: stable crop for a placeholder, preview and late full image")
     }
     for design in AppDesignStyle.allCases {
         check(PlayerSpacing.extra(height: 620, header: 100, cover: 355, design: design) == 0, "compact player: \(design)")
@@ -18,6 +20,13 @@ func testPlayerPhases() {
     testArtistPhase()
     testFadeCurves()
     testCoverSwipe()
+    check(PlayerSpacing.coverSide(width: 720, height: 900, design: .neon) == 720 &&
+          PlayerSpacing.coverSide(width: 720, height: 900, design: .liquidGlass) <= 512,
+          "player: only edge-to-edge art fills the wide portrait viewport")
+    check(PlayerSpacing.artInset(side: 300, design: .blockworld) == 13 &&
+          PlayerSpacing.artInset(side: 300, design: .aero) == 6,
+          "player: flight measures the artwork inside the decorative frame")
+    testPlayerStatus()
     let silent = [Float](repeating: 0, count: 32)
     let loud = [Float](repeating: 1, count: 32)
     let measure = SignalEnvelope.measure
@@ -30,6 +39,40 @@ func testPlayerPhases() {
     meter.publish(.init(repeating: 1), at: 1)
     check(meter.read(at: 1.025)[0] > 0 && meter.read(at: 1.025)[0] < 1, "meter attack")
     check(meter.read(at: 1.1)[0] == 1 && meter.read(at: 1.5) == .zero, "meter release")
+}
+
+private func testPlayerStatus() {
+    let edge = (0..<1024).map { index -> Double in
+        let row = index / 32
+        let column = index % 32
+        return (row < 5 || row > 20) && (column < 8 || column >= 24) ? 1 : 0
+    }
+    let frame = CGRect(x: 0, y: 0, width: 320, height: 260)
+    func light(_ image: [Double], scroll: CGFloat) -> Bool? {
+        PlayerStatus.background(image, side: 32, frame: frame.offsetBy(dx: 0, dy: -scroll),
+                                width: 320, top: 44, vinylTurn: nil)
+    }
+    let dark = light(Array(repeating: 0, count: 1024), scroll: 0)
+    let late = light(edge, scroll: 0)
+    check(dark == false && late == true && light(edge.map { 1 - $0 }, scroll: 0) == false,
+          "status: a late cover supersedes the placeholder, only the visible clock and signal areas count")
+    check(light(edge, scroll: 100) == false && light(edge, scroll: 210) == true &&
+          light(edge, scroll: 245) == nil && light(edge, scroll: 100) == false,
+          "status: sample the real crop through the last visible row and reverse")
+    check(PlayerStatus.requested(dark, settled: true, active: true, covered: false) == false &&
+          PlayerStatus.requested(late, settled: true, active: true, covered: true) == nil &&
+          PlayerStatus.requested(late, settled: true, active: true, covered: false) == true,
+          "status: lyrics release the override; closing them uses the image that just arrived")
+    let disc = CGRect(x: -100, y: -100, width: 520, height: 520)
+    let split = [Double](repeating: 1, count: 512) + [Double](repeating: 0, count: 512)
+    func vinyl(_ degrees: Double) -> Bool? {
+        PlayerStatus.background(split, side: 32, frame: disc, width: 320, top: 44,
+                                vinylTurn: PlayerStatus.turn(degrees))
+    }
+    check(vinyl(0) == true && vinyl(180) == false && vinyl(360) == true,
+          "status: Silk reads the rotated portion of one picture, not its overall brightness")
+    check(PlayerStatus.turn(0) == PlayerStatus.turn(2) && PlayerStatus.turn(6) == 1,
+          "status: vinyl reuses its clock in discrete steps")
 }
 
 private func testSeekHandle() {

@@ -62,20 +62,21 @@ struct WhatsNewSheet: View {
     private static let margin: CGFloat = 24
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                header
-                news
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 28) {
+                    header
+                    news
+                }
+                .padding(.horizontal, Self.margin)
+                .padding(.top, 40)
+                .padding(.bottom, Self.margin)
             }
-            .padding(.horizontal, Self.margin)
-            .padding(.top, 40)
-            .padding(.bottom, Self.margin)
+            .sheetScrollEdges()
+            .scrollIndicators(.hidden)
+            .scrollBounceBehavior(.basedOnSize)
+            doneBar
         }
-        .sheetScrollEdges()
-        .scrollIndicators(.hidden)
-        .scrollBounceBehavior(.basedOnSize)
-        // The list ends above this bar, and scrolls away behind a surface instead of behind the button alone.
-        .safeAreaInset(edge: .bottom, spacing: 0) { doneBar }
         .presentationDetents([.large])
         .presentationDragIndicator(.visible)
         .glassSheet()
@@ -127,7 +128,6 @@ struct WhatsNewSheet: View {
         .buttonStyle(.pressable(haptic: true))
         .padding(.horizontal, Self.margin)
         .padding(.vertical, 12)
-        .background { BarBackdrop(edge: .bottom).ignoresSafeArea(edges: .bottom) }
     }
 }
 

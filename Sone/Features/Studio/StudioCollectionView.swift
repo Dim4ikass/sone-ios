@@ -17,6 +17,7 @@ struct StudioCollectionView<Extra: View>: View {
     @State private var searching = false
     @State private var jump = 0
     @State private var songs = StudioCollectionSongs()
+    @StateObject private var display = LibraryDisplay()
     @State private var answered: StudioCollectionQuery?
     @State private var dialogs = PlaylistDialogs()
     @State private var sheet: Sheet?
@@ -58,7 +59,7 @@ struct StudioCollectionView<Extra: View>: View {
     var body: some View {
         let request = query
         let visible = active && !paused && phase == .active
-        StudioScroll(jump: jump, pinned: true, onOffset: { motion.offset($0) }) {
+        StudioScroll(jump: jump, placement: .navigation, onOffset: { motion.offset($0) }) {
             header
         } content: {
             VStack(alignment: .leading, spacing: 10) {
@@ -86,6 +87,7 @@ struct StudioCollectionView<Extra: View>: View {
                 } else {
                     StudioCollectionRows(songs: songs, chosen: $chosen, remove: model.list == nil ? nil : remove,
                                          radioSource: model.radioSource, isMix: model.isMix)
+                        .padding(.trailing, songs.letters.isEmpty ? 0 : 12)
                 }
                 if !searching && chosen == nil { extra }
             }
@@ -96,6 +98,7 @@ struct StudioCollectionView<Extra: View>: View {
                 StudioCollectionWash(track: model.picture, custom: model.list?.customCover)
             }
         }
+        .modifier(LibraryIndex(display: display))
         .environment(\.barHeight, barHeight + (chosen == nil ? 0 : 72))
         .background { Studio.background.ignoresSafeArea() }
         .scrollDismissesKeyboard(.immediately)
@@ -127,6 +130,7 @@ struct StudioCollectionView<Extra: View>: View {
             )
             guard !Task.isCancelled else { return }
             songs = prepared
+            display.letters = prepared.letters
             answered = request
             if let ids = request.ids, chosen != nil { chosen?.formIntersection(ids) }
         }

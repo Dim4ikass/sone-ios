@@ -4,8 +4,6 @@ import SwiftUI
 struct StudioProgress: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
-    @Environment(\.visualsPaused) private var paused
-    @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var scrub: SeekDrag?
     let compact: Bool
@@ -13,27 +11,25 @@ struct StudioProgress: View {
     init(compact: Bool) { self.compact = compact }
 
     var body: some View {
-        let stopped = paused || !audio.isPlaying || phase != .active || scrub != nil
-        TimelineView(.animation(minimumInterval: compact ? 0.25 : 0.1, paused: stopped)) { _ in
-            let duration = audio.duration
-            let fraction = scrub?.anchor == StudioAnchor(audio.queue) ? scrub?.fraction : nil
-            let time = fraction.map { $0 * duration } ?? audio.currentTime
-            let share = duration > 0 ? min(1, max(0, time / duration)) : 0
+        PlaybackClock(compact: compact, scrub: scrub) { sample in
+            let duration = sample.duration
+            let time = sample.time
+            let share = sample.fraction
             if compact {
                 rail(share, height: 2)
                     .accessibilityHidden(true)
                     .allowsHitTesting(false)
             } else {
                 VStack(spacing: -13) {
-                    seekBar(share)
+                    seekBar(share, time: time)
                     HStack {
                         Text(time.playbackText)
                         Spacer(minLength: 0)
-                        Text("−" + max(0, duration - time).playbackText)
+                        Text(duration > 0 ? "−" + (duration - time).playbackText : "–:––")
                     }
                     .font(.caption2)
                     .monospacedDigit()
-                    .foregroundStyle(Studio.secondary)
+                    .foregroundStyle(Color.white.opacity(0.86))
                     .allowsHitTesting(false)
                 }
                 .accessibilityElement(children: .ignore)
@@ -59,20 +55,24 @@ struct StudioProgress: View {
         .frame(height: height)
     }
 
-    private func seekBar(_ share: Double) -> some View {
+    private func seekBar(_ share: Double, time: TimeInterval) -> some View {
         GeometryReader { proxy in
             let width = max(1, proxy.size.width)
             let handle = SeekHandle(fraction: share, isCurved: false)
+            let held = scrub?.preview(in: audio.queue) != nil
             let bounds = CGRect(origin: .zero, size: proxy.size)
             ZStack(alignment: .leading) {
                 rail(share, height: 4)
                 Circle().fill(Color.white)
-                    .frame(width: 12, height: 12)
-                    .scaleEffect(scrub == nil ? 1 : 1.4)
-                    .animation(reduced ? nil : Motion.snappy, value: scrub != nil)
-                    .offset(x: share * width - 6)
+                    .frame(width: 16, height: 16)
+                    .scaleEffect(held ? 1.45 : 1)
+                    .animation(reduced ? nil : Motion.snappy, value: held)
+                    .offset(x: share * width - 8)
             }
             .frame(height: 44)
+            .overlay {
+                if held { SeekPreview(time: time, handle: handle, bounds: bounds) }
+            }
             .modifier(SeekGesture(handle: handle, bounds: bounds, scrub: $scrub))
         }
         .frame(height: 44)

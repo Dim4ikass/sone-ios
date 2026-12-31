@@ -14,6 +14,7 @@ struct StudioListPanel: View {
         StudioScroll {
             StudioActionHeader(title: current.title, subtitle: String(format: localization[.trackCount], current.entries.count)) {
                 StudioPlaylistArt(list: current, radius: 4)
+                    .modifier(PreviewArtwork(art: library.art(of: current), title: current.title))
             }
         } content: {
             VStack(spacing: 0) {
@@ -60,6 +61,7 @@ struct StudioAlbumPanel: View {
         StudioScroll {
             StudioActionHeader(title: album.title, subtitle: album.artist) {
                 ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 4, size: .row)
+                    .modifier(PreviewArtwork(art: CoverArt(library.picture(of: album)), title: album.title))
             }
         } content: {
             VStack(spacing: 0) {

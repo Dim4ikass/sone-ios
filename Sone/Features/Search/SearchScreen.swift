@@ -21,7 +21,7 @@ struct SearchScreen: View {
             SearchField(text: $search.query)
                 .onSubmit { search.remember() }
             if isIdle {
-                SearchHistoryList().transition(.opacity)
+                SearchHistoryList().id(search.session).transition(.opacity)
                 ExploreOverview().transition(.opacity)
             } else if search.hasPlaylistLink {
                 LinkImportCard(link: search.query).transition(.opacity)
@@ -45,6 +45,7 @@ struct TrackList: View {
     let queue: [Track]
     var linksArtist = true
     var allowsSwipes = false
+    var onPlay: ((Track) -> Void)? = nil
 
     var body: some View {
         let downloaded = Set(library.data.downloads)
@@ -52,7 +53,8 @@ struct TrackList: View {
         LazyVStack(spacing: 0) {
             ForEach(tracks) { track in
                 let row = TrackRow(
-                    track: track, queue: queue, linksArtist: linksArtist, isDownloaded: downloaded.contains(track.id)
+                    track: track, queue: queue, linksArtist: linksArtist, isDownloaded: downloaded.contains(track.id),
+                    isLiked: liked.contains(track.id), onPlay: onPlay
                 )
                 if allowsSwipes {
                     row.modifier(TrackSwipes(track: track, isLiked: liked.contains(track.id)))

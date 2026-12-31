@@ -9,6 +9,8 @@ final class DrawerPull: ObservableObject {
     static let width: CGFloat = 312
     /// Reaches a little further, so that the shadow is gone as well.
     static let distance = width + 24
+    /// Studio uses a wider panel. Both designs project the actual distance on screen.
+    var travel = DrawerPull.distance
 
     /// What can be seen, also in the middle of an animation.
     let live = LiveValue()
@@ -20,7 +22,7 @@ final class DrawerPull: ObservableObject {
     func begin() { live.grab() }
 
     func move(by translation: CGFloat) {
-        progress = min(1, max(0, live.grabbed + translation / Self.distance))
+        progress = min(1, max(0, live.grabbed + translation / travel))
     }
 
     /// Goes to the end where the movement leads. Without a value it goes back to where it came from.
@@ -29,8 +31,8 @@ final class DrawerPull: ObservableObject {
         let velocity = value?.velocity.x ?? 0
         let isOpen = value == nil
             ? router.isDrawerOpen
-            : Motion.projected(current * Self.distance, velocity: velocity) > Self.distance / 2
-        let distance = ((isOpen ? 1 : 0) - current) * Self.distance
+            : Motion.projected(current * travel, velocity: velocity) > travel / 2
+        let distance = ((isOpen ? 1 : 0) - current) * travel
         let animation = Motion.overlayRelease(velocity: velocity, distance: distance, reduced: reduced)
         withAnimation(animation) {
             progress = nil
@@ -46,9 +48,12 @@ struct DrawerLayer: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorScheme) private var colorScheme
     @ObservedObject private var pull: DrawerPull
+    @State private var width = DrawerPull.width
+    private let studio: Bool
 
-    init(pull: DrawerPull) {
+    init(pull: DrawerPull, studio: Bool = false) {
         self.pull = pull
+        self.studio = studio
     }
 
     private var progress: CGFloat { pull.progress ?? (router.isDrawerOpen ? 1 : 0) }
@@ -56,7 +61,7 @@ struct DrawerLayer: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Color.black
-                .opacity(0.45 * progress)
+                .opacity((studio ? 0.55 : 0.45) * progress)
                 .ignoresSafeArea()
                 .contentShape(Rectangle())
                 .onTapGesture(perform: close)
@@ -64,21 +69,18 @@ struct DrawerLayer: View {
                 .accessibilityLabel(localization[.closeMenu])
                 .accessibilityAddTraits(.isButton)
 
-            ProfileDrawerView()
-                .frame(width: DrawerPull.width)
-                .overlay(alignment: .trailing) {
-                    // In the dark the edge is a line of light, a shadow could not be seen there.
-                    Rectangle()
-                        .fill(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.5))
-                        .frame(width: 0.5)
-                        .ignoresSafeArea()
-                }
-                .shadow(color: .black.opacity(colorScheme == .dark ? 0.12 : 0.22), radius: 12)
-                .offset(x: reduceMotion ? 0 : -DrawerPull.distance * (1 - progress))
+            panel
+                .frame(width: width)
+                .offset(x: reduceMotion ? 0 : -pull.travel * (1 - progress))
                 .opacity(reduceMotion ? progress : 1)
                 .accessibilityAction(.escape, close)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { available in
+            guard studio, available > 0 else { return }
+            width = min(420, available * 0.9)
+            pull.travel = width
+        }
         .reports(progress, to: pull.live)
         .gesture(DirectionalPan(
             axis: .horizontal,
@@ -92,6 +94,21 @@ struct DrawerLayer: View {
         ))
         .allowsHitTesting(router.isDrawerOpen)
         .accessibilityHidden(!router.isDrawerOpen)
+    }
+
+    @ViewBuilder private var panel: some View {
+        if studio {
+            StudioDrawer()
+        } else {
+            ProfileDrawerView()
+                .overlay(alignment: .trailing) {
+                    Rectangle()
+                        .fill(Color.white.opacity(colorScheme == .dark ? 0.14 : 0.5))
+                        .frame(width: 0.5)
+                        .ignoresSafeArea()
+                }
+                .shadow(color: .black.opacity(colorScheme == .dark ? 0.12 : 0.22), radius: 12)
+        }
     }
 
     private func close() {

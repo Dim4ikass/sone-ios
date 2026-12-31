@@ -46,6 +46,7 @@ enum AudioSourceLoader {
     /// Opens the track off the main thread: parsing a long MP3 takes time.
     /// A stream returns as soon as it can play, or with `isComplete` once all of it is on disk.
     static func load(_ track: Track, isComplete: Bool = false) async throws -> PlayableSource {
+        try Task.checkCancellation()
         switch track.source {
         case .file(let url):
             return try await open(url, platform: .local)
@@ -66,9 +67,10 @@ enum AudioSourceLoader {
     private static func open(_ track: Track, isComplete: Bool) async throws -> PlayableSource {
         // A download of the user needs no network.
         if let url = OfflineStorage.file(for: track) {
-            let platform = await SongResolver.platform(of: track)
+            let platform = isComplete ? await SongResolver.platform(of: track) : SourceInfo(expecting: track).platform
             if let source = try? await open(url, platform: platform) { return source }
         }
+        try Task.checkCancellation()
         let cache = AudioStreamCache.shared
         let url: URL
         if isComplete {
@@ -87,7 +89,8 @@ enum AudioSourceLoader {
             }
         }
 
-        let platform = await SongResolver.platform(of: track)
+        try Task.checkCancellation()
+        let platform = isComplete ? await SongResolver.platform(of: track) : SourceInfo(expecting: track).platform
         do {
             return try await open(url, platform: platform)
         } catch {

@@ -56,10 +56,17 @@ final class StartPinStore: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = defaults.data(forKey: Self.storageKey).flatMap { try? JSONDecoder().decode([StartPin].self, from: $0) }
-        pins = Array((stored ?? []).prefix(Self.limit))
+        pins = Self.distinct(stored ?? [])
     }
 
     func contains(_ pin: StartPin) -> Bool { pins.contains(pin) }
+
+    nonisolated static func distinct(_ items: [StartPin]) -> [StartPin] {
+        var seen = Set<String>()
+        return Array(items.filter { seen.insert($0.id).inserted }.prefix(limit))
+    }
+
+    func move(_ source: IndexSet, to target: Int) { pins = PinStore.moving(pins, from: source, to: target) }
 
     func toggle(_ pin: StartPin) -> PinStore.Outcome {
         if let index = pins.firstIndex(of: pin) {
@@ -76,7 +83,7 @@ final class StartPinStore: ObservableObject {
     ///   - all: IDs of all playlists. They fill the places that are left, and a pin of any other one is not shown.
     nonisolated static func tiles(pins: [StartPin], played: [String], all: [String]) -> [Tile] {
         let known = Set(all)
-        let pinned = pins.filter { $0.playlistID.map(known.contains) ?? true }
+        let pinned = distinct(pins.filter { $0.playlistID.map(known.contains) ?? true })
         var used = Set(pinned.compactMap(\.playlistID))
         var tiles = pinned.prefix(limit).map { Tile(pin: $0, isPinned: true) }
         guard tiles.count < limit else { return tiles }
@@ -96,7 +103,7 @@ final class StartPinStore: ObservableObject {
     }
 
     /// The pins of the profile, see `SyncService`.
-    func show(_ pins: [StartPin]) { self.pins = pins }
+    func show(_ pins: [StartPin]) { self.pins = Self.distinct(pins) }
 
     func reset() { pins = [] }
 }

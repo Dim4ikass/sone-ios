@@ -52,6 +52,6 @@ struct SettingsScreen: View {
     }
 
     private func close() {
-        withAnimation(Motion.overlay(reduced: reduced)) { router.closeMenuScreen() }
+        withAnimation(Motion.overlay(reduced: reduced)) { router.closeSettings(page) }
     }
 }

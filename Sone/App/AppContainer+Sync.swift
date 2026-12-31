@@ -3,6 +3,7 @@ import UIKit
 /// The sync and the stores that it reads and fills. The library itself takes part without being asked, see `SyncJournal`.
 extension AppContainer {
     func connectSync() {
+        sync.$account.sink { [search] account in search.select(account) }.store(in: &cancellables)
         sync.read = { [weak self] in self?.syncLocal() ?? SyncLocal() }
         sync.show = { [weak self] outcome, before in self?.show(outcome, before) ?? [:] }
         sync.onChange = { [weak self, library, sound] kinds in

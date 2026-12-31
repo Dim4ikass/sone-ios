@@ -25,6 +25,12 @@ struct SilkArc {
         return CGRect(x: center.x - r, y: center.y - r, width: 2 * r, height: 2 * r)
     }
 
+    /// The record remains oversized and off-centre. Only a narrow ring surrounds the picture.
+    var coverFrame: CGRect {
+        let inset = discFrame.width * (1 - 0.952) / 2
+        return discFrame.insetBy(dx: inset, dy: inset)
+    }
+
     func angle(_ fraction: Double) -> Double {
         start + (end - start) * min(1, max(0, fraction))
     }
@@ -43,34 +49,48 @@ struct SilkArc {
 
 /// An oversized picture record, cut off by the left and upper edge of the display. It takes the room of a normal cover.
 struct SilkPortraitVinyl: View {
-    @EnvironmentObject private var audio: AudioEngineManager
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.visualsPaused) private var visualsPaused
-    @Environment(\.scenePhase) private var phase
-    let track: Track?
     let side: CGFloat
     var landscape = false
+    var viewport: CGFloat?
+    var top: CGFloat = 0
 
     var body: some View {
-        let frame = SilkArc(side: side, landscape: landscape).discFrame
+        let width = viewport ?? side
+        let height = side + top
+        let arc = SilkArc(side: side, landscape: landscape)
+        let x = (width - side) / 2
+        let disc = arc.discFrame.offsetBy(dx: x, dy: top)
+        let art = arc.coverFrame.offsetBy(dx: x, dy: top)
         Color.clear
-            .frame(width: side, height: side)
+            .frame(width: width, height: height)
             .overlay(alignment: .topLeading) {
-                record(diameter: frame.width)
-                    .offset(x: frame.minX, y: frame.minY)
-                    // Only the slot of the cover is touched, not what reaches below the header.
+                record(diameter: disc.width)
+                    .offset(x: disc.minX, y: disc.minY)
+                    .modifier(LiftControls())
                     .allowsHitTesting(false)
+                // Page only the motif. The grip, rail, rim and single circular mask stay still.
+                InteractiveCover(side: width, height: height, spacing: 0) { track in
+                    Color.clear.frame(width: width, height: height)
+                        .overlay(alignment: .topLeading) {
+                            CoverView(track: track, cornerRadius: 0, showsProgress: true)
+                                .frame(width: art.width, height: art.height)
+                                .modifier(VinylRotation(track: track))
+                                .offset(x: art.minX, y: art.minY)
+                        }
+                        .clipped()
+                }
+                .mask(alignment: .topLeading) {
+                    Circle().frame(width: art.width, height: art.height)
+                        .offset(x: art.minX, y: art.minY)
+                }
+                .modifier(ArtworkEndpoint(vinyl: art))
             }
-            // Crop each artwork independently before the paging strip moves.
-            .padding(.top, side)
-            .clipped()
-            .padding(.top, -side)
+            .padding(.top, -top)
     }
 
     private func record(diameter: CGFloat) -> some View {
         ZStack {
             Circle().fill(.black)
-            picture.padding(diameter * 0.024)
             Rings().stroke(Color.white.opacity(0.09), style: StrokeStyle(lineWidth: 0.6))
             // The light stands still while the record turns below it.
             Circle().fill(LinearGradient(stops: [
@@ -84,23 +104,11 @@ struct SilkPortraitVinyl: View {
         .frame(width: diameter, height: diameter)
     }
 
-    private var picture: some View {
-        // The neighbors of a swipe lie upright, so that the next record does not jump when it takes over.
-        let isCurrent = track?.id == audio.currentTrack?.id
-        let moving = isCurrent && audio.isPlaying && !visualsPaused && phase == .active && !reduced
-            && !ProcessInfo.processInfo.isLowPowerModeEnabled
-        let cover = CoverView(track: track, cornerRadius: 0, showsProgress: true).clipShape(Circle())
-        // At 4 degrees per second a 550pt radius moves about 1.3pt per frame.
-        return TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !moving)) { _ in
-            cover.rotationEffect(.degrees(reduced || !isCurrent ? 0 : audio.currentTime * 4))
-        }
-    }
-
     private struct Rings: Shape {
         nonisolated func path(in rect: CGRect) -> Path {
             var path = Path()
-            for i in 0..<3 {
-                let inset = rect.width * (0.005 + CGFloat(i) * 0.007)
+            for i in 0..<36 {
+                let inset = rect.width * (0.005 + CGFloat(i) * 0.009)
                 path.addEllipse(in: rect.insetBy(dx: inset, dy: inset))
             }
             return path
@@ -118,7 +126,7 @@ struct SilkMeter: View {
         GeometryReader { geo in
             let arc = SilkArc(side: geo.size.width, landscape: landscape)
             let end = arc.point(fraction)
-            let thumb: CGFloat = isHeld ? 20 : 14
+            let thumb: CGFloat = isHeld ? 24 : 17
             ZStack {
                 Rail(arc: arc).stroke(Color.primary.opacity(0.3), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 Rail(arc: arc).trim(to: fraction).stroke(.tint, style: StrokeStyle(lineWidth: 3, lineCap: .round))
@@ -162,13 +170,16 @@ struct NeonMeter: View {
     }
 
     private struct Wave: Shape {
+        nonisolated private static let levels: [CGFloat] = (0..<87).map { index in
+            let t = Double(index)
+            return CGFloat(0.18 + 0.72 * abs(sin(0.19 * t) * cos(0.83 * t)))
+        }
+
         nonisolated func path(in rect: CGRect) -> Path {
             var path = Path()
-            let step = rect.width / 87
-            for index in 0..<87 {
-                let t = Double(index)
-                let level = abs(sin(0.19 * t) * cos(0.83 * t))
-                let height = rect.height * (0.18 + 0.72 * level)
+            let step = rect.width / CGFloat(Self.levels.count)
+            for (index, level) in Self.levels.enumerated() {
+                let height = rect.height * level
                 path.addRect(CGRect(x: CGFloat(index) * step, y: (rect.height - height) / 2,
                                     width: step * 0.56, height: height))
             }
@@ -219,7 +230,7 @@ struct StudioMeter: View {
 
     var body: some View {
         GeometryReader { geo in
-            let thumb: CGFloat = isAero ? 26 : 13
+            let thumb: CGFloat = isAero ? 28 : 16
             let progress = geo.size.width * fraction
             ZStack(alignment: .leading) {
                 ZStack(alignment: .leading) {

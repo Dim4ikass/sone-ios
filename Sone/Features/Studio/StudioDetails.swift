@@ -21,12 +21,12 @@ struct StudioTrackTitle: View {
                         Text(localization[reason.messageKey]).font(.subheadline).foregroundStyle(Studio.secondary)
                     } else if let name = track.artist.flatMap(Credits.primary) {
                         Button { router.open(.artist(ArtistLink(name: name))) } label: {
-                            MarqueeText(localization.artist(of: track)).font(.subheadline).foregroundStyle(Studio.secondary)
+                            MarqueeText(localization.artist(of: track)).font(.subheadline).foregroundStyle(Color.white.opacity(0.86))
                         }
                         .buttonStyle(.pressable)
                         .accessibilityHint(localization[.goToArtist])
                     } else {
-                        MarqueeText(localization.artist(of: track)).font(.subheadline).foregroundStyle(Studio.secondary)
+                        MarqueeText(localization.artist(of: track)).font(.subheadline).foregroundStyle(Color.white.opacity(0.86))
                     }
                 }
             }
@@ -90,40 +90,21 @@ struct StudioDetails: View {
     let track: Track
     @Binding var sheet: StudioSheet?
     @ObservedObject var lyrics: LyricsModel
+    let ready: Bool
 
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 12) {
             let title = "\(localization.title(of: track)) – \(localization.artist(of: track))"
             LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: title) { sheet = .lyrics }
-            EngineStatusView()
-                .padding(16)
-                .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
-            if let name = track.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
-            if let position = audio.queue.following {
-                let next = audio.queue[position]
-                Button { sheet = .queue } label: {
-                    VStack(alignment: .leading, spacing: 10) {
-                        HStack(spacing: 8) {
-                            Text(localization[.studioNext]).font(.subheadline.weight(.bold))
-                            Spacer(minLength: 0)
-                            Text(localization[.studioQueue]).font(.caption.weight(.bold)).foregroundStyle(Studio.green)
-                        }
-                        HStack(spacing: 12) {
-                            StudioCover(track: next).frame(width: 48, height: 48)
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(localization.title(of: next)).font(.subheadline.weight(.medium))
-                                Text(localization.artist(of: next)).font(.caption).foregroundStyle(Studio.secondary)
-                            }
-                            .lineLimit(1)
-                        }
-                    }
+            if ready {
+                EngineStatusView()
                     .padding(16)
                     .background(Studio.surface, in: RoundedRectangle(cornerRadius: 8))
-                }
-                .buttonStyle(.pressable)
+                if let name = track.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
             }
         }
-        .task(id: LyricsModel.Request(track: track.id, attempt: lyrics.attempt)) {
+        .task(id: ready ? LyricsModel.Request(track: track.id, attempt: lyrics.attempt) : nil) {
+            guard ready else { return }
             lyrics.clear()
             await audio.waitForSkips()
             if !Task.isCancelled { await lyrics.load(for: track) }

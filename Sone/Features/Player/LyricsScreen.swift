@@ -1,9 +1,18 @@
 import SwiftUI
 import UIKit
 
-/// Lyrics of the current track over the whole screen, with the controls below. Lines with times
-/// follow the music.
+/// Keep ink legible on a patterned page without covering the page itself.
+extension View {
+    @ViewBuilder func playerPaperLabel(_ enabled: Bool) -> some View {
+        if enabled {
+            self.foregroundStyle(RGB(0x38291E).color).padding(.horizontal, 4).background { RGB(0xFFF1D9).color }
+        } else { self }
+    }
+}
+
+/// Synced lyrics follow the music, both inline and in the full-screen reader.
 struct LyricsScreen: View {
+    @Environment(\.appDesign) private var design
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
@@ -107,7 +116,7 @@ struct LyricsScreen: View {
                 )
                 .transition(.opacity)
             } else if lines.isSynced {
-                SyncedLyrics(lines: lines, sideMargin: sideMargin)
+                SyncedLyrics(lines: lines, sideMargin: sideMargin, paper: inline && design == .scrapbook)
                     .id(model.textID)
                     .transition(.opacity)
             } else {
@@ -126,6 +135,7 @@ struct LyricsScreen: View {
                 .lineSpacing(8)
                 .multilineTextAlignment(.leading)
                 .textSelection(.enabled)
+                .playerPaperLabel(inline && design == .scrapbook)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, sideMargin)
                 .padding(.vertical, 32)
@@ -176,7 +186,10 @@ private struct SyncedLyrics: View {
     private let lines: [LyricLine]
     private let sideMargin: CGFloat
 
-    init(lines: [LyricLine], sideMargin: CGFloat) {
+    private let paper: Bool
+
+    init(lines: [LyricLine], sideMargin: CGFloat, paper: Bool) {
+        self.paper = paper
         self.lines = lines
         self.sideMargin = sideMargin
     }
@@ -237,11 +250,12 @@ private struct SyncedLyrics: View {
         } label: {
             words(of: line)
                 .font(.title.weight(.bold))
+                .playerPaperLabel(paper)
                 .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 // Scaling keeps the line breaks. Another font size would move the whole text.
                 .scaleEffect(isActive ? 1 : 0.88, anchor: .leading)
-                .opacity(isActive ? 1 : (hold == .none ? 0.4 : 0.7))
+                .opacity(isActive ? 1 : (paper ? 0.85 : (hold == .none ? 0.4 : 0.7)))
                 .padding(.vertical, 8)
                 .contentShape(Rectangle())
                 .animation(reduceMotion ? nil : Motion.lyrics, value: isActive)

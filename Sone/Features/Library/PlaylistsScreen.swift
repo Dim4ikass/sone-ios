@@ -8,6 +8,7 @@ struct PlaylistsScreen: View {
 
     @State private var text = ""
     @State private var order = ListOrder.title
+    @StateObject private var display = LibraryDisplay()
     @State private var dialogs = PlaylistDialogs()
     @State private var folderDialogs = FolderDialogs()
 
@@ -33,15 +34,20 @@ struct PlaylistsScreen: View {
                 ListTools(text: $text, order: $order, orders: [.title, .newest, .oldest])
                 if isSearching, folders.isEmpty, lists.isEmpty { NothingFound() }
             }
-            LazyVStack(spacing: 0) {
-                ForEach(folders) { folder in FolderRow(folder: folder, dialogs: $folderDialogs) }
-                ForEach(lists) { list in
-                    PlaylistRow(list: list, dialogs: $dialogs, folderDialogs: $folderDialogs, showsFolder: isSearching)
+            if !folders.isEmpty {
+                LazyVStack(spacing: 0) {
+                    ForEach(folders) { folder in FolderRow(folder: folder, dialogs: $folderDialogs) }
                 }
+                .listCard()
+                .animation(Motion.smooth, value: library.data.folders)
             }
-            .listCard(isShown: !folders.isEmpty || !lists.isEmpty)
-            .animation(Motion.smooth, value: library.data.folders)
+            CatalogItems(display: display, items: lists, order: order, name: { $0.title }) { list in
+                PlaylistRow(list: list, dialogs: $dialogs, folderDialogs: $folderDialogs,
+                            showsFolder: isSearching, grid: display.grid)
+            }
         }
+        .modifier(LibraryIndex(display: display))
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { LibraryDisplayButton(display: display) } }
         .playlistDialogs($dialogs)
         .folderDialogs($folderDialogs)
     }

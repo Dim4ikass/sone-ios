@@ -22,8 +22,7 @@ final class ThemeManager: ObservableObject {
 
     private let defaults: UserDefaults
     private var coverTask: Task<Void, Never>?
-    /// Somebody who flips through a list does not need the colors of every cover on the way.
-    private static let calm = Duration.milliseconds(150)
+    private var coverKey: String?
     /// Keep only compact color samples. Never retain the decoded bitmaps here.
     private var samples: [String: ColorSampler.Result] = [:]
     private var sampleOrder: [String] = []
@@ -53,12 +52,8 @@ final class ThemeManager: ObservableObject {
     /// Tracks without artwork use the color of the wallpaper.
     func clearCover() {
         coverTask?.cancel()
-        guard cover != nil else { return }
-        coverTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.calm)
-            guard !Task.isCancelled else { return }
-            self?.show(nil)
-        }
+        coverKey = nil
+        if cover != nil { cover = nil }
     }
 
     nonisolated static func trackSampleKey(id: String, source: String) -> String {
@@ -68,23 +63,25 @@ final class ThemeManager: ObservableObject {
     /// A known color can be displayed before the large artwork finishes loading.
     func awaitCover(key: String) {
         coverTask?.cancel()
-        if let known = samples[key] { show(known) }
+        guard key != coverKey else { return }
+        coverKey = key
+        // A missing sample uses the wallpaper immediately, never the previous track.
+        if cover != samples[key] { cover = samples[key] }
     }
 
     /// Takes the colors from the artwork, away from the main thread.
     /// - Parameter key: Names the picture, so that its colors can be found again.
     func updateCover(_ artwork: UIImage, key: String) {
         coverTask?.cancel()
+        coverKey = key
         if let known = samples[key] {
             show(known)
             return
         }
         coverTask = Task { [weak self] in
-            // The first cover has nothing to wait for.
-            if self?.cover != nil { try? await Task.sleep(for: Self.calm) }
             guard !Task.isCancelled else { return }
             let sample = await Task.detached(priority: .utility) { ColorSampler.sample(artwork) }.value
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled, let self, coverKey == key else { return }
             if let sample {
                 if sampleOrder.count >= 64 { samples.removeValue(forKey: sampleOrder.removeFirst()) }
                 sampleOrder.append(key)
@@ -97,7 +94,7 @@ final class ThemeManager: ObservableObject {
     /// The accent color glides over at the same speed as the background.
     private func show(_ sample: ColorSampler.Result?) {
         guard sample != cover else { return }
-        withAnimation(Motion.backdrop) { cover = sample }
+        withAnimation(.easeOut(duration: 0.16)) { cover = sample }
     }
 
     // MARK: - Accent

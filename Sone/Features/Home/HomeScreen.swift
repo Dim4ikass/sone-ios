@@ -18,10 +18,10 @@ struct HomeScreen: View {
             LazyVStack(alignment: .leading, spacing: design == .blockworld ? 18 : Metrics.sectionSpacing) {
                 ForEach(layout.visible, id: \.self) { section in
                     switch section {
-                    case .pins: StartGrid().id(refreshCount)
-                    case .resume: HomeResumeShelf(store: .shared)
+                    case .pins: StartGrid()
+                    case .resume: HomeResumeShelf(store: .shared, skipsShortcuts: layout[shows: .pins])
                     case .mixes: HomeMixes()
-                    case .finds: HomeFinds().id(refreshCount)
+                    case .finds: HomeFinds()
                     case .releases: HomeReleases()
                     case .recent: HomeRecents()
                     case .charts: HomeTrends()
@@ -35,6 +35,7 @@ struct HomeScreen: View {
                 .buttonStyle(.pressable)
             }
             .modifier(HomeArt(enabled: layout[shows: .finds]))
+            .environment(\.coverRefresh, refreshCount)
         }
         .sheet(isPresented: $editing) { HomeLayoutEditor(layout: $layout) }
     }
@@ -77,19 +78,22 @@ struct HomeRefresh: ViewModifier {
             }
             .overlay(alignment: .top) {
                 if busy || pull.stage > 3 {
-                    Group {
-                        if busy { ProgressView() }
-                        else {
-                            Image(systemName: "arrow.clockwise")
-                                .rotationEffect(.degrees(Double(pull.stage - HomePull.threshold) * 24))
-                                .foregroundStyle(pull.stage == HomePull.threshold ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                    GeometryReader { geometry in
+                        Group {
+                            if busy { ProgressView() }
+                            else {
+                                Image(systemName: "arrow.clockwise")
+                                    .rotationEffect(.degrees(Double(pull.stage - HomePull.threshold) * 24))
+                                    .foregroundStyle(pull.stage == HomePull.threshold ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+                            }
                         }
+                        .frame(width: 38, height: 38)
+                        .glassSurface(in: Circle())
+                        .padding(.top, geometry.safeAreaInsets.top + 6)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityLabel(localization[.refresh])
                     }
-                    .frame(width: 38, height: 38)
-                    .glassSurface(in: Circle())
-                    .padding(.top, 6)
                     .allowsHitTesting(false)
-                    .accessibilityLabel(localization[.refresh])
                 }
             }
             .sensoryFeedback(.impact(weight: .light), trigger: pull.ticks)
@@ -120,7 +124,7 @@ private struct HomeMixes: View {
 
     var body: some View {
         let mixes = recommendations.mixes
-        let personal = mixes.filter { $0.kind == .daily || $0.kind == .weekly }
+        let personal = mixes.filter { MixKind.personal.contains($0.kind) && $0.kind != .flow }
         let genres = mixes.filter { MixKind.genres.contains($0.kind) }
         let visible = personal + Array(genres.prefix(expanded ? genres.count : 4))
         SectionView(localization[.mixes]) {
@@ -146,7 +150,7 @@ private struct HomeMixes: View {
             }
             .scrollClipDisabled()
             .fadesAtSides(margin: Metrics.margin)
-            if visible.isEmpty { HomeHint(key: .mixHint) }
+            if mixes.isEmpty { HomeHint(key: .mixHint) }
             if let problem = recommendations.problem {
                 Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)
             }
@@ -160,7 +164,7 @@ private struct HomeFinds: View {
 
     var body: some View {
         if let mix = recommendations.mixes.first(where: { $0.kind == .releases }), !mix.tracks.isEmpty {
-            SectionView(localization[.newFinds]) {
+            SectionView(localization[.mixReleases]) {
                 SectionLink(title: localization[.showAll], route: .mix(.releases))
             } content: {
                 HomeTracks(tracks: mix.tracks)
@@ -254,6 +258,7 @@ private struct HomeTracks: View {
             Button { audio?.play(track, in: tracks) } label: {
                 CoverCard(track: track, title: localization.title(of: track),
                           subtitle: localization.artist(of: track), width: width)
+                    .modifier(PlayingMark(track: track))
             }
             .buttonStyle(.pressable(haptic: true))
             .contextMenu { TrackMenu(track: track) }

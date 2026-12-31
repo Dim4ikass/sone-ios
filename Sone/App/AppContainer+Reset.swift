@@ -24,6 +24,7 @@ extension AppContainer {
         car.reset()
         stations.reset()
         await recommendations.reset()
+        TasteFeedback.reset()
         await downloads.reset()
         autoCache.reset()
         await AudioStreamCache.shared.clear()
@@ -40,7 +41,7 @@ extension AppContainer {
 
         await sound.load()
         profile.reset()
-        appearance.resetAll()
+        await appearance.resetAll()
         theme.appearance = .standard
         layout.reset()
         playlistOrders.reset()

@@ -165,7 +165,7 @@ extension LibraryDatabase {
             for song in candidates {
                 guard result.count < limit else { break }
                 guard !hidden.covers(artist: song.artist, title: song.title) else { continue }
-                let key = MixText.key(song.artist, song.title)
+                let key = MixIdentity.key(song.artist, song.title)
                 guard !blocked.contains(key) else { continue }
                 if let id = try save(song, profile: profile, in: db), seenIDs.insert(id).inserted {
                     blocked.insert(key)
@@ -184,7 +184,7 @@ extension LibraryDatabase {
                     guard let track = Self.track(row) else { continue }
                     let artist = track.artist ?? ""
                     guard !seenIDs.contains(track.id), !hidden.covers(artist: artist, title: track.title) else { continue }
-                    let key = MixText.key(artist, track.title)
+                    let key = MixIdentity.key(artist, track.title)
                     guard !blocked.contains(key) else { continue }
                     if let needle, MixText.artistKeys(artist).contains(needle) {
                         matching.append((track.id, key))
@@ -212,7 +212,7 @@ extension LibraryDatabase {
         """, [json])
         return Set(rows.compactMap { row in
             guard let title = row["title"] else { return nil }
-            return MixText.key(row["artist"] ?? "", title)
+            return MixIdentity.key(row["artist"] ?? "", title)
         })
     }
 }

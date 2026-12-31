@@ -103,6 +103,7 @@ struct StudioLibraryEntry: Identifiable {
     struct Page {
         var entries: [StudioLibraryEntry] = []
         var queue: [Track] = []
+        var letters: [LibraryLetter] = []
     }
 
     static func load(_ request: Request, data: LibrarySnapshot, catalog: StudioCatalog.Snapshot?) async -> Page {
@@ -194,9 +195,10 @@ struct StudioLibraryEntry: Identifiable {
         } catch {
             return Page()
         }
+        let letters = LibraryLetter.sections(entries, key: { $0.id }, name: { ranks[$0.id] == nil ? $0.title : nil })
         return Page(entries: entries, queue: entries.compactMap {
             if case .track(let track) = $0.target { return track }
             return nil
-        })
+        }, letters: letters)
     }
 }

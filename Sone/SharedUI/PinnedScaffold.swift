@@ -52,28 +52,3 @@ struct PinnedScaffold<Content: View>: View {
             }
     }
 }
-
-/// Lies below a bar that spans the whole width. Matt enough for text while content scrolls behind it.
-struct BarBackdrop: View {
-    @Environment(\.appDesign) private var design
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.colorScheme) private var colorScheme
-
-    /// The side of the display that the bar belongs to. The line runs along the other one.
-    let edge: VerticalEdge
-
-    var body: some View {
-        let palette = design.tokens.palette(isDark: colorScheme == .dark)
-        Group {
-            if reduceTransparency || edge == .bottom {
-                palette.surface.color
-            } else {
-                SurfaceFill(shape: Rectangle(), isDense: true)
-            }
-        }
-        .overlay(alignment: edge == .top ? .bottom : .top) {
-            Rectangle().fill(palette.edge).frame(height: design.tokens.lineWidth)
-        }
-        .accessibilityHidden(true)
-    }
-}

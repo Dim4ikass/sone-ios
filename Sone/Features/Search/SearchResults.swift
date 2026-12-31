@@ -53,7 +53,8 @@ struct SearchResults: View {
             }
             if filter.shows(.tracks), !search.online.all.isEmpty {
                 SectionView(localization[.searchOnline]) {
-                    TrackList(tracks: search.online.all, queue: search.online.all, allowsSwipes: true)
+                    TrackList(tracks: search.online.all, queue: search.online.all, allowsSwipes: true,
+                              onPlay: search.captureSelection())
                 }
             }
             status(filter, isEmpty: !hasTracks && artists.isEmpty && albums.isEmpty && playlists.isEmpty)
@@ -67,10 +68,10 @@ struct SearchResults: View {
     private func libraryTracks(showsAll: Bool) -> some View {
         if !search.library.isEmpty {
             let isExpanded = showsAll || expandedQuery == search.query
-            SectionView(localization[.inLibrary]) {
+            SectionView(localization[search.approximate ? .similarSpelling : .inLibrary]) {
                 TrackList(
                     tracks: isExpanded ? search.library : Array(search.library.prefix(Self.libraryPreview)),
-                    queue: search.library, allowsSwipes: true
+                    queue: search.library, allowsSwipes: true, onPlay: search.captureSelection()
                 )
                 if !isExpanded, search.library.count > Self.libraryPreview {
                     Button(localization[.showAll]) {

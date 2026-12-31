@@ -1,6 +1,11 @@
 /// Every text of the interface. Each language needs an entry for every key.
 enum L10nKey: String, CaseIterable {
     // Navigation
+    case coverPreview
+    case sortPins
+    case alphabeticalIndex
+    case removedSongs
+    case similarSpelling
     case back
     case refresh
     case closeMenu
@@ -20,7 +25,8 @@ enum L10nKey: String, CaseIterable {
     case homePlaylistsHint
     case recents
     case recentsEmpty
-    case studioPlainBackground
+    case studioResetText
+    case changePhoto
     case emptyArtistsHint
     case emptyAlbumsHint
     case likeAlbum
@@ -234,6 +240,21 @@ enum L10nKey: String, CaseIterable {
     case mixes
     case mixDaily
     case mixWeekly
+    case mixForgotten
+    case mixWhyTitle
+    case mixVersions
+    case mixLikedTitle
+    case mixPositive
+    case mixWhy
+    case mixWhyFlow
+    case mixWhyDaily
+    case mixWhyDiscover
+    case mixWhyFavorites
+    case mixWhyForgotten
+    case mixWhyGenres
+    case mixWhyReleases
+    case tasteMore
+    case tasteLess
     case mixReleases
     case mixHipHop
     case mixElectronic
@@ -389,6 +410,8 @@ enum L10nKey: String, CaseIterable {
     case stats
     case statsLocal
     case statsPeriod
+    case statsPreviousMonth
+    case statsLastYear
     case statsWeek
     case statsMonth
     case statsTotal

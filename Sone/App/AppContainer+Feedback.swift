@@ -65,7 +65,7 @@ extension AppContainer {
 
 extension RecommendationStore {
     func hiddenSong(_ track: Track) -> Dislike? {
-        let key = MixText.key(track.artist ?? "", track.title).stored
-        return dislikes.first { !$0.isArtist && $0.key == key }
+        let key = MixIdentity.key(track.artist ?? "", track.title)
+        return dislikes.first { !$0.isArtist && MixIdentity.key($0.artist, $0.title) == key }
     }
 }

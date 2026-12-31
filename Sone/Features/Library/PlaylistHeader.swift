@@ -16,6 +16,7 @@ struct PlaylistHeader: View {
         VStack(alignment: .leading, spacing: Metrics.gap) {
             HStack(spacing: Metrics.margin) {
                 ArtCover(art: library.art(of: list), size: .covering(96)).frame(width: 96, height: 96)
+                    .modifier(PreviewArtwork(art: library.art(of: list), title: list.title))
                 VStack(alignment: .leading, spacing: 6) {
                     title.lineLimit(2)
                     note

@@ -71,28 +71,42 @@ extension LibraryDatabase {
 
         // A curve needs a few points, even if the first song was heard today.
         let week = try start(7)
-        let oldest = try period.days == nil ? db.rows("""
+        let oldest = try period == .all ? db.rows("""
         SELECT unixepoch(min(started_at),'unixepoch','localtime','start of day','utc') AS start FROM play_history
         """).first?["start"] : nil
-        let since = try period.days.map(start) ?? String(min(number(oldest ?? week), number(week)))
+        var since = try period.days.map(start) ?? String(min(number(oldest ?? week), number(week)))
+        var previous = try period.days.map { try start($0 * 2) } ?? since
+        var until = String(Int(Date().timeIntervalSince1970) + 1)
+        if let offset = period.monthsBack {
+            // Derive all bounds from one local midnight, including short months and DST.
+            guard let bounds = try db.rows("""
+            SELECT unixepoch('now','localtime','start of month',?1||' months','utc') AS start,
+                   unixepoch('now','localtime','start of month',?2||' months','utc') AS end,
+                   unixepoch('now','localtime','start of month',?3||' months','utc') AS previous
+            """, [String(-offset), String(1-offset), String(-1-offset)]).first,
+                  let a = bounds["start"], let b = bounds["end"], let c = bounds["previous"] else {
+                throw LibraryFailure.invalid
+            }
+            (since, until, previous) = (a, b, c)
+        }
 
         guard let sums = try db.rows("""
         SELECT CAST(round(total(listened_sec) FILTER(WHERE started_at>=CAST(?1 AS INTEGER))/60) AS INTEGER) AS total,
           CAST(round(total(listened_sec) FILTER(WHERE started_at<CAST(?1 AS INTEGER))/60) AS INTEGER) AS previous,
           count(*) FILTER(WHERE started_at>=CAST(?1 AS INTEGER)) AS plays
-        FROM play_history WHERE started_at>=CAST(?2 AS INTEGER)
-        """, [since, try period.days.map { try start($0 * 2) } ?? since]).first else { throw LibraryFailure.invalid }
+        FROM play_history WHERE started_at>=CAST(?2 AS INTEGER) AND started_at<CAST(?3 AS INTEGER)
+        """, [since, previous, until]).first else { throw LibraryFailure.invalid }
 
         let days = try db.rows("""
         WITH RECURSIVE dates(d) AS (
           SELECT date(CAST(?1 AS INTEGER),'unixepoch','localtime')
-          UNION ALL SELECT date(d,'+1 day') FROM dates WHERE d<date('now','localtime')
+          UNION ALL SELECT date(d,'+1 day') FROM dates WHERE d<date(CAST(?2 AS INTEGER)-1,'unixepoch','localtime')
         ), sums AS (
           SELECT date(started_at,'unixepoch','localtime') AS day,total(listened_sec) AS secs,count(*) AS plays
-          FROM play_history WHERE started_at>=CAST(?1 AS INTEGER) GROUP BY day
+          FROM play_history WHERE started_at>=CAST(?1 AS INTEGER) AND started_at<CAST(?2 AS INTEGER) GROUP BY day
         )
         SELECT d,coalesce(secs,0) AS secs,coalesce(plays,0) AS plays FROM dates LEFT JOIN sums ON d=day ORDER BY d
-        """, [since]).map {
+        """, [since, until]).map {
             ListeningStats.Day(date: $0["d"] ?? "", seconds: Double($0["secs"] ?? "") ?? 0, plays: number($0["plays"]))
         }
         let step = ListeningStats.Step(days: days.count)
@@ -101,17 +115,17 @@ extension LibraryDatabase {
         for row in try db.rows("""
         SELECT CAST(strftime('%H',started_at,'unixepoch','localtime') AS INTEGER) AS hour,
           CAST(round(total(listened_sec)/60) AS INTEGER) AS minutes
-        FROM play_history WHERE started_at>=CAST(? AS INTEGER) GROUP BY hour
-        """, [since]) where hours.indices.contains(number(row["hour"])) {
+        FROM play_history WHERE started_at>=CAST(? AS INTEGER) AND started_at<CAST(? AS INTEGER) GROUP BY hour
+        """, [since, until]) where hours.indices.contains(number(row["hour"])) {
             hours[number(row["hour"])] = number(row["minutes"])
         }
 
         let topTracks = try db.rows("""
         SELECT \(Self.trackColumns),h.plays FROM (
           SELECT track_id,count(*) AS plays,total(listened_sec) AS secs FROM play_history
-          WHERE started_at>=CAST(? AS INTEGER) AND track_id IS NOT NULL GROUP BY track_id
+          WHERE started_at>=CAST(? AS INTEGER) AND started_at<CAST(? AS INTEGER) AND track_id IS NOT NULL GROUP BY track_id
         ) h JOIN tracks t ON t.id=h.track_id ORDER BY h.plays DESC,h.secs DESC,t.id LIMIT \(Self.topCount)
-        """, [since]).map { row in
+        """, [since, until]).map { row in
             ListeningStats.TopTrack(
                 id: row["id"] ?? "", title: row["title"] ?? "", artist: row["artist"] ?? "",
                 plays: number(row["plays"]), playable: Self.track(row)
@@ -119,11 +133,11 @@ extension LibraryDatabase {
         }
         return ListeningStats(
             period: period, totalMinutes: number(sums["total"]),
-            previousMinutes: period.days == nil ? nil : number(sums["previous"]), playCount: number(sums["plays"]),
+            previousMinutes: period == .all ? nil : number(sums["previous"]), playCount: number(sums["plays"]),
             // The silent days that were only added for the curve do not lower the average.
-            dayCount: period.days ?? days.count - (days.firstIndex { $0.plays > 0 } ?? 0),
+            dayCount: period == .all ? days.count - (days.firstIndex { $0.plays > 0 } ?? 0) : days.count,
             step: step, buckets: ListeningStats.buckets(days, by: step), hours: hours, streak: try streak(),
-            topTracks: topTracks, topArtists: try topArtists(since: since)
+            topTracks: topTracks, topArtists: try topArtists(since: since, until: until)
         )
     }
 
@@ -137,13 +151,13 @@ extension LibraryDatabase {
         return ListeningStats.streak(rows.compactMap { Int($0["day"] ?? "") }, today: Int(rows.first?["today"] ?? "") ?? 0)
     }
 
-    private func topArtists(since: String) throws -> [ListeningStats.TopArtist] {
+    private func topArtists(since: String, until: String) throws -> [ListeningStats.TopArtist] {
         let credits = try credits()
         var artists: [String: (name: String, seconds: Double, best: Double, track: String)] = [:]
         for row in try open().rows("""
         SELECT t.artist,t.id,total(h.listened_sec) AS secs FROM play_history h JOIN tracks t ON t.id=h.track_id
-        WHERE h.started_at>=CAST(? AS INTEGER) GROUP BY t.id
-        """, [since]) {
+        WHERE h.started_at>=CAST(? AS INTEGER) AND h.started_at<CAST(? AS INTEGER) GROUP BY t.id
+        """, [since, until]) {
             guard let id = row["id"], let seconds = Double(row["secs"] ?? "") else { continue }
             for name in credits.split(row["artist"] ?? "") {
                 var entry = artists[Credits.key(name)] ?? (name, 0, 0, id)

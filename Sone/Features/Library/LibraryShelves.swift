@@ -38,6 +38,7 @@ struct PinnedSection: View {
 
     /// Songs of the pinned albums and artists, by the ID of the pin.
     @State private var songs: [String: [String]] = [:]
+    @State private var sorting = false
 
     private struct Request: Equatable {
         let pins: [Pin]
@@ -57,6 +58,7 @@ struct PinnedSection: View {
             }
         }
         .animation(Motion.smooth, value: shown.map(\.id))
+        .sheet(isPresented: $sorting) { PinOrder(home: false) }
         .task(id: Request(pins: pins.pins, songs: library.revision)) { await load() }
     }
 
@@ -73,7 +75,12 @@ struct PinnedSection: View {
             .overlay(alignment: .topTrailing) { PinBadge() }
         }
         .buttonStyle(.pressable)
-        .contextMenu { PinButton(pin: pin) }
+        .contextMenu {
+            PinButton(pin: pin)
+            if pins.pins.count > 1 {
+                Button { sorting = true } label: { Label(localization[.sortPins], systemImage: "line.3.horizontal") }
+            }
+        }
     }
 
     private func route(of pin: Pin, _ ids: [String]) -> AppRoute {
@@ -110,13 +117,21 @@ struct SmartShelf: View {
     var body: some View {
         SectionView(localization[.smartPlaylists]) {
             CoverShelf(items: SmartPlaylist.allCases) { list in
-                let ids = library.smartPlaylists[list] ?? []
+                let ids = library.smartPlaylists[list]
                 NavigationLink(value: AppRoute.smartPlaylist(list)) {
-                    CoverCard(
-                        art: library.art(ofSongs: ids),
-                        title: localization[list.titleKey],
-                        subtitle: String(format: localization[.trackCount], ids.count)
-                    )
+                    VStack(alignment: .leading, spacing: 5) {
+                        SmartArtwork(list: list).frame(width: 140, height: 140)
+                        Text(localization[list.titleKey]).font(.subheadline.weight(.medium)).lineLimit(2)
+                        if let ids {
+                            Text(ids.isEmpty ? localization[list.hintKey] : String(format: localization[.trackCount], ids.count))
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        } else {
+                            Text(localization[.loading]).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .multilineTextAlignment(.leading)
+                    .frame(width: 140, alignment: .leading)
+                    .paperCard()
                 }
                 .buttonStyle(.pressable)
             }

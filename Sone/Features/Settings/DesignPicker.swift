@@ -65,6 +65,7 @@ private struct DesignGallery: View {
     @State private var dark: Bool
     @State private var page: L10nKey = .home
     @State private var jump = 0
+    @State private var applying = false
 
     private let designs = GalleryBounds.choices
     private let current: AppDesignStyle?
@@ -100,7 +101,7 @@ private struct DesignGallery: View {
                 swatches
                 Text(localization[selected?.hintKey ?? .studioDesignHint])
                     .font(.footnote)
-                    .contentTransition(.opacity)
+                    .animation(nil, value: index)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
                     .padding(.horizontal, 30)
@@ -109,8 +110,9 @@ private struct DesignGallery: View {
             .padding(.bottom, 4)
         }
         .floatingTopBar { controls }
+        .disabled(applying)
         .background {
-            RadialGradient(colors: [(selected?.defaultWallpaper.accent.color ?? Studio.green).opacity(0.30), .clear],
+            RadialGradient(colors: [(selected.map { appearance.preferences(for: $0).wallpaper.accent.color } ?? Studio.green).opacity(0.30), .clear],
                            center: .center, startRadius: 40, endRadius: 370)
             .allowsHitTesting(false)
         }
@@ -136,7 +138,11 @@ private struct DesignGallery: View {
             }
             Spacer(minLength: 4)
             if selected != current {
-                Button { if !blocked { onApply(selected) } } label: {
+                Button {
+                    guard !blocked, !applying else { return }
+                    applying = true
+                    onApply(selected)
+                } label: {
                     Text(localization[.designApply])
                         .font(.subheadline.weight(.semibold))
                         .padding(.horizontal, 16)
@@ -167,7 +173,7 @@ private struct DesignGallery: View {
     private var heading: some View {
         Text(localization[selected?.titleKey ?? .shellStudio])
             .font(.title2.weight(.bold))
-            .contentTransition(.opacity)
+            .animation(nil, value: index)
             .multilineTextAlignment(.center)
             .padding(.horizontal, 12)
     }
@@ -187,8 +193,7 @@ private struct DesignGallery: View {
                 } label: {
                     Group {
                         if let style {
-                            WallpaperPreview(wallpaper: style.defaultWallpaper.resolvedBlock(),
-                                             isDark: style == .blockworld || dark, flattenScene: true)
+                            DesignBackdrop(style: style, dark: style == .blockworld || dark)
                         } else { StudioSwatch() }
                     }
                         .frame(width: 32, height: 32)
@@ -206,74 +211,6 @@ private struct DesignGallery: View {
                 .accessibilityLabel(localization[style?.titleKey ?? .shellStudio])
                 .accessibilityAddTraits(item == index ? .isSelected : [])
             }
-        }
-    }
-}
-
-/// Keep drag updates local so the wallpaper strip and controls do not rebuild on every frame.
-private struct GalleryCarousel: View {
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @Binding var index: Int
-    let page: L10nKey
-    let dark: Bool
-    private let designs = GalleryBounds.choices
-    @State private var drag: CGFloat = 0
-    @State private var live = LiveValue()
-
-    var body: some View {
-        GeometryReader { proxy in
-            let scale = max(0.1, min(1.22, proxy.size.width * 0.74 / 244))
-            let stride = scale * 244 + 12
-            ZStack {
-                ForEach(designs.indices, id: \.self) { item in
-                    let step = item - index
-                    // The far neighbour peeks in before release. Keep its identity through the snap.
-                    if abs(step) <= 2 {
-                        let shift = CGFloat(step) * stride + drag
-                        let distance = min(1, abs(shift) / max(1, stride))
-                        Group {
-                            if let style = designs[item] { DesignSample(design: style, page: page, dark: dark) }
-                            else { StudioDesignSample(page: page) }
-                        }
-                            .scaleEffect(scale * (reduced ? 1 : 1 - distance * 0.065))
-                            .opacity(1 - Double(distance) * 0.45)
-                            .offset(x: shift)
-                            .transition(.identity)
-                    }
-                }
-            }
-            .frame(width: proxy.size.width, height: proxy.size.height)
-            .clipped()
-            .contentShape(Rectangle())
-            .reports(CGFloat(index) - drag / stride, to: live)
-            .onChange(of: reduced) { _, _ in drag = 0 }
-            .onChange(of: page) { _, _ in drag = 0 }
-            .gesture(DirectionalPan(axis: .horizontal, isExclusive: true, canBegin: { _, _ in
-                live.grab()
-                return true
-            }, onChange: { value in
-                guard !reduced else { return }
-                let x = (CGFloat(index) - live.grabbed) * stride + value.translation.x
-                drag = GalleryBounds.drag(x, stride: stride, index: index)
-            }, onEnd: { value in
-                guard let value else { move(0); return }
-                let x = reduced ? value.translation.x : drag
-                let step = GalleryBounds.step(x, velocity: value.velocity.x, stride: stride)
-                move(step, stride: stride, velocity: value.velocity.x)
-            }))
-        }
-        .aspectRatio(244 / (374 * 0.74), contentMode: .fit)
-        .frame(maxHeight: 462)
-        .accessibilityHidden(true)
-    }
-
-    private func move(_ step: Int, stride: CGFloat = 0, velocity: CGFloat = 0) {
-        let next = GalleryBounds.destination(index, step: step)
-        let distance = CGFloat(index - next) * stride - drag
-        let snap = Motion.release(velocity: velocity, distance: distance, duration: 0.24)
-        withAnimation(reduced ? nil : snap) {
-            drag = 0
-            index = next
         }
     }
 }

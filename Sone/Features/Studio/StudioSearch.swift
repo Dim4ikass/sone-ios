@@ -20,7 +20,7 @@ struct StudioSearch: View {
     var body: some View {
         let idle = search.query.allSatisfy(\.isWhitespace)
         let active = !paused && phase == .active && router.isAtFirstScreen
-        StudioScroll(jump: jump + change) {
+        StudioScroll(jump: jump + change, placement: .tab) {
             VStack(spacing: 12) {
                 HStack(spacing: 2) {
                     StudioAvatar()
@@ -45,7 +45,7 @@ struct StudioSearch: View {
             VStack(alignment: .leading, spacing: 16) {
                 if idle {
                     if history && !search.history.queries.isEmpty {
-                        StudioHistory().padding(.horizontal, Studio.margin)
+                        StudioHistory().id(search.session).padding(.horizontal, Studio.margin)
                     } else {
                         StudioBrowse(active: active)
                     }
@@ -87,15 +87,14 @@ private struct StudioHistory: View {
             ForEach(search.history.queries, id: \.self) { query in
                 HStack {
                     Button { search.repeatQuery(query) } label: {
-                        Label(query, systemImage: "clock.arrow.circlepath").font(.subheadline)
-                            .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                            .contentShape(Rectangle())
+                        RecentQuery(query: query).font(.subheadline)
                     }
                     .buttonStyle(.pressable)
                     StudioButton(symbol: "xmark", title: .clearSearch) { search.forget(query) }
                 }
             }
         }
+        .task(id: search.history) { await search.loadHistoryArt() }
     }
 }
 

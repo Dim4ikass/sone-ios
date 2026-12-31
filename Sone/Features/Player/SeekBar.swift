@@ -6,12 +6,10 @@ struct SeekBar: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.visualsPaused) private var visualsPaused
-    @Environment(\.scenePhase) private var scenePhase
 
     @State private var scrub: SeekDrag?
 
-    private var isScrubbing: Bool { scrub != nil }
+    private var isScrubbing: Bool { scrub?.preview(in: audio.queue) != nil }
     /// Edge of the cover slot for the curved rail of Silk portrait, which lies over the whole slot. Nil for a
     /// straight bar.
     let diameter: CGFloat?
@@ -24,19 +22,18 @@ struct SeekBar: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 0.1, paused: isScrubbing || !audio.isPlaying || visualsPaused || scenePhase != .active)) { _ in
-            let duration = audio.duration
-            let time = scrub?.anchor == StudioAnchor(audio.queue) ? (scrub?.fraction ?? 0) * duration : audio.currentTime
-
+        PlaybackClock(scrub: scrub) { sample in
+            let duration = sample.duration
+            let time = sample.time
             let spoken = SeekAccessibility(label: localization[.playbackPosition],
                                            value: "\(time.playbackText) / \(duration.playbackText)",
                                            step: { audio.seek(to: audio.currentTime + $0) })
-            let fraction = duration > 0 ? min(1, time / duration) : 0
-            let remaining = "-" + max(0, duration - time).playbackText
+            let fraction = sample.fraction
+            let remaining = duration > 0 ? "-" + (duration - time).playbackText : "--:--"
             Group {
                 if let side = diameter {
                     let arc = SilkArc(side: side, landscape: landscape)
-                    bar(fraction: fraction)
+                    bar(fraction: fraction, time: time)
                         .overlay {
                             ZStack {
                                 stamp(time.playbackText, arc: arc, at: 0)
@@ -46,7 +43,7 @@ struct SeekBar: View {
                         }
                 } else {
                     VStack(spacing: 2) {
-                        bar(fraction: fraction)
+                        bar(fraction: fraction, time: time)
                         HStack {
                             clock(time.playbackText)
                             Spacer()
@@ -81,7 +78,7 @@ struct SeekBar: View {
         }
     }
 
-    private func bar(fraction: Double) -> some View {
+    private func bar(fraction: Double, time: TimeInterval) -> some View {
         let tokens = ActiveDesign.tokens
         return GeometryReader { geometry in
             let width = geometry.size.width
@@ -110,12 +107,16 @@ struct SeekBar: View {
             .frame(maxHeight: .infinity)
             .overlay {
                 if diameter == nil && design != .aero && design != .milk {
-                    Circle().fill(.primary)
-                        .frame(width: 12, height: 12)
-                        .scaleEffect(isScrubbing ? 1.4 : 1)
+                    RoundedRectangle(cornerRadius: design == .blockworld ? 0 : 8)
+                        .fill(.primary)
+                        .frame(width: 16, height: 16)
+                        .scaleEffect(isScrubbing ? 1.45 : 1)
                         .position(x: fraction * width, y: geometry.size.height / 2)
                         .allowsHitTesting(false)
                 }
+            }
+            .overlay {
+                if isScrubbing { SeekPreview(time: time, handle: handle, bounds: bounds) }
             }
             .modifier(SeekGesture(handle: handle, bounds: bounds, scrub: $scrub))
         }
@@ -171,20 +172,22 @@ private struct LiveEnvelope: View {
     var body: some View {
         let enabled = router.isPlayerPresented && audio.isPlaying && !visualsPaused && phase == .active && !reduced
             && !ProcessInfo.processInfo.isLowPowerModeEnabled
-        Group {
-            if enabled {
-                TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
-                    let levels = audio.graph.signal?.read(at: ProcessInfo.processInfo.systemUptime) ?? .zero
-                    SignalBars(levels: levels).fill(.tint)
+        // The Neon digits can be shorter than the signal. Keep the row's height even before sampling starts.
+        Color.clear
+            .frame(maxWidth: 96)
+            .frame(height: 14)
+            .overlay {
+                if enabled {
+                    TimelineView(.animation(minimumInterval: 1.0 / 30)) { _ in
+                        let levels = audio.graph.signal?.read(at: ProcessInfo.processInfo.systemUptime) ?? .zero
+                        SignalBars(levels: levels).fill(.tint)
+                    }
+                    .onAppear { audio.graph.observeSignal(listener, active: true) }
+                    .onDisappear { audio.graph.observeSignal(listener, active: false) }
                 }
-                .onAppear { audio.graph.observeSignal(listener, active: true) }
-                .onDisappear { audio.graph.observeSignal(listener, active: false) }
             }
-        }
-        .frame(maxWidth: 96)
-        .frame(height: 14)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 
     private struct SignalBars: Shape {

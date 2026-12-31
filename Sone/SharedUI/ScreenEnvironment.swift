@@ -20,7 +20,17 @@ private struct VisualsPausedKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct PlaybackCoveredKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    /// Only actual occlusion stops playback clocks. Decorative effects can pause during the lift.
+    var playbackCovered: Bool {
+        get { self[PlaybackCoveredKey.self] }
+        set { self[PlaybackCoveredKey.self] = newValue }
+    }
+
     /// Stop visual timers and signal sampling while a higher layer covers this screen.
     var visualsPaused: Bool {
         get { self[VisualsPausedKey.self] }

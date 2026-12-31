@@ -497,6 +497,21 @@ private func testThemeMigration(_ folder: URL) async throws {
     store.isAdaptive = false
     let reverted = AppearanceStore(defaults: defaults)
     check(!reverted.isAdaptive && !reverted.wallpaperBlurred, "both settings can be disabled")
+    defaults.set("synthetic", forKey: "taste.local.1.sample")
+    TasteFeedback.reset(in: defaults)
+    check(defaults.object(forKey: "taste.local.1.sample") == nil && defaults.string(forKey: "settings.design") != nil,
+          "reset forgets only taste hints in the selected defaults suite")
+    let koi = DesignPreferences(wallpaper: .loopKoi, adaptive: true, blurred: false)
+    koi.save(.silk, in: defaults)
+    let neon = DesignPreferences(wallpaper: .neonRuby, adaptive: false, blurred: true)
+    neon.save(.neon, in: defaults)
+    for _ in 0..<4 {
+        let saved = neon.resolve(.silk, in: defaults)
+        check(saved.wallpaper == .loopKoi && saved.adaptive && !saved.blurred, "Silk keeps the koi pond on return")
+        check(saved.resolve(.neon, in: defaults).wallpaper == .neonRuby, "Neon keeps its own palette")
+    }
+    DesignPreferences.removeAll(in: defaults)
+    check(neon.resolve(.silk, in: defaults).wallpaper == AppDesignStyle.silk.defaultWallpaper, "Reset clears remembered presets")
     let choices = AppDesignStyle.allCases
     check(choices.count == 6 && Set(choices).count == 6 && !choices.contains(.swiss) && !choices.contains(.aura),
           "gallery: exactly six current designs")

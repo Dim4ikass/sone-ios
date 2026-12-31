@@ -1,52 +1,81 @@
 import SwiftUI
 
-struct HomeLayout: Equatable {
-    enum Shelf: String, CaseIterable {
-        case pins, resume, mixes, finds, releases, recent, charts
+protocol FeedShelf: CaseIterable, Hashable, RawRepresentable where RawValue == String {
+    var title: L10nKey { get }
+    static var key: String { get }
+    static func migrate(_ order: inout [Self], saved: [String])
+}
 
-        var title: L10nKey {
-            switch self {
-            case .pins: return .pinned
-            case .resume: return .resumeRowTitle
-            case .mixes: return .mixes
-            case .finds: return .newFinds
-            case .releases: return .newReleases
-            case .recent: return .recents
-            case .charts: return .trends
-            }
+enum ClassicShelf: String, FeedShelf {
+    case pins, resume, mixes, finds, releases, recent, charts
+    static let key = "home."
+
+    var title: L10nKey {
+        switch self {
+        case .pins: return .pinned
+        case .resume: return .resumeRowTitle
+        case .mixes: return .mixes
+        case .finds: return .mixReleases
+        case .releases: return .newReleases
+        case .recent: return .recents
+        case .charts: return .trends
         }
     }
 
-    private(set) var order = Shelf.allCases
+    static func migrate(_ order: inout [Self], saved: [String]) {
+        if !saved.contains(Self.resume.rawValue) {
+            order.removeAll { $0 == .resume }
+            order.insert(.resume, at: (order.firstIndex(of: .pins) ?? -1) + 1)
+        }
+    }
+}
+
+enum StudioShelfKind: String, FeedShelf {
+    case pins, live, artists, mixes, recent, playlists, favorites, radio, albums, following
+    static let key = "home.studio."
+    static func migrate(_ order: inout [Self], saved: [String]) {}
+
+    var title: L10nKey {
+        switch self {
+        case .pins: return .pinned
+        case .live: return .studioLive
+        case .artists: return .artistRadio
+        case .mixes: return .mixes
+        case .recent: return .recents
+        case .playlists: return .playlists
+        case .favorites: return .studioForYou
+        case .radio: return .radio
+        case .albums: return .studioAlbums
+        case .following: return .following
+        }
+    }
+}
+
+typealias HomeLayout = FeedOrder<ClassicShelf>
+
+struct FeedOrder<Section: FeedShelf>: Equatable {
+    typealias Shelf = Section
+    private(set) var order = Array(Shelf.allCases)
     private(set) var hidden = Set<Shelf>()
     var visible: [Shelf] { order.filter { !hidden.contains($0) } }
 
     static func load(_ defaults: UserDefaults = .standard) -> Self {
         var result = Self()
         var seen = Set<Shelf>()
-        let saved = defaults.stringArray(forKey: "home.order") ?? []
-        result.order = (saved.compactMap(Shelf.init(rawValue:)) + Shelf.allCases).filter { seen.insert($0).inserted }
-        // An order from before "continue listening" gets it below the pins and not at the very end.
-        if !saved.contains(Shelf.resume.rawValue) {
-            result.order.removeAll { $0 == .resume }
-            let pins = result.order.firstIndex(of: .pins) ?? -1
-            result.order.insert(.resume, at: pins + 1)
-        }
-        result.hidden = Set((defaults.stringArray(forKey: "home.hidden") ?? []).compactMap(Shelf.init(rawValue:)))
+        let saved = defaults.stringArray(forKey: Shelf.key + "order") ?? []
+        result.order = (saved.compactMap(Shelf.init(rawValue:)) + Array(Shelf.allCases)).filter { seen.insert($0).inserted }
+        Shelf.migrate(&result.order, saved: saved)
+        result.hidden = Set((defaults.stringArray(forKey: Shelf.key + "hidden") ?? []).compactMap(Shelf.init(rawValue:)))
         return result
     }
 
     func save(_ defaults: UserDefaults = .standard) {
-        defaults.set(order.map(\.rawValue), forKey: "home.order")
-        defaults.set(hidden.map(\.rawValue), forKey: "home.hidden")
+        defaults.set(order.map(\.rawValue), forKey: Shelf.key + "order")
+        defaults.set(hidden.map(\.rawValue), forKey: Shelf.key + "hidden")
     }
 
     mutating func reorder(_ source: IndexSet, _ destination: Int) {
-        let indices = source.filter(order.indices.contains)
-        let moving = indices.map { order[$0] }
-        let target = destination - indices.filter { $0 < destination }.count
-        order.removeAll { moving.contains($0) }
-        order.insert(contentsOf: moving, at: max(0, min(target, order.count)))
+        order = PinStore.moving(order, from: source, to: destination)
     }
 
     subscript(shows shelf: Shelf) -> Bool {
@@ -57,10 +86,10 @@ struct HomeLayout: Equatable {
     }
 }
 
-struct HomeLayoutEditor: View {
+struct HomeLayoutEditor<Section: FeedShelf>: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.dismiss) private var dismiss
-    @Binding var layout: HomeLayout
+    @Binding var layout: FeedOrder<Section>
 
     var body: some View {
         VStack(spacing: 4) {
@@ -103,11 +132,11 @@ struct HomeLayoutEditor: View {
             .sheetScrollEdges()
             .scrollContentBackground(.hidden)
             .environment(\.editMode, .constant(.active))
-            Button { layout = HomeLayout() } label: {
+            Button { layout = FeedOrder() } label: {
                 Label(localization[.reset], systemImage: "arrow.counterclockwise")
                     .font(.subheadline).frame(minHeight: 44)
             }
-            .disabled(layout == HomeLayout())
+            .disabled(layout == FeedOrder())
         }
         .fontDesign(.default)
         .presentationDetents([.height(550), .large])
@@ -117,6 +146,53 @@ struct HomeLayoutEditor: View {
     }
 }
 
+
+struct PinOrder: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var library: LibraryStore
+    @EnvironmentObject private var pins: PinStore
+    @EnvironmentObject private var start: StartPinStore
+    @Environment(\.dismiss) private var dismiss
+    let home: Bool
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(localization[home ? .home : .library]).font(.headline)
+                Spacer()
+                Button(localization[.done]) { dismiss() }.frame(minHeight: 44)
+            }
+            .padding(.horizontal, 20).padding(.top, 16)
+            List {
+                if home {
+                    ForEach(start.pins) { pin in
+                        Label(title(pin), systemImage: "pin.fill").lineLimit(1)
+                    }
+                    .onMove { start.move($0, to: $1) }
+                } else {
+                    ForEach(pins.pins) { pin in
+                        let list = pin.kind == .playlist ? library.playlist(pin.key) : nil
+                        Label(list?.title ?? pin.title, systemImage: "pin.fill").lineLimit(1)
+                    }
+                    .onMove { pins.move($0, to: $1) }
+                }
+            }
+            .listStyle(.plain)
+            .sheetScrollEdges()
+            .environment(\.editMode, .constant(.active))
+        }
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+    }
+
+    private func title(_ pin: StartPin) -> String {
+        switch pin.target {
+        case .favorites: return localization[.favorites]
+        case .playlist(let id): return library.playlist(id)?.title ?? localization[.unavailable]
+        case .station(let station): return station.name
+        }
+    }
+}
 
 /// A pull can cross the threshold repeatedly, but should feel like a single gesture.
 struct HomePull {

@@ -4,23 +4,13 @@ import SwiftUI
 /// A swipe to the side leads to the next tab, a swipe from the left edge of the first one opens the menu.
 struct TabPages: View {
     @EnvironmentObject private var router: AppRouter
-    @Environment(\.accessibilityReduceMotion) private var reduced
-
     let pager: TabPager
     let drawer: DrawerPull
-
-    private enum Drag {
-        case pages, menu
-    }
 
     /// A tab is built when it is needed for the first time.
     @State private var visited: Set<AppTab> = []
     @State private var barHeight: CGFloat = 0
     @State private var barDrop: CGFloat = 0
-    @State private var drag: Drag?
-
-    /// Belongs to the menu, whatever lies there.
-    private static let edge: CGFloat = 30
 
     var body: some View {
         ZStack {
@@ -34,16 +24,10 @@ struct TabPages: View {
         } action: { drop in
             barDrop = drop
         }
-        .gesture(DirectionalPan(axis: .horizontal, canBegin: begin, onChange: move, onEnd: end))
-        .onGeometryChange(for: CGFloat.self) { geometry in
-            geometry.size.width
-        } action: { width in
-            pager.width = max(1, width)
-        }
+        .modifier(RootTabSwipes(pager: pager, drawer: drawer, visited: $visited))
         .overlay {
             bars
                 .padding(.bottom, -barDrop)
-                .navigationUnderlay()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
                 // The keyboard may cover them. Above it they would take the space of the results.
                 .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -90,10 +74,39 @@ struct TabPages: View {
         }
     }
 
-    // MARK: - Swipes
+}
+
+// MARK: - Swipes
+
+/// One gesture owner in both layouts. The bar and mini player sit outside this modifier.
+struct RootTabSwipes: ViewModifier {
+    @EnvironmentObject private var router: AppRouter
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    private enum Drag { case pages, menu }
+    @State private var drag: Drag?
+    let pager: TabPager
+    let drawer: DrawerPull
+    @Binding var visited: Set<AppTab>
+
+    /// Belongs to the menu, whatever lies there.
+    private static let edge: CGFloat = 30
+
+    init(pager: TabPager, drawer: DrawerPull, visited: Binding<Set<AppTab>>) {
+        self.pager = pager
+        self.drawer = drawer
+        _visited = visited
+    }
+
+    func body(content: Content) -> some View {
+        content
+            .gesture(DirectionalPan(axis: .horizontal, canBegin: begin, onChange: move, onEnd: end))
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width in
+                pager.width = max(1, width)
+            }
+    }
 
     private func begin(_ value: PanValue, on view: UIView?) -> Bool {
-        guard router.isAtFirstScreen, !router.isDrawerOpen else { return false }
+        guard router.acceptsTabSwipe else { return false }
         // Whatever is still moving can be taken again at any place.
         if drawer.isMoving {
             drag = .menu

@@ -29,6 +29,23 @@ struct RepairLimits {
 }
 
 enum LinkRepair {
+    /// Only transient connection failures can benefit from reopening the same stream.
+    static func reconnectDelay(after error: Error, attempt: Int) -> Int? {
+        switch error {
+        case let network as URLError:
+            guard [.timedOut, .networkConnectionLost, .notConnectedToInternet, .cannotConnectToHost,
+                   .cannotFindHost, .dnsLookupFailed].contains(network.code) else { return nil }
+        case PlaybackError.offline, OnlineFailure.refused(408), OnlineFailure.refused(500...599): break
+        default: return nil
+        }
+        switch attempt {
+        case 0: return 650
+        case 1: return 2_000
+        case 2: return 5_000
+        default: return nil
+        }
+    }
+
     /// Difference in length up to which another upload may take the place of a broken one.
     static let tolerance: TimeInterval = 25
 

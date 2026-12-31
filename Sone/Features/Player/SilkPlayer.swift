@@ -3,17 +3,17 @@ import SwiftUI
 struct SilkPlayer: View {
     let size: CGSize
     let available: CGFloat
+    let header: CGFloat
 
     var body: some View {
         let side = min(560, size.width, max(200, available - 265))
+        let gap = max(0, available - side - 265)
         ZStack {
-            InteractiveCover(side: side) { track in
-                SilkPortraitVinyl(track: track, side: side)
-            }
-            SeekBar(diameter: side)
+            SilkPortraitVinyl(side: side, viewport: size.width, top: header + gap)
+            SeekBar(diameter: side).modifier(LiftControls())
         }
         .frame(width: max(1, side - 2 * PlayerSpacing.sideMargin))
-        .padding(.top, max(0, available - side - 265))
+        .padding(.top, header + gap)
     }
 }
 
@@ -110,10 +110,8 @@ struct SilkLandscape: View {
         let side = min(size.width * 0.46 + insets.leading, size.height + PlayerHeader.barHeight)
         HStack(spacing: 0) {
             ZStack {
-                InteractiveCover(side: side) { track in
-                    SilkPortraitVinyl(track: track, side: side, landscape: true)
-                }
-                SeekBar(diameter: side, landscape: true)
+                SilkPortraitVinyl(side: side, landscape: true)
+                SeekBar(diameter: side, landscape: true).modifier(LiftControls())
             }
             .frame(width: side, height: side)
             .clipped()
@@ -135,5 +133,6 @@ struct SilkLandscape: View {
             .padding(.horizontal, 8)
         }
         .frame(width: size.width, height: size.height)
+        .clipped()
     }
 }

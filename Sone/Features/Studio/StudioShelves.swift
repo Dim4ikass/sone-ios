@@ -68,6 +68,7 @@ struct StudioTrackShelf: View {
                 Button { audio?.play(track, in: tracks) } label: {
                     StudioCard(title: track.title, detail: localization.artist(of: track), small: small) {
                         StudioCover(track: track, size: small ? .row : .card)
+                            .modifier(PlayingMark(track: track))
                     }
                 }
                 .buttonStyle(.pressable)
@@ -81,9 +82,10 @@ struct StudioPlaylistShelf: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var library: LibraryStore
     let all: Bool
+    var items: [LibraryPlaylist]? = nil
 
     var body: some View {
-        let lists = library.data.playlists
+        let lists = items ?? library.data.playlists
         if all {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 135, maximum: 224), spacing: 16)], spacing: 18) {
                 ForEach(lists) { list in

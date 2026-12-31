@@ -20,9 +20,10 @@ struct StudioContent: View {
 /// Studio keeps its black canvas until a photo is chosen in its own settings.
 struct StudioBackdrop: View {
     @EnvironmentObject private var choice: InterfaceChoice
-    @EnvironmentObject private var appearance: AppearanceStore
+    @EnvironmentObject private var store: AppearanceStore
 
     var body: some View {
+        let appearance = store.studio
         Studio.background
             .overlay {
                 if choice.showsStudioPhoto, let photo = appearance.photo {

@@ -93,6 +93,16 @@ extension RecommendationStore {
         }
     }
 
+    func rate(_ track: Track, more: Bool, toasts: ToastCenter, localization: LocalizationManager) {
+        let undo = TasteFeedback.rate(artist: track.artist ?? "", title: track.title, more: more)
+        let reverse = ToastCenter.Action(title: localization[.undo]) { [weak self] in
+            if undo() { Task { @MainActor in await self?.refresh(force: true) } }
+        }
+        toasts.show(localization[more ? .tasteMore : .tasteLess],
+                    symbolName: more ? "hand.thumbsup" : "hand.thumbsdown", action: reverse)
+        Task { await refresh(force: true) }
+    }
+
     /// Starts a continuous radio stream seeded by an artist.
     func startArtistRadio(
         name: String,

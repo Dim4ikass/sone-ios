@@ -4,19 +4,21 @@ import SwiftUI
 struct HomeArt: ViewModifier {
     @EnvironmentObject private var recommendations: RecommendationStore
     @Environment(\.isActiveTab) private var active
+    @Environment(\.scenePhase) private var phase
     let enabled: Bool
 
     func body(content: Content) -> some View {
-        let tracks = enabled && active ? recommendations.mixes.first { $0.kind == .releases }?.tracks : nil
+        let tracks = enabled && active && phase == .active ? recommendations.mixes.first { $0.kind == .releases }?.tracks : nil
         let first = Array((tracks ?? []).prefix(4))
-        return content.task(id: first) {
+        return content.task(id: first, priority: .utility) {
             var seen = Set<String>()
             let missing = first.filter { track in
                 guard let key = track.coverKey, !track.hasCachedArtwork(.card) else { return false }
                 return seen.insert(key).inserted
             }
             _ = try? await missing.concurrentMap(limit: 2) { track in
-                await track.loadArtwork(.card) != nil
+                if NetworkStatus.shared.isUnmeteredWiFi { return await track.loadArtwork(.card) != nil }
+                return await track.localArtwork(.card) != nil
             }
         }
     }

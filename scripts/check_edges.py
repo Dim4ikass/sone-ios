@@ -1,0 +1,99 @@
+"""Independent guards for scrolling geometry and full-width effects. See UI_PARITY.md."""
+from pathlib import Path
+import re
+import sys
+
+root = Path(__file__).resolve().parents[1] / "Sone"
+
+
+def source(name):
+    return (root / (name + ".swift")).read_text(encoding="utf-8")
+
+
+def require(ok, message):
+    if not ok:
+        raise SystemExit("FAIL " + message)
+
+
+def scroll():
+    shared = source("SharedUI/ScrollHeader").split("struct TabScroll<", 1)[1].split("private struct", 1)[0]
+    require(re.search(r"ScrollView\s*\{\s*VStack\(spacing: 0\)\s*\{\s*Color.clear.frame\(height: top\).*?\s+header\s+content\s*\}", shared, re.S),
+            "Safe area, header, avatar and content must be siblings inside one scroll view")
+    require(".ignoresSafeArea(edges: .top)" in shared and not re.search(
+        r"clipShape|\.clipped\(|\.offset\(|safeAreaInset\(|pinnedViews|floatingTopBar|\.padding\(\.top", shared),
+        "The root viewport must reach the top")
+    require("TabScroll(header: header" in source("SharedUI/ScreenScaffold"), "Shared root scaffold")
+    require("TabScroll(header: row" in source("Features/Studio/StudioComponents"), "Studio root scaffold")
+    for section in ("Home", "Search", "Library"):
+        require("TabScaffold(." + section.lower() in source("Features/" + section + "/" + section + "Screen"), section)
+        require("placement: .tab" in source("Features/Studio/Studio" + section), "Studio " + section)
+    home = source("Features/Home/HomeScreen")
+    require(home.index("TabScaffold(") < home.index("ProfileButton()") < home.index("StartGrid()"), "Avatar must scroll with tiles")
+    studio = source("Features/Studio/StudioHome")
+    require(studio.index("placement: .tab") < studio.index("StudioAvatar()") < studio.index("StudioHomeFilters("), "Studio avatar and filters")
+
+
+def clear_wrapper(code):
+    # Only the shared containers. Local fills with an explicit shape are valid.
+    code = re.sub(r"\.background\([^{}\n]*,\s*in:\s*(?:Capsule|Circle|RoundedRectangle|ControlShape)\([^)]*\)\)", "", code)
+    return not re.search(r"\.(?:navigationUnderlay|mask|blur|backgroundMaterial|background|overlay)\s*[(\{]|(?:Linear|Radial)Gradient\(", code)
+
+
+def wrapper_guards():
+    classic = source("App/TabPages")
+    studio = source("Features/Studio/StudioRoot")
+    for fragment in (classic.split(".overlay {", 1)[1].split(".onChange(of: router.tab", 1)[0],
+                     classic.split("private var bars:", 1)[1].split("// MARK:", 1)[0],
+                     studio.split(".overlay {", 1)[1].split(".ignoresSafeArea(.keyboard", 1)[0]):
+        require(clear_wrapper(fragment), "An effect covers the space around navigation or the mini player")
+        for mutation in (".background(.regularMaterial)", ".navigationUnderlay()", ".blur(radius: 8)",
+                         ".mask(gradient)", ".background(LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom))"):
+            require(not clear_wrapper(fragment + mutation), "Guard missed " + mutation)
+    require(clear_wrapper(".background(.regularMaterial, in: Capsule())"), "Keep local materials")
+
+
+def edges():
+    wrapper_guards()
+    shared = source("SharedUI/ScrollHeader")
+    require("scrollEdgeEffectHidden(true, for: .all)" in shared and ".withoutScrollEffects()" in
+            shared.split("struct TabScroll<")[1].split("private struct")[0], "Suppress both native edges")
+    for path in [*root.glob("Features/**/*.swift"), *root.glob("App/**/*.swift"), *root.glob("SharedUI/**/*.swift")]:
+        for line in path.read_text(encoding="utf-8").splitlines():
+            require(not re.search(r"scrollEdgeEffectHidden\(false|ScrollHaze|BarBackdrop\(|\.blur\(", line)
+                    or "appearance.wallpaperBlurred ?" in line, "Unexpected overlay " + path.name)
+    require("LinearGradient" not in shared and "LinearGradient" not in source("Features/Player/PlayerHeader"), "No substitute edge gradient")
+
+def tiles():
+    # GlassGroup coordinates independent controls. Only painted wrappers count.
+    classic = source("Features/Home/HomeScreen")
+    studio = source("Features/Studio/StudioHome")
+    sample = source("Features/Settings/DesignSample")
+    groups = [
+        classic.split("case .pins:", 1)[1].split("case .resume:", 1)[0],
+        source("Features/Home/StartGrid").split("struct StartGrid:", 1)[1].split("private func shortcut(", 1)[0],
+        studio.split("private func shortcuts(", 1)[1].split("let tiles = layout", 1)[0],
+        source("SharedUI/DesignPreview").split("private func tiles(", 1)[1].split("private func rows(", 1)[0],
+        sample.split("private var home:", 1)[1].split("private func tile(", 1)[0],
+    ]
+    def bare(code):
+        return not re.search(r"PreviewSurface|SamplePanel|\.(?:sectionCard|glassPanel|glassEffect|background|border|overlay|shadow)\b", code)
+    require("StartGrid()" in groups[0] and ".insetSurface(" in groups[3], "Missing individual tiles")
+    for group in groups:
+        require(bare(group), "Unexpected second tile surface")
+        for mutation in (".sectionCard()", ".modifier(PreviewSurface())", ".background(.regularMaterial)", ".shadow(radius: 4)"):
+            require(not bare(group + mutation), "Unexpected acceptance of " + mutation)
+
+
+def rotation():
+    policy = source("App/PlayerOrientation")
+    require("router.isPlayerPresented && router.playerHasEntered && !router.playerPanelPresented" in policy
+            and "allowLandscape ? .allButUpsideDown : .portrait" in policy, "Portrait outside main player")
+    require("router.playerPanelPresented = shown" in source("Features/Player/PlayerScreen")
+            and "router.playerPanelPresented = shown" in source("Features/Studio/StudioPlayer"), "Portrait player menus")
+    require("if !open && router.playerHasEntered" in source("Features/Player/PlayerLayer"), "Restore on close")
+
+if __name__ == "__main__":
+    for check in (scroll, edges, tiles, rotation):
+        if len(sys.argv) == 1 or check.__name__ in sys.argv[1:]:
+            check()
+            print("ok    " + check.__name__)

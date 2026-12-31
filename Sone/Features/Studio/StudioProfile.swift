@@ -31,7 +31,7 @@ struct StudioProfilePage<Actions: View, Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        StudioScroll(pinned: true) {
+        StudioScroll(placement: .navigation) {
             HStack(spacing: 8) {
                 StudioButton(symbol: "chevron.left", title: .back) { dismiss() }
                     .background(Studio.surface, in: Circle())

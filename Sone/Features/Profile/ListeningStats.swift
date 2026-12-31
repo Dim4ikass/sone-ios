@@ -1,7 +1,15 @@
 import Foundation
 
 enum StatsPeriod: String, CaseIterable, Identifiable {
-    case week, month, all
+    case week, month, all, previousMonth, lastYear
+
+    var monthsBack: Int? {
+        switch self {
+        case .previousMonth: return 1
+        case .lastYear: return 12
+        default: return nil
+        }
+    }
 
     var id: String { rawValue }
     /// Today is one of them. Nil for everything since the first song.
@@ -9,7 +17,7 @@ enum StatsPeriod: String, CaseIterable, Identifiable {
         switch self {
         case .week: return 7
         case .month: return 30
-        case .all: return nil
+        case .all, .previousMonth, .lastYear: return nil
         }
     }
 
@@ -18,6 +26,8 @@ enum StatsPeriod: String, CaseIterable, Identifiable {
         case .week: return .statsWeek
         case .month: return .statsMonth
         case .all: return .statsAll
+        case .previousMonth: return .statsPreviousMonth
+        case .lastYear: return .statsLastYear
         }
     }
 }

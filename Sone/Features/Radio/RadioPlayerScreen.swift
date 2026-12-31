@@ -40,7 +40,7 @@ struct RadioPlayerScreen: View {
             }
             .scrollIndicators(.hidden)
             .modifier(PlayerScrollEdge(enabled: true, top: insets.top,
-                                       header: PlayerHeader(title: localization[.radio]), shadesArtwork: false))
+                                       header: PlayerHeader(title: localization[.radio])))
         }
         .padding(.leading, insets.leading)
         .padding(.trailing, insets.trailing)
@@ -56,7 +56,7 @@ struct RadioPlayerScreen: View {
     }
 
     private func logoSide(in size: CGSize) -> CGFloat {
-        // The page reaches up to the edge of the display, the header floats on it.
+        // The header has its own row above the scrolling page.
         let height = size.height - insets.top - PlayerHeader.barHeight - insets.bottom
         return max(180, min(size.width - Self.sideMargin * 2, 512, height - Self.controlsHeight))
     }

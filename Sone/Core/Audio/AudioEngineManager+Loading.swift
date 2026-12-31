@@ -9,7 +9,9 @@ extension AudioEngineManager {
         load(track)
     }
 
-    func load(_ track: Track, at position: TimeInterval = 0, starts: Bool = true) {
+    func load(_ track: Track, at position: TimeInterval = 0, starts: Bool = true, reconnecting: Bool = false,
+              prepared: LoadedTrack? = nil) {
+        if !reconnecting { networkAttempt = 0 }
         if starts {
             stoppedBySystem = false
             onWillPlay?()
@@ -17,16 +19,15 @@ extension AudioEngineManager {
         skipTask?.cancel()
         skipTask = nil
         loadTask?.cancel()
-        ahead?.task.cancel()
-        ahead = nil
+        stopPrefetch()
         waitsForSimilar = false
         endListening()
         haltVoices()
         disarm()
         loaded = nil
         sourceInfo = SourceInfo(expecting: track)
-        currentTrack = track
         basePosition = position
+        currentTrack = track
         startsWhenReady = starts
         state = .preparing
         updateNowPlaying()
@@ -34,7 +35,14 @@ extension AudioEngineManager {
 
         let isMeasured = enhancements.normalization
         loadTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             await AudioStreamCache.shared.keep([track])
+            guard !Task.isCancelled else { return }
+            if let prepared {
+                // Use the current queue metadata even if artwork arrived after prefetch.
+                self?.finishLoading(LoadedTrack(track: track, source: prepared.source, gain: prepared.gain))
+                return
+            }
             // A known gain applies from the first sample. Without normalization nothing waits for the
             // database, which may be busy with a scan. Both answers are on their way at the same time.
             async let known: Double? = isMeasured ? await LoudnessMeter.storedGain(of: track) : nil
@@ -57,6 +65,15 @@ extension AudioEngineManager {
         } else {
             state = .paused
             updateNowPlaying()
+        }
+        // A slow library scan must not hold up the first sample of an already downloaded track.
+        if item.track.site != nil, item.source.fileURL != nil {
+            Task { [weak self, weak item] in
+                guard let track = item?.track else { return }
+                let platform = await SongResolver.platform(of: track)
+                guard let self, let item, loaded === item, sourceInfo.platform != platform else { return }
+                sourceInfo.platform = platform
+            }
         }
     }
 
@@ -95,6 +112,7 @@ extension AudioEngineManager {
         saveListening()
         haltVoices()
         basePosition = progress.end
+        if basePosition - networkResumeAt >= 10 { networkAttempt = 0 }
         if progress.hasFailed {
             startsWhenReady = true
             var failure: Error?

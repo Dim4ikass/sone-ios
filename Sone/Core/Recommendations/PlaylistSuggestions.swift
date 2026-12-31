@@ -61,6 +61,7 @@ extension LibraryDatabase {
             let artist = row["artist"] ?? ""
             let title = row["title"] ?? ""
             profile.blocked.insert(MixText.key(artist, title))
+            profile.blockedEditions.insert(MixIdentity.key(artist, title))
             guard !hidden.covers(artist: artist, title: title) else { continue }
             for name in MixText.artistKeys(artist) { counts[name, default: 0] += 1 }
         }
@@ -91,7 +92,7 @@ extension LibraryDatabase {
                 var fresh: [DeezerSong] = []
                 var repeated: [DeezerSong] = []
                 for song in pool {
-                    if excludeKeys.contains(MixText.key(song.artist, song.title)) {
+                    if excludeKeys.contains(MixIdentity.key(song.artist, song.title)) {
                         repeated.append(song)
                     } else {
                         fresh.append(song)
@@ -152,7 +153,7 @@ extension LibraryDatabase {
             guard let track = Self.track(row) else { continue }
             let artist = track.artist ?? ""
             guard !seenIDs.contains(track.id), profile.allows(artist: artist, title: track.title) else { continue }
-            guard seenKeys.insert(MixText.key(artist, track.title)).inserted else { continue }
+            guard seenKeys.insert(MixIdentity.key(artist, track.title)).inserted else { continue }
             let isMatch = MixText.artistKeys(artist).contains(where: wanted.contains)
             let isExcluded = exclude.contains(track.id)
             switch (isExcluded, isMatch) {

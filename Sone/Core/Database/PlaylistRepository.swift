@@ -1,5 +1,11 @@
 import Foundation
 
+/// Short-lived receipt for a user action, based on the rows SQLite actually removed.
+struct LibraryRemoval {
+    let playlist: String?
+    let rows: [SQLRow]
+}
+
 /// What an import has changed.
 struct PlaylistImportResult: Equatable {
     let playlistID: String
@@ -57,12 +63,51 @@ extension LibraryDatabase {
         }
     }
 
-    func remove(_ tracks: Set<String>, fromPlaylist id: String) throws {
+    @discardableResult
+    func remove(_ tracks: Set<String>, fromPlaylist id: String) throws -> LibraryRemoval? {
         let json = String(decoding: try JSONEncoder().encode(Array(tracks)), as: UTF8.self)
-        try open().rows("""
+        let rows = try open().rows("""
         DELETE FROM playlist_tracks WHERE playlist_id=?
         AND track_id IN (SELECT CAST(value AS INTEGER) FROM json_each(?))
+        RETURNING track_id,position,added_at,
+            (SELECT json_array(source,external_id,file_path) FROM tracks WHERE id=track_id) AS identity_key
         """, [id, json])
+        return rows.isEmpty ? nil : LibraryRemoval(playlist: id, rows: rows)
+    }
+
+    /// Keep the exact place and addition date. If an intervening edit occupied
+    /// the slot, append only the displaced song. Never replace another entry.
+    func restoreRemoval(_ removal: LibraryRemoval) throws {
+        let db = try open()
+        guard let id = removal.playlist else {
+            guard let row = removal.rows.first else { return }
+            try db.rows("""
+            INSERT OR IGNORE INTO favorites(track_id,added_at)
+            SELECT id,? FROM tracks WHERE id=? AND json_array(source,external_id,file_path)=?
+            """, [row["added_at"], row["track_id"], row["identity_key"]])
+            return
+        }
+        let json = String(decoding: try JSONEncoder().encode(removal.rows), as: UTF8.self)
+        try db.transaction {
+            _ = try db.rows("""
+            WITH missing AS (
+              SELECT t.id,CAST(json_extract(j.value,'$.position') AS INTEGER) AS place,
+                     json_extract(j.value,'$.added_at') AS stamp
+              FROM json_each(?2) j JOIN tracks t ON t.id=CAST(json_extract(j.value,'$.track_id') AS INTEGER)
+              WHERE json_array(t.source,t.external_id,t.file_path)=json_extract(j.value,'$.identity_key')
+              AND EXISTS (SELECT 1 FROM playlists WHERE id=?1)
+              AND NOT EXISTS (SELECT 1 FROM playlist_tracks WHERE playlist_id=?1 AND track_id=t.id)
+            ), slots AS (
+              SELECT *,EXISTS(SELECT 1 FROM playlist_tracks WHERE playlist_id=?1 AND position=missing.place) AS occupied
+              FROM missing
+            )
+            INSERT OR IGNORE INTO playlist_tracks(playlist_id,track_id,position,added_at)
+            SELECT ?1,id,CASE WHEN occupied THEN
+                max((SELECT coalesce(max(position),-1) FROM playlist_tracks WHERE playlist_id=?1),max(place) OVER ())
+                + row_number() OVER (PARTITION BY occupied ORDER BY place)
+              ELSE place END, stamp FROM slots
+            """, [id, json])
+        }
     }
 
     /// Songs that `tracks` does not name, because they were added in the meantime, stay behind the others.

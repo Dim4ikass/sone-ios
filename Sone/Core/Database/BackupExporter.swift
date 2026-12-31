@@ -45,12 +45,12 @@ enum BackupExporter {
             UPDATE tracks SET cover_path=NULL,cached_path=NULL,cached_size_bytes=0,last_accessed_at=NULL;
             UPDATE tracks SET modified='' WHERE source='local';
             UPDATE tracks SET loudness_gain_db=NULL;
-            DELETE FROM settings WHERE key GLOB 'ios:import:*';
+            DELETE FROM settings WHERE key GLOB 'ios:import:*' OR key GLOB 'ios:mix:*';
             DELETE FROM settings WHERE key='\(LibraryDatabase.loudnessKey)';
             UPDATE tracks SET file_path=substr(file_path,4) WHERE file_path GLOB 'pc:*';
             DELETE FROM library_folders WHERE path='ios:Documents';
-            DELETE FROM mix_tracks WHERE kind GLOB 'genre-*';
-            DELETE FROM mixes WHERE kind GLOB 'genre-*';
+            DELETE FROM mix_tracks WHERE kind GLOB 'genre-*' OR kind IN ('flow','forYou','forgotten');
+            DELETE FROM mixes WHERE kind GLOB 'genre-*' OR kind IN ('flow','forYou','forgotten');
             UPDATE library_folders SET path=substr(path,4) WHERE path GLOB 'pc:*';
             """)
         }

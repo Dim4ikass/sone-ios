@@ -70,6 +70,7 @@ struct SongRows: View {
                     onRemove: onRemove.map { remove in { remove(item.id) } },
                     onDelete: onDelete
                 )
+                .id(item.id)
             }
         }
         .listCard(isShown: !ids.isEmpty)

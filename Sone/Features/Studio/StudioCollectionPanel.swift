@@ -60,6 +60,7 @@ struct StudioCollectionPanel: View {
 }
 
 struct StudioLibraryPin: View {
+    @State private var sorting = false
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var recommendations: RecommendationStore
     @Environment(\.dismiss) private var dismiss
@@ -79,6 +80,11 @@ struct StudioLibraryPin: View {
                 case .full:
                     toasts.show(String(format: localization[.pinLimit], PinStore.limit), symbolName: "exclamationmark.circle.fill")
                 }
+            }
+            if saved && pins.pins.count > 1 {
+                StudioActionRow(symbol: "line.3.horizontal", title: .sortPins) { sorting = true }
+                    .accessibilityHint(localization[.library])
+                    .sheet(isPresented: $sorting) { PinOrder(home: false) }
             }
         }
     }

@@ -12,7 +12,8 @@ struct StudioLibrary: View {
     @State private var filter: LibraryCategory?
     @State private var searching = false
     @State private var query = ""
-    @State private var grid = false
+    @StateObject private var display = LibraryDisplay()
+    private var grid: Bool { display.grid }
     @State private var reversed = false
     @State private var page = StudioLibraryEntry.Page()
     @State private var answered: StudioLibraryEntry.Request?
@@ -28,7 +29,7 @@ struct StudioLibrary: View {
 
     var body: some View {
         let request = request
-        StudioScroll(jump: jump + change) {
+        StudioScroll(jump: jump + change, placement: .tab) {
             VStack(spacing: 0) {
                 HStack(spacing: 2) {
                     if searching {
@@ -99,8 +100,10 @@ struct StudioLibrary: View {
                 }
             }
             .padding(.horizontal, Studio.margin)
+            .padding(.trailing, page.letters.isEmpty ? 0 : 10)
             .padding(.bottom, 20)
         }
+        .modifier(LibraryIndex(display: display))
         .scrollDismissesKeyboard(.immediately)
         .task(id: request) {
             guard let request, request != answered else { return }
@@ -112,6 +115,7 @@ struct StudioLibrary: View {
                 change += 1
             }
             page = result
+            display.letters = result.letters
             answered = request
         }
     }
@@ -153,16 +157,14 @@ struct StudioLibrary: View {
                     .font(.caption.weight(.medium)).frame(minHeight: 44)
             }
             Spacer(minLength: 0)
-            StudioButton(symbol: grid ? "list.bullet" : "square.grid.2x2", title: grid ? .studioList : .studioGrid) {
-                grid.toggle()
-                change += 1
-            }
+            LibraryDisplayButton(display: display)
         }
         .padding(.top, 3)
     }
 
     private func row(_ entry: StudioLibraryEntry) -> some View {
         StudioLibraryRow(entry: entry, queue: page.queue, grid: grid, pinned: entry.pin.map(pins.contains) ?? false)
+            .modifier(LibraryAnchor(display: display, id: entry.id))
     }
 }
 
@@ -170,6 +172,8 @@ struct StudioLibraryRow: View {
     @Environment(\.engine) private var audio
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var localization: LocalizationManager
+    @State private var preview = false
     let entry: StudioLibraryEntry
     let queue: [Track]
     let grid: Bool
@@ -180,6 +184,14 @@ struct StudioLibraryRow: View {
         case .track(let track): cell.studioHold(track: track)
         case .playlist(let list): cell.studioHold(list: list)
         case .album(let album): cell.studioHold(album: album)
+        case .artist(let artist):
+            cell.contextMenu {
+                Button(localization[.coverPreview]) { preview = true }
+                if let pin = entry.pin { PinButton(pin: pin) }
+            }
+            .fullScreenCover(isPresented: $preview) {
+                ArtworkPreview(art: CoverArt(library.portrait(of: artist)), title: artist.name)
+            }
         case .category(.favorites): cell.contextMenu { StartPinButton(.favorites) }
         default:
             if let pin = entry.pin { cell.contextMenu { PinButton(pin: pin) } }
@@ -212,7 +224,7 @@ struct StudioLibraryRow: View {
         switch entry.target {
         case .category(.favorites): StudioFavoriteArt()
         case .category(let category): icon(category.symbolName)
-        case .smart(let item): icon(item.symbolName)
+        case .smart(let item): SmartArtwork(list: item)
         case .folder: icon("folder.fill")
         case .artist(let artist):
             ArtCover(art: CoverArt(library.portrait(of: artist)), cornerRadius: 0, size: size)
@@ -220,7 +232,7 @@ struct StudioLibraryRow: View {
         case .album(let album):
             ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 4, size: size)
         case .playlist(let list): StudioPlaylistArt(list: list, radius: 4, size: size)
-        case .track(let track): StudioCover(track: track, size: size)
+        case .track(let track): StudioCover(track: track, size: size).modifier(PlayingMark(track: track))
         }
     }
 

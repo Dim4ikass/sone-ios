@@ -63,7 +63,7 @@ private struct StudioLocalCollection: View {
                 if let ids {
                     StudioCollectionView(StudioCollectionData(
                         title: localization[list.titleKey], description: localization[list.hintKey],
-                        picture: library.cover(ofSongs: ids), ids: ids
+                        picture: library.cover(ofSongs: ids), smart: list, ids: ids
                     ))
                 } else {
                     StudioExplorePage(title: localization[list.titleKey]) { ProgressView() }
@@ -71,12 +71,14 @@ private struct StudioLocalCollection: View {
             }
             .loadsSmartPlaylists()
         case .mix(let kind):
-            let tracks = recommendations.mixes.first { $0.kind == kind }?.tracks ?? []
+            let mix = recommendations.mixes.first { $0.kind == kind }
+            let tracks = mix?.tracks ?? []
             StudioCollectionView(StudioCollectionData(
                 title: kind.displayName(localization, in: recommendations.mixes),
                 description: tracks.isEmpty ? localization[.mixHint] : credits(tracks),
                 picture: tracks.first, isMix: true, tracks: tracks
             )) {
+                if let mix { MixExplanation(mix: mix) }
                 NavigationLink(value: AppRoute.dislikes) {
                     Label(localization[.dislikes], systemImage: "minus.circle").frame(minHeight: 44)
                 }
@@ -159,7 +161,7 @@ struct StudioExplorePage<Content: View>: View {
     @ViewBuilder let content: () -> Content
 
     var body: some View {
-        StudioScroll(pinned: true) {
+        StudioScroll(placement: .navigation) {
             HStack(spacing: 4) {
                 StudioButton(symbol: "chevron.left", title: .back) { dismiss() }
                     .background(Studio.surface, in: Circle())

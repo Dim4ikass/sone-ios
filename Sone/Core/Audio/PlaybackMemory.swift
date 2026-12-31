@@ -19,6 +19,26 @@ struct PlaybackMemory {
         var repeatMode = RepeatMode.off
     }
 
+    /// Constant-time progress saves, even for an entire library in the queue.
+    struct Snapshot {
+        private(set) var queue: Queue?
+        private(set) var layoutID: UUID?
+
+        mutating func update(_ current: PlaybackQueue) -> Queue? {
+            if layoutID != current.layoutID || queue == nil {
+                layoutID = current.layoutID
+                queue = current.memory
+            } else {
+                guard queue?.index != current.index || queue?.repeatMode != current.repeatMode ||
+                        queue?.shuffle != current.shuffle else { return nil }
+                queue?.index = current.index
+                queue?.repeatMode = current.repeatMode
+                queue?.shuffle = current.shuffle
+            }
+            return queue
+        }
+    }
+
     /// Small, because it is written every few seconds.
     struct Place: Codable, Equatable {
         /// Tells whether the queue beside it is the right one.
@@ -80,7 +100,12 @@ extension PlaybackQueue {
         let kept = memory.list.indices.filter { tracks[memory.list[$0].id] != nil }
         let renumbered = Dictionary(uniqueKeysWithValues: kept.enumerated().map { ($1, $0) })
         // A damaged order must not lose a track or play one twice.
-        let isWhole = memory.order.sorted() == Array(memory.list.indices)
+        var visited = Array(repeating: false, count: memory.list.count)
+        let isWhole = memory.order.count == visited.count && memory.order.allSatisfy { index in
+            guard visited.indices.contains(index), !visited[index] else { return false }
+            visited[index] = true
+            return true
+        }
         let order = isWhole ? memory.order : Array(memory.list.indices)
         let place = order.indices.contains(memory.index) ? memory.index : 0
         let left = order[min(place, order.count)...] + order[..<min(place, order.count)]

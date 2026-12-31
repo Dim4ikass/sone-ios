@@ -78,18 +78,25 @@ extension LibraryDatabase {
     }
 
     func toggleFavorite(_ id: String) throws -> [String] {
+        try editFavorite(id).ids
+    }
+
+    func editFavorite(_ id: String) throws -> (ids: [String], removed: LibraryRemoval?) {
         let db = try open()
         return try db.transaction {
-            if try db.rows("SELECT 1 FROM favorites WHERE track_id=?", [id]).isEmpty {
+            let removed = try db.rows("""
+            DELETE FROM favorites WHERE track_id=? RETURNING track_id,added_at,
+                (SELECT json_array(source,external_id,file_path) FROM tracks WHERE id=track_id) AS identity_key
+            """, [id])
+            if removed.isEmpty {
                 try db.rows("UPDATE tracks SET preview=0 WHERE id=? AND preview=1", [id])
                 try db.rows("""
                 INSERT INTO favorites(track_id,added_at)
                 SELECT ?,max(CAST(unixepoch('subsec')*1000 AS INTEGER),coalesce(max(added_at)+1,0)) FROM favorites
                 """, [id])
-            } else {
-                try db.rows("DELETE FROM favorites WHERE track_id=?", [id])
             }
-            return try db.rows("SELECT track_id FROM favorites ORDER BY added_at DESC,rowid DESC").compactMap { $0["track_id"] }
+            let ids = try db.rows("SELECT track_id FROM favorites ORDER BY added_at DESC,rowid DESC").compactMap { $0["track_id"] }
+            return (ids, removed.isEmpty ? nil : LibraryRemoval(playlist: nil, rows: removed))
         }
     }
 

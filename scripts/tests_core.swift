@@ -3,6 +3,7 @@
 import Foundation
 
 func testCore() async throws {
+    try await testCoverPriority()
     testLogBuffer()
     testLogPrivacy()
     try testLogOnDisk()
@@ -17,7 +18,56 @@ func testCore() async throws {
     testAutoCache()
     await testFavoritePreference()
     testTransitions()
+    testSkipTargets()
     try await testPausedDeck()
+}
+
+private func testSkipTargets() {
+    let first = song(1, cover: nil)
+    let second = song(2, cover: nil)
+    let changed = Track(id: second.id, source: first.source, title: second.title,
+                        artist: nil, duration: second.duration, coverName: nil)
+    var queue = PlaybackQueue()
+    queue.start([first, second, second], at: 0)
+    check(queue.canUsePrepared(song(2, cover: "new"), at: 1), "skip: a newer cover keeps the prepared source")
+    check(!queue.canUsePrepared(second, at: 2), "skip: a later duplicate is a different occurrence")
+    check(!queue.canUsePrepared(changed, at: 1), "skip: a replaced source is not reusable")
+    queue.repeatMode = .one
+    check(!queue.canUsePrepared(second, at: 1), "skip: repeat-one prepares a different target")
+    queue.repeatMode = .off
+    var details = SkipCoalescer()
+    for step in 0..<10 {
+        let target = step.isMultiple(of: 2) ? 1 : 0
+        let action = details.tap(at: Double(step) * 0.1)
+        queue.move(to: target, isBack: target == 0)
+        check(queue.current == (target == 1 ? second : first) && action == (step == 0 ? .now : .later),
+              "skip: reverse immediately while coalescing details")
+    }
+}
+
+private func testCoverPriority() async throws {
+    let tracks = (0..<4).map { index in
+        Track(id: String(index), source: .online(OnlineReference(site: .deezer, id: String(index))),
+              title: "Test", artist: nil, duration: 1, coverName: nil, coverURL: "https://i.scdn.co/image/\(index)")
+    }
+    let key = CoverComposition(tracks, size: .row)?.key
+    check(key != nil && CoverComposition(tracks, size: .card)?.key == key, "artwork: same ordered images share one identity")
+    check(CoverComposition(Array(tracks.reversed()), size: .row)?.key != key, "artwork: a reordered collage cannot reuse stale pixels")
+    check(CoverComposition(Array(tracks.dropLast()), size: .row) == nil, "artwork: incomplete collage is never cached")
+
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("sone-database-tests-art-" + UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let library = LibraryDatabase(folder: folder)
+    let songs = tracks.map { song in
+        OnlineTrack(site: .deezer, id: song.id, page: "https://example.invalid/", title: song.title,
+                    artist: "", album: "", duration: song.duration, cover: nil)
+    }
+    _ = try await library.save(ImportedPlaylist(key: "p", title: "Test", tracks: songs))
+    let snapshot = try await library.snapshot()
+    guard let oldest = snapshot.playlists.first?.entries.first?.trackID else { throw LibraryFailure.invalid }
+    let urgent = try await library.songsWithoutCover(except: [], limit: 1, priority: [oldest])
+    let tried = try await library.songsWithoutCover(except: [oldest], limit: 1, priority: [oldest])
+    check(urgent.first?.id == oldest && tried.isEmpty, "artwork: visible missing cover promoted once before newer imports")
 }
 
 // The Windows player-node stub has no render clock. Exercise the fallback used
@@ -301,6 +351,13 @@ private func testCancelledRequests() async throws {
 // MARK: - Repairs
 
 private func testRepairLimits() {
+    let lost = URLError(.networkConnectionLost)
+    check((0...3).compactMap { LinkRepair.reconnectDelay(after: lost, attempt: $0) } == [650, 2000, 5000],
+          "stream: reconnects with a finite budget")
+    check(LinkRepair.reconnectDelay(after: URLError(.cancelled), attempt: 0) == nil &&
+          LinkRepair.reconnectDelay(after: OnlineFailure.rateLimited, attempt: 0) == nil &&
+          LinkRepair.reconnectDelay(after: OnlineFailure.refused(403), attempt: 0) == nil,
+          "stream: no reconnect for cancellation, rate limits or an expired link")
     var limits = RepairLimits()
     check((0..<5).map { _ in limits.mayRepair("a") } == [true, true, false, false, false], "repair: twice for one song, then never again")
     check(limits.mayRepair("b"), "repair: another song has its own attempts")
