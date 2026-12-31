@@ -95,13 +95,18 @@ extension BulkImport {
         if Task.isCancelled || error is CancellationError { return .deferred(.interrupted) }
         if let network = error as? URLError {
             switch network.code {
+            case .cancelled: return .deferred(.interrupted)
             // Replaying the same invalid request cannot help. Keep it for an explicit sparse retry.
             case .badURL, .unsupportedURL:
                 return .missing
-            // A malformed server response can be temporary. Use the finite catalog retry budget.
+            // A broken response, authentication or trust failure belongs to the endpoint.
+            // Retry within the catalog budget without relaxing the transport policy.
             case .httpTooManyRedirects, .redirectToNonExistentLocation,
                  .badServerResponse, .cannotDecodeRawData, .cannotDecodeContentData, .cannotParseResponse,
-                 .dataLengthExceedsMaximum:
+                 .dataLengthExceedsMaximum, .userAuthenticationRequired,
+                 .appTransportSecurityRequiresSecureConnection, .secureConnectionFailed,
+                 .serverCertificateHasBadDate, .serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
+                 .serverCertificateNotYetValid, .clientCertificateRejected, .clientCertificateRequired:
                 break
             default: return .deferred(.offline)
             }

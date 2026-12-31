@@ -3,35 +3,56 @@ import Foundation
 /// Finds songs that are only known by their names. Deezer comes first, because it has the right spelling, the album and
 /// the cover. What it does not know is looked for on YouTube and SoundCloud.
 enum SongMatcher {
+    typealias Source = @Sendable (SongLine) async throws -> OnlineTrack?
+    private struct IncompleteSearch: Error {}
+
     /// The song of one line. `BulkImport` goes through whole lists, `RequestLimiter` waits when a server asks for it.
     static let find: @Sendable (SongLine) async throws -> OnlineTrack = { line in
+        try await match(line, using: [deezer, youtube, soundcloud])
+    }
+
+    static func match(_ line: SongLine, using sources: [Source],
+                      isOnline: @Sendable () -> Bool = { NetworkStatus.shared.isOnline }) async throws -> OnlineTrack {
         var problem: Error?
-        for source in [deezer, youtube, soundcloud] {
+        var answered = false
+        for source in sources {
+            try Task.checkCancellation()
             do {
-                if let track = try await source(line) { return track }
-            } catch {
-                // Without a connection the other sources would only take the same time again.
-                if BulkImport.isOffline(error) { throw error }
+                let track = try await source(line)
                 try Task.checkCancellation()
-                problem = problem ?? error
+                if let track { return track }
+                answered = true
+            } catch {
+                try Task.checkCancellation()
+                let code = (error as? URLError)?.code
+                if error is CancellationError || code == .cancelled { throw CancellationError() }
+                // One site timing out still leaves the other catalogs available on a working connection.
+                if BulkImport.isOffline(error) || (code == .timedOut && !isOnline()) { throw error }
+                // Preserve a provider cooldown if none of the alternatives finds the track.
+                switch error {
+                case OnlineFailure.rateLimited, OnlineFailure.refused(429): problem = error
+                default: problem = problem ?? error
+                }
             }
         }
+        // A healthy catalog answered without a match. Retry the partial search within the catalog budget.
+        if answered, (problem as? URLError)?.code == .timedOut { throw IncompleteSearch() }
         throw problem ?? OnlineFailure.noMatch
     }
 
     // MARK: - Sources
 
-    private static let deezer: @Sendable (SongLine) async throws -> OnlineTrack? = { line in
+    private static let deezer: Source = { line in
         let artist = Credits.primary(line.artist) ?? line.artist
         let rows = try await Deezer.rows("search/track", [("q", SongText.query(artist, line.title))], limit: 10)
         return best(rows.compactMap { Deezer.song($0, album: $0["album"])?.track }, for: line)
     }
 
-    private static let youtube: @Sendable (SongLine) async throws -> OnlineTrack? = { line in
+    private static let youtube: Source = { line in
         best(try await OnlineSearch.tracks(SongText.query(line.artist, line.title), on: .youtube), for: line)
     }
 
-    private static let soundcloud: @Sendable (SongLine) async throws -> OnlineTrack? = { line in
+    private static let soundcloud: Source = { line in
         best(try await OnlineSearch.tracks(SongText.query(line.artist, line.title), on: .soundcloud), for: line)
     }
 
@@ -39,13 +60,20 @@ enum SongMatcher {
     static func best(_ tracks: [OnlineTrack], for line: SongLine) -> OnlineTrack? {
         // Tokenization can erase an entire artist or title made of symbols.
         if !line.artist.isEmpty && !line.title.isEmpty {
-            let literal = tracks.filter {
-                $0.duration == line.duration && $0.artist.caseInsensitiveCompare(line.artist) == .orderedSame &&
-                $0.title.caseInsensitiveCompare(line.title) == .orderedSame
+            // XML can include milliseconds even when the catalog reports whole seconds.
+            var nearest: OnlineTrack?
+            var gap: TimeInterval = 1
+            for candidate in tracks {
+                let delta = abs(candidate.duration - line.duration)
+                guard delta < 1, delta <= gap, delta == 0 || (candidate.duration > 0 && line.duration > 0),
+                      candidate.artist.caseInsensitiveCompare(line.artist) == .orderedSame,
+                      candidate.title.caseInsensitiveCompare(line.title) == .orderedSame else { continue }
+                if delta < gap || (!candidate.hasGenericCover && candidate.cover?.isEmpty == false) {
+                    nearest = candidate
+                    gap = delta
+                }
             }
-            if let exact = literal.first(where: { !$0.hasGenericCover && $0.cover?.isEmpty == false }) ?? literal.first {
-                return exact
-            }
+            if let nearest { return nearest }
         }
         let wanted = Recording(line.artist, line.title)
         let candidates = tracks.filter { candidate in

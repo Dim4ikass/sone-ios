@@ -16,12 +16,15 @@ func testImportQueue() async throws {
     try await testImportCancellation(root.appendingPathComponent("cancel"))
     try await testImportArtwork(root.appendingPathComponent("artwork"))
     try await testImportRateLimit(root.appendingPathComponent("backoff"))
+    try await testCatalogFallback()
     try await testImportURLFailures(root.appendingPathComponent("url-errors"))
     try await testImportIndependentBudgets(root.appendingPathComponent("independent"))
     let original = queueLine("Original")
     let symbolic = SongLine(artist: "☆", title: "♡", duration: 200)
     let symbols = queueSong("♡", by: "☆")
     check(SongMatcher.best([symbols], for: symbolic) == symbols, "import: keep literal symbol names")
+    let ms = SongLine(artist: "☆", title: "♡", duration: 200.438)
+    check(SongMatcher.best([symbols], for: ms) == symbols, "import: XML milliseconds and catalog seconds agree")
     check(SongMatcher.best([queueSong("♡", by: "★")], for: symbolic) == nil,
           "import: two tokenless artists are distinct")
     for suffix in [" (DJ Remix)", " - Slowed", " (Sped Up)", " (Live)", " (Cover)", " (Acoustic)"] {
@@ -109,6 +112,39 @@ private func testImportRateLimit(_ folder: URL) async throws {
     check(next.backoff > limited.backoff && next.progress.remaining == 1, "import: increase cooldown, retain queued song")
 }
 
+private func testCatalogFallback() async throws {
+    let line = queueLine("Fallback")
+    let timeout: SongMatcher.Source = { _ in throw URLError(.timedOut) }
+    let healthy: SongMatcher.Source = { queueSong($0.title) }
+    let found = try await SongMatcher.match(line, using: [timeout, healthy], isOnline: { true })
+    check(found == queueSong(line.title), "import: isolated timeout falls back to a healthy catalog")
+    do {
+        _ = try await SongMatcher.match(line, using: [timeout, healthy], isOnline: { false })
+        check(false, "import: a device without connectivity must stop at the first timeout")
+    } catch let error as URLError {
+        check(error.code == .timedOut, "import: preserve timeout while offline")
+    }
+    do {
+        let offline: SongMatcher.Source = { _ in throw URLError(.notConnectedToInternet) }
+        _ = try await SongMatcher.match(line, using: [offline, healthy], isOnline: { true })
+        check(false, "import: explicit offline errors stop fallback even before a path update")
+    } catch let error as URLError {
+        check(error.code == .notConnectedToInternet, "import: keep the original connectivity error")
+    }
+    do {
+        let cancelled: SongMatcher.Source = { _ in throw URLError(.cancelled) }
+        _ = try await SongMatcher.match(line, using: [cancelled, healthy])
+        check(false, "import: cancellation cannot start another catalog request")
+    } catch is CancellationError {}
+    do {
+        let limited: SongMatcher.Source = { _ in throw OnlineFailure.refused(429) }
+        _ = try await SongMatcher.match(line, using: [timeout, limited], isOnline: { true })
+        check(false, "import: an earlier timeout must not mask a later cooldown")
+    } catch let failure as OnlineFailure {
+        check(failure == .refused(429), "import: retain server rate limiting")
+    }
+}
+
 private func testImportURLFailures(_ folder: URL) async throws {
     let db = LibraryDatabase(folder: folder)
     let lines = (0...ImportPacket.size).map { queueLine(String($0)) }
@@ -117,6 +153,14 @@ private func testImportURLFailures(_ folder: URL) async throws {
     let malformed: @Sendable (SongLine) async throws -> OnlineTrack = { line in
         if line.title == "0" { throw URLError(.badURL) }
         if line.title == "1" { throw URLError(.cannotParseResponse) }
+        if line.title == "2" { throw URLError(.appTransportSecurityRequiresSecureConnection) }
+        if line.title == "3" { throw URLError(.serverCertificateUntrusted) }
+        if line.title == "4" { throw URLError(.userAuthenticationRequired) }
+        if line.title == "5" {
+            let timeout: SongMatcher.Source = { _ in throw URLError(.timedOut) }
+            let empty: SongMatcher.Source = { _ in nil }
+            return try await SongMatcher.match(line, using: [timeout, empty], isOnline: { true })
+        }
         return queueSong(line.title)
     }
     for _ in 0..<3 {
@@ -131,11 +175,11 @@ private func testImportURLFailures(_ folder: URL) async throws {
           "import: timeouts still preserve pending entries after catalog retries")
     guard let active = try await db.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
     job = try await BulkImport.process(active, in: db, find: malformed)
-    check(job.progress.phase == .completed && job.progress.done == lines.count && job.progress.retryCount == 2,
-          "import: malformed requests and responses cannot block the next packet")
+    check(job.progress.phase == .completed && job.progress.done == lines.count && job.progress.retryCount == 6,
+          "import: malformed responses, partial timeouts and trust failures cannot block the next packet")
     let retry = try await db.retryImport(id: UUID())
     let final = try await BulkImport.process(retry, in: db, find: { queueSong($0.title) })
-    check(final.progress.found == 2 && !final.progress.canRetry, "import: retry only failed catalog entries")
+    check(final.progress.found == 6 && !final.progress.canRetry, "import: retry only failed catalog entries")
 }
 
 private func testImportIndependentBudgets(_ folder: URL) async throws {
