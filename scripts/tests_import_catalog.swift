@@ -6,8 +6,11 @@ private actor CatalogCalls {
 }
 
 func testImportCatalog(_ root: URL) async throws {
+    try await testImportPages(root.appendingPathComponent("shared-pages"))
+    try await testSelectiveProviders(root.appendingPathComponent("only-pending"))
     try await testArtistPage(root.appendingPathComponent("artist-page"))
     try await testCatalogCooldown()
+    try await testSharedCooldown()
     try await testIncompleteSearches(root.appendingPathComponent("partial"))
     try await testCatalogRecovery(root.appendingPathComponent("recovered"))
 
@@ -22,6 +25,100 @@ func testImportCatalog(_ root: URL) async throws {
           "import: different order, partner and version are not aliases")
     check(SongMatcher.best([queueSong("★")], for: queueLine("☆")) == nil,
           "import: distinct symbol-only titles by the same artist cannot match")
+    for (wanted, other) in [("Live in Rome", "Live in Oslo"), ("2019 Remaster", "2024 Remaster"),
+                            ("feat. Sam", "feat. Kim"), ("Club Mix", "Extended Club Mix")] {
+        check(SongMatcher.best([queueSong("Star (\(other))")], for: queueLine("Star (\(wanted))")) == nil,
+              "import: preserve the entire edition and all named guests")
+    }
+}
+
+private func testSharedCooldown() async throws {
+    let pages = SongMatcher.Pages()
+    let calls = CatalogCalls()
+    let catalog = SongMatcher.Catalog(.deezer) { _ in
+        let count = await calls.next()
+        if count == 1 {
+            try await Task.sleep(for: .milliseconds(50))
+            throw OnlineFailure.refused(503)
+        }
+        if count == 2 { return [queueSong("Available")] }
+        throw OnlineFailure.refused(403)
+    }
+    let line = queueLine("Available")
+    async let a = try? catalog.search(line, pages: pages)
+    async let b = try? catalog.search(line, pages: pages)
+    let attempts = await (a, b)
+    let failed = await calls.count
+    check(attempts.0 == nil && attempts.1 == nil && failed == 1, "import: coalesce a temporary page failure")
+    let recovered = try await catalog.search(line, pages: pages)
+    check(recovered != nil, "import: one failed request cannot trigger a two-failure cooldown")
+    _ = try? await catalog.search(queueLine("Blocked"), pages: pages)
+    let cached = try await catalog.search(line, pages: pages)
+    let total = await calls.count
+    check(cached == recovered && total == 3, "import: known pages remain usable during a cooldown")
+    let distinct = try await pages.rows(.deezer, "SAMPLE AVAILABLE") { _ in [] }
+    check(distinct.isEmpty, "import: a case-sensitive catalog can return different recordings")
+}
+
+private func testImportPages(_ folder: URL) async throws {
+    let db = LibraryDatabase(folder: folder)
+    let short = queueLine("One Song")
+    let long = SongLine(artist: "Sample", title: "One Song", duration: 300)
+    let same = SongLine(artist: "SAMPLE", title: "one   song", duration: 200)
+    let input = MusicTransfer(name: "Profile", lists: [
+        .init(title: "First", key: "first", names: [short, long]),
+        .init(title: "Second", key: "second", names: [long, same]),
+        .init(title: "", key: nil, names: [short])
+    ])
+    let calls = CatalogCalls()
+    let pages = SongMatcher.Pages()
+    let catalog = SongMatcher.Catalog(.deezer) { _ in
+        _ = await calls.next()
+        try await Task.sleep(for: .milliseconds(5))
+        return [queueSong(short.title), OnlineTrack(site: .deezer, id: "long", page: "", title: long.title,
+               artist: long.artist, album: "", duration: long.duration, cover: nil)]
+    }
+    let job = try await db.enqueueImport(input, id: UUID(), kind: .profile)
+    let result = try await BulkImport.process(job, in: db, sources: [{ try await catalog.search($0, pages: pages) }])
+    let snapshot = try await db.snapshot()
+    let count = await calls.count
+    check(count == 1 && result.progress.found == 5 && snapshot.tracks.count == 2 && snapshot.favorites.count == 1,
+          "import: coalesce identical queries, retain duration-specific matches in every destination")
+    let orders = snapshot.playlists.map { list in list.entries.compactMap { snapshot.items[$0.trackID]?.playable?.duration } }
+    check(orders.contains([200, 300]) && orders.contains([300, 200]),
+          "import: repeated tracks retain each playlist's order")
+}
+
+private func testSelectiveProviders(_ folder: URL) async throws {
+    let db = LibraryDatabase(folder: folder)
+    let input = MusicTransfer(name: "Profile", lists: [.init(title: "Songs", key: "p", names: [queueLine("Again")])])
+    let job = try await db.enqueueImport(input, id: UUID(), kind: .profile)
+    let answered = CatalogCalls()
+    let pending = CatalogCalls()
+    let sources: [SongMatcher.Source] = [
+        { _ in _ = await answered.next(); return nil },
+        { line in
+            switch await pending.next() {
+            case 1: throw OnlineFailure.rateLimited
+            case 2: throw OnlineFailure.refused(503)
+            default: return queueSong(line.title)
+            }
+        },
+        { _ in _ = await answered.next(); throw OnlineFailure.noMatch }
+    ]
+    let waiting = try await BulkImport.process(job, in: db, sources: sources)
+    let saved = try await db.importPacket(waiting)
+    check(waiting.progress.phase == .rateLimited && saved.entries.first?.pendingSites == 2,
+          "import: remember only the limited site without losing the cooldown")
+    let reopened = LibraryDatabase(folder: folder)
+    guard let active = try await reopened.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
+    let partial = try await BulkImport.process(active, in: reopened, sources: sources)
+    check(partial.progress.incomplete == 1 && partial.progress.missing == 0,
+          "import: an isolated service outage after restart cannot become a negative match")
+    let retry = try await reopened.retryImport(id: UUID(), incompleteOnly: true)
+    let result = try await BulkImport.process(retry, in: reopened, sources: sources)
+    let count = await answered.count
+    check(result.progress.found == 1 && count == 2, "import: targeted retries skip previously answered catalogs")
 }
 
 private func testCatalogCooldown() async throws {

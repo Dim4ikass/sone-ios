@@ -33,13 +33,13 @@ struct InteractiveCover<Cover: View>: View {
 
     @State private var strip: Strip?
     /// How far the strip has moved to the side, in points.
-    @State private var shift: CGFloat = 0
+    @State private var shift = StudioShift()
     @State private var touch: Touch?
+    @State private var landing: StudioAnchor?
     @State private var handover: TrackHandover?
     /// Makes the end of an animation that was caught or replaced stay silent.
     @State private var generation = 0
     @State private var swipes = 0
-    @State private var live = LiveValue()
 
     /// - Parameters:
     ///   - side: Edge length of the cover.
@@ -70,7 +70,6 @@ struct InteractiveCover<Cover: View>: View {
             )
         }
         .frame(width: side, height: height)
-        .reports(shift, to: live)
         .contentShape(Rectangle())
         .gesture(DirectionalPan(
             axis: .horizontal,
@@ -83,9 +82,12 @@ struct InteractiveCover<Cover: View>: View {
             onEnd: release
         ))
         .sensoryFeedback(.impact(weight: .light), trigger: swipes)
-        .onChange(of: audio.currentTrack?.id) { _, _ in trackChanged() }
+        .onChange(of: pitch) { _, _ in invalidate() }
+        .onChange(of: audio.currentTrack?.id) { _, id in
+            if let expected = landing ?? touch?.anchor, expected.id != id { invalidate() }
+        }
         .onChange(of: StudioAnchor(audio.queue)) { _, now in
-            if let touch, touch.anchor != now { invalidate() }
+            if let expected = landing ?? touch?.anchor, expected != now { invalidate() }
         }
         .onChange(of: paused || phase != .active) { _, stopped in if stopped { invalidate() } }
         .onChange(of: reduceMotion) { _, _ in invalidate() }
@@ -127,14 +129,9 @@ struct InteractiveCover<Cover: View>: View {
 
     /// - Parameter slot: -1 for the previous cover, 0 for the current one, 1 for the next one.
     private func placed<Page: View>(_ page: Page, at slot: CGFloat) -> some View {
-        let place = slot + shift / pitch
-        let away = min(1, abs(place))
-        return page
+        page
             .frame(width: side, height: height)
-            .scaleEffect(peeks ? 1 - 0.3 * away : 1)
-            .opacity(peeks ? 1 - 0.45 * Double(away) : 1)
-            .offset(x: place * pitch)
-            .zIndex(Double(1 - away))
+            .modifier(CoverPlacement(shift: shift, pitch: pitch, slot: slot, peeks: peeks))
     }
 
     // MARK: - Finger
@@ -146,23 +143,26 @@ struct InteractiveCover<Cover: View>: View {
         let direction = pull < 0 ? 1 : -1
         if strip.revealed != direction { self.strip?.revealed = direction }
         let isOpen = (pull < 0 ? strip.next : strip.previous) != nil
-        shift = !isOpen && spacing == 0 ? 0 : CoverSwipe.shift(pull: pull, isOpen: isOpen, limit: pitch)
+        let next = !isOpen && spacing == 0 ? 0 : CoverSwipe.shift(pull: pull, isOpen: isOpen, limit: pitch)
+        if shift.x != next { shift.x = next }
     }
 
     /// Takes the covers where they are, also in the middle of an animation.
     private func grab() {
         generation += 1
-        let start = reduceMotion ? 0 : live.value
+        landing = nil
+        let target = shift.x
+        let start = reduceMotion ? 0 : StudioMotion.grip(live: shift.live.value, target: target, pitch: pitch)
         var grip = start
         if !reduceMotion {
             let now = neighbors
             strip = now
-            shift = start
-            if (start < 0 ? now.next : now.previous) == nil { grip = start / CoverSwipe.resistance }
+            shift.x = start
+            if target == 0 && (start < 0 ? now.next : now.previous) == nil { grip = start / CoverSwipe.resistance }
         } else {
             // "Reduce motion" may have been switched on while covers were still on their way.
             strip = nil
-            shift = 0
+            shift.x = 0
         }
         touch = Touch(anchor: StudioAnchor(audio.queue), grip: grip)
     }
@@ -187,10 +187,10 @@ struct InteractiveCover<Cover: View>: View {
             return
         }
         swipes += 1
-        // A quick flick must not leave the old image dominant as the new track starts.
         handover = TrackHandover(number: (handover?.number ?? 0) + 1, track: wanted)
         if step > 0 { audio.skipForward() } else { audio.skipToPrevious() }
-        letGo()
+        guard !reduceMotion, strip != nil, audio.currentTrack?.id == wanted.id else { letGo(); return }
+        settle(to: -CGFloat(step) * pitch, velocity: velocity)
     }
 
     // MARK: - Rest
@@ -201,34 +201,50 @@ struct InteractiveCover<Cover: View>: View {
         generation += 1
         touch = nil
         land()
-        live.value = 0
     }
 
     private func settle(to target: CGFloat, velocity: CGFloat) {
         generation += 1
         let current = generation
-        withAnimation(reduceMotion ? nil : Motion.release(velocity: velocity, distance: target - shift, duration: 0.21)) {
-            shift = target
+        landing = StudioAnchor(audio.queue)
+        let movement = Motion.release(velocity: velocity, distance: target - shift.x, duration: 0.21)
+        withAnimation(movement, completionCriteria: .removed) {
+            shift.x = target
         } completion: {
             if generation == current { land() }
         }
     }
 
     private func land() {
+        landing = nil
         strip = nil
-        shift = 0
-    }
-
-    private func trackChanged() {
-        if touch != nil || strip != nil { invalidate() }
+        shift.x = 0
+        shift.live.value = 0
     }
 
     private func invalidate() {
         generation += 1
         touch?.isVoid = true
-        strip = nil
-        shift = 0
-        live.value = 0
+        land()
+    }
+}
+
+/// Keep drag updates local to placement, without rebuilding the artwork or its gesture recognizer.
+private struct CoverPlacement: ViewModifier {
+    @ObservedObject var shift: StudioShift
+    let pitch: CGFloat
+    let slot: CGFloat
+    let peeks: Bool
+
+    func body(content: Content) -> some View {
+        let place = slot + shift.x / pitch
+        let away = min(1, abs(place))
+        content
+            .scaleEffect(peeks ? 1 - 0.3 * away : 1)
+            .opacity(peeks ? 1 - 0.45 * Double(away) : 1)
+            .offset(x: place * pitch)
+            .zIndex(Double(1 - away))
+            .reports(shift.x, to: slot == 0 ? shift.live : nil)
     }
 }
 

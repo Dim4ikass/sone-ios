@@ -20,10 +20,12 @@ struct SongsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     @State private var fileToDelete: Track?
+    @State private var songIDs = Memo<Int, [String]>()
 
     var body: some View {
+        let ids = songIDs(library.collectionRevision) { library.tracks.map(\.id) }
         SongCollectionScreen(
-            title: localization[.categorySongs], ids: library.tracks.map(\.id), symbolName: "music.note",
+            title: localization[.categorySongs], ids: ids, symbolName: "music.note",
             onDelete: { fileToDelete = $0 },
             header: { EmptyView() },
             menuItems: { EmptyView() }
@@ -38,11 +40,14 @@ struct DownloadedScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     @State private var fileToDelete: Track?
+    @State private var songIDs = Memo<Int, [String]>()
 
     var body: some View {
-        let files = library.tracks.filter { $0.site == nil }.map(\.id)
+        let ids = songIDs(library.collectionRevision) {
+            library.data.downloads + library.tracks.compactMap { $0.site == nil ? $0.id : nil }
+        }
         SongCollectionScreen(
-            title: localization[.categoryDownloaded], ids: library.data.downloads + files,
+            title: localization[.categoryDownloaded], ids: ids,
             symbolName: "arrow.down.circle", emptyText: .downloadedHint, allowsSwipes: true,
             onDelete: { fileToDelete = $0 },
             header: { DownloadNote() },

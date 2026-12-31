@@ -20,7 +20,24 @@ func testCore() async throws {
     testTransitions()
     testSkipTargets()
     testPendingSmartShuffle()
+    testLargeSmartShuffle()
     try await testPausedDeck()
+}
+
+private func testLargeSmartShuffle() {
+    let rows: [SmartShuffle.Item] = (0..<22_723).map { i in
+        let artist = i.isMultiple(of: 2) ? "main" : String(i)
+        return SmartShuffle.Item(position: i, plays: i % 7, lastPlayed: nil, artist: artist)
+    }
+    let order = SmartShuffle.arrange(rows, first: 6, now: 0)
+    check(order.first == 6 && order.sorted() == Array(rows.indices), "shuffle: every queue occurrence exactly once")
+    let separated = zip(order, order.dropFirst()).allSatisfy { rows[$0.0].artist != rows[$0.1].artist }
+    check(separated, "shuffle: maintain majority separation for a library-sized queue")
+    let same = rows.prefix(21).filter { $0.artist == "main" }
+    check(SmartShuffle.arrange(same, first: nil, now: 0).sorted() == same.map(\.position),
+          "shuffle: a single artist plays to the end")
+    let priority = [1, 0, 2].map { SmartShuffle.Item(position: $0, plays: $0, lastPlayed: nil, artist: String($0)) }
+    check(SmartShuffle.arrange(priority, first: nil, now: 0) == [0, 1, 2], "shuffle: best eligible rank first")
 }
 
 private func testPendingSmartShuffle() {
@@ -85,6 +102,12 @@ private func testCoverPriority() async throws {
     _ = try await library.save(ImportedPlaylist(key: "p", title: "Test", tracks: songs))
     let snapshot = try await library.snapshot()
     guard let oldest = snapshot.playlists.first?.entries.first?.trackID else { throw LibraryFailure.invalid }
+    guard let track = snapshot.items[oldest]?.playable else { throw LibraryFailure.invalid }
+    let session = ListeningSession(track: track, startedAt: Date(timeIntervalSince1970: 123), seconds: 4)
+    try await library.record(session)
+    let stats = try await library.playStatistics([oldest, "missing", oldest])
+    check(stats.count == 3 && stats[0].plays == 1 && stats[1].plays == 0 && stats[2].lastPlayed == 123,
+          "shuffle: preserve missing and repeated IDs without inflating play counts")
     let urgent = try await library.songsWithoutCover(except: [], limit: 1, priority: [oldest])
     let tried = try await library.songsWithoutCover(except: [oldest], limit: 1, priority: [oldest])
     check(urgent.first?.id == oldest && tried.isEmpty, "artwork: visible missing cover promoted once before newer imports")

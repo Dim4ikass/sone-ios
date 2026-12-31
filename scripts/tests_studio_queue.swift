@@ -11,6 +11,14 @@ func testStudioQueue(_ one: Track, _ two: Track) {
           "full queue: history and upcoming duplicates have distinct identities")
     check(rows.map(\.removable) == [true, false, true, true, false] && rows[0].copies == 3,
           "full queue: protect every active copy and count removals across history")
+    var refreshed = queue
+    refreshed.show(covers: [one.id: "replacement"])
+    check(StudioQueueKey(refreshed) == plan.key && rows[0].refreshed(in: refreshed).track.coverURL == "replacement",
+          "full queue: repaired artwork appears without rebuilding the row order")
+    refreshed.move(to: 2)
+    check(StudioQueueKey(refreshed).layout == plan.key.layout && StudioQueueKey(refreshed) != plan.key &&
+          !rows[0].refreshed(in: refreshed).removable && rows[1].refreshed(in: refreshed).removable,
+          "full queue: moving the playhead protects all new active copies without rebuilding rows")
     var moved = queue
     moved.move(from: IndexSet(integer: rows[0].place), to: plan.key.current + 1)
     check(moved.index == 0 && moved.playingOrder == [two, one, one, one, two],

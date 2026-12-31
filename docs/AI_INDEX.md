@@ -6,8 +6,8 @@ DB LibraryDatabase, Env EnvironmentValues, L10n LocalizationManager, Lib Library
 ARCHITECTURE.md · Core/Localization/L10nKey.swift (760) · Strings+RU/DE/EN.swift
 
 ## App
-~Container 278{.rememberedQueue show}
-+Background{connectRepairs*}
+~Container 269{.rememberedQueue show}
++Background{warmNeighborCovers*}
 +Feedback{.playingApp*}+RecommendationStore{hiddenSong}
 +Launch{launch didBecomeActive}
 +Radio{connectRadio connectCar*}
@@ -49,8 +49,8 @@ CrossfadeCurve{saved save}
 DeviceEqualizers{key save clear}
 GrowingFile{.size.failure*}
 ImportReport ImportTarget;ProfileImportResult;+PlaylistImportResult{adding}
-LibraryStore 280{.data.isBusy loadStored*}
-+Covers{prioritizeCover fillCovers*}
+LibraryStore 276{.data.collectionRevision*}
++Covers{cover prioritizeCover*}
 +Duplicates DuplicateQuestion;{offer answer removeReviewed}
 +Folders{folder playlists*}
 +Import 237{importPlaylist importList*}
@@ -72,7 +72,7 @@ ScreenAwake{set}
 SignalEnvelope{measure attach publish read}
 SkipCoalescer{tap}+PlaybackQueue{canUsePrepared}+~EngineManager{skip waitForSkips}
 SleepTimer{.mode.end set trackDidEnd}
-SmartShuffle{order weight arrange*}
+SmartShuffle 150{order weight arrange*}
 SoundSettings EqualizerCurve{groups gain setGain}EqualizerPreset;EqualizerSettings;PlaybackEnhancements{crossfade}
 SoundStore 184{.equalizer.enhancements*}+Comparable{clamped}
 StorageUsage{measure clear}
@@ -89,7 +89,7 @@ ImportLookup +SongLine{.importKey}+DB{importLookup rememberMisses}
 ImportRepository 238 +DB{enqueueImport retryImport*}
 ImportWriter 152 +DB{writeImport}
 LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums*}
-LibraryRepository 237 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
+LibraryRepository 242 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
 LocalLibraryScanner 174 CoverCache{image save clear}ScannedAudio;{url scan}+DB{fileIndex synchronize}
 OnlineLibrary 220 LocalSpelling{matches}+DB{.trackColumns track tracks*}
 PlaylistCoverStore{has image save delete clear}
@@ -109,10 +109,10 @@ AppleMusicXML{read parser}
 BulkImport ~Progress;~Stop;{run isOffline}
 ExportifyZipReader 162{lists}
 ~Job ~Phase;~Entry;~Packet;~Destination;*;~Keys{json read store}
-~Pipeline 166 +BulkImport{process}
+~Pipeline 186 +BulkImport{process}
 LikedSongs{isName}
 MusicTransfer{selecting spotify load apple}AppleCollection{addTrack addList transfer}
-SongMatcher 179{actor Catalog{search perform}*}
+SongMatcher 236{actor Pages{rows}*}
 VKAndTextImporter 210 SongLine;{text songs song vk page}
 
 ## Core/Localization
@@ -282,7 +282,7 @@ CategoryScreen
 DuplicateAlert +V{duplicateQuestions}
 DuplicateReview
 FolderDialogs +V{folderDialogs}
-~Index 218 ~Letter;SongIndex;~Display{.grid.letters}~DisplayButton;~Anchor;CatalogItems;PreviewArtwork
+~Index 195 ~Letter;~Display{.grid.letters}~DisplayButton;~Anchor;CatalogItems;PreviewArtwork
 ~LayoutStore ~Category;{.entries}
 ~Screen 259
 ~Shelves 231 PinButton;PinnedSection;SmartShelf;BlockCategories
@@ -290,16 +290,17 @@ PinStore Pin;{.pins}
 PlaylistDialogs +V{playlistDialogs}
 PlaylistEditSheet 177
 PlaylistFolderScreen FolderActions;FolderRow
-PlaylistHeader 250 ListPlaybackActions;DownloadButton;DownloadNote
+PlaylistHeader 268 ListPlaybackActions;DownloadButton;DownloadNote
 PlaylistRow
-PlaylistScreen 230
+PlaylistScreen 220
 PlaylistSuggestionsSection 245
 PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
 SmartPlaylistScreen +SmartPlaylist{.hintKey}SmartArtwork;+V{loadsSmartPlaylists}
-SongCollectionScreen 180
-SongRows 179 ArrangeKey;NothingFound
+SongCollectionResults{.songs}+StudioCollectionQuery{collection}
+SongCollectionScreen 173
+SongRows ArrangeKey;NothingFound
 SongScreens FavoritesScreen;SongsScreen;DownloadedScreen;AlbumScreen
 SongSelection SongChoice;SongSelectionBar
 TrackSwipes +RowAction{playNext like}
@@ -317,7 +318,7 @@ BlockJukebox 244 BlockSprite;BlockHeart;BlockSlot;BlockMeter;BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError{.messageKey}+PlaybackState{.indicatorColor}
 EqualizerScreen 279 SoundChoice;SoundRail
-InteractiveCover 251 CoverSwipe
+InteractiveCover 267 CoverSwipe
 LocalSoundProfiles
 LyricsCard 213 LyricsModel{.content.textID}+[LyricLine]{.joinedText.isSynced}LyricsClock
 LyricsScreen 278 +V{playerPaperLabel}
@@ -332,7 +333,7 @@ PlaybackControls 266 PlayPauseButton;PlaybackGlyph;SkipButton;LikeButton;*
 ~Screen 278
 ~Sheet 208{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
 ~Status 151{.light}~StatusContrast
-QueueSheet 193
+QueueSheet 206
 ResumeOffer
 RoutePicker OutputPill
 ScrapbookPlayer 171 ScrapbookLayout;ScrapbookPlay
@@ -426,11 +427,11 @@ WallpaperPicker 216
 ~Artist ~ArtistActions
 ~Catalog 204 ~Tints;{.snapshot.failed}~CatalogLoader;~LibraryEntry
 ~CollectionHero 246 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;*
-~CollectionModel 161 ~CollectionData;~CollectionPlayback;*
+~CollectionModel 202 ~CollectionData;~CollectionPlayback;*
 ~CollectionPanel ~LibraryPin
 ~CollectionRoute 199 ~ExplorePage;~ExploreStatus
 ~CollectionSongs ~CollectionRows;~CollectionSave
-~CollectionView 264
+~CollectionView 256
 ~Components ~;~Icon;~Cover;~Button;~Palette;*
 ~Content 226 ~Backdrop;~Avatar;~Portrait;~Pill;*
 ~Create
@@ -461,6 +462,6 @@ WallpaperPicker 216
 ~Shelves 158 ~Shelf;~Card;~TrackShelf;~PlaylistShelf;*
 ~StationPanel ~StartPin
 ~Stats 240 +StatsPeriod{.studioLabel}
-~Swipe 171
+~Swipe 174 ~Shift{.x}
 ~TrackPanel 207 ~PlayerOptions;~PlaylistPicker
 ~Transfer 280 ~TransferSelection

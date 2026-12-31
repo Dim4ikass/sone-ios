@@ -51,10 +51,13 @@ struct StudioCollectionQuery: Equatable {
     let tracks: [Track]
     let text: String
     let order: ListOrder
+    var artworkRevision = 0
+    var playlistID: String?
 
     func sameSource(_ other: StudioCollectionQuery?) -> Bool {
         guard let other else { return false }
-        return revision == other.revision && ids == other.ids && tracks == other.tracks && order == other.order
+        return revision == other.revision && playlistID == other.playlistID && ids == other.ids &&
+            tracks == other.tracks && order == other.order
     }
 }
 
@@ -67,7 +70,7 @@ struct StudioCollectionSong: Identifiable {
     var indexID: String { "\(id.occurrence)\n\(id.trackID)" }
     let title: String
     let artist: String
-    let track: Track?
+    var track: Track?
     let added: Int64
 }
 
@@ -110,7 +113,8 @@ struct StudioCollectionSongs {
                 track: track, added: added
             ))
         }
-        let ordered = query.order.arrange(all, matching: "", age: { ~$0.added }) { ($0.title, $0.artist) }
+        let age: ((StudioCollectionSong) -> Int64)? = list == nil ? nil : { ~$0.added }
+        let ordered = query.order.arrange(all, matching: "", age: age) { ($0.title, $0.artist) }
         return StudioCollectionSongs(
             ordered: ordered, total: complete && count > 0 ? duration : nil,
             liked: Set(snapshot.favorites), downloaded: Set(snapshot.downloads)
@@ -128,13 +132,50 @@ struct StudioCollectionSongs {
         return result
     }
 
+    /// Only artwork changed. Keep the sort order, current filter, alphabet and row identities.
+    mutating func refreshArtwork(from snapshot: LibrarySnapshot) {
+        for i in ordered.indices {
+            if Task.isCancelled { return }
+            let id = ordered[i].id.trackID
+            guard let url = snapshot.items[id]?.playable?.coverURL, ordered[i].track?.coverURL != url else { continue }
+            ordered[i].track?.coverURL = url
+        }
+        if rows.count == ordered.count {
+            rows = ordered
+        } else {
+            for i in rows.indices {
+                if Task.isCancelled { return }
+                let id = rows[i].id.trackID
+                if let url = snapshot.items[id]?.playable?.coverURL, rows[i].track?.coverURL != url {
+                    rows[i].track?.coverURL = url
+                }
+            }
+        }
+        for i in queue.indices {
+            if Task.isCancelled { return }
+            if let url = snapshot.items[queue[i].id]?.playable?.coverURL, queue[i].coverURL != url {
+                queue[i].coverURL = url
+            }
+        }
+    }
+
     /// The detached operation only owns snapshots. Stop older requests when the query changes.
     static func load(
         _ query: StudioCollectionQuery, list: LibraryPlaylist?, snapshot: LibrarySnapshot,
-        existing: StudioCollectionSongs? = nil
+        existing: StudioCollectionSongs? = nil, previous: StudioCollectionQuery? = nil
     ) async -> StudioCollectionSongs {
         let task = Task.detached(priority: .userInitiated) {
-            var result = existing?.filtered(query.text) ?? prepare(query, list: list, snapshot: snapshot)
+            var result: StudioCollectionSongs
+            if var prior = existing, query.sameSource(previous) {
+                if query.ids != nil && previous?.artworkRevision != query.artworkRevision {
+                    prior.refreshArtwork(from: snapshot)
+                }
+                if previous?.text == query.text { return prior }
+                guard !Task.isCancelled else { return StudioCollectionSongs() }
+                result = prior.filtered(query.text)
+            } else {
+                result = prepare(query, list: list, snapshot: snapshot)
+            }
             if query.order == .title || query.order == .artist {
                 result.letters = LibraryLetter.sections(result.rows, key: { $0.indexID }) {
                     query.order == .artist ? $0.artist : $0.title

@@ -3,7 +3,7 @@ import SwiftUI
 
 /// Keep touch samples local to the transform. Updating the recognizer or looking up
 /// cached artwork for every sample is particularly expensive on 120 Hz displays.
-@MainActor private final class StudioShift: ObservableObject {
+@MainActor final class StudioShift: ObservableObject {
     @Published var x: CGFloat = 0
     let live = LiveValue()
 }
@@ -104,12 +104,14 @@ struct StudioSwipe<Content: View>: View {
             .onDisappear(perform: clear)
     }
 
-    /// Catch a cancelled swipe at its visible position.
+    /// A completed skip has already changed the queue. Rebase the moving strip on that track.
     private func resumeDrag() {
         generation += 1
         landing = nil
-        let visible = StudioMotion.grip(live: shift.live.value, target: 0, pitch: pitch)
-        origin = pair == nil ? visible / CoverSwipe.resistance : visible
+        let visible = StudioMotion.grip(live: shift.live.value, target: shift.x, pitch: pitch)
+        let wasResisted = shift.x == 0 && pair == nil
+        if shift.x != 0 { pair = nil }
+        origin = wasResisted ? visible / CoverSwipe.resistance : visible
         shift.x = visible
     }
 
@@ -145,15 +147,15 @@ struct StudioSwipe<Content: View>: View {
             swipeCount += 1
             if let pair { onHandover?(pair.adjacent) }
             if step == 1 { audio.skipForward() } else { audio.skipToPrevious() }
-            clear()
-            return
+            guard !reduced, audio.currentTrack?.id == pair?.adjacent.id else { clear(); return }
         }
 
         guard !reduced else { clear(); return }
         landing = StudioAnchor(audio.queue)
         let ticket = generation
-        let movement = Motion.release(velocity: value?.velocity.x ?? 0, distance: -shift.x, duration: 0.19)
-        withAnimation(movement) { shift.x = 0 } completion: {
+        let target = -CGFloat(step) * pitch
+        let movement = Motion.release(velocity: value?.velocity.x ?? 0, distance: target - shift.x, duration: 0.19)
+        withAnimation(movement, completionCriteria: .removed) { shift.x = target } completion: {
             guard generation == ticket else { return }
             clear()
         }
@@ -167,5 +169,6 @@ struct StudioSwipe<Content: View>: View {
         origin = 0
         pair = nil
         if shift.x != 0 { shift.x = 0 }
+        shift.live.value = 0
     }
 }

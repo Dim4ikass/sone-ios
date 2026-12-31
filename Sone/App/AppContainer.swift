@@ -263,16 +263,7 @@ final class AppContainer: ObservableObject {
             // Defer speculative work only. The new cover and its palette are already available.
             await audio.waitForSkips()
             guard !Task.isCancelled, audio.currentTrack?.id == track.id else { return }
-            let neighbors = audio.queue.neighbors
-            guard !ProcessInfo.processInfo.isLowPowerModeEnabled, !library.importConstrained else { return }
-            for neighbor in neighbors.prefix(2) where !Task.isCancelled && neighbor.cachedArtwork(.full) == nil {
-                guard NetworkStatus.shared.isUnmeteredWiFi, !library.isImporting else { break }
-                _ = await neighbor.loadArtwork(.full)
-            }
-            for neighbor in neighbors where !Task.isCancelled && neighbor.cachedArtwork(.row) == nil {
-                if library.isImporting { _ = await neighbor.localArtwork(.row) }
-                else { _ = await neighbor.loadArtwork(.row) }
-            }
+            await warmNeighborCovers()
         }
     }
 }

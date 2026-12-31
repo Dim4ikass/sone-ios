@@ -6,40 +6,111 @@ enum SongMatcher {
     typealias Source = @Sendable (SongLine) async throws -> OnlineTrack?
     struct IncompleteSearch: Error {
         let retryAfter: Date?
+        var pendingSites: Int?
+        var rateLimited = false
+    }
+
+    /// Only metadata belongs to the query. Duration, credits and edition belong to the individual line.
+    actor Pages {
+        private var pages: [String: Task<[OnlineTrack], Error>] = [:]
+        private var completed: [String] = []
+
+        func rows(_ site: OnlineSite, _ query: String,
+                  load: @escaping @Sendable (String) async throws -> [OnlineTrack]) async throws -> [OnlineTrack] {
+            try Task.checkCancellation()
+            // Only reuse the exact outgoing query. Distinct editions can differ in casing and duration.
+            let key = site.rawValue + ":" + query
+            if let shared = pages[key] { return try await shared.value }
+            let request = Task {
+                try Task.checkCancellation()
+                return try await load(query)
+            }
+            pages[key] = request
+            do {
+                let result = try await withTaskCancellationHandler {
+                    try await request.value
+                } onCancel: { request.cancel() }
+                if completed.count >= 128 { pages.removeValue(forKey: completed.removeFirst()) }
+                completed.append(key)
+                return result
+            } catch {
+                pages.removeValue(forKey: key)
+                throw error
+            }
+        }
     }
 
     /// One gate per import search endpoint. Playback and interactive searches never wait on it.
     actor Catalog {
-        private let source: Source
+        private let source: @Sendable (Catalog, SongLine, Pages) async throws -> OnlineTrack?
         private let cooldown: TimeInterval
         private var retryAfter: Date?
+        private var failures = 0
 
         init(cooldown: TimeInterval = 30, _ source: @escaping Source) {
-            self.source = source
+            self.source = { gate, line, _ in
+                try await gate.perform { try await source(line) }
+            }
             self.cooldown = cooldown
         }
 
-        func search(_ line: SongLine) async throws -> OnlineTrack? {
-            try await perform { [source] in try await source(line) }
+        init(_ site: OnlineSite, load: @escaping @Sendable (String) async throws -> [OnlineTrack]) {
+            cooldown = 30
+            source = { gate, line, pages in
+                let artist = site == .deezer ? Credits.primary(line.artist) ?? line.artist : line.artist
+                // Charge the cooldown to a network request once, never to its cache hits or waiters.
+                let rows = try await pages.rows(site, SongText.query(artist, line.title)) { query in
+                    try await gate.perform { try await load(query) }
+                }
+                try Task.checkCancellation()
+                return SongMatcher.best(rows, for: line)
+            }
+        }
+
+        func search(_ line: SongLine, pages: Pages = Pages()) async throws -> OnlineTrack? {
+            try await source(self, line, pages)
         }
 
         func perform<T: Sendable>(_ operation: @Sendable () async throws -> T) async throws -> T {
             try Task.checkCancellation()
             if let retryAfter, retryAfter > Date() { throw IncompleteSearch(retryAfter: retryAfter) }
             do {
-                return try await operation()
-            } catch OnlineFailure.refused(let status) where status == 401 || status == 403 {
-                // The provider has already performed its normal refresh, if supported.
+                let result = try await operation()
+                failures = 0
+                return result
+            } catch {
                 try Task.checkCancellation()
-                retryAfter = Date().addingTimeInterval(cooldown)
+                // HTTP has already exhausted its bounded attempts. Give other catalogs a turn.
+                let wait: TimeInterval
+                switch error {
+                case OnlineFailure.refused(401), OnlineFailure.refused(403): wait = cooldown
+                case OnlineFailure.refused(408), OnlineFailure.refused(500...599), OnlineFailure.unexpected:
+                    failures += 1
+                    guard failures >= 2 else { throw error }
+                    wait = min(cooldown, 5)
+                default: throw error
+                }
+                retryAfter = Date().addingTimeInterval(wait)
                 throw IncompleteSearch(retryAfter: retryAfter)
             }
         }
     }
 
-    private static let primary = Catalog(deezer)
-    private static let catalogs: [Source] = [primary, Catalog(youtube), Catalog(soundcloud)].map { catalog in
-        return { line in try await catalog.search(line) }
+    private static let primary = Catalog(.deezer) { query in
+        let rows = try await Deezer.rows("search/track", [("q", query)], limit: 20)
+        return rows.compactMap { Deezer.song($0, album: $0["album"])?.track }
+    }
+    private static let catalogs = [
+        primary,
+        Catalog(.youtube) { try await YouTube.shared.search($0, limit: 20) },
+        Catalog(.soundcloud) { try await SoundCloud.shared.search($0, limit: 20) }
+    ]
+
+    static func sources() -> [Source] {
+        let pages = Pages()
+        return catalogs.map { catalog in
+            return { line in try await catalog.search(line, pages: pages) }
+        }
     }
 
     static let artistPage: @Sendable (String) async throws -> [OnlineTrack] = { artist in
@@ -49,24 +120,22 @@ enum SongMatcher {
         }
     }
 
-    /// The song of one line. `BulkImport` goes through whole lists, `RequestLimiter` waits when a server asks for it.
-    static let find: @Sendable (SongLine) async throws -> OnlineTrack = { line in
-        try await match(line, using: catalogs)
-    }
-
     static func match(_ line: SongLine, using sources: [Source],
+                      pendingSites: Int? = nil,
                       isOnline: @Sendable () -> Bool = { NetworkStatus.shared.isOnline }) async throws -> OnlineTrack {
         var problem: Error?
         var retryAfter: Date?
         var limited: OnlineFailure?
-        var answered = false
-        for source in sources {
+        let all = (1 << sources.count) - 1
+        var remaining = (pendingSites ?? all) & all
+        if remaining == 0 { remaining = all }
+        for (index, source) in sources.enumerated() where remaining & (1 << index) != 0 {
             try Task.checkCancellation()
             do {
                 let track = try await source(line)
                 try Task.checkCancellation()
                 if let track { return track }
-                answered = true
+                remaining &= ~(1 << index)
             } catch {
                 try Task.checkCancellation()
                 let code = (error as? URLError)?.code
@@ -75,33 +144,19 @@ enum SongMatcher {
                 if BulkImport.isOffline(error) || (code == .timedOut && !isOnline()) { throw error }
                 switch error {
                 case OnlineFailure.rateLimited, OnlineFailure.refused(429): limited = error as? OnlineFailure
-                case OnlineFailure.noMatch, OnlineFailure.unavailable: answered = true
+                case OnlineFailure.noMatch: remaining &= ~(1 << index)
                 case let partial as IncompleteSearch:
-                    if let date = partial.retryAfter { retryAfter = min(retryAfter ?? date, date) }
+                    if let date = partial.retryAfter { retryAfter = max(retryAfter ?? date, date) }
                 default: problem = problem ?? error
                 }
             }
         }
+        if remaining == 0 { throw OnlineFailure.noMatch }
+        if remaining != all {
+            throw IncompleteSearch(retryAfter: retryAfter, pendingSites: remaining, rateLimited: limited != nil)
+        }
         if let limited { throw limited }
-        if answered, problem != nil || retryAfter != nil { throw IncompleteSearch(retryAfter: retryAfter) }
-        if problem == nil, retryAfter != nil { throw OnlineFailure.unexpected }
-        throw problem ?? OnlineFailure.noMatch
-    }
-
-    // MARK: - Sources
-
-    private static let deezer: Source = { line in
-        let artist = Credits.primary(line.artist) ?? line.artist
-        let rows = try await Deezer.rows("search/track", [("q", SongText.query(artist, line.title))], limit: 20)
-        return best(rows.compactMap { Deezer.song($0, album: $0["album"])?.track }, for: line)
-    }
-
-    private static let youtube: Source = { line in
-        best(try await YouTube.shared.search(SongText.query(line.artist, line.title), limit: 20), for: line)
-    }
-
-    private static let soundcloud: Source = { line in
-        best(try await SoundCloud.shared.search(SongText.query(line.artist, line.title), limit: 20), for: line)
+        throw problem ?? OnlineFailure.unexpected
     }
 
     /// Do not let a loose ranking fallback substitute another artist or another version of the recording.
@@ -143,12 +198,12 @@ enum SongMatcher {
     private struct Recording {
         let artist: [String]
         let credits: [String]
-        let version: Set<String>
+        let version: [String]
 
         func matches(_ other: Recording) -> Bool {
             guard version == other.version, !artist.isEmpty else { return false }
             // Only interchange separators when every artist is present in the same order.
-            if credits.count > 1, other.credits.count > 1 { return credits == other.credits }
+            if credits.count > 1 || other.credits.count > 1 { return credits == other.credits }
             return artist == other.artist
         }
 
@@ -157,16 +212,18 @@ enum SongMatcher {
             while name.count > 1, let last = name.last, ["official", "topic", "vevo"].contains(last) { name.removeLast() }
             artist = name
             credits = Credits.key(credit).replacingOccurrences(of: " & ", with: ", ").components(separatedBy: ", ")
-            let words = SongText.words(title)
-            var markers = Set(words).intersection([
-                "remix", "ремикс", "slowed", "reverb", "live", "лайв", "nightcore", "cover", "кавер",
-                "karaoke", "караоке", "instrumental", "acoustic", "extended", "edit", "demo", "remaster", "remastered"
-            ])
-            if words.contains("sped") || words.contains("spedup") || words.joined(separator: " ").contains("speed up") {
-                markers.insert("sped")
-            }
-            version = markers
+            // A word like "live" alone cannot identify a recording. Retain the venue, year, guest and mix name.
+            var words = SongText.words(title)
+            while words.count > 1, let last = words.last, Self.promo.contains(last) { words.removeLast() }
+            version = words.contains(where: Self.editions.contains) ? words : [SongText.bareTitle(title)]
         }
+
+        private static let promo: Set<String> = ["official", "video", "audio", "lyric", "lyrics", "music", "visualizer"]
+        private static let editions: Set<String> = [
+            "remix", "mix", "ремикс", "slowed", "reverb", "live", "лайв", "nightcore", "cover", "кавер",
+            "karaoke", "караоке", "instrumental", "acoustic", "extended", "edit", "demo", "remaster", "remastered",
+            "sped", "spedup", "speed", "speedup", "unplugged", "feat", "ft", "featuring"
+        ]
     }
 
     /// The looser check used by LinkRepair for a track whose previous upload is unavailable.

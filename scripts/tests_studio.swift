@@ -176,6 +176,9 @@ func testStudio() {
           "Studio: the mini title and cover preview use the same neighbors")
     check(StudioMotion.step(pan(100), started: second, queue: queue) == -1, "Studio: right swipe means previous")
     let caught = StudioMotion.grip(live: -45, target: 0, pitch: 188)
+    let reverse = StudioMotion.grip(live: -138, target: -188, pitch: 188)
+    check(reverse == 50 && StudioMotion.step(pan(35), started: second, queue: queue, origin: reverse) == -1,
+          "player: catch a committed next transition at its visible position and reverse it")
     check(StudioMotion.step(pan(-35), started: second, queue: queue, threshold: 63, origin: caught) == 1 &&
           StudioMotion.step(pan(70), started: second, queue: queue, threshold: 63, origin: caught) == 0,
           "Mini player: continue a caught drag or reverse it only as far as the visible displacement")

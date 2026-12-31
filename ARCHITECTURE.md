@@ -259,7 +259,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `SongRows` — строки песен: выбор, меню; `TrackSwipes` — свайпы по треку для всех списков, с сообщением
   - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistSuggestionsSection` (автоподборка 8 треков внизу плейлиста), `PlaylistDialogs` — переименование и удаление
   - `PlaylistEditSheet` — название, описание и обложка; `DuplicateAlert` — вопрос о дубликатах, `duplicateQuestions()` нужен каждой шторке, где добавляют треки
-  - `SongCollectionScreen` — общие списки песен с поиском и выбором. `SongSelection` — выбор нескольких треков, `SelectionBar` — `PlaylistPickerSheet`, `DuplicateReview` — проверка совпадений перед удалением из списка; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
+  - `SongCollectionScreen` — общие списки песен с поиском и выбором. `SongCollectionResults` — фоновая фильтрация и сортировка для всех дизайнов с отдельным обновлением обложек. `SongSelection` — выбор нескольких треков, `SelectionBar` — `PlaylistPickerSheet`, `DuplicateReview` — проверка совпадений перед удалением из списка; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
   - `PlayerLayer` — слой плеера. Общий `PlayerLift` ведёт открытие из мини-плеера и закрытие во всех оформлениях. `PlayerSheet` — положение шторки, `SheetMotion` — её числа (смещение и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать

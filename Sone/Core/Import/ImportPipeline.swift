@@ -17,7 +17,8 @@ extension BulkImport {
     /// The same path is used by the app and by the offline benchmark with a simulated catalog.
     static func process(
         _ initial: ImportJob, in db: LibraryDatabase,
-        find: @escaping @Sendable (SongLine) async throws -> OnlineTrack = SongMatcher.find,
+        find: (@Sendable (SongLine) async throws -> OnlineTrack)? = nil,
+        sources: [SongMatcher.Source] = SongMatcher.sources(),
         artistPage: (@Sendable (String) async throws -> [OnlineTrack])? = nil,
         constrained: @escaping @MainActor () -> Bool = { false },
         progress: @escaping @MainActor (ImportProgress) -> Void = { _ in }
@@ -31,10 +32,17 @@ extension BulkImport {
         var lastUpdate = Date.distantPast
         while job.progress.phase == .running {
             try Task.checkCancellation()
-            let packet = try await db.importPacket(job)
+            var packet = try await db.importPacket(job)
             let now = Date()
             let keyed = packet.entries.map { entry in entry.line.map { ($0.importKey, $0) } }
             let unique = Dictionary(keyed.compactMap { $0 }, uniquingKeysWith: { first, _ in first })
+            var sites: [String: Int] = [:]
+            if packet.entries.contains(where: { $0.pendingSites != nil }) {
+                let all = (1 << sources.count) - 1
+                for (entry, item) in zip(packet.entries, keyed) {
+                    if let key = item?.0 { sites[key, default: 0] |= entry.pendingSites ?? all }
+                }
+            }
             var hits = try await db.importLookup(unique)
             let limited = await constrained()
             if let artistPage, !limited, preparedCursor != job.cursor, !job.retrying {
@@ -42,7 +50,7 @@ extension BulkImport {
                 pageHits.removeAll(keepingCapacity: true)
                 // A single query can settle several distinct titles from this packet. Never use
                 // a missing row as negative evidence. Ordinary title search handles the remainder.
-                let pending = unique.values.filter { hits[$0.importKey] == nil }
+                let pending = unique.values.filter { hits[$0.importKey] == nil && (sites[$0.importKey] ?? 1) & 1 != 0 }
                 let groups = Dictionary(grouping: pending, by: \.artist)
                 for (artist, lines) in groups where lines.count >= 5 && attempted.count < 768 {
                     guard (2...90).contains(artist.count), !artist.contains("\""),
@@ -71,7 +79,7 @@ extension BulkImport {
                 if let track = pageHits[key] { hits[key] = .online(track) }
             }
             let parallel = limited ? 2 : window.lanes
-            var requests: [(String, SongLine)] = []
+            var requests: [(String, SongLine, Int?)] = []
             var keys = Set<String>()
             var count = 0
             // A warm portion can be written in full. An uncached portion checkpoints after two waves.
@@ -81,7 +89,7 @@ extension BulkImport {
                         hits[key] = .incomplete()
                     } else if hits[key] == nil, keys.insert(key).inserted {
                         if requests.count == parallel * 2 { break }
-                        requests.append((key, line))
+                        requests.append((key, line, sites[key]))
                     }
                 }
                 count += 1
@@ -98,16 +106,25 @@ extension BulkImport {
             try Task.checkCancellation()
             if !requests.isEmpty {
                 let sent = Date()
-                let answers = try await requests.concurrentMap(limit: parallel) { pair -> ImportAnswer in
+                let answers = try await requests.concurrentMap(limit: parallel) { request -> (ImportAnswer, Int?) in
                     do {
                         try Task.checkCancellation()
-                        return .online(try await find(pair.1))
+                        if let find { return (.online(try await find(request.1)), nil) }
+                        let match = try await SongMatcher.match(request.1, using: sources, pendingSites: request.2)
+                        return (.online(match), nil)
                     } catch {
-                        return failure(error)
+                        return (failure(error), (error as? SongMatcher.IncompleteSearch)?.pendingSites ?? request.2)
                     }
                 }
-                for (request, answer) in zip(requests, answers) { hits[request.0] = answer }
+                for (request, answer) in zip(requests, answers) {
+                    hits[request.0] = answer.0
+                    if case .missing = answer.0 { sites[request.0] = nil }
+                    else { sites[request.0] = answer.1 }
+                }
                 window.record(requests.count, elapsed: Date().timeIntervalSince(sent), constrained: limited)
+            }
+            for index in 0..<count {
+                if let key = keyed[index]?.0 { packet.entries[index].pendingSites = sites[key] }
             }
             let answers = try packet.entries.prefix(count).enumerated().map { index, entry -> ImportAnswer in
                 if let track = entry.track { return .online(track) }
@@ -133,7 +150,9 @@ extension BulkImport {
 
     private static func failure(_ error: Error) -> ImportAnswer {
         if Task.isCancelled || error is CancellationError { return .deferred(.interrupted) }
-        if let partial = error as? SongMatcher.IncompleteSearch { return .incomplete(partial.retryAfter) }
+        if let partial = error as? SongMatcher.IncompleteSearch {
+            return partial.rateLimited ? .deferred(.rateLimited) : .incomplete(partial.retryAfter)
+        }
         if let network = error as? URLError {
             switch network.code {
             case .cancelled: return .deferred(.interrupted)
@@ -154,7 +173,8 @@ extension BulkImport {
         }
         if let service = error as? OnlineFailure {
             switch service {
-            case .noMatch, .unavailable: return .missing
+            case .noMatch: return .missing
+            case .unavailable: return .incomplete()
             case .rateLimited, .refused(429): return .deferred(.rateLimited)
             case .refused(401), .refused(403): return .incomplete()
             case .refused(let code) where (400...499).contains(code) && code != 408: return .missing

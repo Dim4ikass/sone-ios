@@ -7,21 +7,24 @@ struct QueueSheet: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     private typealias Entry = StudioQueuePlan.Entry
+    @State private var layout: UUID?
+    @State private var entries: [Entry] = []
     @State private var removing: (row: Entry, key: StudioQueueKey)?
     @State private var confirming = false
 
     var body: some View {
         let key = StudioQueueKey(audio.queue)
-        let entries = StudioQueuePlan.entries(in: audio.queue, from: 0)
         let index = key.current
         let current = entries.indices.contains(index) ? entries[index] : nil
 
         VStack(spacing: 0) {
 
-            if entries.isEmpty {
+            if audio.queue.list.isEmpty {
                 header(count: 0)
                 EmptyStateView(symbolName: "list.bullet", title: localization[.queue], text: localization[.queueEmpty])
                 Spacer(minLength: 0)
+            } else if entries.isEmpty {
+                ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 ScrollViewReader { proxy in
                     List {
@@ -30,26 +33,36 @@ struct QueueSheet: View {
                             .listRowSeparator(.hidden)
                             .listRowBackground(Color.clear)
                         ForEach(entries) { entry in
-                            row(entry, key: key)
+                            row(entry.refreshed(in: audio.queue), key: key)
                                 .listRowInsets(EdgeInsets(top: 0, leading: 20, bottom: 0, trailing: 20))
                                 .listRowSeparator(.hidden)
                                 .listRowBackground(Color.clear)
                         }
                         .onMove {
-                            guard key == StudioQueueKey(audio.queue) else { return }
+                            guard layout == key.layout, key == StudioQueueKey(audio.queue) else { return }
                             audio.moveInQueue(from: $0, to: $1)
                         }
                     }
                     .listStyle(.plain)
                     .sheetScrollEdges()
                     .scrollContentBackground(.hidden)
+                    .disabled(layout != key.layout)
                     .onAppear {
                         if let current { proxy.scrollTo(current.id, anchor: UnitPoint(x: 0.5, y: 0.2)) }
                     }
                 }
             }
         }
-        .sensoryFeedback(.impact(weight: .light), trigger: entries.map(\.id))
+        .task(id: key.layout) {
+            guard layout != key.layout else { return }
+            let queue = audio.queue
+            let work = Task.detached(priority: .userInitiated) { StudioQueuePlan.entries(in: queue, from: 0) }
+            let rows = await withTaskCancellationHandler(operation: { await work.value }, onCancel: { work.cancel() })
+            guard !Task.isCancelled, key.layout == audio.queue.layoutID else { return }
+            entries = rows
+            layout = key.layout
+        }
+        .sensoryFeedback(.impact(weight: .light), trigger: key.layout)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
         .glassSheet()

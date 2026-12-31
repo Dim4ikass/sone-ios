@@ -19,29 +19,6 @@ struct LibraryLetter: Identifiable, Equatable {
     }
 }
 
-struct SongIndex: ViewModifier {
-    @EnvironmentObject private var library: LibraryStore
-    @StateObject private var display = LibraryDisplay()
-    let order: ListOrder
-    let ids: [String]
-
-    func body(content: Content) -> some View {
-        let key = ArrangeKey(revision: library.revision, order: order, text: "", ids: ids)
-        content.modifier(LibraryIndex(display: display))
-            .task(id: key) {
-                guard key.order == .title || key.order == .artist else { display.letters = []; return }
-                let items = library.data.items
-                let task = Task.detached(priority: .userInitiated) {
-                    LibraryLetter.sections(key.ids, key: { $0 }) { id in
-                        key.order == .title ? items[id]?.title : items[id]?.artist
-                    }
-                }
-                let letters = await withTaskCancellationHandler(operation: { await task.value }, onCancel: { task.cancel() })
-                if !Task.isCancelled { display.letters = letters }
-            }
-    }
-}
-
 /// The first visible item's stable ID survives switching between a row and
 /// a grid cell. Crossing the reference line doesn't invalidate the parent.
 @MainActor

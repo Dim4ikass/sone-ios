@@ -60,6 +60,8 @@ struct ImportEntry: Codable {
     var reviewAfter: Date?
     /// Sparse retries distinguish unanswered catalogs from a confirmed miss.
     var incomplete: Bool?
+    /// Bits for Deezer, YouTube and SoundCloud. Older packets default to all three.
+    var pendingSites: Int?
 }
 
 /// The order of these entries is the order in the source, including gaps left by earlier attempts.
