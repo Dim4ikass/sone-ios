@@ -65,6 +65,7 @@ extension AudioEngineManager {
         loadTask?.cancel()
         measureTask?.cancel()
         stopPrefetch()
+        preparationInterrupted = false
         startsWhenReady = false
         shuffleTask?.cancel()
         endListening()
@@ -98,15 +99,18 @@ extension AudioEngineManager {
                 suspend(as: .interrupted)
             } else if state == .paused {
                 haltVoices()
-            } else if state == .preparing {
-                pause()
+            } else if state == .preparing, startsWhenReady {
+                preparationInterrupted = true
+                startsWhenReady = false
             } else if state == .failed(.session) {
                 // The hardware change of an incoming call can arrive before the interruption itself.
                 state = .interrupted
             }
 
         case .interruptionEnded(let shouldResume):
-            guard state == .interrupted || state == .failed(.session) else { return }
+            let interruptedLoad = preparationInterrupted && (state == .preparing || state == .paused)
+            preparationInterrupted = false
+            guard interruptedLoad || state == .interrupted || state == .failed(.session) else { return }
             if shouldResume { resume() } else { pause() }
 
         case .outputLost:

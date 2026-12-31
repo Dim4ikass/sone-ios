@@ -353,6 +353,8 @@ enum L10nKey: String, CaseIterable {
     case importRemaining
     case importFound
     case importMissing
+    case importIncomplete
+    case importRetryIncomplete
     case importExisting
     case importSpeed
     case importPerSecond

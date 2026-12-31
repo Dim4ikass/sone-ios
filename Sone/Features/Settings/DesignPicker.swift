@@ -64,7 +64,7 @@ private struct DesignGallery: View {
     @State private var index: Int
     @State private var dark: Bool
     @State private var page: L10nKey = .home
-    @State private var jump = 0
+    @State private var motion = GalleryMotion()
     @State private var applying = false
 
     private let designs = GalleryBounds.choices
@@ -95,10 +95,9 @@ private struct DesignGallery: View {
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 20)
-                GalleryCarousel(index: $index, page: page, dark: dark)
-                    .id(jump)
-                    .transition(.opacity)
+                GalleryCarousel(index: $index, motion: motion, page: page, dark: dark)
                 swatches
+                    .animation(nil, value: index)
                 Text(localization[selected?.hintKey ?? .studioDesignHint])
                     .font(.footnote)
                     .animation(nil, value: index)
@@ -186,8 +185,7 @@ private struct DesignGallery: View {
                     // Only slide adjacent cards. A distant swatch must not fly through unrelated designs.
                     guard item != index else { return }
                     let distant = abs(item - index) > 1
-                    withAnimation(reduced ? nil : (distant ? .easeOut(duration: 0.15) : Motion.tab)) {
-                        if distant { jump += 1 }
+                    motion.settle(at: item, animation: reduced || distant ? nil : Motion.tab) {
                         index = item
                     }
                 } label: {

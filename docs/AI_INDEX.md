@@ -3,11 +3,11 @@
 gen_index.py: File(+Part) ≥150 lines, ~ folder, {.props methods}.
 { = file type, +Type extension. First 2 props, no private, * more.
 DB LibraryDatabase, Env EnvironmentValues, L10n LocalizationManager, Lib LibraryStore, V View.
-ARCHITECTURE.md · Core/Localization/L10nKey.swift (758) · Strings+RU/DE/EN.swift
+ARCHITECTURE.md · Core/Localization/L10nKey.swift (760) · Strings+RU/DE/EN.swift
 
 ## App
-~Container 278{.rememberedQueue show}
-+Background{connectRepairs*}
+~Container 269{.rememberedQueue show}
++Background{warmNeighborCovers*}
 +Feedback{.playingApp*}+RecommendationStore{hiddenSong}
 +Launch{launch didBecomeActive}
 +Radio{connectRadio connectCar*}
@@ -19,7 +19,7 @@ DataResetService{.isRunning run}
 DrawerLayer DrawerPull{.progress.isMoving begin*}
 HeadphoneTransfer HeadphoneRoute{update}{.chosen.current*}+~Container{connectHeadphones}
 ImportActivity ImportDisplay{show finish notify}AudioFileImport{copy}
-ImportExecution 245{register loadLibrary*}
+ImportExecution 264{register loadLibrary*}
 InterfaceChoice{.showsStudioPhoto.mode select}
 MenuLayer
 PlayerOrientation PlayerRotationPolicy;{applicationWillTerminate*}
@@ -30,12 +30,12 @@ TabPager{.shift.neighbor begin*}+~Tab{neighbor}TabPagePlace;StillBackground
 TabPages 151 RootTabSwipes
 
 ## Core/Audio
-~EngineManager 258{.state.currentTrack play*}
+~EngineManager 269{.state.currentTrack play*}
 +Autoplay{playRadio setAutoplay*}
 +Crossfade 221{startMonitor stopPrefetch*}
 +Loading{loadCurrent load prime*}
-+NowPlaying 159{updateNowPlaying*}
-+Playback 210{start schedule suspend*}
++NowPlaying 163{updateNowPlaying*}
++Playback 212{start schedule suspend*}
 +Queue{jump playNext enqueue*}
 +Recovery{recover}
 ~Graph 249 PlaybackDeck{.volume.elapsed play*}{.isRunning observeSignal*}
@@ -49,11 +49,11 @@ CrossfadeCurve{saved save}
 DeviceEqualizers{key save clear}
 GrowingFile{.size.failure*}
 ImportReport ImportTarget;ProfileImportResult;+PlaylistImportResult{adding}
-LibraryStore 280{.data.isBusy loadStored*}
-+Covers{prioritizeCover fillCovers*}
+LibraryStore 276{.data.collectionRevision*}
++Covers{cover prioritizeCover*}
 +Duplicates DuplicateQuestion;{offer answer removeReviewed}
 +Folders{folder playlists*}
-+Import 234{importPlaylist importList*}
++Import 237{importPlaylist importList*}
 +Playlists{playlist createPlaylist*}
 ListOrder PlaylistOrders{reset}{arrange}+Lib{arrange}
 LiveRadioPlayer 219{.station.state play*}
@@ -67,12 +67,12 @@ PlaybackFocus{.trackID.isPlaying}PlayHistory{.revision didChange}ImportMeter{.pr
 PlaybackMemory{Snapshot{update}place*}+PlaybackQueue{.memory}
 PlaybackModels PlaybackState{seekTarget}PlaybackError;~Platform;SourceInfo;OutputInfo;*
 PlaybackPreferences PlaybackSpeed{rate}StreamQuality;{.autoplays.speed reset}
-PlaybackQueue 228 ShuffleMode;RepeatMode;{start move select*}
+PlaybackQueue 240 ShuffleMode;RepeatMode;{start move select*}
 ScreenAwake{set}
 SignalEnvelope{measure attach publish read}
 SkipCoalescer{tap}+PlaybackQueue{canUsePrepared}+~EngineManager{skip waitForSkips}
 SleepTimer{.mode.end set trackDidEnd}
-SmartShuffle{order weight arrange*}
+SmartShuffle 150{order weight arrange*}
 SoundSettings EqualizerCurve{groups gain setGain}EqualizerPreset;EqualizerSettings;PlaybackEnhancements{crossfade}
 SoundStore 184{.equalizer.enhancements*}+Comparable{clamped}
 StorageUsage{measure clear}
@@ -86,10 +86,10 @@ AlbumLikes +DB{transferAlbumLikes*}
 BackupExporter{clear create name}BackupDocument
 BackupImporter 193 +UTType{.soneBackup}ImportSummary;{isBackup load}+DB{merge}
 ImportLookup +SongLine{.importKey}+DB{importLookup rememberMisses}
-ImportRepository 207 +DB{enqueueImport retryImport*}
+ImportRepository 238 +DB{enqueueImport retryImport*}
 ImportWriter 152 +DB{writeImport}
 LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums*}
-LibraryRepository 237 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
+LibraryRepository 242 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
 LocalLibraryScanner 174 CoverCache{image save clear}ScannedAudio;{url scan}+DB{fileIndex synchronize}
 OnlineLibrary 220 LocalSpelling{matches}+DB{.trackColumns track tracks*}
 PlaylistCoverStore{has image save delete clear}
@@ -109,10 +109,10 @@ AppleMusicXML{read parser}
 BulkImport ~Progress;~Stop;{run isOffline}
 ExportifyZipReader 162{lists}
 ~Job ~Phase;~Entry;~Packet;~Destination;*;~Keys{json read store}
-~Pipeline +BulkImport{process}
+~Pipeline 186 +BulkImport{process}
 LikedSongs{isName}
 MusicTransfer{selecting spotify load apple}AppleCollection{addTrack addList transfer}
-SongMatcher{best fits}
+SongMatcher 236{actor Pages{rows}*}
 VKAndTextImporter 210 SongLine;{text songs song vk page}
 
 ## Core/Localization
@@ -214,7 +214,7 @@ BlockTitle
 BlockWeather
 CoverArt +Track{.coverKey}CoverComposition
 CoverShelf 169 CoverCard;CardGrid;CompactCard;+Track{picture}
-CoverView 209 +Env{.coverRefresh}CoverSkeleton
+CoverView 211 +Env{.coverRefresh}CoverSkeleton
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue;+UIView{.usesSidewaysTouches*}
@@ -282,7 +282,7 @@ CategoryScreen
 DuplicateAlert +V{duplicateQuestions}
 DuplicateReview
 FolderDialogs +V{folderDialogs}
-~Index 218 ~Letter;SongIndex;~Display{.grid.letters}~DisplayButton;~Anchor;CatalogItems;PreviewArtwork
+~Index 195 ~Letter;~Display{.grid.letters}~DisplayButton;~Anchor;CatalogItems;PreviewArtwork
 ~LayoutStore ~Category;{.entries}
 ~Screen 259
 ~Shelves 231 PinButton;PinnedSection;SmartShelf;BlockCategories
@@ -290,16 +290,17 @@ PinStore Pin;{.pins}
 PlaylistDialogs +V{playlistDialogs}
 PlaylistEditSheet 177
 PlaylistFolderScreen FolderActions;FolderRow
-PlaylistHeader 250 ListPlaybackActions;DownloadButton;DownloadNote
+PlaylistHeader 268 ListPlaybackActions;DownloadButton;DownloadNote
 PlaylistRow
-PlaylistScreen 230
+PlaylistScreen 220
 PlaylistSuggestionsSection 245
 PlaylistsScreen
 ReorderSheet
 SelectionBar PlaylistPickerSheet
 SmartPlaylistScreen +SmartPlaylist{.hintKey}SmartArtwork;+V{loadsSmartPlaylists}
-SongCollectionScreen 180
-SongRows 179 ArrangeKey;NothingFound
+SongCollectionResults{.songs}+StudioCollectionQuery{collection}
+SongCollectionScreen 173
+SongRows ArrangeKey;NothingFound
 SongScreens FavoritesScreen;SongsScreen;DownloadedScreen;AlbumScreen
 SongSelection SongChoice;SongSelectionBar
 TrackSwipes +RowAction{playNext like}
@@ -317,22 +318,22 @@ BlockJukebox 244 BlockSprite;BlockHeart;BlockSlot;BlockMeter;BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError{.messageKey}+PlaybackState{.indicatorColor}
 EqualizerScreen 279 SoundChoice;SoundRail
-InteractiveCover 251 CoverSwipe
+InteractiveCover 267 CoverSwipe
 LocalSoundProfiles
 LyricsCard 213 LyricsModel{.content.textID}+[LyricLine]{.joinedText.isSynced}LyricsClock
 LyricsScreen 278 +V{playerPaperLabel}
-MiniPlayer 239 MiniLift
+MiniPlayer 245 MiniLift
 PlaybackControls 266 PlayPauseButton;PlaybackGlyph;SkipButton;LikeButton;*
-~Artwork 234 ArtworkLight;VinylRotation;~Transport
+~Artwork 241 ArtworkLight;VinylRotation;~Transport
 ~Details DetailPosition;ReadingHeader;ReadingControls;OpenArtwork;*
 ~Focus
 ~Header 200 +Env{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
-~Layer 164 ~Lift{.mounted.settled}
-~Meters 271 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
+~Layer 188 ~Lift{.mounted.settled}~Pull
+~Meters 275 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
 ~Screen 278
-~Sheet 203{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
+~Sheet 208{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
 ~Status 151{.light}~StatusContrast
-QueueSheet 169
+QueueSheet 206
 ResumeOffer
 RoutePicker OutputPill
 ScrapbookPlayer 171 ScrapbookLayout;ScrapbookPlay
@@ -364,7 +365,7 @@ UserProfileStore{.name.avatar}
 WhatsNewSheet 209 WhatsNew;WhatsNewRow;WhatsNewPresentation;WhatsNewButton
 
 ## Features/QuickAdd
-ImportStatus 248 ImportOutcome;+Lib{outcome}CancelImportButton;ImportText
+ImportStatus 257 ImportOutcome;+Lib{outcome}CancelImportButton;ImportText
 ~Import 266 ImportFilesLabel
 ~Option
 ~Sheet
@@ -381,13 +382,13 @@ StationViews 160 StationLogo;LiveBadge;~PlayButton;StationStar;~Tile;+LiveRadioP
 ChartArchive actor ChartHistory
 Deezer+Explore{chartCountries genres*}
 ExploreModels ChartCountry;DeezerGenre;DeezerPlaylist;ExploreTopic;*
-ExploreService 193{.countries.country}+DB{mostPlayedPlaylists}
+ExploreService 217{.countries.country}+DB{mostPlayedPlaylists}
 LinkImportCard
 ~Filter FoundArtist;~Index;~FilterChips
 ~History 152 RecentQuery;~HistoryList
 ~Results
 ~Screen TrackList
-~Store 196{.query.library}
+~Store 208{.query.library}
 
 ## Features/Search/Explore
 ~Overview
@@ -404,10 +405,10 @@ ConnectQueue
 ConnectSheet 242
 CrossfadeCurvePicker
 DesignBackdrop
-DesignPicker 216
-DesignSample 258 GalleryBounds
+DesignPicker 214
+DesignSample 275 GalleryBounds
 DiagnosticsSection
-GalleryCarousel
+GalleryCarousel GalleryMotion
 LibraryDataSettings
 OfflineQuotaRow
 PhotoCropScreen 236 PhotoToCrop;CropWindow;CropPosition
@@ -426,11 +427,11 @@ WallpaperPicker 216
 ~Artist ~ArtistActions
 ~Catalog 204 ~Tints;{.snapshot.failed}~CatalogLoader;~LibraryEntry
 ~CollectionHero 246 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;*
-~CollectionModel 161 ~CollectionData;~CollectionPlayback;*
+~CollectionModel 202 ~CollectionData;~CollectionPlayback;*
 ~CollectionPanel ~LibraryPin
 ~CollectionRoute 199 ~ExplorePage;~ExploreStatus
 ~CollectionSongs ~CollectionRows;~CollectionSave
-~CollectionView 264
+~CollectionView 256
 ~Components ~;~Icon;~Cover;~Button;~Palette;*
 ~Content 226 ~Backdrop;~Avatar;~Portrait;~Pill;*
 ~Create
@@ -448,7 +449,7 @@ WallpaperPicker 216
 ~Motion ~Anchor;~PlayerLayer
 ~Panel 166 +V{studioPanel*}~ActionRow;~ActionLabel;~ActionHeader;*
 ~PlaybackPanel
-~Player 239 ~Layout;~Sheet
+~Player 233 ~Layout;~Sheet
 ~Profile 166 +~{.panel}~ProfileDestination;~ProfilePage
 ~ProfileEditor
 ~Progress
@@ -461,6 +462,6 @@ WallpaperPicker 216
 ~Shelves 158 ~Shelf;~Card;~TrackShelf;~PlaylistShelf;*
 ~StationPanel ~StartPin
 ~Stats 240 +StatsPeriod{.studioLabel}
-~Swipe 170
+~Swipe 174 ~Shift{.x}
 ~TrackPanel 207 ~PlayerOptions;~PlaylistPicker
 ~Transfer 280 ~TransferSelection

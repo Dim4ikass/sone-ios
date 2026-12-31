@@ -88,4 +88,22 @@ func testStudioDetails() {
     check(narrowed.visible == ["two"] && narrowed.filtered("").visible == result.visible,
           "Studio: clearing a local filter restores all entries in the selected order")
     check(local.sameSource(local) && !local.sameSource(sorted), "Studio: never reuse ordering across collections")
+    let oldest = StudioCollectionQuery(revision: 1, ids: ["one", "two", "one"], tracks: [], text: "", order: .oldest)
+    let library = StudioCollectionSongs.prepare(oldest, list: nil, snapshot: snapshot)
+    check(library.rows.map(\.id.occurrence) == [1, 0, 0] && library.queue.map(\.id) == ["one", "two", "one"],
+          "library: oldest reverses the source even without playlist timestamps, preserving duplicate identities")
+    var repaired = narrowed
+    var changed = second
+    changed.coverURL = "replacement"
+    snapshot.items["two"] = LibraryItem(id: "two", title: changed.title, artist: "Süd", album: "", playable: changed)
+    repaired.refreshArtwork(from: snapshot)
+    check(repaired.visible == narrowed.visible && repaired.rows.first?.track?.coverURL == "replacement" &&
+          repaired.queue.first?.coverURL == "replacement" && repaired.queue.first?.playlistID == "p" &&
+          repaired.filtered("").visible == result.visible && repaired.ordered.first?.track?.coverURL == "replacement",
+          "library: a repaired cover updates filtered rows, playback and unfiltered data without changing order")
+    var newer = local
+    newer.artworkRevision += 1
+    check(newer != local && newer.sameSource(local), "library: artwork updates reuse the order and refresh visible covers")
+    newer.playlistID = "another"
+    check(!newer.sameSource(local), "library: different playlists cannot reuse playback attribution")
 }

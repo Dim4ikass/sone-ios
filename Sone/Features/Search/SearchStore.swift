@@ -3,7 +3,20 @@ import Foundation
 
 @MainActor
 final class SearchStore: ObservableObject {
-    @Published var query = ""
+    @Published var query = "" {
+        didSet {
+            guard query != oldValue else { return }
+            queryRevision += 1
+            let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+            if text.isEmpty {
+                if filter != .all { filter = .all }
+            } else if text == oldValue.trimmingCharacters(in: .whitespacesAndNewlines) {
+                return
+            }
+            // Both result views read the new text before SwiftUI starts its next search task.
+            discardResults()
+        }
+    }
     @Published private(set) var library: [Track] = []
     @Published private(set) var approximate = false
     @Published private(set) var online = OnlineSearch.Results()
@@ -21,6 +34,7 @@ final class SearchStore: ObservableObject {
     private let defaults: UserDefaults
     private var scope: String
     private(set) var session = UUID()
+    private var queryRevision = 0
     private var pending: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
@@ -45,27 +59,23 @@ final class SearchStore: ObservableObject {
         let request = Task { await run() }
         pending = request
         await withTaskCancellationHandler(operation: { await request.value }, onCancel: { request.cancel() })
+        if pending == request {
+            pending = nil
+            if isSearching { isSearching = false }
+        }
     }
 
     private func run() async {
         guard !Task.isCancelled else { return }
         let query = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard query != finished else { return }
-        finished = nil
-        approximate = false
-        library = []
-        online = OnlineSearch.Results()
+        clearMatches()
         if PlaylistLink.isLink(query) {
-            library = []
             await open(query)
             return
         }
         let words = SongText.words(query)
-        guard !words.isEmpty else {
-            library = []
-            isSearching = false
-            return
-        }
+        guard !words.isEmpty else { return }
         isSearching = true
         guard (try? await Task.sleep(for: .milliseconds(150))) != nil else { return }
         let hits = (try? await LibraryDatabase.shared.search(words, suggest: true)) ?? []
@@ -87,15 +97,11 @@ final class SearchStore: ObservableObject {
             if Task.isCancelled { return }
             online.failed = OnlineSearch.sites
         }
-        isSearching = false
     }
 
     /// A link to one song shows this song. For a playlist, the screen offers the import.
     private func open(_ query: String) async {
-        guard let link = PlaylistLink(query), link.isSong else {
-            isSearching = false
-            return
-        }
+        guard let link = PlaylistLink(query), link.isSong else { return }
         isSearching = true
         do {
             try await Task.sleep(for: .milliseconds(300))
@@ -111,7 +117,6 @@ final class SearchStore: ObservableObject {
             // An empty answer reads as "nothing found".
             if !(error is PlaylistImportFailure) { online.failed = [link.site].compactMap { $0 } }
         }
-        isSearching = false
     }
 
     /// Artists and albums of the library, for the filters.
@@ -143,9 +148,9 @@ final class SearchStore: ObservableObject {
     }
 
     func captureSelection() -> (Track) -> Void {
-        let current = session, text = query
+        let current = session, revision = queryRevision
         return { [weak self] track in
-            guard let self, self.query == text else { return }
+            guard let self, self.queryRevision == revision else { return }
             self.remember(track, in: current)
         }
     }
@@ -180,17 +185,24 @@ final class SearchStore: ObservableObject {
     }
 
     private func clearResults() {
-        pending?.cancel()
-        pending = nil
         session = UUID()
         historyArt = [:]
         filter = .all
         index = SearchIndex()
-        query = ""
-        library = []
-        online = OnlineSearch.Results()
+        if query.isEmpty { discardResults() } else { query = "" }
+    }
+
+    private func discardResults() {
+        pending?.cancel()
+        pending = nil
+        if isSearching { isSearching = false }
+        clearMatches()
+    }
+
+    private func clearMatches() {
         finished = nil
-        approximate = false
-        isSearching = false
+        if approximate { approximate = false }
+        if !library.isEmpty { library = [] }
+        if !online.all.isEmpty || !online.failed.isEmpty { online = OnlineSearch.Results() }
     }
 }

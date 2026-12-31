@@ -58,18 +58,20 @@ extension LibraryDatabase {
     }
 
     /// Keep the originals until their retry transaction has actually succeeded.
-    func retryImport(id: UUID) throws -> ImportJob {
+    func retryImport(id: UUID, incompleteOnly: Bool = false) throws -> ImportJob {
         let db = try open()
         return try db.transaction {
             try readyForImport(db)
-            let total = try missingCount(db)
+            let rows = try db.rows("""
+                SELECT key, json_extract(value,'$.list') AS list,
+                    CASE WHEN ?='1' THEN (SELECT count(*) FROM json_each(s.value,'$.entries') e
+                        WHERE e.value->>'$.incomplete'=1) ELSE json_array_length(value,'$.entries') END AS count
+                FROM settings s WHERE key GLOB ? ORDER BY list,key
+                """, [incompleteOnly ? "1" : "0", ImportKeys.missing + "*"]).filter { $0["count"] != "0" }
+            let total = rows.reduce(0) { $0 + ($1["count"].flatMap(Int.init) ?? 0) }
             guard total > 0 else { throw PlaylistImportFailure.empty }
             let progress = ImportProgress(total: total, retryCount: total)
             var job = ImportJob(id: id, kind: .profile, name: "", progress: progress, retrying: true)
-            let rows = try db.rows("""
-                SELECT key, json_extract(value,'$.list') AS list FROM settings WHERE key GLOB ?
-                ORDER BY list,key
-                """, [ImportKeys.missing + "*"])
             var previous: String?
             for (index, row) in rows.enumerated() {
                 guard let list = row["list"], let key = row["key"] else { throw LibraryFailure.invalid }
@@ -78,8 +80,12 @@ extension LibraryDatabase {
                 let last = index + 1 == rows.count || rows[index + 1]["list"] != list
                 try db.rows("""
                     INSERT INTO settings(key,value)
-                    SELECT ?,json_set(value,'$.number',CAST(? AS INTEGER),'$.last',json(?)) FROM settings WHERE key=?
-                    """, [ImportKeys.pending + String(index), String(job.progress.listCount), last ? "true" : "false", key])
+                    SELECT ?,json_set(value,'$.number',CAST(? AS INTEGER),'$.last',json(?),
+                        '$.entries',json(CASE WHEN ?='1' THEN (SELECT json_group_array(json(e.value))
+                            FROM json_each(s.value,'$.entries') e WHERE e.value->>'$.incomplete'=1)
+                        ELSE json_extract(value,'$.entries') END)) FROM settings s WHERE key=?
+                    """, [ImportKeys.pending + String(index), String(job.progress.listCount), last ? "true" : "false",
+                          incompleteOnly ? "1" : "0", key])
             }
             job.packets = rows.count
             try ImportKeys.store(job, ImportKeys.job, db)
@@ -148,6 +154,7 @@ extension LibraryDatabase {
             job.searches += searches
             var pending = packet
             pending.entries = Array(packet.entries.dropFirst(answers.count))
+            let moreToSearch = pending.entries.contains { $0.reviewAfter == nil }
             var missed = packet
             missed.entries = try ImportKeys.read(ImportPacket.self, packet.missingKey, db)?.entries ?? []
             var matches: [(ImportEntry, ImportAnswer)] = []
@@ -155,12 +162,33 @@ extension LibraryDatabase {
             var retryIndices = Set<Int>()
             for (entry, answer) in zip(packet.entries, answers) {
                 switch answer {
-                case .deferred(let reason):
-                    pending.entries.append(entry)
+                case .deferred(let reason, let catalogFailure):
+                    var retry = entry
+                    if catalogFailure { retry.catalogFailures = (entry.catalogFailures ?? 0) + 1 }
+                    pending.entries.append(retry)
                     phase = phase ?? reason
                     continue
-                case .missing:
-                    if !job.retrying { missed.entries.append(entry) }
+                case .incomplete(let date) where date != nil && moreToSearch && entry.reviewAfter == nil:
+                    // Give later searches a chance to fill the cache or outlast a refused endpoint.
+                    // This never waits on the clock, even when the entire packet finishes during cooldown.
+                    var review = entry
+                    review.reviewAfter = date
+                    pending.entries.append(review)
+                    continue
+                case .missing, .incomplete:
+                    var unresolved = entry
+                    unresolved.catalogFailures = nil
+                    unresolved.reviewAfter = nil
+                    unresolved.incomplete = nil
+                    if case .incomplete = answer {
+                        unresolved.incomplete = true
+                        job.progress.incompleteCount = job.progress.incomplete + 1
+                    }
+                    if job.retrying, let index = missed.entries.firstIndex(where: { $0.index == entry.index }) {
+                        missed.entries[index] = unresolved
+                    } else {
+                        missed.entries.append(unresolved)
+                    }
                 case .stored, .online:
                     matches.append((entry, answer))
                     retryIndices.insert(entry.index)
@@ -169,7 +197,10 @@ extension LibraryDatabase {
                 job.progress.done += 1
             }
             if job.retrying { missed.entries.removeAll { retryIndices.contains($0.index) } }
-            pending.entries.sort { $0.index < $1.index }
+            pending.entries.sort {
+                if ($0.reviewAfter == nil) != ($1.reviewAfter == nil) { return $0.reviewAfter == nil }
+                return $0.index < $1.index
+            }
             let done = pending.entries.isEmpty
             try writeImport(matches, packet, done: done, job: &job, db)
             try rememberMisses(packet, answers, db)

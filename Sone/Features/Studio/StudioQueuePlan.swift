@@ -4,13 +4,13 @@ import Foundation
 struct StudioQueueKey: Equatable {
     let revision: Int
     let current: Int
-    let order: [Int]
+    let layout: UUID
     let id: String?
 
     init(_ queue: PlaybackQueue) {
         revision = queue.revision
         current = queue.index
-        order = queue.positions
+        layout = queue.layoutID
         id = queue.current?.id
     }
 }
@@ -26,6 +26,17 @@ struct StudioQueuePlan {
         let track: Track
         let copies: Int
         let removable: Bool
+
+        /// Artwork and the playhead can change without altering the row order.
+        func refreshed(in queue: PlaybackQueue) -> Entry {
+            guard queue.positions.indices.contains(place), queue[place].id == track.id else { return self }
+            return Entry(id: id, place: place, track: queue[place], copies: copies, removable: track.id != queue.current?.id)
+        }
+
+        func canRemove(from queue: PlaybackQueue, key: StudioQueueKey) -> Bool {
+            guard removable, key == StudioQueueKey(queue), queue.positions.indices.contains(place) else { return false }
+            return queue[place].id == track.id && track.id != queue.current?.id
+        }
     }
 
     let key: StudioQueueKey
@@ -33,10 +44,17 @@ struct StudioQueuePlan {
 
     init(_ queue: PlaybackQueue) {
         key = StudioQueueKey(queue)
+        upcoming = Self.entries(in: queue, from: queue.index + 1)
+    }
+
+    /// Studio lists upcoming tracks. The full queue also includes the current entry and its history.
+    static func entries(in queue: PlaybackQueue, from start: Int) -> [Entry] {
         let active = queue.current?.id
-        let start = queue.index + 1
         var totals: [String: Int] = [:]
-        for track in queue.list { totals[track.id, default: 0] += 1 }
+        for track in queue.list {
+            if Task.isCancelled { return [] }
+            totals[track.id, default: 0] += 1
+        }
         var seen: [String: Int] = [:]
         var result: [Entry] = []
         if start < queue.list.count {
@@ -51,7 +69,7 @@ struct StudioQueuePlan {
                                     removable: song.id != active))
             }
         }
-        upcoming = result
+        return result
     }
 
     func move(_ source: IndexSet, to target: Int, in queue: PlaybackQueue) -> (IndexSet, Int)? {
@@ -61,8 +79,6 @@ struct StudioQueuePlan {
     }
 
     func canRemove(_ row: Entry, from queue: PlaybackQueue) -> Bool {
-        guard row.removable, key == StudioQueueKey(queue), queue.positions.indices.contains(row.place),
-              queue[row.place].id == row.track.id, row.track.id != queue.current?.id else { return false }
-        return true
+        row.canRemove(from: queue, key: key)
     }
 }

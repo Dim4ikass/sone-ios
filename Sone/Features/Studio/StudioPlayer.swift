@@ -104,12 +104,6 @@ struct StudioPlayer: View {
         }
         .onChange(of: router.isPlayerPresented) { _, open in if !open { next = nil; sheet = nil } }
         .onChange(of: radio.station?.id) { _, _ in next = nil; sheet = nil }
-        .onChange(of: radio.station == nil && audio.currentTrack == nil, initial: true) { _, empty in
-            if empty {
-                sheet = nil
-                lift.dismissIfEmpty(track: audio.currentTrack, live: radio.station != nil, router: router)
-            }
-        }
     }
 
     private func close() { lift.move(open: false, router: router, reduced: reduced) }

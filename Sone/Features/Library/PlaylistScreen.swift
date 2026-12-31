@@ -26,7 +26,8 @@ struct PlaylistScreen: View {
     @State private var sheet: Sheet?
     @State private var matchCount = 0
     @State private var dialogs = PlaylistDialogs()
-    @State private var memo = Memo<ArrangeKey, [String]>()
+    @StateObject private var results = SongCollectionResults()
+    @State private var songIDs = Memo<[PlaylistEntry], [String]>()
 
     init(id: String) {
         self.id = id
@@ -34,10 +35,14 @@ struct PlaylistScreen: View {
 
     var body: some View {
         let list = library.playlist(id)
+        let entries = list?.entries ?? []
+        let ids = songIDs(entries) { entries.map(\.trackID) }
+        let query = StudioCollectionQuery.collection(library, ids: ids, playlistID: id, text: text, order: order)
         ScreenScaffold(title: list?.title ?? localization[.playlists]) {
-            if let list { content(list) }
+            if let list { content(list, ids: ids) }
         }
-        .modifier(SongIndex(order: order, ids: order == .title || order == .artist ? list.map(arranged) ?? [] : []))
+        .modifier(LibraryIndex(display: results.display))
+        .task(id: query) { _ = await results.load(query, list: list, snapshot: library.data) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { corner(list) }
         }
@@ -47,12 +52,12 @@ struct PlaylistScreen: View {
         }
         .animation(Motion.smooth, value: selection == nil)
         // A sync can take songs away while they are chosen.
-        .onChange(of: library.revision) { _, _ in
-            guard selection != nil, let list = library.playlist(id) else { return }
-            if list.entries.isEmpty {
+        .onChange(of: ids) { _, updated in
+            guard selection != nil else { return }
+            if updated.isEmpty {
                 selection = nil
             } else {
-                selection?.formIntersection(list.entries.map(\.trackID))
+                selection?.formIntersection(updated)
             }
         }
         .task(id: list?.entries) {
@@ -70,9 +75,9 @@ struct PlaylistScreen: View {
     }
 
     @ViewBuilder
-    private func content(_ list: LibraryPlaylist) -> some View {
-        let shown = arranged(list)
-        PlaylistHeader(list: list, songs: shown) { sheet = .add }
+    private func content(_ list: LibraryPlaylist, ids: [String]) -> some View {
+        let shown = results.songs.visible
+        PlaylistHeader(list: list, ids: ids, queue: results.songs.queue) { sheet = .add }
         if matchCount > 0 && selection == nil && text.isEmpty {
             Button(action: removeDuplicates) {
                 HStack(spacing: Metrics.gap) {
@@ -96,11 +101,13 @@ struct PlaylistScreen: View {
         } else {
             VStack(alignment: .leading, spacing: Metrics.margin) {
                 ListTools(text: $text, order: $orders[playlist: id], orders: ListOrder.allCases)
-                if shown.isEmpty {
+                if results.answered == nil {
+                    LoadingRows()
+                } else if shown.isEmpty {
                     NothingFound()
                 } else {
                     SongRows(
-                        ids: shown, playlistID: id, allowsSwipes: true, selection: selection,
+                        songs: results.songs, allowsSwipes: true, selection: selection,
                         onSelect: select, onRemove: { remove([$0]) }
                     )
                     .padding(.trailing, (order == .artist || order == .title) && shown.count >= 16 ? 12 : 0)
@@ -149,7 +156,7 @@ struct PlaylistScreen: View {
     }
 
     private func bar(_ selection: Set<String>, of list: LibraryPlaylist) -> some View {
-        let shown = arranged(list)
+        let shown = results.songs.visible
         return SongSelectionBar(
             count: selection.count,
             isAll: SongChoice.isAll(selection, shown: shown),
@@ -159,8 +166,8 @@ struct PlaylistScreen: View {
             canPlay: selection.contains { library.data.items[$0]?.playable != nil },
             addTitle: .addToOtherPlaylist,
             onAll: { self.selection = SongChoice.toggledAll(selection, shown: shown) },
-            onPlay: { playChosen(list) },
-            onAdd: { sheet = .copy(chosen(of: list)) },
+            onPlay: playChosen,
+            onAdd: { sheet = .copy(results.chosen(selection)) },
             onRemove: { remove(selection) }
         )
         .padding(.horizontal, Metrics.margin)
@@ -187,25 +194,8 @@ struct PlaylistScreen: View {
 
     // MARK: - Songs
 
-    private func arranged(_ list: LibraryPlaylist) -> [String] {
-        memo(ArrangeKey(revision: library.revision, order: order, text: text)) {
-            sorted(list.entries.map(\.trackID), of: list, matching: text)
-        }
-    }
-
-    private func sorted(_ tracks: [String], of list: LibraryPlaylist, matching text: String) -> [String] {
-        let added = Dictionary(list.entries.map { ($0.trackID, $0.addedAt) }) { first, _ in first }
-        return library.arrange(tracks, by: order, matching: text) { -(added[$0] ?? 0) }
-    }
-
-    /// In the order of the screen, also those that the search hides at the moment.
-    private func chosen(of list: LibraryPlaylist) -> [String] {
-        guard let selection else { return [] }
-        return sorted(list.entries.map(\.trackID).filter(selection.contains), of: list, matching: "")
-    }
-
-    private func playChosen(_ list: LibraryPlaylist) {
-        let queue = library.queue(chosen(of: list), playlistID: id)
+    private func playChosen() {
+        let queue = library.queue(results.chosen(selection), playlistID: id)
         guard let audio, let first = queue.first else { return }
         audio.play(first, in: queue)
         selection = nil

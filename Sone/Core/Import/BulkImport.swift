@@ -12,8 +12,10 @@ struct ImportProgress: Equatable, Codable {
     var listCount = 0
     var phase: ImportPhase = .running
     var retryCount = 0
+    var incompleteCount: Int?
 
-    var missing: Int { max(0, done - found) }
+    var incomplete: Int { incompleteCount ?? 0 }
+    var missing: Int { max(0, done - found - incomplete) }
     var remaining: Int { max(0, total - done) }
     var eta: TimeInterval? { songsPerSecond > 0 ? Double(remaining) / songsPerSecond : nil }
     var canResume: Bool { [.paused, .interrupted, .offline, .rateLimited, .failed].contains(phase) && remaining > 0 }

@@ -121,6 +121,7 @@ struct MovingPlayer: ViewModifier {
     @ObservedObject var sheet: PlayerSheet
     @ObservedObject var slots: ArtworkSlots
     @EnvironmentObject private var lift: PlayerLift
+    @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var radio: LiveRadioPlayer
     let height: CGFloat
@@ -133,6 +134,10 @@ struct MovingPlayer: ViewModifier {
             .coordinateSpace(.named(ArtworkSlots.surface))
             .modifier(SheetPlace(closure: sheet.closure, height: height, fades: fades, docked: docked,
                                  live: sheet.live, path: slots.path, track: track, slots: slots))
+            .onChange(of: lift.mounted && track == nil && radio.station == nil, initial: true) { _, empty in
+                // Either source may disappear mid-lift. A paused queue still owns the player.
+                if empty { lift.dismissIfEmpty(track: audio.currentTrack, live: radio.station != nil, router: router) }
+            }
             .overlay {
                 Color.clear
                     .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slots.host = $0 }

@@ -6,6 +6,19 @@ extension LibraryStore {
     private static let parallel = 3
     private static let pauses = 3
 
+    /// The song that lends a playlist its cover.
+    func cover(of entries: [PlaylistEntry]) -> Track? { cover(ofSongs: entries.lazy.map(\.trackID)) }
+
+    func cover<IDs: Sequence>(ofSongs ids: IDs) -> Track? where IDs.Element == String {
+        var first: Track?
+        for id in ids {
+            guard let track = data.items[id]?.playable else { continue }
+            if track.coverName != nil || track.coverURL != nil { return track }
+            if first == nil { first = track }
+        }
+        return first
+    }
+
     /// Promote visible library items within the existing repair budget. Never queue arbitrary search previews.
     func prioritizeCover(_ track: Track) {
         guard track.site != nil, let current = data.items[track.id]?.playable,
@@ -86,7 +99,7 @@ extension LibraryStore {
         let before = revision
         let updated = await Self.updating(data, covers)
         guard !Task.isCancelled else { return }
-        if before == revision { data = updated }
+        if before == revision { publishCovers(updated) }
         else { await loadStored() }
         if !Task.isCancelled { onCovers?(covers) }
     }

@@ -355,6 +355,8 @@ extension Strings {
         .importRemaining: "Remaining",
         .importFound: "Found",
         .importMissing: "Not found",
+        .importIncomplete: "Incomplete searches",
+        .importRetryIncomplete: "Retry incomplete searches",
         .importExisting: "Already in library",
         .importSpeed: "Speed",
         .importPerSecond: "%@ tracks/s",

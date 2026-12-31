@@ -81,25 +81,18 @@ extension AudioEngineManager {
         guard queue.shuffle == .smart, queue.list.count > 2 else { return }
         let tracks = queue.list
         let first = queue.currentPosition
+        let layout = queue.layoutID
         let revision = queue.revision
         shuffleTask = Task { [weak self] in
             let order = try? await SmartShuffle.order(of: tracks, first: first)
-            guard let order, !Task.isCancelled else { return }
-            self?.applySmartOrder(order, revision: revision)
+            guard let order, !Task.isCancelled, let self,
+                  queue.applySmartOrder(order, layout: layout, revision: revision) else { return }
+            followingChanged()
         }
-    }
-
-    private func applySmartOrder(_ order: [Int], revision: Int) {
-        guard revision == queue.revision else {
-            // The next track has started in the meantime.
-            requestSmartOrder()
-            return
-        }
-        queue.apply(order)
-        followingChanged()
     }
 
     func followingChanged() {
+        if waitsForSimilar, queue.following != nil { return finishWaitingForSimilar() }
         if let ahead, !ahead.track.hasSameAudio(as: queue.skipTarget.map({ queue[$0] })) { stopPrefetch() }
         disarm()
         updateNowPlaying()

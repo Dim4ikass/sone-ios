@@ -14,19 +14,20 @@ enum SmartShuffle {
 
     /// Positions of `tracks` in playing order. `first` is the position of the track that plays now.
     static func order(of tracks: [Track], first: Int?) async throws -> [Int] {
+        try Task.checkCancellation()
         let statistics = try await LibraryDatabase.shared.playStatistics(tracks.map(\.id))
-        return await Task.detached(priority: .userInitiated) { () -> [Int] in
-            let items = statistics.enumerated().map { position, entry in
-                Item(
-                    position: position,
-                    plays: entry.plays,
-                    lastPlayed: entry.lastPlayed,
-                    // Unknown artists are not the same artist.
-                    artist: primaryArtist(of: entry.artist) ?? "\u{1}\(position)"
-                )
-            }
-            return arrange(items, first: first, now: Int64(Date().timeIntervalSince1970))
-        }.value
+        try Task.checkCancellation()
+        // Keep this work on the nonisolated async executor and inherit cancellation.
+        var items: [Item] = []
+        items.reserveCapacity(statistics.count)
+        for (position, entry) in statistics.enumerated() {
+            if position.isMultiple(of: 256) { try Task.checkCancellation() }
+            let artist = primaryArtist(of: entry.artist) ?? "\u{1}\(position)"
+            items.append(Item(position: position, plays: entry.plays, lastPlayed: entry.lastPlayed, artist: artist))
+        }
+        let result = arrange(items, first: first, now: Int64(Date().timeIntervalSince1970))
+        try Task.checkCancellation()
+        return result
     }
 
     /// Tracks with the same weight are mixed at random. The steps get wider with the count, so
@@ -61,24 +62,60 @@ enum SmartShuffle {
             .sorted { $0.weight < $1.weight }
             .map(\.item)
 
-        var left: [String: Int] = [:]
-        for item in items { left[item.artist, default: 0] += 1 }
-
-        while !items.isEmpty {
-            // An artist with more than half of the remaining tracks has to come now. Otherwise the
-            // list would end with a row of their tracks.
-            let half = items.count / 2
-            let crowded = left.first { $0.value > half && $0.key != lastArtist }?.key
-            let index = items.firstIndex { item in
-                if let crowded { return item.artist == crowded }
-                return item.artist != lastArtist
+        guard !items.isEmpty else { return order }
+        var ranks = [String: [Int]]()
+        for i in items.indices.reversed() { ranks[items[i].artist, default: []].append(i) }
+        var artists = Candidates(count: items.count)
+        var held = lastArtist
+        for (artist, slots) in ranks where artist != held {
+            if let next = slots.last { artists.update(next, count: slots.count) }
+        }
+        for remaining in (1...items.count).reversed() {
+            if remaining.isMultiple(of: 256), Task.isCancelled { return [] }
+            // Hold the previous artist back for one turn unless no alternative remains.
+            let winner = artists.best
+            let rank = winner.count > remaining / 2 ? winner.largest : winner.earliest
+            let artist = rank == Int.max ? held : items[rank].artist
+            guard let i = ranks[artist]?.popLast() else { return source.map(\.position) }
+            order.append(items[i].position)
+            if rank != Int.max { artists.update(i, count: 0) }
+            if held != artist, let slots = ranks[held], let next = slots.last {
+                artists.update(next, count: slots.count)
             }
-            let item = items.remove(at: index ?? 0)
-            left[item.artist, default: 1] -= 1
-            order.append(item.position)
-            lastArtist = item.artist
+            held = artist
         }
         return order
+    }
+
+    /// Only the first eligible rank of each artist is live. A tournament keeps
+    /// both the best rank and the majority candidate in O(log n) per change.
+    private struct Candidates {
+        struct Winner {
+            var earliest = Int.max
+            var largest = Int.max
+            var count = 0
+        }
+
+        private let base: Int
+        private var tree: [Winner]
+        var best: Winner { tree[1] }
+
+        init(count: Int) {
+            base = count
+            tree = Array(repeating: Winner(), count: count * 2)
+        }
+
+        mutating func update(_ rank: Int, count: Int) {
+            var index = base + rank
+            tree[index] = count == 0 ? Winner() : Winner(earliest: rank, largest: rank, count: count)
+            while index > 1 {
+                index /= 2
+                let a = tree[2 * index], b = tree[2 * index + 1]
+                var winner = a.count > b.count ? a : b
+                winner.earliest = min(a.earliest, b.earliest)
+                tree[index] = winner
+            }
+        }
     }
 
     private static func binaryLogarithm(_ value: Int) -> Int {

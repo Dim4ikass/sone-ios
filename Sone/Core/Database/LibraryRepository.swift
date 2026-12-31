@@ -124,17 +124,22 @@ extension LibraryDatabase {
 
     /// What smart shuffle needs to know, in the order of `ids`.
     func playStatistics(_ ids: [String]) throws -> [(plays: Int, lastPlayed: Int64?, artist: String)] {
+        guard !ids.isEmpty else { return [] }
+        try Task.checkCancellation()
         let json = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
-        let rows = try open().rows("""
-        SELECT t.artist,
-          (SELECT count(*) FROM play_history h WHERE h.track_id=t.id) AS plays,
-          (SELECT max(started_at) FROM play_history h WHERE h.track_id=t.id) AS last_played
-        FROM json_each(?) j LEFT JOIN tracks t ON t.id=j.value ORDER BY j.key
-        """, [json])
-        guard rows.count == ids.count else { throw LibraryFailure.invalid }
-        return rows.map { row in
-            (Int(row["plays"] ?? "") ?? 0, Int64(row["last_played"] ?? ""), row["artist"] ?? "")
+        // Read each requested history once, including when a queue repeats a track.
+        var stats: [String: (Int, Int64?, String)] = [:]
+        try open().forEachRow("""
+        SELECT t.id, t.artist, count(h.track_id) AS plays, max(h.started_at) AS last_played
+        FROM tracks t LEFT JOIN play_history h ON h.track_id=t.id
+        WHERE t.id IN (SELECT value FROM json_each(?))
+        GROUP BY t.id
+        """, [json]) { row in
+            try Task.checkCancellation()
+            guard let id = row["id"] else { throw LibraryFailure.invalid }
+            stats[id] = (Int(row["plays"] ?? "") ?? 0, Int64(row["last_played"] ?? ""), row["artist"] ?? "")
         }
+        return ids.map { stats[$0] ?? (0, nil, "") }
     }
 
     /// Nil until the track has been measured.

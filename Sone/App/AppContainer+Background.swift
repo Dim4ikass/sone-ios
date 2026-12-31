@@ -3,6 +3,24 @@ import Foundation
 
 /// The helpers that work without being asked: repairs of broken songs and the cache for Wi-Fi.
 extension AppContainer {
+    func warmNeighborCovers() async {
+        let revision = audio.queue.revision
+        let neighbors = audio.queue.neighbors
+        // Show local previews first, even when the next full cover is slow.
+        for neighbor in neighbors where neighbor.cachedArtwork(.row) == nil {
+            guard !Task.isCancelled, audio.queue.revision == revision,
+                  !ProcessInfo.processInfo.isLowPowerModeEnabled, !library.importConstrained else { return }
+            _ = await neighbor.localArtwork(.row)
+        }
+        for (index, neighbor) in neighbors.enumerated() {
+            guard !Task.isCancelled, audio.queue.revision == revision, !library.isImporting,
+                  !library.importConstrained, !ProcessInfo.processInfo.isLowPowerModeEnabled,
+                  NetworkStatus.shared.isUnmeteredWiFi else { return }
+            let size: CoverImageCache.Size = index < 2 ? .full : .row
+            if !neighbor.hasCachedArtwork(size) { _ = await neighbor.loadArtwork(size) }
+        }
+    }
+
     func connectRepairs() {
         audio.repair = { [weak self] track, error in
             guard await LinkRepairer.shared.repair(track, after: error) else { return false }

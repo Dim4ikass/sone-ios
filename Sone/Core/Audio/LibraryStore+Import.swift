@@ -52,8 +52,8 @@ extension LibraryStore {
         }
     }
 
-    func retryUnmatched() async {
-        _ = await startImport { try await self.db.retryImport(id: $0) }
+    func retryUnmatched(incompleteOnly: Bool = false) async {
+        _ = await startImport { try await self.db.retryImport(id: $0, incompleteOnly: incompleteOnly) }
     }
 
     func resumeImport() async { await restore(user: true) }
@@ -62,7 +62,7 @@ extension LibraryStore {
     private func restore(user: Bool) async {
         guard importTask == nil else { return }
         do {
-            guard let job = try await db.importJob(), importTask == nil,
+            guard var job = try await db.importJob(), importTask == nil,
                   importID == nil || importID == job.id else { return }
             let phase = job.progress.phase
             importProgress = job.progress
@@ -76,6 +76,8 @@ extension LibraryStore {
                 if phase == .paused || phase == .failed { return }
                 if phase == .offline && !NetworkStatus.shared.isOnline { return }
             }
+            // The system progress display takes its first snapshot synchronously in onImportStart.
+            job.progress.phase = .running
             _ = await startImport(resuming: job, user: user) { id in
                 guard let restored = try await self.db.setImportPhase(.running, id: id) else { throw CancellationError() }
                 return restored
@@ -151,7 +153,8 @@ extension LibraryStore {
                 let job = try await prepare(id)
                 guard self.importID == id, self.importRequest == nil else { throw CancellationError() }
                 var nextCoverCheck = Date()
-                return try await BulkImport.process(job, in: self.db, constrained: { self.importConstrained }) { step in
+                return try await BulkImport.process(job, in: self.db, artistPage: SongMatcher.artistPage,
+                                                    constrained: { self.importConstrained }) { step in
                     if self.importID == id { self.importProgress = step }
                     if self.importID == id, step.found > 0, !self.importConstrained, Date() >= nextCoverCheck {
                         self.fillCovers()

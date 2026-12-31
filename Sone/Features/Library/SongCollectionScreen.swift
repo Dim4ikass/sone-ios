@@ -32,7 +32,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
     @State private var selection: Set<String>?
     /// The chosen songs while the playlist for them is asked for.
     @State private var picked: PickedSongs?
-    @State private var memo = Memo<ArrangeKey, [String]>()
+    @StateObject private var results = SongCollectionResults()
 
     /// - Parameters:
     ///   - ids: From new to old, unless `orders` begins with the original order.
@@ -60,11 +60,13 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
     }
 
     var body: some View {
+        let query = StudioCollectionQuery.collection(library, ids: ids, text: text, order: order)
         ScreenScaffold(title: title) {
             header
             list
         }
-        .modifier(SongIndex(order: order, ids: order == .title || order == .artist ? arranged(matching: text) : []))
+        .modifier(LibraryIndex(display: results.display))
+        .task(id: query) { _ = await results.load(query, snapshot: library.data) }
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { corner }
         }
@@ -90,16 +92,18 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
         } else if ids.isEmpty {
             EmptyStateView(symbolName: symbolName, title: localization[.emptyList], text: localization[emptyText])
         } else {
-            let shown = arranged(matching: text)
+            let shown = results.songs.visible
             VStack(alignment: .leading, spacing: Metrics.margin) {
-                ListPlaybackActions { library.queue(shown) }
-                    .disabled(shown.isEmpty)
+                ListPlaybackActions { results.songs.queue }
+                    .disabled(results.songs.queue.isEmpty)
                 ListTools(text: $text, order: $order, orders: orders)
-                if shown.isEmpty {
+                if results.answered == nil {
+                    LoadingRows()
+                } else if shown.isEmpty {
                     NothingFound()
                 } else {
                     SongRows(
-                        ids: shown, allowsSwipes: allowsSwipes, selection: selection,
+                        songs: results.songs, allowsSwipes: allowsSwipes, selection: selection,
                         onSelect: select, onDelete: onDelete
                     )
                     .padding(.trailing, (order == .artist || order == .title) && shown.count >= 16 ? 12 : 0)
@@ -130,7 +134,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
     }
 
     private func bar(_ selection: Set<String>) -> some View {
-        let shown = arranged(matching: text)
+        let shown = results.songs.visible
         return SongSelectionBar(
             count: selection.count,
             isAll: SongChoice.isAll(selection, shown: shown),
@@ -149,19 +153,8 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
 
     // MARK: - Songs
 
-    private func arranged(matching text: String) -> [String] {
-        memo(ArrangeKey(revision: library.revision, order: order, text: text, ids: ids)) {
-            library.arrange(ids, by: order, matching: text)
-        }
-    }
-
-    /// In the order of the screen, also those that the search hides at the moment. Only made when the user asks for
-    /// them. Only the chosen ones are sorted, which leaves their order as it is and costs less in a long list. It does
-    /// not touch the memo of the list.
-    private var chosen: [String] {
-        guard let selection else { return [] }
-        return library.arrange(ids.filter(selection.contains), by: order, matching: "")
-    }
+    /// Keep selected songs hidden by the current filter in the same order as the list.
+    private var chosen: [String] { results.chosen(selection) }
 
     private func select(_ track: String) {
         if selection == nil {

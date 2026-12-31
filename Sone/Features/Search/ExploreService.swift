@@ -28,6 +28,7 @@ final class ExploreService: ObservableObject {
 
     private let defaults: UserDefaults
     private let db = LibraryDatabase.shared
+    private var generation = 0
     private var loadedAt: Date?
     private var language = ""
     private var chartRun = 0
@@ -39,37 +40,53 @@ final class ExploreService: ObservableObject {
 
     /// Asks again after an hour, or when the language of the names changes.
     func load(locale: Locale, force: Bool = false) async {
+        let current = generation
         await loadMostPlayed()
+        guard current == generation, !Task.isCancelled else { return }
         let language = locale.language.languageCode?.identifier ?? "en"
         let isFresh = loadedAt.map { Date().timeIntervalSince($0) < Self.lifetime } ?? false
         guard !isLoading, force || !isFresh || language != self.language else { return }
         isLoading = true
-        defer { isLoading = false }
+        defer { if current == generation { isLoading = false } }
         problem = nil
-        self.language = language
+        // A cancelled language switch must never reuse the previous language's freshness.
+        loadedAt = nil
         do {
             async let countries = Deezer.chartCountries()
             async let genres = Deezer.genres(language: language)
-            self.genres = try await genres
-            self.countries = Self.sorted(try await countries, locale: locale)
+            let loadedGenres = try await genres
+            guard current == generation, !Task.isCancelled else { return }
+            self.genres = loadedGenres
+            let loadedCountries = try await countries
+            guard current == generation, !Task.isCancelled else { return }
+            self.countries = Self.sorted(loadedCountries, locale: locale)
 
             let wanted = [country?.code, defaults.string(forKey: StorageKey.country), Locale.current.region?.identifier,
                           ChartCountry.world]
             country = wanted.lazy.compactMap { code in self.countries.first { $0.code == code } }.first ?? self.countries.first
-            async let chart: Void = loadChart()
+            let run = beginChart()
+            async let chart: Void = loadChart(run)
             async let trends = trends(of: DeezerGenre.all)
-            self.trends = try await trends
-            try await chart
+            let loadedTrends = try await trends
+            guard current == generation, !Task.isCancelled else { return }
+            self.trends = loadedTrends
+            do { try await chart } catch { if run == chartRun { throw error } }
+            guard current == generation, !Task.isCancelled else { return }
+            self.language = language
             loadedAt = Date()
         } catch {
             // The network reports a cancelled request as an error of its own.
-            if !Task.isCancelled { problem = Self.message(for: error) }
+            if current == generation && !Task.isCancelled { problem = Self.message(for: error) }
         }
     }
 
     /// Forgets the chosen country. Everything is loaded again when the page is opened.
     func reset() {
         defaults.removeObject(forKey: StorageKey.country)
+        generation += 1
+        isLoading = false
+        countries = []
+        genres = []
         chartRun += 1
         selectionRun += 1
         chartDays = 0
@@ -86,7 +103,10 @@ final class ExploreService: ObservableObject {
         currentChart = []
         chartDays = 0
         selectionRun += 1
-        await attempt { try await self.loadChart() }
+        problem = nil
+        let run = beginChart()
+        do { try await loadChart(run) }
+        catch { if run == chartRun && !Task.isCancelled { problem = Self.message(for: error) } }
     }
 
     /// The songs of an online playlist, without saving it.
@@ -107,22 +127,31 @@ final class ExploreService: ObservableObject {
     }
 
     func loadMostPlayed() async {
-        do { mostPlayed = try await db.mostPlayedPlaylists() } catch { problem = .libraryFailure }
+        let current = generation
+        do {
+            let lists = try await db.mostPlayedPlaylists()
+            if current == generation && !Task.isCancelled { mostPlayed = lists }
+        } catch {
+            if current == generation && !Task.isCancelled { problem = .libraryFailure }
+        }
     }
 
     // MARK: - Parts
 
-    /// The answer for a country that is no longer chosen is dropped.
-    private func loadChart() async throws {
-        guard let country else { return }
+    /// Reserve the country selection before the child task can be delayed by another selection.
+    private func beginChart() -> Int {
         chartRun += 1
-        let run = chartRun
+        return chartRun
+    }
+
+    private func loadChart(_ run: Int) async throws {
+        guard run == chartRun, !Task.isCancelled, let country else { return }
         let songs = try await Deezer.songs(inPlaylist: country.playlist.id, limit: 100)
-        guard run == chartRun, !songs.isEmpty else { return }
+        guard run == chartRun, !Task.isCancelled, !songs.isEmpty else { return }
         let tracks = try await CatalogLoader.tracks(songs)
-        guard run == chartRun else { return }
+        guard run == chartRun, !Task.isCancelled else { return }
         _ = await ChartHistory.shared.ranking(country: country, period: .current, update: songs)
-        guard run == chartRun else { return }
+        guard run == chartRun, !Task.isCancelled else { return }
         currentChart = tracks
         await selectPeriod()
     }
@@ -139,20 +168,15 @@ final class ExploreService: ObservableObject {
         chart = []
         chartDays = 0
         let result = await ChartHistory.shared.ranking(country: country, period: period)
-        guard run == selectionRun else { return }
+        guard run == selectionRun, !Task.isCancelled else { return }
         do {
             let tracks = try await CatalogLoader.tracks(result.songs)
-            guard run == selectionRun else { return }
+            guard run == selectionRun, !Task.isCancelled else { return }
             chartDays = result.count
             chart = tracks
         } catch {
             if run == selectionRun && !Task.isCancelled { problem = Self.message(for: error) }
         }
-    }
-
-    private func attempt(_ work: () async throws -> Void) async {
-        problem = nil
-        do { try await work() } catch { if !Task.isCancelled { problem = Self.message(for: error) } }
     }
 
     static func message(for error: Error) -> L10nKey {

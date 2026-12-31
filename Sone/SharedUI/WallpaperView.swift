@@ -39,6 +39,7 @@ struct WallpaperView: View {
             let wallpaper = appearance.resolvedWallpaper
             if wallpaper.isAnimated {
                 let canMove = showsMotion && phase == .active && active && !paused && !reduced
+                    && !ProcessInfo.processInfo.isLowPowerModeEnabled
                 WallpaperAnimation(wallpaper: wallpaper, enabled: canMove, allowsVideo: allowsVideo)
             }
         }

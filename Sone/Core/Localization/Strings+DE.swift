@@ -353,6 +353,8 @@ extension Strings {
         .importRemaining: "Verbleibend",
         .importFound: "Gefunden",
         .importMissing: "Nicht gefunden",
+        .importIncomplete: "Unvollständige Suchen",
+        .importRetryIncomplete: "Unvollständige Suchen wiederholen",
         .importExisting: "Bereits vorhanden",
         .importSpeed: "Tempo",
         .importPerSecond: "%@ Titel/s",

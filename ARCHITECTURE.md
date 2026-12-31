@@ -25,6 +25,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   Синхронизация проверяется на настоящей SQLite (`sqlite3.dll` из Python, только временные базы): заглушка `SQLite3.swift` включает её по `SONE_SQLITE`.
   `tests_sync_cloud.swift` — сервер в памяти и устройства, `tests_sync_merge.swift` — слияние, `tests_sync.swift` — ссылка, пачки, отказы, расписание, токен
   `tests_import_queue.swift` проверяет очередь импорта на изолированных данных. `tests_studio.swift` проверяет и сохранение порядка плейлистов по отдельности.
+  `tests_import_catalog.swift` проверяет отказы источников, повтор незавершённых поисков и совпадения исполнителей без сети.
   Рядом идёт `scripts/test_database.py`: база из настоящих миграций, WAL, все `SELECT` из кода и планы частых запросов. Новый частый запрос дописать в его `FREQUENT`
 - Swift 6.4.4 распакован в `%TEMP%`, путь записан в начале скрипта. Другое место задаёт `SONE_SWIFT_HOME`.
 - Заглушки фреймворков Apple: `%LOCALAPPDATA%\sone-ios-dev\stubs`, `mods` внутри пересобирается сам.
@@ -258,7 +259,7 @@ RU/DE/EN, `project.yml`, обои и миграции, затем обновля
   - `SongRows` — строки песен: выбор, меню; `TrackSwipes` — свайпы по треку для всех списков, с сообщением
   - `PlaylistScreen`, `PlaylistHeader` (кнопки ▶, +, загрузка с кольцом прогресса), `PlaylistSuggestionsSection` (автоподборка 8 треков внизу плейлиста), `PlaylistDialogs` — переименование и удаление
   - `PlaylistEditSheet` — название, описание и обложка; `DuplicateAlert` — вопрос о дубликатах, `duplicateQuestions()` нужен каждой шторке, где добавляют треки
-  - `SongCollectionScreen` — общие списки песен с поиском и выбором. `SongSelection` — выбор нескольких треков, `SelectionBar` — `PlaylistPickerSheet`, `DuplicateReview` — проверка совпадений перед удалением из списка; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
+  - `SongCollectionScreen` — общие списки песен с поиском и выбором. `SongCollectionResults` — фоновая фильтрация и сортировка для всех дизайнов с отдельным обновлением обложек. `SongSelection` — выбор нескольких треков, `SelectionBar` — `PlaylistPickerSheet`, `DuplicateReview` — проверка совпадений перед удалением из списка; `ReorderSheet` — порядок; `AddTracksSheet` — добавление треков
 - `Player/`
   - `PlayerLayer` — слой плеера. Общий `PlayerLift` ведёт открытие из мини-плеера и закрытие во всех оформлениях. `PlayerSheet` — положение шторки, `SheetMotion` — её числа (смещение и
     затемнение позади, пороги закрытия). Плеер едет целиком через `offset`: во время жеста размеры и вёрстку не менять, `matchedGeometryEffect` не возвращать

@@ -183,12 +183,14 @@ struct CoverSkeleton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.tabPresence) private var tab
+    @Environment(\.visualsPaused) private var covered
 
     var body: some View {
         Rectangle()
             .fill(Color.primary.opacity(0.08))
             .overlay {
-                if !reduceMotion, scenePhase == .active, tab == .shown {
+                if !reduceMotion, !covered, scenePhase == .active, tab == .shown,
+                   !ProcessInfo.processInfo.isLowPowerModeEnabled {
                     GeometryReader { geometry in
                         let width = geometry.size.width
                         LinearGradient(

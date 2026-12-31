@@ -13,6 +13,15 @@ final class LibraryStore: ObservableObject {
     }
     /// Grows with every change of `data`. Whoever keeps something that is made from it compares this number.
     private(set) var revision = 0
+    /// Cover repairs leave collection membership, metadata and order intact.
+    private(set) var artworkRevision = 0
+    var collectionRevision: Int { revision - artworkRevision }
+
+    func publishCovers(_ snapshot: LibrarySnapshot) {
+        artworkRevision += 1
+        data = snapshot
+    }
+
     /// See `art(of:)`.
     var arts: [String: CoverArt] = [:]
     @Published var isBusy = false
@@ -251,19 +260,6 @@ final class LibraryStore: ObservableObject {
             track.playlistID = playlistID
             return track
         }
-    }
-
-    /// The song that lends a playlist its cover.
-    func cover(of entries: [PlaylistEntry]) -> Track? { cover(ofSongs: entries.lazy.map(\.trackID)) }
-
-    func cover<IDs: Sequence>(ofSongs ids: IDs) -> Track? where IDs.Element == String {
-        var first: Track?
-        for id in ids {
-            guard let track = data.items[id]?.playable else { continue }
-            if track.coverName != nil || track.coverURL != nil { return track }
-            if first == nil { first = track }
-        }
-        return first
     }
 
     // MARK: - History

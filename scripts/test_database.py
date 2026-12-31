@@ -43,7 +43,7 @@ FREQUENT = [
     ("SELECT * FROM play_history ORDER BY started_at", ["history_time"]),
     ("max(started_at) AS last", ["history_track"]),
     ("GROUP BY t.id ORDER BY count(*) DESC,total(h.listened_sec)", ["history_time"]),
-    ("AS plays,\n          (SELECT max(started_at)", ["history_track"]),
+    ("count(h.track_id) AS plays, max(h.started_at) AS last_played", ["history_track"]),
     ("ORDER BY h.started_at DESC,h.id DESC LIMIT ?", ["history_time"]),
     ("SELECT playlist_id,track_id,position,added_at FROM playlist_tracks", ["sqlite_autoindex_playlist_tracks"]),
     ("SELECT coalesce(max(position),-1)+1 AS free", ["sqlite_autoindex_playlist_tracks"]),

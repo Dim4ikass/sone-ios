@@ -60,6 +60,39 @@ func testStudio() {
         && GalleryBounds.step(14, velocity: 450, stride: 240) == -1
         && GalleryBounds.step(44, velocity: -1000, stride: 240) == 0,
           "Design gallery: drag and flick select an adjacent design, a reversal cancels")
+    let gallery = GalleryMotion()
+    gallery.live.value = 0
+    gallery.begin(at: 3)
+    check(gallery.shift(-12, stride: 300) == -12, "Gallery: a settled swipe starts without a stale offset")
+    check(gallery.finish(pan(-80, vx: -300), stride: 300) == 4,
+          "Gallery: use the last finger sample even if the previous sample was short")
+    gallery.settle(at: 2, animation: Motion.tab) {
+        gallery.live.value = 1.2
+        gallery.begin(at: 2)
+    }
+    check(abs(gallery.shift(-80, stride: 300) - 160) < 0.001 &&
+          gallery.finish(pan(-80, vx: -300), stride: 300) == 3,
+          "Gallery: catch the moving card without reversing the second swipe")
+    gallery.settle(at: 0, animation: Motion.tab) {
+        gallery.live.value = 0.8
+        gallery.begin(at: 0)
+    }
+    check(gallery.finish(pan(80, vx: 300), stride: 300) == 0,
+          "Gallery: dragging beyond the first page never selects the second")
+    for (edge, offset) in [(0, CGFloat(21)), (GalleryBounds.choices.count - 1, CGFloat(-21))] {
+        gallery.settle(at: edge, animation: Motion.tab) {
+            gallery.live.value = CGFloat(edge) - offset / 300
+            gallery.begin(at: edge)
+        }
+        check(abs(gallery.shift(0, stride: 300) - offset) < 0.001 && gallery.finish(nil, stride: 300) == edge,
+              "Gallery: re-grabbing an edge does not apply resistance twice")
+    }
+    gallery.begin(at: 4)
+    check(gallery.finish(nil, stride: 300) == 4 && gallery.finish(pan(-100), stride: 300) == nil,
+          "Gallery: a cancelled swipe settles once")
+    gallery.begin(at: 2)
+    gallery.settle(at: 6, animation: nil) {}
+    check(gallery.finish(pan(-140), stride: 300) == nil, "Gallery: a swatch takes priority over an old drag")
     check(SheetMotion.opacity(at: 1, fades: false, docked: true) == 0
         && SheetMotion.opacity(at: 0.8, fades: false, docked: true) == 1
         && SheetMotion.opacity(at: 0.5, fades: true, docked: true) == 0.5, "Studio: blend into the mini or reduce motion")
@@ -118,6 +151,16 @@ func testStudio() {
     preview = drag
     check(SeekDrag.finish(&preview, nil, width: 320, duration: 180, queue: queue) == nil && preview == nil,
           "seek: interruption clears the preview without a seek")
+    SeekDrag.update(&preview, pan(100), width: 320, queue: queue)
+    check(preview == nil && SeekDrag.finish(&preview, pan(110), width: 320, duration: 180, queue: queue) == nil,
+          "seek: a late movement after cancellation cannot pick up the thumb again")
+    preview = SeekDrag(initial: thumb, anchor: first)
+    check(preview?.preview(in: queue) == nil, "seek: the clock continues until the first movement")
+    SeekDrag.update(&preview, pan(80), width: 320, queue: queue)
+    check(preview?.preview(in: queue) == 0.5, "seek: a fresh gesture keeps the original pickup")
+    SeekDrag.update(&preview, pan(100), width: 320, queue: changed)
+    SeekDrag.update(&preview, pan(120), width: 320, queue: queue)
+    check(preview == nil, "seek: restoring the previous queue order cannot revive a cancelled scrub")
     check(StudioMotion.seek(-1, duration: 180, started: first, queue: queue) == 0 &&
           StudioMotion.seek(2, duration: 180, started: first, queue: queue) == 180, "Studio: clamp the seek")
     check(StudioMotion.seek(.nan, duration: 180, started: first, queue: queue) == nil &&
@@ -132,6 +175,17 @@ func testStudio() {
     check(StudioMotion.neighbor(-1, in: queue) == one && StudioMotion.neighbor(1, in: queue) == two,
           "Studio: the mini title and cover preview use the same neighbors")
     check(StudioMotion.step(pan(100), started: second, queue: queue) == -1, "Studio: right swipe means previous")
+    let caught = StudioMotion.grip(live: -45, target: 0, pitch: 188)
+    let reverse = StudioMotion.grip(live: -138, target: -188, pitch: 188)
+    check(reverse == 50 && StudioMotion.step(pan(35), started: second, queue: queue, origin: reverse) == -1,
+          "player: catch a committed next transition at its visible position and reverse it")
+    check(StudioMotion.step(pan(-35), started: second, queue: queue, threshold: 63, origin: caught) == 1 &&
+          StudioMotion.step(pan(70), started: second, queue: queue, threshold: 63, origin: caught) == 0,
+          "Mini player: continue a caught drag or reverse it only as far as the visible displacement")
+    check(StudioMotion.step(pan(16), started: second, queue: queue, origin: 70) == -1 &&
+          StudioMotion.step(pan(-20, vx: 850), started: second, queue: queue, origin: -70) == 0 &&
+          StudioMotion.step(nil, started: second, queue: queue, origin: -100) == 0,
+          "Studio: a caught cover keeps its offset and respects a reverse flick or cancellation")
     queue.append(song(3, cover: nil))
     check(StudioMotion.step(pan(-120), started: second, queue: queue) == 0, "Studio: queue edit invalidates swipe")
     queue.move(to: 3)
@@ -155,17 +209,39 @@ func testStudio() {
 
     let classic = PlayerLift()
     classic.travel = 800
+    check(classic.beginPull(fromMini: true), "Player: the mini can start a lift")
     classic.pull(pan(0, -160), fromMini: true)
+    check(!classic.beginPull(fromMini: false), "Player: a second gesture cannot steal the first lift")
+    classic.pull(pan(0, 100), fromMini: false)
+    classic.release(nil, fromMini: false, router: router, reduced: false)
     check(classic.mounted && classic.sheet.closure == 0.8, "Player: the mini follows the finger before release")
+    classic.dismissIfEmpty(track: one, live: false, router: router)
+    check(classic.mounted && classic.sheet.closure == 0.8, "Player: stopping radio preserves a paused track during a lift")
     classic.dismissIfEmpty(track: nil, live: false, router: router)
+    classic.pull(pan(0, -180), fromMini: true)
+    classic.release(pan(0, -160), fromMini: true, router: router, reduced: false)
+    check(!classic.mounted && !router.isPlayerPresented && classic.sheet.closure == 1,
+          "Player: a late movement and release after radio stops cannot open an empty player")
+    check(classic.beginPull(fromMini: true), "Player: another swipe can start when a track returns")
+    classic.pull(pan(0, -800), fromMini: true)
+    router.isPlayerPresented = true
+    router.playerHasEntered = true
+    classic.dismissIfEmpty(track: one, live: false, router: router)
+    check(classic.mounted && router.playerHasEntered && router.isPlayerPresented,
+          "Player: a remote stop returns to the queued track without closing the player")
+    classic.dismissIfEmpty(track: nil, live: false, router: router)
+    check(!classic.mounted && !classic.opening && !classic.settled && !router.playerHasEntered && !router.isPlayerPresented,
+          "Player: a remote stop dismisses a radio-only presentation")
     let lift = PlayerLift(studio: true)
     lift.travel = 700
+    check(lift.beginPull(fromMini: true), "Studio: the mini can start a lift")
     lift.pull(pan(0, -160), fromMini: true)
     router.isPlayerPresented = true
     lift.dismissIfEmpty(track: one, live: false, router: router)
     lift.dismissIfEmpty(track: nil, live: true, router: router)
     check(lift.mounted && router.isPlayerPresented, "Studio: a track or live radio keeps the player available")
     lift.dismissIfEmpty(track: nil, live: false, router: router)
+    lift.pull(pan(0, -180), fromMini: true)
     lift.release(pan(0, -160), fromMini: true, router: router, reduced: false)
     check(!lift.mounted && !lift.opening && !router.isPlayerPresented && lift.sheet.closure == 1,
           "Studio: losing the source during a lift dismisses it and ignores late release")

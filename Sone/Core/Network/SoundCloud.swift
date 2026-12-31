@@ -14,9 +14,9 @@ actor SoundCloud {
 
     // MARK: - Search
 
-    func search(_ query: String) async throws -> [OnlineTrack] {
+    func search(_ query: String, limit: Int = 10) async throws -> [OnlineTrack] {
         let answer = try await get("/search/tracks", [("q", query), ("limit", "20")])
-        return Array(answer["collection"].list.compactMap(Self.track).prefix(10))
+        return Array(answer["collection"].list.compactMap(Self.track).prefix(max(0, limit)))
     }
 
     // MARK: - Playlists

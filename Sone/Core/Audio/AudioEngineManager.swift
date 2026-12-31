@@ -20,12 +20,21 @@ final class AudioEngineManager: ObservableObject {
     @Published var outputInfo = OutputInfo()
     /// Grows with every jump, so that a paused progress bar redraws.
     @Published private(set) var seekCount = 0
-    /// False when the user pressed pause while the track was still loading.
+    /// False when playback was paused or interrupted while a track was loading.
     @Published var startsWhenReady = false
+    /// Loading can finish and enter .paused before the system returns the session.
+    var preparationInterrupted = false
     @Published var speed = PlaybackSpeed()
     /// Set by the sleep timer. The queue does not go on by itself then.
     var stopsAfterTrack = false {
-        didSet { if stopsAfterTrack, !oldValue { stopPrefetch(); disarm() } }
+        didSet {
+            guard stopsAfterTrack, !oldValue else { return }
+            stopPrefetch()
+            disarm()
+            let alreadyEnded = waitsForSimilar
+            stopAutoplay()
+            if alreadyEnded { endQueue() }
+        }
     }
 
     /// Similar tracks follow when the queue ends.
@@ -182,6 +191,7 @@ final class AudioEngineManager: ObservableObject {
     }
 
     func resume() {
+        preparationInterrupted = false
         stoppedBySystem = false
         switch state {
         case .playing:
@@ -198,6 +208,7 @@ final class AudioEngineManager: ObservableObject {
     }
 
     func pause() {
+        preparationInterrupted = false
         switch state {
         case .playing:
             suspend(as: .paused)

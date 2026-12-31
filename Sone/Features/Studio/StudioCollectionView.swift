@@ -16,9 +16,8 @@ struct StudioCollectionView<Extra: View>: View {
     @State private var text = ""
     @State private var searching = false
     @State private var jump = 0
-    @State private var songs = StudioCollectionSongs()
-    @StateObject private var display = LibraryDisplay()
-    @State private var answered: StudioCollectionQuery?
+    @StateObject private var results = SongCollectionResults()
+    private var songs: StudioCollectionSongs { results.songs }
     @State private var dialogs = PlaylistDialogs()
     @State private var sheet: Sheet?
     @State private var menuOpen = false
@@ -48,7 +47,8 @@ struct StudioCollectionView<Extra: View>: View {
     }
 
     private var query: StudioCollectionQuery {
-        StudioCollectionQuery(revision: library.revision, ids: model.ids, tracks: model.tracks, text: text, order: order.wrappedValue)
+        .collection(library, ids: model.ids, tracks: model.tracks, playlistID: model.list?.id,
+                    text: text, order: order.wrappedValue)
     }
 
     private var order: Binding<ListOrder> {
@@ -72,7 +72,7 @@ struct StudioCollectionView<Extra: View>: View {
                             .font(.headline.weight(.bold)).padding(.top, 12)
                     }
                 }
-                if answered == nil {
+                if results.answered == nil {
                     ProgressView().frame(maxWidth: .infinity, minHeight: 80)
                 } else if songs.rows.isEmpty {
                     Text(localization[text.isEmpty ? .emptyList : .searchEmptyTitle])
@@ -98,7 +98,7 @@ struct StudioCollectionView<Extra: View>: View {
                 StudioCollectionWash(track: model.picture, custom: model.list?.customCover)
             }
         }
-        .modifier(LibraryIndex(display: display))
+        .modifier(LibraryIndex(display: results.display))
         .environment(\.barHeight, barHeight + (chosen == nil ? 0 : 72))
         .background { Studio.background.ignoresSafeArea() }
         .scrollDismissesKeyboard(.immediately)
@@ -122,16 +122,8 @@ struct StudioCollectionView<Extra: View>: View {
         }
         .sheet(item: $sheet) { page($0) }
         .task(id: visible ? request : nil) {
-            guard visible, answered != request else { return }
-            if !request.text.isEmpty { try? await Task.sleep(for: .milliseconds(110)) }
-            guard !Task.isCancelled else { return }
-            let prepared = await StudioCollectionSongs.load(
-                request, list: model.list, snapshot: library.data, existing: request.sameSource(answered) ? songs : nil
-            )
-            guard !Task.isCancelled else { return }
-            songs = prepared
-            display.letters = prepared.letters
-            answered = request
+            guard visible else { return }
+            guard await results.load(request, list: model.list, snapshot: library.data) else { return }
             if let ids = request.ids, chosen != nil { chosen?.formIntersection(ids) }
         }
     }

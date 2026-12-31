@@ -106,10 +106,18 @@ private struct ImportBar: View {
                 }
                 .buttonStyle(.pressable)
                 if value.canRetry && !library.isImporting {
-                    AccentButton(title: localization[.importRetry], symbolName: "arrow.clockwise") {
-                        Task { await library.retryUnmatched() }
+                    if value.incomplete > 0 {
+                        AccentButton(title: localization[.importRetryIncomplete], symbolName: "arrow.clockwise") {
+                            Task { await library.retryUnmatched(incompleteOnly: true) }
+                        }
+                        .disabled(library.isBusy)
                     }
-                    .disabled(library.isBusy)
+                    if value.retryCount > value.incomplete {
+                        AccentButton(title: localization[.importRetry], symbolName: "arrow.clockwise") {
+                            Task { await library.retryUnmatched() }
+                        }
+                        .disabled(library.isBusy)
+                    }
                 }
             }
             .padding(.horizontal, Metrics.cardPadding)
@@ -201,6 +209,7 @@ private struct ImportFigures: View {
             metric(.importFound, String(value.found))
             metric(.importExisting, String(value.existing))
             metric(.importMissing, String(value.missing))
+            if value.incomplete > 0 { metric(.importIncomplete, String(value.incomplete)) }
             if value.phase == .running || value.phase == .completed {
                 Divider()
                 let speed = value.songsPerSecond.formatted(.number.precision(.fractionLength(1)).locale(strings.locale))

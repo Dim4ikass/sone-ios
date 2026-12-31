@@ -6,8 +6,9 @@ struct PlaylistHeader: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     let list: LibraryPlaylist
+    let ids: [String]
     /// As they are sorted on the screen, that is how they play.
-    let songs: [String]
+    let queue: [Track]
     let onAdd: () -> Void
 
     @State private var isNoteExpanded = false
@@ -25,7 +26,7 @@ struct PlaylistHeader: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             buttons
-            DownloadNote(songs: list.entries.map(\.trackID))
+            DownloadNote(songs: ids)
         }
     }
 
@@ -55,10 +56,10 @@ struct PlaylistHeader: View {
 
     private var buttons: some View {
         HStack(spacing: 8) {
-            ListPlaybackActions(compact: true) { library.queue(songs, playlistID: list.id) }
-                .disabled(songs.isEmpty)
+            ListPlaybackActions(compact: true) { queue }
+                .disabled(queue.isEmpty)
             RoundGlassButton(symbolName: "plus", title: localization[.addTracks], action: onAdd)
-            DownloadButton(songs: list.entries.map(\.trackID))
+            DownloadButton(songs: ids)
         }
     }
 }
@@ -121,14 +122,26 @@ struct DownloadButton: View {
 
     let songs: [String]
 
+    private struct Key: Equatable {
+        let revision: Int
+        let ids: [String]
+        let active: Set<String>
+    }
+
+    @State private var summary = Memo<Key, ([Track], [Track], [Track])>()
     @State private var isDeleteQuestionPresented = false
 
+    init(songs: [String]) { self.songs = songs }
+
     var body: some View {
-        // Files of the user are on the device already.
-        let tracks = library.queue(songs).filter { $0.site != nil }
-        let stored = Set(library.data.downloads)
-        let missing = tracks.filter { !stored.contains($0.id) }
-        let active = missing.filter { downloads.active.contains($0.id) }
+        // Byte progress and search keystrokes leave the download candidates unchanged.
+        let key = Key(revision: library.collectionRevision, ids: songs, active: downloads.active)
+        let (tracks, missing, active) = summary(key) {
+            let tracks = library.queue(songs).filter { $0.site != nil }
+            let stored = Set(library.data.downloads)
+            let missing = tracks.filter { !stored.contains($0.id) }
+            return (tracks, missing, missing.filter { key.active.contains($0.id) })
+        }
 
         let isComplete = missing.isEmpty && !tracks.isEmpty
         RoundGlassButton(
@@ -203,10 +216,15 @@ struct DownloadNote: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     /// Nil stands for all songs.
-    var songs: [String]? = nil
+    let songs: [String]?
+    @State private var membership = Memo<[String], Set<String>>()
+
+    init(songs: [String]? = nil) { self.songs = songs }
 
     var body: some View {
-        let shown = songs.map(Set.init)
+        let shown = downloads.active.isEmpty && downloads.failed.isEmpty ? nil : songs.map { ids in
+            membership(ids) { Set(ids) }
+        }
         let active = downloads.active.filter { shown?.contains($0) ?? true }
         let failed = downloads.failed.values.filter { shown?.contains($0.id) ?? true }
         VStack(alignment: .leading, spacing: 4) {

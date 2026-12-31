@@ -54,6 +54,14 @@ struct ImportEntry: Codable {
     let index: Int
     var line: SongLine?
     var track: OnlineTrack?
+    // Absent in older checkpoints. Offline waits and server cooldowns do not spend this budget.
+    var catalogFailures: Int?
+    /// One final lookup at the back of this packet is possible if the endpoint cooldown expires in time.
+    var reviewAfter: Date?
+    /// Sparse retries distinguish unanswered catalogs from a confirmed miss.
+    var incomplete: Bool?
+    /// Bits for Deezer, YouTube and SoundCloud. Older packets default to all three.
+    var pendingSites: Int?
 }
 
 /// The order of these entries is the order in the source, including gaps left by earlier attempts.
@@ -87,7 +95,8 @@ enum ImportAnswer: Sendable {
     case stored(String)
     case online(OnlineTrack)
     case missing
-    case deferred(ImportPhase)
+    case incomplete(Date? = nil)
+    case deferred(ImportPhase, catalogFailure: Bool = false)
 }
 
 /// These keys are private to this device. Sync allowlists other keys, and BackupExporter removes this prefix.

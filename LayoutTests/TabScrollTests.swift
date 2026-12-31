@@ -22,6 +22,33 @@ final class TabScrollTests: XCTestCase {
         root.layoutIfNeeded()
     }
 
+    /// Exercise SwiftUI's actual overlay layout, including the oversized record.
+    func testSilkArtworkUsesViewportOrigin() {
+        let engine = AudioEngineManager()
+        let labels = LocalizationManager()
+        for wide in [false, true] {
+            let lift = PlayerLift()
+            let side: CGFloat = wide ? 320 : 390
+            let top: CGFloat = wide ? 0 : 125
+            let page = SilkPortraitVinyl(side: side, landscape: wide, viewport: side, top: top)
+                .padding(.top, top)
+                .coordinateSpace(.named(ArtworkSlots.surface))
+                .environmentObject(engine)
+                .environmentObject(labels)
+                .environmentObject(lift)
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 800))
+            window.rootViewController = UIHostingController(rootView: page)
+            window.isHidden = false
+            defer { window.isHidden = true }
+            settle(window)
+            let expected = SilkArc(side: side, landscape: wide).coverFrame.offsetBy(dx: 0, dy: top)
+            XCTAssertEqual(lift.slots.full.minX, expected.minX, accuracy: 0.5)
+            XCTAssertEqual(lift.slots.full.minY, expected.minY, accuracy: 0.5)
+            XCTAssertEqual(lift.slots.full.width, expected.width, accuracy: 0.5)
+            XCTAssertEqual(lift.slots.full.height, expected.height, accuracy: 0.5)
+        }
+    }
+
     func testTitleAndAvatarScrollWithFirstCard() throws {
         let page = TabScroll(header: HStack(spacing: 0) {
             Marker(marker: 3141)
