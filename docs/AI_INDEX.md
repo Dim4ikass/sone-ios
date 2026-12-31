@@ -3,7 +3,7 @@
 gen_index.py: File(+Part) ≥150 lines, ~ folder, {.props methods}.
 { = file type, +Type extension. First 2 props, no private, * more.
 DB LibraryDatabase, Env EnvironmentValues, L10n LocalizationManager, Lib LibraryStore, V View.
-ARCHITECTURE.md · Core/Localization/L10nKey.swift (758) · Strings+RU/DE/EN.swift
+ARCHITECTURE.md · Core/Localization/L10nKey.swift (760) · Strings+RU/DE/EN.swift
 
 ## App
 ~Container 278{.rememberedQueue show}
@@ -53,7 +53,7 @@ LibraryStore 280{.data.isBusy loadStored*}
 +Covers{prioritizeCover fillCovers*}
 +Duplicates DuplicateQuestion;{offer answer removeReviewed}
 +Folders{folder playlists*}
-+Import 236{importPlaylist importList*}
++Import 237{importPlaylist importList*}
 +Playlists{playlist createPlaylist*}
 ListOrder PlaylistOrders{reset}{arrange}+Lib{arrange}
 LiveRadioPlayer 219{.station.state play*}
@@ -86,7 +86,7 @@ AlbumLikes +DB{transferAlbumLikes*}
 BackupExporter{clear create name}BackupDocument
 BackupImporter 193 +UTType{.soneBackup}ImportSummary;{isBackup load}+DB{merge}
 ImportLookup +SongLine{.importKey}+DB{importLookup rememberMisses}
-ImportRepository 213 +DB{enqueueImport retryImport*}
+ImportRepository 238 +DB{enqueueImport retryImport*}
 ImportWriter 152 +DB{writeImport}
 LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums*}
 LibraryRepository 237 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
@@ -109,10 +109,10 @@ AppleMusicXML{read parser}
 BulkImport ~Progress;~Stop;{run isOffline}
 ExportifyZipReader 162{lists}
 ~Job ~Phase;~Entry;~Packet;~Destination;*;~Keys{json read store}
-~Pipeline +BulkImport{process}
+~Pipeline 166 +BulkImport{process}
 LikedSongs{isName}
 MusicTransfer{selecting spotify load apple}AppleCollection{addTrack addList transfer}
-SongMatcher{match best fits}
+SongMatcher 179{actor Catalog{search perform}*}
 VKAndTextImporter 210 SongLine;{text songs song vk page}
 
 ## Core/Localization
@@ -364,7 +364,7 @@ UserProfileStore{.name.avatar}
 WhatsNewSheet 209 WhatsNew;WhatsNewRow;WhatsNewPresentation;WhatsNewButton
 
 ## Features/QuickAdd
-ImportStatus 248 ImportOutcome;+Lib{outcome}CancelImportButton;ImportText
+ImportStatus 257 ImportOutcome;+Lib{outcome}CancelImportButton;ImportText
 ~Import 266 ImportFilesLabel
 ~Option
 ~Sheet

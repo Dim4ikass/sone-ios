@@ -353,6 +353,8 @@ extension Strings {
         .importRemaining: "Осталось",
         .importFound: "Найдено",
         .importMissing: "Не найдено",
+        .importIncomplete: "Поиск не завершён",
+        .importRetryIncomplete: "Повторить незавершённые поиски",
         .importExisting: "Уже в медиатеке",
         .importSpeed: "Скорость",
         .importPerSecond: "%@ тр./с",

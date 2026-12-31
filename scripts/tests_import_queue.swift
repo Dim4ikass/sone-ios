@@ -1,11 +1,11 @@
 import Foundation
 
-private func queueSong(_ title: String, by artist: String = "Sample") -> OnlineTrack {
+func queueSong(_ title: String, by artist: String = "Sample") -> OnlineTrack {
     OnlineTrack(site: .deezer, id: artist + "-" + title, page: "https://example.invalid/", title: title,
                 artist: artist, album: "Album", duration: 200, cover: nil)
 }
 
-private func queueLine(_ title: String) -> SongLine { SongLine(artist: "Sample", title: title, duration: 200) }
+func queueLine(_ title: String) -> SongLine { SongLine(artist: "Sample", title: title, duration: 200) }
 
 func testImportQueue() async throws {
     let root = FileManager.default.temporaryDirectory.appendingPathComponent("sone-database-tests-import-" + UUID().uuidString)
@@ -17,6 +17,7 @@ func testImportQueue() async throws {
     try await testImportArtwork(root.appendingPathComponent("artwork"))
     try await testImportRateLimit(root.appendingPathComponent("backoff"))
     try await testCatalogFallback()
+    try await testImportCatalog(root)
     try await testImportURLFailures(root.appendingPathComponent("url-errors"))
     try await testImportIndependentBudgets(root.appendingPathComponent("independent"))
     let original = queueLine("Original")
@@ -175,7 +176,8 @@ private func testImportURLFailures(_ folder: URL) async throws {
           "import: timeouts still preserve pending entries after catalog retries")
     guard let active = try await db.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
     job = try await BulkImport.process(active, in: db, find: malformed)
-    check(job.progress.phase == .completed && job.progress.done == lines.count && job.progress.retryCount == 6,
+    check(job.progress.phase == .completed && job.progress.done == lines.count && job.progress.retryCount == 6
+          && job.progress.missing == 1 && job.progress.incomplete == 5,
           "import: malformed responses, partial timeouts and trust failures cannot block the next packet")
     let retry = try await db.retryImport(id: UUID())
     let final = try await BulkImport.process(retry, in: db, find: { queueSong($0.title) })
@@ -196,7 +198,8 @@ private func testImportIndependentBudgets(_ folder: URL) async throws {
     }
     let reopened = LibraryDatabase(folder: folder)
     let mixed = try await BulkImport.process(job, in: reopened, find: { _ in throw URLError(.badServerResponse) })
-    check(mixed.progress.phase == .rateLimited && mixed.progress.missing == 1 && mixed.progress.remaining == 1,
+    check(mixed.progress.phase == .rateLimited && mixed.progress.incomplete == 1 && mixed.progress.missing == 0
+          && mixed.progress.remaining == 1,
           "import: only the entry with three malformed responses exhausts its retries after relaunch")
     guard let active = try await reopened.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
     let result = try await BulkImport.process(active, in: reopened, find: { queueSong($0.title) })

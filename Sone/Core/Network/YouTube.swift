@@ -59,14 +59,14 @@ actor YouTube {
 
     // MARK: - Search
 
-    func search(_ query: String) async throws -> [OnlineTrack] {
+    func search(_ query: String, limit: Int = 10) async throws -> [OnlineTrack] {
         let answer = try await post("search", ["query": query, "params": Self.videosOnly], as: Self.web)
         if let id = answer["responseContext"]["visitorData"].string { visitor = (id, Date()) }
         let sections = answer["contents"]["twoColumnSearchResultsRenderer"]["primaryContents"]["sectionListRenderer"]["contents"]
         let videos = sections.list
             .flatMap { $0["itemSectionRenderer"]["contents"].list }
             .map { $0["videoRenderer"] }
-        return Array(videos.compactMap(Self.track).prefix(10))
+        return Array(videos.compactMap(Self.track).prefix(max(0, limit)))
     }
 
     private static func track(_ video: JSON) -> OnlineTrack? {

@@ -52,8 +52,8 @@ extension LibraryStore {
         }
     }
 
-    func retryUnmatched() async {
-        _ = await startImport { try await self.db.retryImport(id: $0) }
+    func retryUnmatched(incompleteOnly: Bool = false) async {
+        _ = await startImport { try await self.db.retryImport(id: $0, incompleteOnly: incompleteOnly) }
     }
 
     func resumeImport() async { await restore(user: true) }
@@ -153,7 +153,8 @@ extension LibraryStore {
                 let job = try await prepare(id)
                 guard self.importID == id, self.importRequest == nil else { throw CancellationError() }
                 var nextCoverCheck = Date()
-                return try await BulkImport.process(job, in: self.db, constrained: { self.importConstrained }) { step in
+                return try await BulkImport.process(job, in: self.db, artistPage: SongMatcher.artistPage,
+                                                    constrained: { self.importConstrained }) { step in
                     if self.importID == id { self.importProgress = step }
                     if self.importID == id, step.found > 0, !self.importConstrained, Date() >= nextCoverCheck {
                         self.fillCovers()
