@@ -46,10 +46,13 @@ enum StudioMotion {
         return nil
     }
 
-    static func step(_ value: PanValue?, started: StudioAnchor?, queue: PlaybackQueue, threshold: CGFloat = 80) -> Int {
+    static func step(_ value: PanValue?, started: StudioAnchor?, queue: PlaybackQueue,
+                     threshold: CGFloat = 80, origin: CGFloat = 0) -> Int {
         guard let value, started == StudioAnchor(queue), queue.current != nil else { return 0 }
-        let distance = Motion.projected(value.translation.x, velocity: value.velocity.x)
-        guard distance * value.translation.x > 0 else { return 0 }
+        // A caught spring starts at the same offset for drawing and for the release decision.
+        let pull = origin + value.translation.x
+        let distance = Motion.projected(pull, velocity: value.velocity.x)
+        guard distance * pull > 0 else { return 0 }
         if distance < -threshold && neighbor(1, in: queue) != nil { return 1 }
         if distance > threshold && neighbor(-1, in: queue) != nil { return -1 }
         return 0

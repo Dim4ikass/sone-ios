@@ -30,12 +30,12 @@ TabPager{.shift.neighbor begin*}+~Tab{neighbor}TabPagePlace;StillBackground
 TabPages 151 RootTabSwipes
 
 ## Core/Audio
-~EngineManager 258{.state.currentTrack play*}
+~EngineManager 269{.state.currentTrack play*}
 +Autoplay{playRadio setAutoplay*}
 +Crossfade 221{startMonitor stopPrefetch*}
 +Loading{loadCurrent load prime*}
-+NowPlaying 159{updateNowPlaying*}
-+Playback 210{start schedule suspend*}
++NowPlaying 163{updateNowPlaying*}
++Playback 212{start schedule suspend*}
 +Queue{jump playNext enqueue*}
 +Recovery{recover}
 ~Graph 249 PlaybackDeck{.volume.elapsed play*}{.isRunning observeSignal*}
@@ -53,7 +53,7 @@ LibraryStore 280{.data.isBusy loadStored*}
 +Covers{prioritizeCover fillCovers*}
 +Duplicates DuplicateQuestion;{offer answer removeReviewed}
 +Folders{folder playlists*}
-+Import 234{importPlaylist importList*}
++Import 236{importPlaylist importList*}
 +Playlists{playlist createPlaylist*}
 ListOrder PlaylistOrders{reset}{arrange}+Lib{arrange}
 LiveRadioPlayer 219{.station.state play*}
@@ -214,7 +214,7 @@ BlockTitle
 BlockWeather
 CoverArt +Track{.coverKey}CoverComposition
 CoverShelf 169 CoverCard;CardGrid;CompactCard;+Track{picture}
-CoverView 209 +Env{.coverRefresh}CoverSkeleton
+CoverView 211 +Env{.coverRefresh}CoverSkeleton
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue;+UIView{.usesSidewaysTouches*}
@@ -323,12 +323,12 @@ LyricsCard 213 LyricsModel{.content.textID}+[LyricLine]{.joinedText.isSynced}Lyr
 LyricsScreen 278 +V{playerPaperLabel}
 MiniPlayer 239 MiniLift
 PlaybackControls 266 PlayPauseButton;PlaybackGlyph;SkipButton;LikeButton;*
-~Artwork 234 ArtworkLight;VinylRotation;~Transport
+~Artwork 241 ArtworkLight;VinylRotation;~Transport
 ~Details DetailPosition;ReadingHeader;ReadingControls;OpenArtwork;*
 ~Focus
 ~Header 200 +Env{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
-~Layer 164 ~Lift{.mounted.settled}
-~Meters 271 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
+~Layer 170 ~Lift{.mounted.settled}
+~Meters 275 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
 ~Screen 278
 ~Sheet 203{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
 ~Status 151{.light}~StatusContrast
@@ -404,10 +404,10 @@ ConnectQueue
 ConnectSheet 242
 CrossfadeCurvePicker
 DesignBackdrop
-DesignPicker 216
-DesignSample 258 GalleryBounds
+DesignPicker 214
+DesignSample 275 GalleryBounds
 DiagnosticsSection
-GalleryCarousel
+GalleryCarousel GalleryMotion
 LibraryDataSettings
 OfflineQuotaRow
 PhotoCropScreen 236 PhotoToCrop;CropWindow;CropPosition
@@ -461,6 +461,6 @@ WallpaperPicker 216
 ~Shelves 158 ~Shelf;~Card;~TrackShelf;~PlaylistShelf;*
 ~StationPanel ~StartPin
 ~Stats 240 +StatsPeriod{.studioLabel}
-~Swipe 170
+~Swipe 171
 ~TrackPanel 207 ~PlayerOptions;~PlaylistPicker
 ~Transfer 280 ~TransferSelection

@@ -13,25 +13,42 @@ enum GalleryBounds {
         return projected < 0 ? 1 : -1
     }
 
-    static func drag(_ x: CGFloat, stride: CGFloat, index: Int) -> CGFloat {
-        let clamped = min(stride, max(-stride, x))
-        return destination(index, step: x < 0 ? 1 : -1) == index ? clamped * 0.1 : clamped
+    static func drag(_ translation: CGFloat, stride: CGFloat, index: Int, held: CGFloat = 0) -> CGFloat {
+        let resistance: CGFloat = 0.1
+        // A caught bounce has already been resisted once. Recover the pull before adding the new gesture.
+        let atEdge = destination(index, step: held < 0 ? 1 : -1) == index
+        let pull = (atEdge ? held / resistance : held) + translation
+        let clamped = min(stride, max(-stride, pull))
+        return destination(index, step: pull < 0 ? 1 : -1) == index ? clamped * resistance : clamped
     }
 }
 
 /// A fixed-scale, read-only scene. It shares the live palette and surface renderer without mounting screens
 /// that would start playback observers, network requests or navigation while flipping between designs.
 struct DesignSample: View {
-    @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
     let design: AppDesignStyle
     let page: L10nKey
     let dark: Bool
 
+    var body: some View {
+        let wallpaper = appearance.preferences(for: design).wallpaper.resolvedBlock()
+        let surface = design.tokens.palette(isDark: design == .blockworld || dark).surface
+        SampleCard(design: design, page: page, dark: dark, wallpaper: wallpaper,
+                   accent: wallpaper.accent.readable(on: surface).color)
+    }
+}
+
+private struct SampleCard: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    let design: AppDesignStyle
+    let page: L10nKey
+    let dark: Bool
+    let wallpaper: Wallpaper
+    let accent: Color
+
     private var isDark: Bool { design == .blockworld || dark }
     private var tokens: DesignTokens { design.tokens }
-    private var wallpaper: Wallpaper { appearance.preferences(for: design).wallpaper.resolvedBlock() }
-    private var accent: Color { wallpaper.accent.readable(on: tokens.palette(isDark: isDark).surface).color }
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
@@ -59,7 +76,7 @@ struct DesignSample: View {
         .padding(14)
         .frame(width: 244, height: 374)
         .background {
-            DesignBackdrop(style: design, dark: isDark)
+            DesignBackdrop(style: design, dark: isDark, wallpaper: wallpaper)
                 .overlay { (isDark ? Color.black : Color.white).opacity(0.3) }
         }
         .clipShape(shape)

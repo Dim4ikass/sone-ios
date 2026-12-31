@@ -209,6 +209,8 @@ private func testMixLook() {
 
 private func testSilkVinyl() {
     for side: CGFloat in [200, 270, 390, 430, 560] {
+        let label = side - 2 * PlayerSpacing.artInset(side: side, design: .silk)
+        check(abs(label - side * 0.4) < 0.001, "Silk focus: flight starts at the visible label diameter")
         for wide in [false, true] {
             let arc = SilkArc(side: side, landscape: wide)
             check(arc.center.x < 0 && arc.discFrame.minY < 0, "Silk crop")

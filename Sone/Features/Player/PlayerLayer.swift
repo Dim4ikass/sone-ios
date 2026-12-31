@@ -89,6 +89,7 @@ final class PlayerLift: ObservableObject {
 struct PlayerLayer: View {
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var router: AppRouter
+    @Environment(\.engine) private var audio
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.visualsPaused) private var covered
     @EnvironmentObject private var lift: PlayerLift
@@ -125,6 +126,11 @@ struct PlayerLayer: View {
         .accessibilityAction(.escape) { close() }
         .onChange(of: router.isPlayerPresented, initial: true) { _, open in
             if open != lift.opening { lift.move(open: open, router: router, reduced: reduceMotion) }
+        }
+        .onChange(of: radio.station != nil) { _, live in
+            // A remote stop can arrive mid-lift. A paused queue still owns the player.
+            guard !live, let audio, lift.mounted || router.isPlayerPresented else { return }
+            lift.dismissIfEmpty(track: audio.currentTrack, live: radio.station != nil, router: router)
         }
     }
 

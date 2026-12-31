@@ -108,8 +108,9 @@ struct StudioSwipe<Content: View>: View {
     private func resumeDrag() {
         generation += 1
         landing = nil
-        origin = StudioMotion.grip(live: shift.live.value, target: 0, pitch: pitch)
-        shift.x = origin
+        let visible = StudioMotion.grip(live: shift.live.value, target: 0, pitch: pitch)
+        origin = pair == nil ? visible / CoverSwipe.resistance : visible
+        shift.x = visible
     }
 
     private func drag(_ value: PanValue) {
@@ -137,7 +138,7 @@ struct StudioSwipe<Content: View>: View {
         }
         // A mini title is often much narrower than a cover. A deliberate short drag should suffice.
         let threshold: CGFloat = compact ? min(64, max(40, width * 0.35)) : 80
-        let proposed = StudioMotion.step(value, started: started, queue: audio.queue, threshold: threshold)
+        let proposed = StudioMotion.step(value, started: started, queue: audio.queue, threshold: threshold, origin: origin)
         let seen = pair?.direction == proposed && pair?.adjacent.id == StudioMotion.neighbor(proposed, in: audio.queue)?.id
         let step = reduced || seen ? proposed : 0
         if step != 0 {

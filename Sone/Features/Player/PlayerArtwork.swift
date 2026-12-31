@@ -112,17 +112,24 @@ struct VinylRotation: ViewModifier {
     @Environment(\.playerArtworkSlots) private var slots
     @Environment(\.scenePhase) private var phase
     let track: Track?
+    var flight: CGFloat? = nil
+    @State private var origin: Double?
 
     func body(content: Content) -> some View {
         let current = track?.id == audio.currentTrack?.id
         let enabled = current && !covered && !travelling && phase == .active && !reduced && !ProcessInfo.processInfo.isLowPowerModeEnabled
-        let moving = audio.isPlaying && enabled
+        let unwound = (flight ?? 0) >= 0.5
+        let moving = audio.isPlaying && enabled && !unwound
         // At 6 degrees per second a step is 0.4 degrees, more frames would only cost power.
         TimelineView(.animation(minimumInterval: 1.0 / 15, paused: !moving)) { _ in
-            let degrees = reduced || !current ? 0 : audio.currentTime * 6
+            let time = reduced || !current || unwound ? 0 : audio.currentTime
+            let degrees = flight.map { ArtworkPath.angle(time: time, origin: origin ?? time, closure: $0) } ?? time * 6
             content.rotationEffect(.degrees(degrees))
+                .onChange(of: flight != nil && !unwound, initial: true) { _, turning in
+                    origin = turning ? time : nil
+                }
                 .onChange(of: PlayerStatus.turn(degrees), initial: true) { _, step in
-                    if current { slots?.status.vinylStep = step }
+                    if current && flight == nil { slots?.status.vinylStep = step }
                 }
         }
     }

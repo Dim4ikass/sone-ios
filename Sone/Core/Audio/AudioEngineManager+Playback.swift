@@ -111,7 +111,8 @@ extension AudioEngineManager {
     func playFollowing() {
         endListening()
         haltVoices()
-        guard !stopsAfterTrack, let place = queue.following else {
+        guard !stopsAfterTrack else { return endQueue() }
+        guard let place = queue.following else {
             if !waitForSimilar() { endQueue() }
             return
         }
@@ -128,6 +129,7 @@ extension AudioEngineManager {
     }
 
     func endQueue() {
+        preparationInterrupted = false
         graph.pause()
         basePosition = 0
         state = .paused

@@ -205,7 +205,6 @@ struct MiniArtworkAnchor: View {
 struct ArtworkFlight: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @Environment(\.appDesign) private var design
-    @State private var origin: Double?
     let studio: Bool
     let path: ArtworkPath
     let picture: UIImage
@@ -216,22 +215,23 @@ struct ArtworkFlight: View {
         let t = path.progress(closure, travel: travel)
         let frame = path.frame(at: closure, travel: travel)
         let vinyl = !studio && design == .silk
-        let time = vinyl ? audio.currentTime : 0
-        let angle = vinyl ? ArtworkPath.angle(time: time, origin: origin ?? time, closure: t) : 0
         let progress = vinyl ? max(0, t * 2 - 1) : t
         let start = vinyl ? frame.width / 2 : corner
         let end = studio ? Studio.radius : MiniPlayer.coverRadius
         let radius = start + (end - start) * progress
-        Image(uiImage: picture).resizable().scaledToFill()
+        let image = Image(uiImage: picture).resizable().scaledToFill()
             .frame(width: path.full.width, height: path.full.width)
             .scaleEffect(frame.width / path.full.width)
-            .rotationEffect(.degrees(angle))
+        // Keep the vinyl clock on the visible image even when a drag pauses between samples.
+        Group {
+            if vinyl { image.modifier(VinylRotation(track: audio.currentTrack, flight: t)) }
+            else { image }
+        }
             .frame(width: frame.width, height: frame.width)
             .frame(width: frame.width, height: frame.height, alignment: .top)
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .circular))
             .position(x: frame.midX, y: frame.midY)
             .clipShape(FlightViewport(top: path.clipTop(at: closure, travel: travel), radius: 24 * (1 - t)))
-            .onAppear { if vinyl { origin = time } }
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

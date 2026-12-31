@@ -68,6 +68,10 @@ struct SilkPortraitVinyl: View {
                     .offset(x: disc.minX, y: disc.minY)
                     .modifier(LiftControls())
                     .allowsHitTesting(false)
+            }
+            // Separate overlays keep the page, its mask and flight anchor at the viewport origin.
+            // A shared overlay would centre the page inside the much larger record.
+            .overlay(alignment: .topLeading) {
                 // Page only the motif. The grip, rail, rim and single circular mask stay still.
                 InteractiveCover(side: width, height: height, spacing: 0) { track in
                     Color.clear.frame(width: width, height: height)

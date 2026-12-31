@@ -5,9 +5,10 @@ struct DesignBackdrop: View {
     @EnvironmentObject private var appearance: AppearanceStore
     let style: AppDesignStyle
     let dark: Bool
+    var wallpaper: Wallpaper? = nil
 
     var body: some View {
-        let chosen = appearance.preferences(for: style).wallpaper
+        let chosen = wallpaper ?? appearance.preferences(for: style).wallpaper
         if chosen == .photo, let photo = appearance.photo {
             WallpaperPhotoPreview(photo: photo, crop: appearance.crop, isDark: dark)
         } else {

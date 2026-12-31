@@ -188,7 +188,7 @@ enum PlayerSpacing {
         switch design {
         case .blockworld: return 13
         case .aero: return 6
-        case .silk: return 8 + max(0, side - 16) * 0.3 // Cover-only mode
+        case .silk: return side * 0.3 // The label in PlayerArtwork occupies 40% of the full side.
         default: return 0
         }
     }

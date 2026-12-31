@@ -84,6 +84,15 @@ def tiles():
             require(not bare(group + mutation), "Unexpected acceptance of " + mutation)
 
 
+def vinyl():
+    # A multi-child overlay centres the page inside the oversized record.
+    # CGRect tests alone cannot see this SwiftUI layout error.
+    player = source("Features/Player/PlayerMeters").split("struct SilkPortraitVinyl:", 1)[1]
+    layers = player.split("private func record(", 1)[0].split(".overlay(alignment: .topLeading)")
+    require(len(layers) >= 3 and "record(diameter:" in layers[1] and "InteractiveCover(" in layers[2],
+            "Silk record and interactive page must each use the viewport as their origin")
+
+
 def rotation():
     policy = source("App/PlayerOrientation")
     require("router.isPlayerPresented && router.playerHasEntered && !router.playerPanelPresented" in policy
@@ -93,7 +102,7 @@ def rotation():
     require("if !open && router.playerHasEntered" in source("Features/Player/PlayerLayer"), "Restore on close")
 
 if __name__ == "__main__":
-    for check in (scroll, edges, tiles, rotation):
+    for check in (scroll, edges, tiles, vinyl, rotation):
         if len(sys.argv) == 1 or check.__name__ in sys.argv[1:]:
             check()
             print("ok    " + check.__name__)

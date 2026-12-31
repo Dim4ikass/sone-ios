@@ -57,18 +57,21 @@ enum WallpaperThumbnails {
             keep(thumbnail, key(wallpaper, isDark))
             return thumbnail
         }
+
+        // Every design can show the same photo. Recheck inside the actor before resizing it.
+        func decode(_ photo: WallpaperPhoto) -> Thumbnail? {
+            if let hit = cached(photo) { return hit }
+            guard !Task.isCancelled, let small = photo.image.downscaled(toLongSide: side * 2) else { return nil }
+            let thumbnail = Thumbnail(image: small, shift: nil)
+            keep(thumbnail, key(photo))
+            return thumbnail
+        }
     }
 
     /// The whole photo, so that the crop still fits. Its brightness follows the theme and is left to the view.
     static func load(_ photo: WallpaperPhoto) async -> Thumbnail? {
         if let hit = cached(photo) { return hit }
-        // Twice as large, because only a part of it may be shown.
-        let (image, side) = (photo.image, side * 2)
-        let small = await Task.detached(priority: .utility) { image.downscaled(toLongSide: side) }.value
-        guard let small else { return nil }
-        let thumbnail = Thumbnail(image: small, shift: nil)
-        keep(thumbnail, key(photo))
-        return thumbnail
+        return await Decoder.shared.decode(photo)
     }
 
     static func clear() { entries.removeAllObjects() }

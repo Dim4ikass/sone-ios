@@ -16,6 +16,7 @@ func testImportQueue() async throws {
     try await testImportCancellation(root.appendingPathComponent("cancel"))
     try await testImportArtwork(root.appendingPathComponent("artwork"))
     try await testImportRateLimit(root.appendingPathComponent("backoff"))
+    try await testImportURLFailures(root.appendingPathComponent("url-errors"))
     let original = queueLine("Original")
     for suffix in [" (DJ Remix)", " - Slowed", " (Sped Up)", " (Live)", " (Cover)", " (Acoustic)"] {
         let version = queueSong("Original" + suffix)
@@ -102,6 +103,35 @@ private func testImportRateLimit(_ folder: URL) async throws {
     check(next.backoff > limited.backoff && next.progress.remaining == 1, "import: increase cooldown, retain queued song")
 }
 
+private func testImportURLFailures(_ folder: URL) async throws {
+    let db = LibraryDatabase(folder: folder)
+    let lines = (0...ImportPacket.size).map { queueLine(String($0)) }
+    let input = MusicTransfer(name: "Profile", lists: [.init(title: "Test", key: "p", names: lines)])
+    var job = try await db.enqueueImport(input, id: UUID(), kind: .profile)
+    let malformed: @Sendable (SongLine) async throws -> OnlineTrack = { line in
+        if line.title == "0" { throw URLError(.badURL) }
+        if line.title == "1" { throw URLError(.cannotParseResponse) }
+        return queueSong(line.title)
+    }
+    for _ in 0..<3 {
+        let waiting = try await BulkImport.process(job, in: db, find: malformed)
+        check(waiting.progress.phase == .rateLimited && waiting.progress.missing == 1,
+              "import: invalid URLs skip the wait while malformed responses receive bounded retries")
+        guard let active = try await db.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
+        job = active
+    }
+    let offline = try await BulkImport.process(job, in: db, find: { _ in throw URLError(.timedOut) })
+    check(offline.progress.phase == .offline && offline.progress.missing == 1,
+          "import: timeouts still preserve pending entries after catalog retries")
+    guard let active = try await db.setImportPhase(.running, id: job.id) else { throw LibraryFailure.invalid }
+    job = try await BulkImport.process(active, in: db, find: malformed)
+    check(job.progress.phase == .completed && job.progress.done == lines.count && job.progress.retryCount == 2,
+          "import: malformed requests and responses cannot block the next packet")
+    let retry = try await db.retryImport(id: UUID())
+    let final = try await BulkImport.process(retry, in: db, find: { queueSong($0.title) })
+    check(final.progress.found == 2 && !final.progress.canRetry, "import: retry only failed catalog entries")
+}
+
 private func testImportOrdering(_ folder: URL) async throws {
     let db = LibraryDatabase(folder: folder)
     let before = try await db.save(ImportedPlaylist(key: "p", title: "Kept", tracks: [queueSong("B"), queueSong("X")]))
@@ -135,6 +165,7 @@ private func testImportOrdering(_ folder: URL) async throws {
           "import: persistent mappings survive alternate catalog spelling")
 }
 
+@MainActor
 private func testImportInterruption(_ folder: URL) async throws {
     let db = LibraryDatabase(folder: folder)
     let input = MusicTransfer(name: "Profile", lists: [.init(title: "Test", key: "p", names: ["A", "B", "C"].map(queueLine))])
@@ -154,7 +185,11 @@ private func testImportInterruption(_ folder: URL) async throws {
         _ = try await reopened.commitImport(job, packet: packet, answers: [.missing], searches: 1)
         check(false, "import: reject stale checkpoint")
     } catch is CancellationError {}
-    let resumed = try await BulkImport.process(active, in: reopened, find: { queueSong($0.title) })
+    var updates: [ImportProgress] = []
+    let resumed = try await BulkImport.process(active, in: reopened, find: { queueSong($0.title) },
+                                               progress: { updates.append($0) })
+    check(updates.first?.phase == .running && updates.first?.done == 2,
+          "import: resume publishes the running checkpoint before the next batch")
     check(resumed.searches == 4 && resumed.progress.done == 3, "import: only the interrupted request is repeated")
     let result = try await reopened.snapshot()
     let names = result.playlists.first?.entries.compactMap { result.items[$0.trackID]?.title }

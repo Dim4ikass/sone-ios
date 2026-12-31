@@ -47,7 +47,9 @@ extension BulkImport {
                 }
                 count += 1
             }
-            if packet.number != job.progress.listNumber, Date().timeIntervalSince(lastUpdate) >= 0.3 {
+            // Resuming within a list must show running before the first catalog request.
+            if lastUpdate == .distantPast ||
+                (packet.number != job.progress.listNumber && Date().timeIntervalSince(lastUpdate) >= 0.3) {
                 var step = job.progress
                 step.playlist = packet.key == nil ? nil : packet.title
                 step.listNumber = packet.number
@@ -92,7 +94,19 @@ extension BulkImport {
 
     private static func failure(_ error: Error, attempts: Int) -> ImportAnswer {
         if Task.isCancelled || error is CancellationError { return .deferred(.interrupted) }
-        if isOffline(error) { return .deferred(.offline) }
+        if let network = error as? URLError {
+            switch network.code {
+            // Replaying the same invalid request cannot help. Keep it for an explicit sparse retry.
+            case .badURL, .unsupportedURL:
+                return .missing
+            // A malformed server response can be temporary. Use the finite catalog retry budget.
+            case .httpTooManyRedirects, .redirectToNonExistentLocation,
+                 .badServerResponse, .cannotDecodeRawData, .cannotDecodeContentData, .cannotParseResponse,
+                 .dataLengthExceedsMaximum:
+                break
+            default: return .deferred(.offline)
+            }
+        }
         if let service = error as? OnlineFailure {
             switch service {
             case .noMatch, .unavailable: return .missing
@@ -101,8 +115,6 @@ extension BulkImport {
             default: break
             }
         }
-        // Do not turn a broken connection into thousands of "not found" songs.
-        if error is URLError { return .deferred(.offline) }
         return attempts < 3 ? .deferred(.rateLimited) : .missing
     }
 }

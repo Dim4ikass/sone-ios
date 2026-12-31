@@ -13,6 +13,7 @@ extension AudioEngineManager {
               prepared: LoadedTrack? = nil) {
         if !reconnecting { networkAttempt = 0 }
         if starts {
+            preparationInterrupted = false
             stoppedBySystem = false
             onWillPlay?()
         }
