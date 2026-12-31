@@ -16,16 +16,62 @@ struct PlayPauseButton: View {
         Button {
             audio.togglePlayPause()
         } label: {
-            Image(systemName: audio.isActive ? "pause.fill" : "play.fill")
-                .font(.system(size: iconSize, weight: .semibold))
-                .contentTransition(.symbolEffect(.replace))
-                // Most of a triangle lies on its left side, so the exact middle looks too far left.
-                .offset(x: audio.isActive ? 0 : Metrics.playShift(iconSize))
+            PlaybackGlyph(active: audio.isActive, side: iconSize)
                 .frame(width: targetSize, height: targetSize)
                 .contentShape(Circle())
         }
         .buttonStyle(.control)
         .accessibilityLabel(localization[audio.isActive ? .pause : .play])
+    }
+}
+
+/// Two touching trapezoids form a play triangle. Opening the seam yields two pause bars.
+struct PlaybackGlyph: View {
+    @Environment(\.appDesign) private var design
+    @Environment(\.accessibilityReduceMotion) private var reduced
+    let active: Bool
+    let side: CGFloat
+    var studio = false
+
+    var body: some View {
+        Group {
+            if design == .blockworld && !studio {
+                let play = [0x40, 0x70, 0x7c, 0x7f, 0x7c, 0x70, 0x40]
+                BlockSprite(rows: active ? Array(repeating: 0x66, count: 7) : play, columns: 7)
+            } else {
+                Glyph(part: active ? 1 : 0)
+                    .animation(reduced ? nil : .easeInOut(duration: 0.15), value: active)
+            }
+        }
+        .frame(width: side, height: side)
+        .accessibilityHidden(true)
+    }
+
+    private struct Glyph: Shape {
+        var part: CGFloat
+        nonisolated var animatableData: CGFloat {
+            get { part }
+            set { part = newValue }
+        }
+
+        nonisolated func path(in rect: CGRect) -> Path {
+            var path = Path()
+            func point(_ x: CGFloat, _ y: CGFloat, to target: CGFloat, _ end: CGFloat) -> CGPoint {
+                CGPoint(x: rect.minX + rect.width * (x + (target - x) * part),
+                        y: rect.minY + rect.height * (y + (end - y) * part))
+            }
+            path.move(to: point(0.13, 0, to: 0.09, 0))
+            path.addLine(to: point(0.57, 0.25, to: 0.39, 0))
+            path.addLine(to: point(0.57, 0.75, to: 0.39, 1))
+            path.addLine(to: point(0.13, 1, to: 0.09, 1))
+            path.closeSubpath()
+            path.move(to: point(0.55, 0.24, to: 0.61, 0))
+            path.addLine(to: point(1, 0.5, to: 0.91, 0))
+            path.addLine(to: point(1, 0.5, to: 0.91, 1))
+            path.addLine(to: point(0.55, 0.76, to: 0.61, 1))
+            path.closeSubpath()
+            return path
+        }
     }
 }
 
@@ -101,19 +147,19 @@ struct LikeButton: View {
                 } else {
                     Image(systemName: isLiked ? "heart.fill" : "heart")
                         .font(.system(size: iconSize, weight: .medium))
-                        .contentTransition(.symbolEffect(.replace))
+                        .contentTransition(.opacity)
                         .foregroundStyle(isLiked ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
                 }
             }
                 .phaseAnimator([false, true], trigger: beatCount) { heart, isBeating in
                     heart
-                        .scaleEffect(isBeating && !reduceMotion ? 1.3 : 1)
+                        .scaleEffect(isBeating && !reduceMotion ? 1.18 : 1)
                         .background {
                             Circle()
                                 .fill(.tint)
                                 .padding(-iconSize * 0.4)
-                                .scaleEffect(isBeating ? 1 : 0.5)
-                                .opacity(isBeating ? 0.25 : 0)
+                                .scaleEffect(isBeating && !reduceMotion ? 1 : 0.5)
+                                .opacity(isBeating && !reduceMotion ? 0.18 : 0)
                         }
                 } animation: { isBeating in
                     isBeating ? .spring(response: 0.16, dampingFraction: 1) : Motion.bouncy
@@ -122,7 +168,7 @@ struct LikeButton: View {
                 .contentShape(Circle())
         }
         .buttonStyle(.pressable)
-        .sensoryFeedback(.impact(weight: .medium), trigger: tapCount)
+        .sensoryFeedback(.impact(weight: .light), trigger: tapCount)
         .onChange(of: Mark(trackID: trackID, isLiked: isLiked)) { old, new in
             // In the player the next track may bring its own heart, which was not given just now.
             if new.isLiked, !old.isLiked, new.trackID == old.trackID { beatCount += 1 }

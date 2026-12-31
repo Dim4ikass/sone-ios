@@ -56,10 +56,21 @@ final class PinStore: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         let stored = defaults.data(forKey: Self.storageKey).flatMap { try? JSONDecoder().decode([Pin].self, from: $0) }
-        pins = Array((stored ?? []).prefix(Self.limit))
+        var seen = Set<String>()
+        pins = Array((stored ?? []).filter { seen.insert($0.id).inserted }.prefix(Self.limit))
     }
 
     func contains(_ pin: Pin) -> Bool { pins.contains(pin) }
+
+    func move(_ source: IndexSet, to target: Int) { pins = Self.moving(pins, from: source, to: target) }
+
+    nonisolated static func moving<Item>(_ items: [Item], from source: IndexSet, to target: Int) -> [Item] {
+        let indices = source.filter(items.indices.contains)
+        var rest = items.indices.filter { !source.contains($0) }.map { items[$0] }
+        let place = max(0, target - indices.filter { $0 < target }.count)
+        rest.insert(contentsOf: indices.map { items[$0] }, at: min(place, rest.count))
+        return rest
+    }
 
     func toggle(_ pin: Pin, data: LibrarySnapshot, subscriptions: [Subscription]) -> Outcome {
         if let index = pins.firstIndex(of: pin) {

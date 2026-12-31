@@ -39,7 +39,11 @@ struct PlaybackQueue {
     private(set) var list: [Track] = []
     private(set) var isMix = false
     /// Playing order as positions in `list`. Shuffling changes only this, so it can be undone.
-    private var order: [Int] = []
+    private var order: [Int] = [] {
+        didSet { layoutID = UUID() }
+    }
+    /// Only list/order edits invalidate the serialized entries. A new playhead and better covers do not.
+    private(set) var layoutID = UUID()
     /// Place of the current track in the playing order.
     private(set) var index = 0
     /// Changes with the list and with the current track. A late answer for an older queue can be recognized.
@@ -89,7 +93,13 @@ struct PlaybackQueue {
 
     /// Tracks that a few taps on the buttons would reach, the nearest first.
     var neighbors: [Track] {
-        [1, -1, 2, -2, 3].map { index + $0 }.filter(order.indices.contains).map { self[$0] }
+        guard let current else { return [] }
+        var seen = Set([current.id])
+        return [1, -1, 2, -2, 3].compactMap { distance in
+            let target = index + distance
+            guard order.indices.contains(target), seen.insert(self[target].id).inserted else { return nil }
+            return self[target]
+        }
     }
 
     // MARK: - Changes

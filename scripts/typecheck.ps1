@@ -12,6 +12,8 @@ param([switch]$Quick, [switch]$Tests, [switch]$StudioPreview)
 
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
+python "$PSScriptRoot/check_edges.py"
+if ($LASTEXITCODE -ne 0) { exit 1 }
 $stubs = Join-Path $env:LOCALAPPDATA 'sone-ios-dev\stubs'
 $sessions = Join-Path $env:TEMP 'claude\s'
 # Unpacked Swift 6.4.4. SONE_SWIFT_HOME overrides it: a folder that holds "swift" and "sdk".

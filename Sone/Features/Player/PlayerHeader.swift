@@ -25,30 +25,36 @@ struct PlayerHeader: View {
     let title: String
     /// Shown in place of the generic heading while a track or artist radio stream is active.
     let radioTitle: String?
+    let paper: Bool
     let onRadioTap: (() -> Void)?
 
-    init(title: String, radioTitle: String? = nil, onRadioTap: (() -> Void)? = nil) {
+    init(title: String, radioTitle: String? = nil, paper: Bool = false, onRadioTap: (() -> Void)? = nil) {
         self.title = title
         self.radioTitle = radioTitle
+        self.paper = paper
         self.onRadioTap = onRadioTap
     }
 
     var body: some View {
         VStack(spacing: radioTitle == nil ? 8 : 5) {
             Button { closePlayer?() } label: {
-                VStack(spacing: 10) {
+                VStack(spacing: paper ? 6 : 10) {
                     Capsule()
                         .fill(Color.primary.opacity(0.35))
-                        .frame(width: 38, height: 5)
+                        .frame(width: paper ? 32 : 38, height: paper ? 4 : 5)
                     if radioTitle == nil {
-                        Text(title).font(.subheadline.weight(.semibold))
+                        Text(title).font((paper ? Font.footnote : .subheadline).weight(.semibold))
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                             .modifier(PlayerTitle())
                             .scrollingTitle()
                     }
                 }
+                .padding(.horizontal, 68)
                 .frame(maxWidth: .infinity)
-                .padding(.top, 10)
+                .padding(.top, paper ? 8 : 10)
                 .padding(.bottom, radioTitle == nil ? 8 : 0)
+                .frame(minHeight: paper && radioTitle == nil ? Metrics.touchTarget : nil)
                 .contentShape(Rectangle())
             }
             // Do not spring the title back to full size while the whole sheet moves.
@@ -65,6 +71,14 @@ struct PlayerHeader: View {
         .overlay(alignment: .trailing) {
             RoundGlassButton(symbolName: "car.fill", title: localization[.carMode]) { car.open() }
                 .padding(.trailing, Metrics.margin)
+        }
+    }
+
+    static func radioArtist(_ source: RadioSource?) -> ArtistLink? {
+        guard let source else { return nil }
+        switch source {
+        case .track(_, _, let artist): return artist.flatMap(Credits.primary).map { ArtistLink(name: $0) }
+        case .artist(let name, let deezerID): return ArtistLink(name: name, deezerID: deezerID)
         }
     }
 
@@ -102,9 +116,7 @@ struct PlayerTitle: ViewModifier {
     }
 }
 
-/// Every scrolling portrait player lets its header float, see `PlayerScrollEdge`. `content` is told whether the cover
-/// runs below the header (Neon Glass) and whether the scroll view has to bring the header itself. Landscape and focus keep
-/// the header entirely outside the carousel.
+/// Portrait and landscape both reserve a separate row for playback actions.
 struct PlayerFrame<Header: View, Content: View>: View {
     @Environment(\.appDesign) private var design
     let insets: EdgeInsets
@@ -117,7 +129,7 @@ struct PlayerFrame<Header: View, Content: View>: View {
             let usesScrollHeader = !coverFocus && geometry.size.height > geometry.size.width
             let floats = usesScrollHeader && design == .neon
             VStack(spacing: 0) {
-                if !usesScrollHeader { header().padding(.top, insets.top).zIndex(1) }
+                if !usesScrollHeader { header().modifier(LiftControls()).padding(.top, insets.top).zIndex(1) }
                 content(floats, usesScrollHeader)
             }
         }
@@ -126,49 +138,35 @@ struct PlayerFrame<Header: View, Content: View>: View {
     }
 }
 
-/// Neon Glass reclaims the inset for its full-bleed cover. Text and artwork shade leave together.
+/// Keep the measured header stable while its title recedes.
 struct PlayerScrollEdge<Header: View>: ViewModifier {
+    @EnvironmentObject private var lift: PlayerLift
     @Environment(\.appDesign) private var design
-    @Environment(\.colorScheme) private var scheme
     let enabled: Bool
+    var floating = false
     let top: CGFloat
     let header: Header
-    /// Off where no cover runs below the header.
-    var shadesArtwork = true
 
     func body(content: Content) -> some View {
-        if enabled {
-            content.floatingTopBar { bar.frame(height: top + PlayerHeader.barHeight) }
+        if floating {
+            content.sheetScrollEdges().overlay(alignment: .top) { bar }
+                .onChange(of: top, initial: true) { _, inset in
+                    lift.slots.status.configure(top: inset, vinyl: design == .silk)
+                }
+                .onChange(of: design) { _, style in
+                    lift.slots.status.configure(top: top, vinyl: style == .silk)
+                }
+                .onDisappear { lift.slots.status.configure(top: 0, vinyl: false) }
+        } else if enabled {
+            content.floatingTopBar { bar }
         } else {
             content.sheetScrollEdges()
         }
     }
 
     private var bar: some View {
-        header
-            .padding(.top, top)
-            .frame(maxHeight: .infinity, alignment: .top)
-            .background {
-                if shadesArtwork && (design == .neon || design == .silk) {
-                    // Reaches further down than the bar, so that it ends without a line.
-                    Color.clear.overlay(alignment: .top) {
-                        artworkShade.frame(height: top + PlayerHeader.barHeight + (design == .silk ? 12 : 32))
-                            .scrollingTitle()
-                    }
-                    .allowsHitTesting(false)
-                }
-            }
-    }
-
-    /// Keeps the header readable on a bright or dark cover while the page is at rest.
-    private var artworkShade: some View {
-        let shade = scheme == .dark ? Color.black : Color.white
-        return LinearGradient(stops: [
-            .init(color: shade.opacity(design == .silk ? 0.36 : 0.56), location: 0),
-            .init(color: shade.opacity(design == .silk ? 0.32 : 0.38), location: 0.62),
-            .init(color: shade.opacity(0.07), location: 0.84),
-            .init(color: .clear, location: 1)
-        ], startPoint: .top, endPoint: .bottom)
+        header.modifier(LiftControls())
+            .padding(.top, top).frame(height: top + PlayerHeader.barHeight, alignment: .top)
     }
 }
 
@@ -176,13 +174,23 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
 enum PlayerSpacing {
     static let sideMargin: CGFloat = 24
 
-    static func neonTitle(height: CGFloat) -> CGFloat { height * 0.56 }
+    /// Independent of image availability: the placeholder, preview and full image share a crop.
+    static func neonCrop(width: CGFloat, height: CGFloat) -> CGFloat { min(width, height * 0.56) }
 
     static func coverSide(width: CGFloat, height: CGFloat, design: AppDesignStyle) -> CGFloat {
-        if design == .neon { return min(width, 560) }
+        if design == .neon { return width }
         if design == .silk { return max(200, min(width, 560, height - 326)) }
         let controls: CGFloat = design.tokens.hasScales ? 398 : 388
         return max(200, min(width - sideMargin * 2, 512, height - controls))
+    }
+
+    static func artInset(side: CGFloat, design: AppDesignStyle) -> CGFloat {
+        switch design {
+        case .blockworld: return 13
+        case .aero: return 6
+        case .silk: return 8 + max(0, side - 16) * 0.3 // Cover-only mode
+        default: return 0
+        }
     }
 
     static func extra(height: CGFloat, header: CGFloat, cover: CGFloat, design: AppDesignStyle) -> CGFloat {

@@ -6,6 +6,7 @@ extension StatsPeriod {
         case .week: return .studioWeek
         case .month: return .studioMonth
         case .all: return .statsAll
+        case .previousMonth, .lastYear: return titleKey
         }
     }
 }

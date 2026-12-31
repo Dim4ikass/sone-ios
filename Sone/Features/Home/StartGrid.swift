@@ -59,6 +59,7 @@ struct StartGrid: View {
 /// Changes to charts and genres do not affect the playlist grid.
 private struct StartTiles: View {
     let played: [String]
+    @State private var sorting = false
     @Environment(\.appDesign) private var design
     @Environment(\.accessibilityReduceMotion) private var reduced
 
@@ -96,6 +97,7 @@ private struct StartTiles: View {
                         }
                     }
                     .animation(reduced ? nil : Motion.tab, value: tiles)
+                    .sheet(isPresented: $sorting) { PinOrder(home: true) }
                 }
             }
         }
@@ -106,7 +108,12 @@ private struct StartTiles: View {
         card(tile)
             .buttonStyle(.pressable)
             .frame(maxWidth: .infinity)
-            .contextMenu { StartPinButton(tile.pin.target) }
+            .contextMenu {
+                StartPinButton(tile.pin.target)
+                if tile.isPinned && pins.pins.count > 1 {
+                    Button { sorting = true } label: { Label(localization[.sortPins], systemImage: "line.3.horizontal") }
+                }
+            }
             .accessibilityHint(tile.isPinned ? localization[.pinned] : "")
     }
 

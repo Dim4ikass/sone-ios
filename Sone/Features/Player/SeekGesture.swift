@@ -1,5 +1,33 @@
 import SwiftUI
 
+/// Readable over any artwork, placed clear of the finger and inside the horizontal edges.
+struct SeekPreview: View {
+    let time: TimeInterval
+    let handle: SeekHandle
+    let bounds: CGRect
+
+    var body: some View {
+        let target = handle.target(in: bounds)
+        Text(time.playbackText)
+            .font(.footnote.weight(.semibold))
+            .monospacedDigit()
+            .lineLimit(1)
+            .foregroundStyle(Color.white)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(Color.black.opacity(0.88), in: Capsule())
+            .fixedSize()
+            .position(x: Self.horizontal(target.midX, width: bounds.width), y: target.midY - 43)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
+    static func horizontal(_ x: CGFloat, width: CGFloat) -> CGFloat {
+        let inset = min(52, width / 2)
+        return min(width - inset, max(inset, x))
+    }
+}
+
 /// Own the preview until UIKit delivers an end or cancellation. GestureState
 /// can already be reset when a SwiftUI DragGesture calls onEnded.
 struct SeekGesture: ViewModifier {
@@ -46,6 +74,11 @@ struct SeekDrag: Equatable {
     let initial: SeekHandle
     let anchor: StudioAnchor
     let fraction: Double
+
+    /// Keep ownership until release, but show the new song's actual clock immediately.
+    func preview(in queue: PlaybackQueue) -> Double? {
+        anchor == StudioAnchor(queue) ? fraction : nil
+    }
 
     static func finish(_ scrub: inout SeekDrag?, _ value: PanValue?, width: CGFloat,
                        duration: Double, queue: PlaybackQueue) -> Double? {

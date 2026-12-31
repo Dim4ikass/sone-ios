@@ -2,12 +2,18 @@ import SwiftUI
 
 /// "Continue listening": playlists and albums that were played. Hidden while there is nothing to show.
 struct HomeResumeShelf: View {
+    @Environment(\.isActiveTab) private var active
+    @Environment(\.scenePhase) private var phase
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var localization: LocalizationManager
     @ObservedObject private var store: HomeResumeStore
+    @EnvironmentObject private var pins: StartPinStore
+    @EnvironmentObject private var explore: ExploreService
+    private let skipsShortcuts: Bool
 
-    init(store: HomeResumeStore) {
+    init(store: HomeResumeStore, skipsShortcuts: Bool = false) {
         self.store = store
+        self.skipsShortcuts = skipsShortcuts
     }
 
     private struct Card: Identifiable {
@@ -19,7 +25,13 @@ struct HomeResumeShelf: View {
     }
 
     var body: some View {
-        let cards = store.items.compactMap(card)
+        let shortcuts = skipsShortcuts ? StartPinStore.tiles(
+            pins: pins.pins, played: explore.mostPlayed.map(\.id), all: library.data.playlists.map(\.id)
+        ) : []
+        let used = Set(shortcuts.map(\.id))
+        let cards = store.items.filter { !used.contains($0.id) }.compactMap(card)
+        // The first two cards are already visible. Warm the next two from disk only.
+        let next = active && phase == .active ? cards.dropFirst(2).prefix(2).map(\.art).filter { !$0.isOfUser } : []
         if !cards.isEmpty {
             SectionView(localization[.resumeRowTitle]) {
                 CoverShelf(items: cards) { card in
@@ -27,6 +39,17 @@ struct HomeResumeShelf: View {
                         CoverCard(art: card.art, title: card.title, subtitle: card.subtitle, width: 138)
                     }
                     .buttonStyle(.pressable(haptic: true))
+                }
+                .task(id: next.map(\.tracks), priority: .utility) {
+                    for art in next {
+                        guard !Task.isCancelled else { return }
+                        let composition = CoverComposition(art.tracks, size: .card)
+                        for track in art.tracks.prefix(CoverArt.collageCount) {
+                            guard !Task.isCancelled else { return }
+                            _ = await track.localArtwork(composition?.part ?? .card)
+                        }
+                        await composition?.storeIfComplete()
+                    }
                 }
             }
         }

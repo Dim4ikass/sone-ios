@@ -7,10 +7,9 @@ final class InterfaceChoice: ObservableObject {
     enum Mode: String { case classic, studio }
 
     private static let key = "ui.shell.v1"
-    private static let photoKey = "ui.studio.photo"
     /// Studio only knows its black canvas and the user's photo. The wallpapers belong to the classic designs.
     @Published var showsStudioPhoto: Bool {
-        didSet { defaults.set(showsStudioPhoto, forKey: Self.photoKey) }
+        didSet { defaults.set(showsStudioPhoto, forKey: StudioWallpaper.key) }
     }
 
     private let defaults: UserDefaults
@@ -20,8 +19,7 @@ final class InterfaceChoice: ObservableObject {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         // Before, Studio showed the wallpaper of the classic design. Of those only a photo stays.
-        showsStudioPhoto = defaults.object(forKey: Self.photoKey) as? Bool
-            ?? (defaults.bool(forKey: "ui.studio.wallpaper") && defaults.string(forKey: "settings.wallpaper") == "photo")
+        showsStudioPhoto = StudioWallpaper.enabled(in: defaults)
         mode = defaults.string(forKey: Self.key).flatMap(Mode.init(rawValue:)) ?? .classic
     }
 
@@ -34,8 +32,8 @@ final class InterfaceChoice: ObservableObject {
         }
         // Settings live in the active tab in Studio and above it in classic.
         // Transfer the visible branch, leaving every other tab's history alone.
+        router.isDrawerOpen = false
         if next == .studio {
-            router.isDrawerOpen = false
             if let root = router.menuRoot, root.isSettings {
                 let path = router[path: router.tab]
                 let start = path.firstIndex(where: { $0.isSettings }) ?? path.endIndex

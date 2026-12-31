@@ -108,7 +108,7 @@ extension AudioEngineManager {
     }
 
     /// The current track is over and nothing is lined up behind it.
-    private func playFollowing() {
+    func playFollowing() {
         endListening()
         haltVoices()
         guard !stopsAfterTrack, let place = queue.following else {
@@ -117,10 +117,10 @@ extension AudioEngineManager {
         }
 
         queue.move(to: place)
-        if case .ready(let item)? = next, item.track.id == queue.current?.id {
+        if case .ready(let item)? = next, item.track.hasSameAudio(as: queue.current) {
             next = nil
-            show(item)
             basePosition = 0
+            show(item)
             start()
         } else {
             loadCurrent()
@@ -138,7 +138,9 @@ extension AudioEngineManager {
     func show(_ item: LoadedTrack) {
         loaded = item
         sourceInfo = item.source.info
-        if currentTrack != item.track { currentTrack = item.track }
+        // A repair may have delivered the cover after the next source was prepared.
+        let shown = queue.current.flatMap { $0.hasSameAudio(as: item.track) ? $0 : nil } ?? item.track
+        if currentTrack != shown { currentTrack = shown }
         measureGain()
     }
 

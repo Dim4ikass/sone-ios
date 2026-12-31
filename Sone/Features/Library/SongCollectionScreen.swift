@@ -64,6 +64,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
             header
             list
         }
+        .modifier(SongIndex(order: order, ids: order == .title || order == .artist ? arranged(matching: text) : []))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { corner }
         }
@@ -101,6 +102,7 @@ struct SongCollectionScreen<Header: View, MenuItems: View>: View {
                         ids: shown, allowsSwipes: allowsSwipes, selection: selection,
                         onSelect: select, onDelete: onDelete
                     )
+                    .padding(.trailing, (order == .artist || order == .title) && shown.count >= 16 ? 12 : 0)
                 }
             }
         }

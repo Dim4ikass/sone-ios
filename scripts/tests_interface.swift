@@ -4,6 +4,7 @@ import Foundation
 @MainActor
 func testInterface() {
     testInterfaceChoice()
+    testSharedNavigation()
     testStudio()
     testStudioPages()
     testStudioDetails()
@@ -16,6 +17,43 @@ func testInterface() {
     testListSearch()
     testSearchFilters()
     testRowSwipe()
+}
+
+@MainActor
+private func testSharedNavigation() {
+    let router = AppRouter()
+    check(router.acceptsTabSwipe, "navigation: tab swipe starts on a root screen")
+    router.isPlayerPresented = true
+    check(!router.acceptsTabSwipe, "navigation: the player owns horizontal gestures while opening")
+    router.isPlayerPresented = false
+    router.quickAdd = .menu
+    check(!router.acceptsTabSwipe, "navigation: a modal keeps horizontal input")
+    router.quickAdd = nil
+    router[path: .library] = [.playlist("test"), .settings(.language)]
+    router.select(.library)
+    check(!router.acceptsTabSwipe, "navigation: details reserve the system back gesture")
+    router.closeSettings(.language)
+    router.closeSettings(.language)
+    check(router[path: .library] == [.playlist("test")], "navigation: retained tab settings pop once")
+    router.openMenuScreen(.settings(.playback))
+    router.open(.equalizer)
+    router.closeSettings(.playback)
+    check(router.menuPath == [.equalizer], "navigation: stale back cannot dismiss a nested detail")
+    router.menuPath = []
+    router.closeSettings(.playback)
+    check(router.menuRoot == nil && router[path: .library] == [.playlist("test")],
+          "navigation: menu settings return to the original tab history")
+    for width: CGFloat in [288, 336, 420] {
+        let drawer = DrawerPull()
+        drawer.travel = width
+        drawer.begin()
+        drawer.move(by: width * 0.5)
+        check(drawer.progress == 0.5, "navigation: drawer follows the finger at every width")
+        drawer.live.value = 0.5
+        drawer.begin()
+        drawer.move(by: -width / 4)
+        check(drawer.progress == 0.25, "navigation: drawer reverses at the visible fraction")
+    }
 }
 
 private func testStudioTransfer() {

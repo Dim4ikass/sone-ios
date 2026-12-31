@@ -11,7 +11,9 @@ struct MixPrint: View {
 
     private var place: Int {
         switch kind {
-        case nil: return 0
+        case nil, .flow: return 0
+        case .forYou: return 8
+        case .forgotten: return 9
         case .daily: return 1
         case .weekly: return 2
         case .releases: return 3
@@ -21,9 +23,11 @@ struct MixPrint: View {
 
     private var symbol: String {
         switch kind {
-        case nil: return playing ? "pause.fill" : "play.fill"
+        case nil, .flow: return playing ? "pause.fill" : "play.fill"
+        case .forYou: return "heart.fill"
+        case .forgotten: return "clock.arrow.circlepath"
         case .daily: return "sun.max.fill"
-        case .weekly: return "calendar"
+        case .weekly: return "safari.fill"
         case .releases: return "sparkles"
         default: return "waveform"
         }
@@ -31,10 +35,12 @@ struct MixPrint: View {
 
     private var stamp: L10nKey {
         switch kind {
-        case nil: return .myFlow
+        case nil, .flow: return .myFlow
+        case .forYou: return .studioForYou
+        case .forgotten: return .mixForgotten
         case .daily: return .mixDaily
         case .weekly: return .mixWeekly
-        case .releases: return .releases
+        case .releases: return .mixReleases
         default: return .mixStamp
         }
     }
@@ -51,7 +57,7 @@ struct MixPrint: View {
                     .frame(width: side, height: side)
                 if style == .aero {
                     AeroMixFace(look: look, side: side, symbol: symbol,
-                                title: localization[stamp].uppercased(), number: number)
+                                title: stampText, number: number)
                 } else {
                     if place >= 4 {
                         MixFinish(design: style, look: look, cornerRadius: radius, side: side)
@@ -64,6 +70,10 @@ struct MixPrint: View {
             .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
         }
         .aspectRatio(1, contentMode: .fit)
+    }
+
+    private var stampText: String {
+        number == nil ? localization[stamp].uppercased() : localization[stamp]
     }
 
     private func plate(_ look: MixLook, radius: CGFloat) -> some View {
@@ -86,15 +96,15 @@ struct MixPrint: View {
         let isPrinted = style == .scrapbook || style == .blockworld
         let rim: Color = style == .neon ? look.top.color : (isPrinted ? Color.black : Color.white).opacity(0.28)
         return HStack(alignment: .firstTextBaseline, spacing: 3) {
-            Text(localization[stamp].uppercased())
+            Text(stampText)
             if let number { Text(String(number)).monospacedDigit() }
         }
         .font(.system(size: side * 0.086, weight: .bold))
-        .lineLimit(1)
-        .minimumScaleFactor(0.7)
+        .lineLimit(kind == .forgotten ? 2 : 1)
+        .minimumScaleFactor(0.65)
         .foregroundStyle(look.ink.color)
         .padding(.horizontal, side * 0.048)
-        .frame(height: side * 0.15)
+        .frame(height: side * (kind == .forgotten ? 0.22 : 0.15))
         .background { plate(look, radius: radius) }
         .overlay { RoundedRectangle(cornerRadius: radius, style: .continuous).strokeBorder(rim, lineWidth: 0.8) }
         .padding(side * 0.055)

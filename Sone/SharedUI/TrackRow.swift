@@ -1,5 +1,24 @@
 import SwiftUI
 
+struct PlayingMark: ViewModifier {
+    @EnvironmentObject private var focus: PlaybackFocus
+    @EnvironmentObject private var localization: LocalizationManager
+    let track: Track
+
+    func body(content: Content) -> some View {
+        let current = focus.trackID == track.id
+        content.overlay(alignment: .topLeading) {
+            if current {
+                Image(systemName: focus.isPlaying ? "waveform" : "pause.fill")
+                    .font(.caption.weight(.bold)).foregroundStyle(Color.white)
+                    .frame(width: 26, height: 26).background(Color.black.opacity(0.7), in: Circle())
+                    .padding(4).accessibilityLabel(localization[.nowPlaying])
+            }
+        }
+        .accessibilityAddTraits(current ? .isSelected : [])
+    }
+}
+
 struct TrackRow: View {
     @Environment(\.engine) private var audio
     @EnvironmentObject private var focus: PlaybackFocus
@@ -12,7 +31,9 @@ struct TrackRow: View {
     var linksArtist = true
     var isMix = false
     var isDownloaded = false
+    var isLiked = false
     var extras = TrackMenuExtras()
+    var onPlay: ((Track) -> Void)? = nil
 
     @State private var tapCount = 0
 
@@ -24,6 +45,7 @@ struct TrackRow: View {
     var body: some View {
         Button {
             tapCount += 1
+            onPlay?(track)
             if isCurrent {
                 audio?.togglePlayPause()
             } else {
@@ -54,6 +76,10 @@ struct TrackRow: View {
 
                 Spacer(minLength: 0)
 
+                if isLiked {
+                    Image(systemName: "heart.fill").font(.caption).foregroundStyle(.tint)
+                        .accessibilityLabel(localization[.liked])
+                }
                 Group {
                     if isCurrent {
                         Image(systemName: "waveform")

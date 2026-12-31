@@ -74,15 +74,20 @@ extension AudioEngineManager {
         return isGliding
     }
 
+    func stopPrefetch() {
+        ahead?.task.cancel()
+        ahead = nil
+    }
+
     /// Over free Wi-Fi the next track comes to the disk while the current one still plays. A tap on "next" then opens a file.
     /// Whoever hurries through the queue loads nothing, and a track that is played always goes first.
     private func cacheNext(behind voice: Voice) {
-        guard voice.position - voice.start > 8, let place = queue.skipTarget else { return }
+        guard !stopsAfterTrack, next == nil, voice.position - voice.start > 8, let place = queue.skipTarget else { return }
         let track = queue[place]
-        guard ahead?.track != track.id, track.id != voice.item.track.id, track.site != nil else { return }
+        guard !track.hasSameAudio(as: ahead?.track), !track.hasSameAudio(as: voice.item.track), track.site != nil else { return }
         guard NetworkStatus.shared.isUnmeteredWiFi, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
         ahead?.task.cancel()
-        ahead = (track.id, Task(priority: .utility) { try? await AudioStreamCache.shared.cacheAhead(track) })
+        ahead = (track, Task(priority: .utility) { try? await AudioStreamCache.shared.cacheAhead(track) })
     }
 
     private func prepareNext(behind voice: Voice) {
@@ -94,12 +99,13 @@ extension AudioEngineManager {
         case nil:
             guard TransitionTiming.isTimeToOpen(left: left, isOnline: track.site != nil) else { return }
             // One stream cannot play its end and its beginning at the same time.
-            if track.id == voice.item.track.id, voice.item.source.fileURL != nil {
+            if track.hasSameAudio(as: voice.item.track), voice.item.source.fileURL != nil {
                 next = .ready(voice.item)
             } else {
                 openNext(track, after: voice.item.track)
             }
         case .ready(let item)?:
+            guard track.hasSameAudio(as: item.track) else { return disarm() }
             if left <= 2 * speed.rate { lineUp(item, place: place, behind: voice) }
         case .loading?, .failed?:
             return
@@ -107,11 +113,14 @@ extension AudioEngineManager {
     }
 
     private func openNext(_ track: Track, after current: Track) {
+        stopPrefetch()
         next = .loading
         let isMeasured = enhancements.normalization
         let repair = repair
         nextTask = Task { [weak self] in
+            guard !Task.isCancelled else { return }
             await AudioStreamCache.shared.keep([current, track])
+            guard !Task.isCancelled else { return }
             var result = await Result { try await AudioSourceLoader.load(track, isComplete: true) }
             // There is time enough for a repair, so the listener does not notice it.
             if case .failure(let error) = result, !Task.isCancelled, let repair, await repair(track, error) {
@@ -137,7 +146,7 @@ extension AudioEngineManager {
         let left = voice.duration - voice.position
         let fade = TransitionTiming.fade(
             enhancements.crossfade, from: voice.duration, to: item.source.duration, left: left,
-            isSameTrack: item.track.id == voice.item.track.id
+            isSameTrack: item.track.hasSameAudio(as: voice.item.track)
         )
         var decoded: (end: TimeInterval, isLast: Bool)?
         if case .stream(let decoder, _) = voice.item.source.content {
@@ -173,6 +182,11 @@ extension AudioEngineManager {
     /// The next track has become the audible one. With a crossfade this is where the fade begins.
     func advance() {
         guard let transition, let previous = voice else { return }
+        guard transition.place == queue.following,
+              transition.voice.item.track.hasSameAudio(as: queue[transition.place]) else {
+            playFollowing()
+            return
+        }
         endListening()
         self.transition = nil
         next = nil

@@ -37,6 +37,7 @@ struct PlaylistScreen: View {
         ScreenScaffold(title: list?.title ?? localization[.playlists]) {
             if let list { content(list) }
         }
+        .modifier(SongIndex(order: order, ids: order == .title || order == .artist ? list.map(arranged) ?? [] : []))
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) { corner(list) }
         }
@@ -102,6 +103,7 @@ struct PlaylistScreen: View {
                         ids: shown, playlistID: id, allowsSwipes: true, selection: selection,
                         onSelect: select, onRemove: { remove([$0]) }
                     )
+                    .padding(.trailing, (order == .artist || order == .title) && shown.count >= 16 ? 12 : 0)
                 }
             }
         }

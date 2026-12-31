@@ -44,7 +44,7 @@ struct SmartPlaylistScreen: View {
 
     private func header(_ ids: [String]) -> some View {
         HStack(spacing: Metrics.margin) {
-            ArtCover(art: library.art(ofSongs: ids), size: .covering(96)).frame(width: 96, height: 96)
+            SmartArtwork(list: list).frame(width: 96, height: 96)
             VStack(alignment: .leading, spacing: 6) {
                 Text(localization[list.titleKey]).font(.title3.weight(.bold)).lineLimit(2)
                 Text(localization[list.hintKey])
@@ -58,6 +58,42 @@ struct SmartPlaylistScreen: View {
             }
             Spacer(minLength: 0)
         }
+    }
+}
+
+/// A miniature chart or the grooves of an old record. Both keep their
+/// identity while listening history is loading or still empty.
+struct SmartArtwork: View {
+    let list: SmartPlaylist
+
+    var body: some View {
+        GeometryReader { proxy in
+            let side = min(proxy.size.width, proxy.size.height)
+            let top = list == .top
+            ZStack {
+                LinearGradient(colors: top ? [RGB(0x5426A0).color, RGB(0xF25778).color] :
+                    [RGB(0x0B414E).color, RGB(0x409F94).color], startPoint: UnitPoint(x: 0, y: 0), endPoint: UnitPoint(x: 1, y: 1))
+                if top {
+                    HStack(alignment: .bottom, spacing: side * 0.045) {
+                        ForEach(0..<5, id: \.self) { i in
+                            let heights: [CGFloat] = [0.17, 0.31, 0.48, 0.34, 0.62]
+                            Capsule().fill(Color.white.opacity(0.65 + Double(i) * 0.08))
+                                .frame(width: side * 0.09, height: side * heights[i])
+                        }
+                    }
+                } else {
+                    ForEach(0..<4, id: \.self) { i in
+                        Circle().strokeBorder(Color.white.opacity(0.18), lineWidth: side * 0.012)
+                            .padding(side * (0.08 + CGFloat(i) * 0.045))
+                    }
+                    Image(systemName: "clock.arrow.circlepath").font(.system(size: side * 0.38, weight: .medium))
+                        .foregroundStyle(Color.white)
+                }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: side * 0.075))
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .accessibilityHidden(true)
     }
 }
 

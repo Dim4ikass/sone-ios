@@ -23,8 +23,8 @@ TEXTS = re.compile(r"^(?:Strings\+\w+|L10nKey)\.swift$")
 LIMIT = 18 * 1024
 MAX_VALUES = 2
 # Cap long member and bare-type lists so one large service or model file cannot eat the budget.
-MAX_MEMBERS = 36
-MAX_TYPES = 80
+MAX_MEMBERS = 28
+MAX_TYPES = 70
 # Shorter files are read as a whole anyway.
 LONG = 150
 # They say nothing about a type that its name does not say already.

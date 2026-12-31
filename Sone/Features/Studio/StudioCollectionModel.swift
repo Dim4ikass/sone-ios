@@ -14,6 +14,7 @@ struct StudioCollectionData {
     var localArtist = false
     var isMix = false
     var favorites = false
+    var smart: SmartPlaylist?
     var ids: [String]?
     var tracks: [Track] = []
     var radioSource: RadioSource?
@@ -63,6 +64,7 @@ struct StudioCollectionSong: Identifiable {
         let occurrence: Int
     }
     let id: Key
+    var indexID: String { "\(id.occurrence)\n\(id.trackID)" }
     let title: String
     let artist: String
     let track: Track?
@@ -80,6 +82,7 @@ struct StudioCollectionSongs {
     var canDownload = false
     var liked: Set<String> = []
     var downloaded: Set<String> = []
+    var letters: [LibraryLetter] = []
 
     static func prepare(
         _ query: StudioCollectionQuery, list: LibraryPlaylist?, snapshot: LibrarySnapshot
@@ -131,7 +134,13 @@ struct StudioCollectionSongs {
         existing: StudioCollectionSongs? = nil
     ) async -> StudioCollectionSongs {
         let task = Task.detached(priority: .userInitiated) {
-            existing?.filtered(query.text) ?? prepare(query, list: list, snapshot: snapshot)
+            var result = existing?.filtered(query.text) ?? prepare(query, list: list, snapshot: snapshot)
+            if query.order == .title || query.order == .artist {
+                result.letters = LibraryLetter.sections(result.rows, key: { $0.indexID }) {
+                    query.order == .artist ? $0.artist : $0.title
+                }
+            }
+            return result
         }
         return await withTaskCancellationHandler(operation: { await task.value }, onCancel: { task.cancel() })
     }

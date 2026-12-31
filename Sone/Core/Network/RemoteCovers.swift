@@ -52,6 +52,22 @@ enum RemoteCovers {
     }
 
     private static let pending = Pending<UIImage>()
+    private static let disk = Pending<UIImage>()
+
+    /// Local thumbnails and collages share disk reads too. Keep this separate from remote requests
+    /// so a disappearing prefetch can never make a visible cell wait behind a network delay.
+    static func local(
+        _ key: String, _ size: CoverImageCache.Size, read: @escaping @Sendable () -> UIImage?
+    ) async -> UIImage? {
+        guard !Task.isCancelled else { return nil }
+        return await disk.load("\(size.rawValue) \(key)") {
+            for candidate in size.sharp {
+                if let hit = ImageMemory.image(key, candidate) { return hit }
+            }
+            guard !Task.isCancelled else { return nil }
+            return read()
+        }
+    }
     // A card and a full cover can use exactly the same CDN address. Share its bytes,
     // while keeping the two target sizes and their memory budgets separate.
     private static let transfers = Pending<Data>()
@@ -82,9 +98,7 @@ enum RemoteCovers {
                 return try? await HTTP.data(request)
             }
             guard let data = response, data.count < sizeLimit, !Task.isCancelled else { continue }
-            let image = await Task.detached(priority: .userInitiated) {
-                CoverImageCache.save(data, for: address, size, isLetterboxed: CoverAddress.isLetterboxed(candidate))
-            }.value
+            let image = CoverImageCache.save(data, for: address, size, isLetterboxed: CoverAddress.isLetterboxed(candidate))
             if let image { return image }
         }
         // A smaller local copy remains useful even when fetching sharper artwork fails.

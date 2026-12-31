@@ -73,6 +73,7 @@ struct AlbumScreen: View {
     private var header: some View {
         HStack(spacing: Metrics.margin) {
             CoverView(track: library.cover(ofSongs: album.trackIDs), size: .covering(110)).frame(width: 110, height: 110)
+                .modifier(PreviewArtwork(art: CoverArt(library.cover(ofSongs: album.trackIDs)), title: album.title))
             VStack(alignment: .leading, spacing: 6) {
                 Text(album.title).font(.title3.weight(.bold)).lineLimit(3)
                 if !album.artist.isEmpty {

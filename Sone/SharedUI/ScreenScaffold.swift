@@ -4,10 +4,8 @@ import SwiftUI
 struct ScreenScaffold<Content: View>: View {
     let title: String
     let content: Content
-    let artworkInset: CGFloat?
 
-    init(title: String, artworkInset: CGFloat? = nil, @ViewBuilder content: () -> Content) {
-        self.artworkInset = artworkInset
+    init(title: String, @ViewBuilder content: () -> Content) {
         self.title = title
         self.content = content()
     }
@@ -15,8 +13,6 @@ struct ScreenScaffold<Content: View>: View {
     var body: some View {
         scroll
             .navigationTopEdge(title: title)
-            .safeAreaPadding(.top, artworkInset ?? 0)
-            .ignoresSafeArea(edges: artworkInset == nil ? [] : .top)
             .clearsBars()
             .tabEntrance()
             .background { AppBackground() }
@@ -30,7 +26,7 @@ struct ScreenScaffold<Content: View>: View {
     }
 }
 
-/// The title and profile actions scroll with their tab.
+/// The title and profile actions leave the display with the first tiles.
 struct TabScaffold<Actions: View, Content: View>: View {
     let tab: AppTab
     let homeRefresh: Binding<Int>?
@@ -47,15 +43,8 @@ struct TabScaffold<Actions: View, Content: View>: View {
     }
 
     private var tabScroll: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                header.frame(minHeight: 52)
-                ScreenStack { content }
-            }
-            .background { FeedMomentum() }
-        }
-        .sheetScrollEdges()
-        .dismissesKeyboard()
+        TabScroll(header: header, content: ScreenStack { content })
+            .dismissesKeyboard()
     }
 
     var body: some View {
@@ -101,9 +90,8 @@ struct TabScaffold<Actions: View, Content: View>: View {
             actions
         }
         .padding(.horizontal, Metrics.margin)
-        .padding(.top, -6)
-        .padding(.bottom, 12)
-        .frame(minHeight: 50)
+        .padding(.vertical, 6)
+        .frame(minHeight: 52)
     }
 
     @Environment(\.isActiveTab) private var isActiveTab

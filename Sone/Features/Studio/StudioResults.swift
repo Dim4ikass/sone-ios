@@ -53,7 +53,7 @@ struct StudioResults: View {
                         }
                     }
                 }
-                if filter.shows(.tracks) { tracks(matches.local, .inLibrary) }
+                if filter.shows(.tracks) { tracks(matches.local, search.approximate ? .similarSpelling : .inLibrary) }
                 if filter.shows(.artists) && !matches.artists.isEmpty {
                     section(.artists, count: matches.artists.count)
                     ForEach(filter.visible(matches.artists, of: .artists)) { artist in
@@ -152,7 +152,8 @@ struct StudioResults: View {
                 Spacer(minLength: 0)
                 if preview { showAll(.tracks) }
             }
-            StudioCollectionRows(songs: preview ? first(songs) : songs, chosen: .constant(nil), allowsSelection: false)
+            StudioCollectionRows(songs: preview ? first(songs) : songs, chosen: .constant(nil), allowsSelection: false,
+                                 onPlay: search.captureSelection())
         }
     }
 

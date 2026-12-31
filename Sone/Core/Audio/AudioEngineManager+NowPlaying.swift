@@ -64,6 +64,7 @@ extension AudioEngineManager {
         skipTask = nil
         loadTask?.cancel()
         measureTask?.cancel()
+        stopPrefetch()
         startsWhenReady = false
         shuffleTask?.cancel()
         endListening()

@@ -5,7 +5,6 @@ import Foundation
 @MainActor
 final class RecommendationStore: ObservableObject {
     @Published private(set) var mixes: [Mix] = []
-    /// From new to old.
     @Published private(set) var releases: [FollowedRelease] = []
     @Published private(set) var subscriptions: [Subscription] = []
     @Published private(set) var dislikes: [Dislike] = []
@@ -21,15 +20,42 @@ final class RecommendationStore: ObservableObject {
 
     private var hidden = HiddenMusic()
     private var isCleaned = false
-    /// Something has changed during a refresh.
     private var isStale = false
     private var forcePending = false
     private var refreshing: Task<Void, Never>?
     private var checking: Task<Void, Never>?
+    private var feedbackRevision = TasteFeedback.revision
+    private var knownSinceRefresh: Set<MixText.SongKey> = []
     let db = LibraryDatabase.shared
 
     func isDisliked(_ track: Track) -> Bool {
         hidden.covers(artist: track.artist ?? "", title: track.title)
+    }
+
+    /// Only trim discovery results. Neither the active queue nor the daily selection follows these edits.
+    func noteKnown(_ track: Track) {
+        guard knownSinceRefresh.insert(MixIdentity.key(track.artist ?? "", track.title)).inserted else { return }
+        publish(mixes)
+    }
+
+    func libraryChanged(_ data: LibrarySnapshot) {
+        if let seed = mixes.first(where: { $0.kind == .forYou })?.seed, !data.favorites.contains(seed) {
+            mixes.removeAll { $0.kind == .forYou }
+        }
+        let previous = knownSinceRefresh.count
+        let discoveries = mixes.filter(\.kind.discovery).flatMap(\.tracks)
+        for track in discoveries where data.items[track.id] != nil || data.favorites.first == track.id {
+            knownSinceRefresh.insert(MixIdentity.key(track.artist ?? "", track.title))
+        }
+        if let favorite = data.favorites.first.flatMap({ data.items[$0] }) {
+            knownSinceRefresh.insert(MixIdentity.key(favorite.artist, favorite.title))
+        }
+        if previous != knownSinceRefresh.count { publish(mixes) }
+    }
+
+    private func publish(_ stored: [Mix]) {
+        let updated = stored.compactMap { $0.removingKnown(knownSinceRefresh) }
+        if updated != mixes { mixes = updated }
     }
 
     func isFollowed(_ name: String, id: Int64?) -> Bool {
@@ -42,8 +68,6 @@ final class RecommendationStore: ObservableObject {
         try? await reload(profile)
     }
 
-    /// Shows what is stored, then asks Deezer for what is due.
-    /// - Parameter force: Refresh mixes and releases even if the cache is fresh.
     func refresh(force: Bool = false) async {
         forcePending = forcePending || force
         guard !isRefreshing else {
@@ -75,6 +99,7 @@ final class RecommendationStore: ObservableObject {
             await task?.value
         }
         forcePending = false
+        knownSinceRefresh.removeAll()
         (mixes, releases, subscriptions, dislikes) = ([], [], [], [])
         hidden = HiddenMusic()
         problem = nil
@@ -91,21 +116,25 @@ final class RecommendationStore: ObservableObject {
         do {
             if !isCleaned {
                 isCleaned = true
-                try await db.removeUnusedPreviews(except: PlaybackMemory.queue()?.list.map(\.id) ?? [])
+                let queued = await Task.detached(priority: .utility) { PlaybackMemory.queue()?.list.map(\.id) ?? [] }.value
+                try await db.removeUnusedPreviews(except: queued + SearchHistory.retainedTracks(in: .standard))
             }
             let cached = (try? await AudioStreamCache.shared.storedKeys()) ?? []
-            let profile = try await db.mixProfile(cached: cached + OfflineStorage.storedKeys())
+            knownSinceRefresh.removeAll()
+            let offline = await Task.detached(priority: .utility) { OfflineStorage.storedKeys() }.value
+            let profile = try await db.mixProfile(cached: cached + offline)
+            let changed = profile.feedbackRevision != feedbackRevision
             try await reload(profile)
-            try await refreshMixes(profile, force: force)
+            let saved = try await refreshMixes(profile, force: force || changed)
             try await refreshReleases(profile, force: force)
             try await reload(profile)
-            try await refreshGenres(profile, force: force)
+            try await refreshGenres(profile, force: force || changed)
+            if saved { feedbackRevision = profile.feedbackRevision }
         } catch is CancellationError {
             return
         } catch { problem = .recommendationsFailure }
     }
 
-    /// Asks for the news of all artists now, also of those that were looked up a moment ago.
     func checkReleases() async {
         guard !isRefreshing, !isCheckingReleases else { return }
         isCheckingReleases = true
@@ -127,7 +156,7 @@ final class RecommendationStore: ObservableObject {
     private func reload(_ profile: MixProfile) async throws {
         subscriptions = try await db.subscriptions()
         try await reloadHidden()
-        mixes = try await db.mixes()
+        publish(try await db.mixes(using: profile))
         releases = try await db.releaseFeed(watched: db.watchedArtists(profile: profile))
     }
 
@@ -136,30 +165,28 @@ final class RecommendationStore: ObservableObject {
         hidden = try await db.hiddenMusic()
     }
 
-    private func refreshMixes(_ profile: MixProfile, force: Bool) async throws {
-        let due = force ? MixKind.personal : try await db.dueMixes(MixKind.personal)
-        guard !due.isEmpty else { return }
+    private func refreshMixes(_ profile: MixProfile, force: Bool) async throws -> Bool {
+        var due = try await db.dueMixes(MixKind.personal, force: force, profile: profile)
+        if profile.favorites.isEmpty { due.removeAll { $0 == .forYou } }
+        if profile.artists.isEmpty { due.removeAll { $0 == .releases } }
+        guard !due.isEmpty else { return false }
         let revision = try await db.mixRevision()
         var picks = MixPicks()
-        if !profile.artists.isEmpty {
-            let isTopDue = due.contains { $0 != .releases }
+        if due.contains(where: { $0 != .forgotten }) {
+            let isTopDue = due.contains { $0 != .releases && $0 != .forgotten }
             do {
                 picks = try await MixPicks.load(
                     for: profile, top: isTopDue, fresh: due.contains(.releases), calendar: db.calendar()
                 )
-            } catch {
-                // The old mixes are better than what is on the device alone.
-                if mixes.contains(where: { $0.kind.recipe == nil }) {
-                    if force { problem = .recommendationsFailure }
-                    return
-                }
-            }
+            } catch is CancellationError { throw CancellationError() }
+            catch { if force { problem = .recommendationsFailure } }
         }
-        _ = try await db.save(picks, as: due, profile: profile, revision: revision)
-        mixes = try await db.mixes()
+        try Task.checkCancellation()
+        let saved = try await db.save(picks, as: due, profile: profile, revision: revision)
+        publish(try await db.mixes(using: profile))
+        return saved
     }
 
-    /// Last, because it has to wait when Deezer was asked too much. A genre without an answer keeps its songs.
     private func refreshGenres(_ profile: MixProfile, force: Bool) async throws {
         let due = force ? MixKind.genres : try await db.dueMixes(MixKind.genres)
         guard !due.isEmpty else { return }
@@ -167,7 +194,7 @@ final class RecommendationStore: ObservableObject {
         let songs = try await GenreMixes.load(due, for: profile)
         if songs.isEmpty, force { problem = .recommendationsFailure }
         try await db.save(songs, profile: profile, revision: revision)
-        mixes = try await db.mixes()
+        publish(try await db.mixes(using: profile))
     }
 
     private func refreshReleases(_ profile: MixProfile, force: Bool = false) async throws {
@@ -190,14 +217,12 @@ final class RecommendationStore: ObservableObject {
         try await db.cleanReleases(watched: watched)
     }
 
-    // MARK: - Changes
-
     /// Stores a dislike and returns the newly inserted entries, or nil when the database did not take it.
     func dislike(_ track: Track, blockArtist: Bool = false) async -> [Dislike]? {
         do {
             let inserted = try await db.dislike(track.id, blockArtist: blockArtist)
             try await reloadHidden()
-            mixes = try await db.mixes()
+            publish(try await db.mixes())
             return inserted
         } catch {
             problem = .libraryFailure
@@ -206,19 +231,17 @@ final class RecommendationStore: ObservableObject {
     }
 
     func remove(_ entry: Dislike) async {
-        do {
-            try await db.removeDislike(entry)
-            try await reloadHidden()
-        } catch { problem = .libraryFailure }
+        _ = await undoDislikes([entry])
     }
 
     /// Takes back every entry that hides this track.
     func allow(_ track: Track) async {
-        let key = MixText.key(track.artist ?? "", track.title).stored
-        let artists = MixText.artistKeys(track.artist ?? "")
-        for entry in dislikes where entry.isArtist ? artists.contains(entry.key) : entry.key == key {
-            await remove(entry)
-        }
+        _ = await undoDislikes(dislikes.filter { $0.covers(track) })
+    }
+
+    func reloadFilteredMixes() async throws {
+        try await reloadHidden()
+        publish(try await db.mixes())
     }
 
     func toggleSubscription(_ name: String, id: Int64?, cover: String?) async {

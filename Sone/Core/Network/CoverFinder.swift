@@ -65,13 +65,15 @@ enum CoverFinder {
 
 extension LibraryDatabase {
     /// Newest first. Songs that only carry the picture of their playlist count as well.
-    func songsWithoutCover(except known: Set<String>, limit: Int) throws -> [CoverlessSong] {
-        let json = String(decoding: try JSONEncoder().encode(Array(known)), as: UTF8.self)
+    func songsWithoutCover(except known: Set<String>, limit: Int, priority: [String] = []) throws -> [CoverlessSong] {
+        let ids = priority.isEmpty ? Array(known) : priority.filter { !known.contains($0) }
+        let json = String(decoding: try JSONEncoder().encode(ids), as: UTF8.self)
+        let selection = priority.isEmpty ? "NOT IN" : "IN"
         return try open().rows("""
         SELECT id,source,external_id,title,artist,duration_sec FROM tracks
         WHERE source!='local' AND preview=0 AND nullif(trim(cover_path),'') IS NULL
           AND (\(Self.missingArtwork))
-          AND id NOT IN (SELECT CAST(value AS INTEGER) FROM json_each(?))
+          AND id \(selection) (SELECT CAST(value AS INTEGER) FROM json_each(?))
         ORDER BY added_at DESC,id DESC LIMIT CAST(? AS INTEGER)
         """, [json, String(limit)]).compactMap { row in
             guard let id = row["id"], let site = OnlineSite(rawValue: row["source"] ?? ""),

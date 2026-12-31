@@ -63,3 +63,55 @@ extension Track {
         return coverURL.flatMap { RemoteCovers.isAllowed($0) ? $0 : nil }
     }
 }
+
+/// One reusable texture for the four quarters. The ordered addresses identify the pixels, not a row,
+/// playlist name or transient index. Smaller variants never replace sharper cached artwork.
+struct CoverComposition {
+    let tracks: [Track]
+    let size: CoverImageCache.Size
+    let key: String
+
+    var part: CoverImageCache.Size { size == .full ? .card : .row }
+
+    init?(_ tracks: [Track], size: CoverImageCache.Size) {
+        guard tracks.count == CoverArt.collageCount else { return nil }
+        let keys = tracks.compactMap(\.coverKey)
+        guard keys.count == tracks.count else { return nil }
+        self.tracks = tracks
+        self.size = size
+        key = "collage:" + keys.map { "\($0.utf8.count):\($0)" }.joined()
+    }
+
+    var picture: UIImage? {
+        for candidate in size.sharp {
+            if let image = ImageMemory.image(key, candidate) { return image }
+        }
+        return nil
+    }
+
+    /// Arrival of the last quarter triggers a single off-main render. No work for placeholders or partial hits.
+    func storeIfComplete() async {
+        guard !Task.isCancelled, picture == nil, tracks.allSatisfy({ $0.hasCachedArtwork(part) }) else { return }
+        _ = await RemoteCovers.local(key, size) {
+            let tiles = tracks.compactMap { track -> UIImage? in
+                guard track.hasCachedArtwork(part), let image = track.cachedArtwork(part)?.cgImage else { return nil }
+                let side = min(image.width, image.height)
+                let rect = CGRect(x: (image.width - side) / 2, y: (image.height - side) / 2, width: side, height: side)
+                return image.cropping(to: rect).map { UIImage(cgImage: $0) }
+            }
+            guard tiles.count == CoverArt.collageCount, !Task.isCancelled else { return nil }
+            let side = CGFloat(size.rawValue)
+            let half = side / 2
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let renderer = UIGraphicsImageRenderer(size: CGSize(width: side, height: side), format: format)
+            let image = renderer.image { _ in
+                for (index, tile) in tiles.enumerated() {
+                    tile.draw(in: CGRect(x: CGFloat(index % 2) * half, y: CGFloat(index / 2) * half, width: half, height: half))
+                }
+            }
+            if !Task.isCancelled { ImageMemory.keep(image, key, size) }
+            return image
+        }
+    }
+}

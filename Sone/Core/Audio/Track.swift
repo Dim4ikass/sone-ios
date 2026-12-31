@@ -24,6 +24,12 @@ struct Track: Identifiable, Equatable {
     var coverURL: String? = nil
     var playlistID: String? = nil
 
+    /// Artwork and playlist membership can change while audio is already prepared.
+    func hasSameAudio(as other: Track?) -> Bool {
+        guard let other else { return false }
+        return id == other.id && source == other.source
+    }
+
     var site: OnlineSite? {
         if case .online(let song) = source { return song.site }
         return nil
@@ -44,6 +50,12 @@ struct Track: Identifiable, Equatable {
         coverName.flatMap { CoverCache.image($0, size) } ?? coverURL.flatMap { RemoteCovers.stored($0, size) }
     }
 
+    /// Bounded prefetch and visible views use one decoder per artwork and pixel bucket.
+    func localArtwork(_ size: CoverImageCache.Size) async -> UIImage? {
+        guard let key = coverKey else { return nil }
+        return await RemoteCovers.local(key, size) { storedArtwork(size) }
+    }
+
     /// From memory alone, in any size: a picture that is there at once beats a sharper one that has to be read.
     func cachedArtwork(_ size: CoverImageCache.Size) -> UIImage? {
         coverName.flatMap { CoverImageCache.cached($0, size) } ?? coverURL.flatMap { CoverImageCache.cached($0, size) }
@@ -60,7 +72,7 @@ struct Track: Identifiable, Equatable {
     /// - Parameter pause: Before the network is asked. A row that only rushes by is cancelled within it.
     func loadArtwork(_ size: CoverImageCache.Size, pause: Duration = .zero) async -> UIImage? {
         guard !Task.isCancelled else { return nil }
-        if let artwork = storedArtwork(size) { return artwork }
+        if let artwork = await localArtwork(size) { return artwork }
         guard let coverURL else { return nil }
         if pause > .zero { try? await Task.sleep(for: pause) }
         guard !Task.isCancelled else { return nil }

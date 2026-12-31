@@ -19,9 +19,9 @@ struct AppearanceSection: View {
                         .settingsCard()
                 }
             }
-            WallpaperPicker().settingsCard()
+            WallpaperPicker()
             // The black canvas of Studio has nothing to blur, and a photo never takes the colors of a cover.
-            if choiceStore.mode == .classic || (choiceStore.showsStudioPhoto && appearance.photo != nil) {
+            if choiceStore.mode == .classic || (choiceStore.showsStudioPhoto && appearance.studio.photo != nil) {
                 sharpness.settingsCard()
             }
             if choiceStore.mode == .classic {
@@ -34,11 +34,13 @@ struct AppearanceSection: View {
 
     private var sharpness: some View {
         let title = localization[.wallpaperSharpness]
-        let selected = appearance.wallpaperBlurred
+        let studio = choiceStore.mode == .studio
+        let selected = studio ? appearance.studio.wallpaperBlurred : appearance.wallpaperBlurred
         return VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.subheadline.weight(.semibold)).accessibilityHidden(true)
             LensBar(items: [false, true], selection: selected, height: Metrics.touchTarget, onSelect: { blurred in
-                if appearance.wallpaperBlurred != blurred { appearance.wallpaperBlurred = blurred }
+                if studio { appearance.studio.wallpaperBlurred = blurred }
+                else if appearance.wallpaperBlurred != blurred { appearance.wallpaperBlurred = blurred }
             }) { blurred, marked in
                 Text(localization[blurred ? .wallpaperBlurred : .wallpaperSharp])
                     .font(.subheadline.weight(marked ? .semibold : .medium))

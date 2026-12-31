@@ -69,11 +69,19 @@ struct TrackMenu: View {
             }
         }
 
+        MixTrackActions(track: track)
+
         if recommendations.isDisliked(track) {
             Button { Task { await recommendations.allow(track) } } label: {
                 Label(localization[.allowAgain], systemImage: "arrow.uturn.backward")
             }
         } else {
+            Button { recommendations.rate(track, more: true, toasts: toasts, localization: localization) } label: {
+                Label(localization[.tasteMore], systemImage: "hand.thumbsup")
+            }
+            Button { recommendations.rate(track, more: false, toasts: toasts, localization: localization) } label: {
+                Label(localization[.tasteLess], systemImage: "hand.thumbsdown")
+            }
             Button { hide(blockArtist: false) } label: {
                 Label(localization[.dislike], systemImage: "minus.circle")
             }

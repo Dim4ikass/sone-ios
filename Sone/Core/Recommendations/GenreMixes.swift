@@ -18,7 +18,7 @@ extension MixKind {
     /// Nil for the mixes that follow the listener alone.
     var recipe: GenreRecipe? {
         switch self {
-        case .daily, .weekly, .releases:
+        case .flow, .daily, .weekly, .forYou, .forgotten, .releases:
             return nil
         case .hipHop:
             return GenreRecipe(genres: [116], stations: [30991], chart: 116, query: "hip hop rap official audio")
@@ -69,7 +69,7 @@ enum GenreMixes {
             guard let genres = kind.recipe?.genres else { continue }
             let personal = radios.filter { !$0.0.isDisjoint(with: genres) }.prefix(artistsPerMix).map(\.1)
             let songs = blend(inTurn(personal), catalog, seen: &seen, profile: profile)
-            if songs.count >= 8 { result[kind] = songs }
+            if !songs.isEmpty { result[kind] = songs }
         }
         return result
     }
@@ -78,20 +78,31 @@ enum GenreMixes {
     static func blend(
         _ personal: [OnlineTrack], _ catalog: [OnlineTrack], seen: inout Set<MixText.SongKey>, profile: MixProfile
     ) -> [OnlineTrack] {
-        var personal = personal[...]
-        var catalog = catalog[...]
+        var personal = ranked(personal, for: profile)[...]
+        var catalog = ranked(catalog, for: profile)[...]
         var counts: [String: Int] = [:]
         var result: [OnlineTrack] = []
         while result.count < length {
             let next = result.count % 2 == 0 ? personal.popFirst() ?? catalog.popFirst() : catalog.popFirst() ?? personal.popFirst()
             guard let song = next else { break }
-            let key = MixText.key(song.artist, song.title)
+            let key = MixIdentity.key(song.artist, song.title)
             guard counts[key.artist, default: 0] < songsPerArtist, profile.allows(artist: song.artist, title: song.title),
                   seen.insert(key).inserted else { continue }
             counts[key.artist, default: 0] += 1
             result.append(song)
         }
         return result
+    }
+
+    /// Keep a station's original order among equally fitting records.
+    private static func ranked(_ songs: [OnlineTrack], for profile: MixProfile) -> [OnlineTrack] {
+        let weighted = songs.enumerated().map { index, song -> (Int, OnlineTrack, Double) in
+            let artist = MixText.artistKey(song.artist)
+            let feedback = TasteFeedback.weight(artist: song.artist, title: song.title)
+            let taste = min(5, sqrt(profile.affinity[artist] ?? 0)) + feedback * 10
+            return (index, song, taste - (MixIdentity.isEdition(song.title) ? 2 : 0))
+        }
+        return weighted.sorted { ($1.2, $0.0) < ($0.2, $1.0) }.map { $0.1 }
     }
 
     // MARK: - Sources
@@ -159,7 +170,7 @@ extension LibraryDatabase {
     func save(_ mixes: [MixKind: [OnlineTrack]], profile: MixProfile, revision: String?) throws {
         let db = try open()
         try db.transaction {
-            guard try mixRevision() == revision else { return }
+            guard try mixRevision() == revision, profile.feedbackRevision == TasteFeedback.revision else { return }
             for (kind, songs) in mixes {
                 try db.rows("DELETE FROM mixes WHERE kind=?", [kind.rawValue])
                 try db.rows("INSERT INTO mixes(kind,updated_at,fallback) VALUES(?,unixepoch(),0)", [kind.rawValue])

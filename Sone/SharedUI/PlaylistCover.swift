@@ -10,8 +10,10 @@ extension LibraryStore {
     }
 
     private func newArt(of list: LibraryPlaylist) -> CoverArt {
-        if let own = list.customCover, PlaylistCoverStore.has(own) { return CoverArt(own: own) }
-        return art(ofSongs: list.entries.lazy.map(\.trackID))
+        var artwork = art(ofSongs: list.entries.lazy.map(\.trackID))
+        // Never stat files inside a view update. A missing file falls back to this same list's songs.
+        if let own = list.customCover, own.hasPrefix("ios:") { artwork.own = own }
+        return artwork
     }
 
     /// The first four different covers. With fewer of them, the first one stands alone.
@@ -42,8 +44,17 @@ struct ArtCover: View {
 
     /// Addresses of covers that did not load.
     @State private var failed: Set<String> = []
+    @State private var missingFile: String?
+    @Environment(\.coverRefresh) private var refresh
 
     var body: some View {
+        content.onChange(of: refresh) { _, _ in
+            if !failed.isEmpty { failed.removeAll() }
+            missingFile = nil
+        }
+    }
+
+    @ViewBuilder private var content: some View {
         let covers = art.shown(without: failed)
         if !art.isOfUser, covers.count < CoverArt.collageCount {
             CoverView(track: covers.first, cornerRadius: cornerRadius, size: size) { failed.insert($0) }
@@ -54,10 +65,16 @@ struct ArtCover: View {
                 .overlay {
                     if let picture = art.picture {
                         Image(uiImage: picture).resizable().scaledToFill()
-                    } else if let own = art.own {
-                        OwnCover(path: own, size: size)
+                    } else if let own = art.own, own != missingFile {
+                        OwnCover(path: own, size: size) { missingFile = own }
+                    } else if let composition = CoverComposition(covers, size: size) {
+                        if let picture = composition.picture {
+                            Image(uiImage: picture).resizable().scaledToFill()
+                        } else {
+                            collage(covers, composition)
+                        }
                     } else {
-                        collage(covers)
+                        CoverView(track: covers.first, cornerRadius: 0, size: size)
                     }
                 }
                 .clipShape(shape)
@@ -69,14 +86,12 @@ struct ArtCover: View {
     }
 
     /// - Parameter covers: Four of them, see `CoverArt.shown`.
-    private func collage(_ covers: [Track]) -> some View {
-        // A quarter is only half as wide.
-        let part = size == .full ? CoverImageCache.Size.card : .row
+    private func collage(_ covers: [Track], _ composition: CoverComposition) -> some View {
         return VStack(spacing: 0) {
             ForEach([0, 2], id: \.self) { row in
                 HStack(spacing: 0) {
-                    CoverView(track: covers[row], cornerRadius: 0, size: part) { failed.insert($0) }
-                    CoverView(track: covers[row + 1], cornerRadius: 0, size: part) { failed.insert($0) }
+                    CoverView(track: covers[row], cornerRadius: 0, size: composition.part, composition: composition) { failed.insert($0) }
+                    CoverView(track: covers[row + 1], cornerRadius: 0, size: composition.part, composition: composition) { failed.insert($0) }
                 }
             }
         }
@@ -87,6 +102,7 @@ struct ArtCover: View {
 private struct OwnCover: View {
     let path: String
     let size: CoverImageCache.Size
+    let unavailable: () -> Void
 
     @State private var held = HeldImage()
     @State private var arrivals = 0
@@ -105,8 +121,10 @@ private struct OwnCover: View {
         .animation(Motion.cover, value: picture == nil)
         .task(id: "\(size.rawValue) \(path)") {
             let (path, size) = (path, size)
-            let image = await Task.detached(priority: .userInitiated) { PlaylistCoverStore.image(path, size) }.value
-            guard !Task.isCancelled, let image, held.image(for: path) !== image else { return }
+            let image = await RemoteCovers.local(path, size) { PlaylistCoverStore.image(path, size) }
+            guard !Task.isCancelled else { return }
+            guard let image else { unavailable(); return }
+            guard held.image(for: path) !== image else { return }
             held.hold(image, for: path)
             arrivals += 1
         }

@@ -109,11 +109,27 @@ targets:
         APPLICATION_EXTENSION_API_ONLY: "YES"
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) SONE_CONTROLS_EXTENSION"
 
+  SoneLayoutTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [LayoutTests]
+    dependencies:
+      - target: Sone
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.dim4ikass.sone.layouttests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/Sone.app/Sone"
+        BUNDLE_LOADER: "$(TEST_HOST)"
+
 schemes:
   Sone:
     build:
       targets:
         Sone: all
+    test:
+      targets:
+        - SoneLayoutTests
     run:
       config: Debug
     archive:

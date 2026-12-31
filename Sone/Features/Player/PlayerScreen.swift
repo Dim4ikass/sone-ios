@@ -1,7 +1,6 @@
 import SwiftUI
 
-/// Full-screen player, moved by `PlayerLayer`. The controls fill the first page, lyrics, technical details and the
-/// artist follow below.
+/// PlayerLayer moves the controls, lyrics and track details as one sheet.
 struct PlayerScreen: View {
     @Environment(\.appDesign) private var design
     @EnvironmentObject private var audio: AudioEngineManager
@@ -12,7 +11,6 @@ struct PlayerScreen: View {
     @EnvironmentObject private var sound: SoundStore
     @Environment(\.colorScheme) private var colorScheme
 
-    /// Space at the edges of the display that the system needs.
     let insets: EdgeInsets
 
     @State private var isEqualizerPresented = false
@@ -21,14 +19,16 @@ struct PlayerScreen: View {
     @State private var isSpeedPresented = false
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.visualsPaused) private var paused
+    @Environment(\.playbackCovered) private var covered
     @State private var coverFocus = false
-    @State private var page: URL?
+    @State private var compact = false
+    @State private var page: (id: Track.ID, url: URL)?
     @StateObject private var lyrics = LyricsModel()
 
     static let pausedScale: CGFloat = 0.9
-    private static let titleChange: TimeInterval = 0.16
 
     var body: some View {
+        let ready = router.playerHasEntered
         PlayerFrame(insets: insets, coverFocus: coverFocus) {
             playerHeader
         } content: { floats, usesScrollHeader in
@@ -47,91 +47,100 @@ struct PlayerScreen: View {
                             let side = PlayerSpacing.coverSide(width: geometry.size.width, height: geometry.size.height - header - insets.bottom, design: design)
                             let extra = PlayerSpacing.extra(height: geometry.size.height - insets.bottom,
                                                             header: floats ? 0 : header, cover: side, design: design)
-                            let titleY = floats ? PlayerSpacing.neonTitle(height: geometry.size.height) : nil
-                            if design == .silk {
-                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom)
+                            let crop = floats ? PlayerSpacing.neonCrop(width: side, height: geometry.size.height) : nil
+                            if design == .scrapbook {
+                                ScrapbookPlayer(width: min(560, geometry.size.width), height: geometry.size.height - header - insets.bottom)
+                                services
+                            } else if design == .silk {
+                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom, header: header + 8)
                                 titles
                                 transport
                                 services
                             } else {
-                                cover(side: side, titleY: titleY)
-                                    .padding(.bottom, titleY.map { $0 - side - 16 } ?? 0)
+                                if let crop {
+                                    cover(side: side, crop: crop)
+                                        .frame(width: side, height: crop, alignment: .top)
+                                        .clipped()
+                                } else {
+                                    cover(side: side)
+                                }
                                 titles.padding(.top, floats ? 0 : extra * 0.6)
                                 SeekBar().padding(.top, floats ? 12 + extra * 0.6 : 0)
                                 transport.padding(.top, extra * 0.4)
                                 services
                             }
-                            // Reserve the entire lyrics card on the first frame, even on a cache miss.
-                            if audio.currentTrack != nil {
-                                LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) {
-                                    isLyricsPresented = true
-                                }
-                                .padding(.top, 24)
-                            }
                             LazyVStack(spacing: spacing) {
-                                EngineStatusView().padding(Metrics.margin).glassPanel()
-                                if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
+                                if audio.currentTrack != nil {
+                                    LyricsCard(content: lyrics.content, textID: lyrics.textID, shareTitle: shareText) { isLyricsPresented = true }
+                                        .padding(.top, 24)
+                                }
+                                if ready {
+                                    EngineStatusView().padding(Metrics.margin).glassPanel()
+                                    if let name = audio.currentTrack?.artist.flatMap(Credits.primary) { AboutArtistCard(name: name) }
+                                }
                             }
+                            .modifier(DetailPosition(compact: $compact, top: insets.top))
                         }
                         .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * PlayerSpacing.sideMargin) : nil)
                         .padding(.horizontal, PlayerSpacing.sideMargin)
-                        .padding(.top, floats ? -(insets.top + PlayerHeader.barHeight) : 8)
+                        .padding(.top, floats || design == .silk ? 0 : 8)
                         .padding(.bottom, 24 + insets.bottom)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
                         .background { FeedMomentum() }
                     }
                     .scrollIndicators(.hidden)
-                    .modifier(PlayerScrollEdge(enabled: usesScrollHeader, top: insets.top, header: playerHeader))
+                    .modifier(PlayerScrollEdge(enabled: usesScrollHeader, floating: floats || (usesScrollHeader && design == .silk), top: insets.top, header: playerHeader))
+                    .coordinateSpace(.named(DetailPosition.space))
                 }
             }
         }
         .tint(theme.accent(for: colorScheme))
-        // The lyrics cover everything. Queue and speed leave the upper half of the player in sight.
-        .environment(\.visualsPaused, paused || isLyricsPresented)
+        .environment(\.visualsPaused, paused || isLyricsPresented || isEqualizerPresented)
+        .environment(\.playbackCovered, covered || isLyricsPresented || isEqualizerPresented)
         .onChange(of: router.isPlayerPresented) { _, isPresented in
             guard !isPresented else { return }
-            // Focus is discarded with the sheet after the closing animation.
             isEqualizerPresented = false
             isLyricsPresented = false
             isQueuePresented = false
             isSpeedPresented = false
         }
-        .task(id: LyricsModel.Request(track: audio.currentTrack?.id, attempt: lyrics.attempt)) {
+        .task(id: ready ? LyricsModel.Request(track: audio.currentTrack?.id, attempt: lyrics.attempt) : nil) {
+            guard ready else { return }
             lyrics.clear()
             await audio.waitForSkips()
             if !Task.isCancelled { await lyrics.load(for: audio.currentTrack) }
         }
-        .task(id: audio.currentTrack?.id) {
+        .task(id: ready ? audio.currentTrack?.id : nil) {
+            guard ready else { return }
             page = nil
             await audio.waitForSkips()
             guard !Task.isCancelled, let track = audio.currentTrack else { return }
             let found = try? await LibraryDatabase.shared.page(of: track.id)
-            if !Task.isCancelled { page = found ?? nil }
+            if !Task.isCancelled, track.id == audio.currentTrack?.id, let found { page = (track.id, found) }
         }
+        .onChange(of: isEqualizerPresented || isLyricsPresented || isSpeedPresented || isQueuePresented, initial: true) { _, shown in
+            router.playerPanelPresented = shown
+        }
+        .onDisappear { router.playerPanelPresented = false }
         .sheet(isPresented: $isEqualizerPresented) {
             NavigationStack { EqualizerScreen(isSheet: true) }
                 .tint(theme.accent(for: colorScheme))
         }
-        .sheet(isPresented: $isLyricsPresented) {
-            LyricsScreen(model: lyrics)
-                .tint(theme.accent(for: colorScheme))
-        }
-        .sheet(isPresented: $isSpeedPresented) {
-            SpeedSheet()
-                .tint(theme.accent(for: colorScheme))
-        }
-        .sheet(isPresented: $isQueuePresented) {
-            QueueSheet()
-                .tint(theme.accent(for: colorScheme))
-        }
+        .sheet(isPresented: $isLyricsPresented) { LyricsScreen(model: lyrics).tint(theme.accent(for: colorScheme)) }
+        .sheet(isPresented: $isSpeedPresented) { SpeedSheet().tint(theme.accent(for: colorScheme)) }
+        .sheet(isPresented: $isQueuePresented) { QueueSheet().tint(theme.accent(for: colorScheme)) }
     }
 
-    private var playerHeader: some View {
+    @ViewBuilder private var playerHeader: some View {
+        if compact && !coverFocus { ReadingHeader(showQueue: { isQueuePresented = true }) } else { normalHeader }
+    }
+
+    private var normalHeader: some View {
         PlayerHeader(
             title: localization[audio.currentTrack == nil ? .nothingPlaying : .nowPlaying],
-            radioTitle: radioTitle,
-            onRadioTap: radioArtist.map { link in { router.open(.artist(link)) } }
+            radioTitle: radioTitle, paper: design == .scrapbook,
+            onRadioTap: PlayerHeader.radioArtist(audio.radioSource).map { link in { router.open(.artist(link)) } }
         )
         .overlay(alignment: .leading) {
             RoundGlassButton(symbolName: coverFocus ? "arrow.down.right.and.arrow.up.left" : "rectangle.stack",
@@ -142,18 +151,21 @@ struct PlayerScreen: View {
         }
     }
 
-    private func cover(side: CGFloat, titleY: CGFloat? = nil) -> some View {
-        InteractiveCover(side: side, peeks: coverFocus) { track in
+    private func cover(side: CGFloat, crop: CGFloat? = nil) -> some View {
+        let inset = PlayerSpacing.artInset(side: side, design: design)
+        return InteractiveCover(side: side, peeks: coverFocus, spacing: crop == nil ? 24 : 0) { track in
             if design.isStudio {
-                PlayerArtwork(track: track, design: design, side: side, titleY: titleY, headerHeight: insets.top + PlayerHeader.barHeight)
+                PlayerArtwork(track: track, design: design, side: side)
             } else if design == .blockworld {
                 CoverView(track: track, cornerRadius: 0, showsProgress: true)
                     .modifier(BlockJukebox(side: side))
             } else {
                 CoverView(track: track, cornerRadius: Metrics.panelRadius, showsProgress: true)
+                    .overlay { if design == .liquidGlass { ArtworkLight(design: design) } }
             }
         }
         .frame(width: side, height: side)
+        .modifier(ArtworkEndpoint(inset: inset, cropHeight: crop))
         .shadow(color: Self.coverShadow(isDark: colorScheme == .dark), radius: design == .neon ? 0 : 18, y: design == .neon ? 0 : 10)
         .scaleEffect(audio.isActive || design.isStudio ? 1 : Self.pausedScale)
         .animation(reduced ? nil : Motion.smooth, value: audio.isActive)
@@ -166,8 +178,7 @@ struct PlayerScreen: View {
 
     private var titles: some View {
         HStack(spacing: 0) {
-            // The titles change where they stand. The buttons beside them begin where the text is cut off.
-            TrackTurn(track: audio.currentTrack, style: .text(duration: Self.titleChange)) { track in
+            TrackTurn(track: audio.currentTrack, style: .text(duration: 0.16)) { track in
                 VStack(alignment: .leading, spacing: 4) {
                     let text = track.map { localization.title(of: $0) } ?? localization[.nothingPlaying]
                     if design == .blockworld && text.count <= 14 {
@@ -228,7 +239,7 @@ struct PlayerScreen: View {
 
     private var services: some View {
         HStack(spacing: 6) {
-            OutputPill(borderless: design != .silk)
+            OutputPill(borderless: design != .silk, album: design == .scrapbook)
             Spacer(minLength: 0)
             GlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
@@ -248,7 +259,7 @@ struct PlayerScreen: View {
             isEqualizerPresented = true
         }
         .foregroundStyle(sound.equalizer.isEnabled ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
-        RoundShareButton(url: page, text: shareText, title: localization[.share])
+        RoundShareButton(url: page?.id == audio.currentTrack?.id ? page?.url : nil, text: shareText, title: localization[.share])
             .disabled(audio.currentTrack == nil)
     }
 
@@ -260,17 +271,8 @@ struct PlayerScreen: View {
         }
     }
 
-    private var radioArtist: ArtistLink? {
-        guard let source = audio.radioSource else { return nil }
-        switch source {
-        case .track(_, _, let artist): return artist.flatMap(Credits.primary).map { ArtistLink(name: $0) }
-        case .artist(let name, let deezerID): return ArtistLink(name: name, deezerID: deezerID)
-        }
-    }
-
     private var shareText: String {
         guard let track = audio.currentTrack else { return "" }
         return "\(localization.title(of: track)) – \(localization.artist(of: track))"
     }
-
 }

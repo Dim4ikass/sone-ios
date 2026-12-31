@@ -6,6 +6,8 @@ struct ArtistsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     @State private var artists: [LibraryArtist]?
+    @StateObject private var display = LibraryDisplay()
+    @State private var preview: LibraryArtist?
     @State private var text = ""
     @State private var order = ListOrder.title
     @State private var memo = Memo<ArrangeKey, [LibraryArtist]>()
@@ -23,24 +25,29 @@ struct ArtistsScreen: View {
                     ListTools(text: $text, order: $order, orders: [.title, .newest, .oldest])
                     if shown.isEmpty { NothingFound() }
                 }
-                LazyVStack(spacing: 0) {
-                    ForEach(shown) { artist in
-                        NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name, deezerID: artist.deezerID))) {
-                            CatalogRow(
-                                art: CoverArt(library.portrait(of: artist)),
-                                title: artist.name,
-                                subtitle: localization[.following],
-                                isRound: true
-                            )
+                CatalogItems(display: display, items: shown, order: order, name: { $0.name }) { artist in
+                    let art = CoverArt(library.portrait(of: artist))
+                    NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name, deezerID: artist.deezerID))) {
+                        if display.grid {
+                            CoverCard(art: art, title: artist.name, subtitle: localization[.following], isRound: true, width: nil)
+                        } else {
+                            CatalogRow(art: art, title: artist.name, subtitle: localization[.following], isRound: true)
                         }
-                        .buttonStyle(.pressable)
-                        .contextMenu { PinButton(pin: Pin(artist)) }
+                    }
+                    .buttonStyle(.pressable)
+                    .contextMenu {
+                        Button(localization[.coverPreview]) { preview = artist }
+                        PinButton(pin: Pin(artist))
                     }
                 }
-                .listCard(isShown: !shown.isEmpty)
             } else {
                 LoadingRows()
             }
+        }
+        .modifier(LibraryIndex(display: display))
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { LibraryDisplayButton(display: display) } }
+        .fullScreenCover(item: $preview) { artist in
+            ArtworkPreview(art: CoverArt(library.portrait(of: artist)), title: artist.name)
         }
         .task(id: Request(revision: library.revision, subscriptions: recommendations.subscriptions)) {
             let result = try? await LibraryDatabase.shared.followedArtists(recommendations.subscriptions)
@@ -61,6 +68,8 @@ struct AlbumsScreen: View {
     @EnvironmentObject private var localization: LocalizationManager
 
     @State private var albums: [LibraryAlbum]?
+    @StateObject private var display = LibraryDisplay(grid: true)
+    @State private var preview: LibraryAlbum?
     @State private var text = ""
     @State private var order = ListOrder.title
     @State private var memo = Memo<ArrangeKey, [LibraryAlbum]>()
@@ -80,23 +89,30 @@ struct AlbumsScreen: View {
                     ListTools(text: $text, order: $order, orders: [.title, .artist, .newest, .oldest])
                     if shown.isEmpty { NothingFound() }
                 }
-                LazyVGrid(columns: CardGrid.columns, spacing: Metrics.margin) {
-                    PaperForEach(shown) { album in
-                        NavigationLink(value: album.route) {
-                            CoverCard(
-                                track: library.picture(of: album),
-                                title: album.title,
-                                subtitle: album.artist,
-                                width: nil
-                            )
+                CatalogItems(display: display, items: shown, order: order,
+                             name: { [order] in order == .artist ? $0.artist : $0.title }) { album in
+                    let art = CoverArt(library.picture(of: album))
+                    NavigationLink(value: album.route) {
+                        if display.grid {
+                            CoverCard(art: art, title: album.title, subtitle: album.artist, width: nil)
+                        } else {
+                            CatalogRow(art: art, title: album.title, subtitle: album.artist)
                         }
-                        .buttonStyle(.pressable)
-                        .contextMenu { PinButton(pin: Pin(album)) }
+                    }
+                    .buttonStyle(.pressable)
+                    .contextMenu {
+                        Button(localization[.coverPreview]) { preview = album }
+                        PinButton(pin: Pin(album))
                     }
                 }
             } else {
                 LoadingRows()
             }
+        }
+        .modifier(LibraryIndex(display: display))
+        .toolbar { ToolbarItem(placement: .topBarTrailing) { LibraryDisplayButton(display: display) } }
+        .fullScreenCover(item: $preview) { album in
+            ArtworkPreview(art: CoverArt(library.picture(of: album)), title: album.title)
         }
         .task(id: library.revision) {
             let result = try? await LibraryDatabase.shared.likedAlbums(library.data.likedAlbums)

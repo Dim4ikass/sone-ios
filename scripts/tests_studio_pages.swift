@@ -13,6 +13,7 @@ func testStudioPages() {
     let remote = Track(id: "c", source: .online(OnlineReference(site: .deezer, id: "2")), title: "Rain",
                        artist: "Nord", duration: 55, coverName: nil)
     let tracks = [file, saved, remote]
+    testLibraryPreferences(tracks)
     check(StudioArtistStations.artists(tracks).map(\.id) == ["a", "c"], "Studio: one radio seed per artist")
     let artistSeed = StudioRadioSeed.artist(ArtistLink(name: "Nord", deezerID: 8))
     let trackSeed = StudioRadioSeed.track(saved)
@@ -37,6 +38,8 @@ func testStudioPages() {
     check(router[path: .home].isEmpty && router.isAtFirstScreen, "Studio: retap dismisses both radio detail types")
 
     let lists = (0..<8).map { LibraryPlaylist(id: String($0), title: "Mix \($0)", entries: []) }
+    check(PinStore.moving(lists, from: IndexSet(integer: 1), to: 4).map(\.id).prefix(4) == ["0","2","3","1"],
+          "pins: reorder without dropping or copying an item")
     let album = LibraryAlbum(id: "dämmerung\nnord", title: "Dämmerung", artist: "Nord", trackIDs: ["a"])
     let artist = LibraryArtist(id: "nord", name: "Nord", trackIDs: ["c"])
     let pins = lists.map { StartPin(.playlist($0.id)) }
@@ -99,4 +102,72 @@ func testStudioPages() {
           "Studio: local search combines artist and title and honors active filter")
     check(page(.playlists, query: "Mix 7").entries.map(\.id) == [Pin(lists[7]).id],
           "Studio: selected playlist filter excludes other matching types")
+}
+
+@MainActor
+private func testLibraryPreferences(_ tracks: [Track]) {
+    let suite = "sone.test.preferences." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let router = AppRouter(defaults: defaults)
+    router.select(.library)
+    let fresh = AppRouter(defaults: defaults)
+    check(fresh.tab == .library && fresh.isAtFirstScreen && !fresh.isPlayerPresented, "navigation: last tab only")
+    let names = ["Ècho", "Élan", "Бетон", "99", "Zebra"] + Array(repeating: "Zulu", count: 15)
+    let letters = LibraryLetter.sections(names, key: { $0 }, name: { $0 })
+    check(letters.map(\.title) == ["E","Б","#","Z"] && letters.last?.id == "Zebra",
+          "index: diacritics, Cyrillic and numbers target the first visible matching item")
+    check(LibraryLetter.sections(["a","b"], key: { $0 }, name: { $0 }).isEmpty,
+          "index: no rail in short lists")
+    let display = LibraryDisplay()
+    display.mark("song", visible: true)
+    display.toggle()
+    check(display.grid && display.target == "song", "library: preserve visible identity when switching layouts")
+    let pins = StartPinStore(defaults: defaults)
+    pins.show([StartPin(.favorites), StartPin(.playlist("2")), StartPin(.favorites), StartPin(.playlist("3"))])
+    pins.move(IndexSet(integer: 2), to: 0)
+    check(StartPinStore(defaults: defaults).pins.map(\.id) == ["playlist\n3","favorites","playlist\n2"],
+          "home: stable pin order survives a restart and de-duplicates sync input")
+    var layout = FeedOrder<StudioShelfKind>()
+    layout.reorder(IndexSet(integer: 2), 0)
+    layout[shows: .mixes] = false
+    layout.save(defaults)
+    check(FeedOrder<StudioShelfKind>.load(defaults) == layout && HomeLayout.load(defaults) == HomeLayout(),
+          "Studio Home: order and hidden sections survive independently")
+    let url = URL(string: "https://example.test")!
+    let a = SyncAccount(url: url, profileID: "one", name: "One")
+    let b = SyncAccount(url: url, profileID: "two", name: "Two")
+    defaults.set(["unclaimed"], forKey: "searchHistory")
+    SyncAccount.save(a, to: defaults)
+    let store = SearchStore(defaults: defaults)
+    check(store.history.queries.isEmpty, "search: old history was never attributed to a connected account")
+    store.query = "wind"
+    store.remember(tracks[1])
+    store.remember()
+    let delayed = store.captureSelection()
+    check(store.history.art["wind"] == "b", "search: the selected second result survives a second tap callback")
+    SyncAccount.save(b, to: defaults)
+    store.select(b)
+    store.query = "wind"
+    delayed(tracks[0])
+    check(store.history.queries.isEmpty && store.historyArt.isEmpty && store.library.isEmpty && !store.isSearching,
+          "search: no in-memory art or late selections cross into the new account")
+    check(SearchStore(defaults: defaults).history.queries.isEmpty, "search: isolation survives restart")
+    store.remember(tracks[2])
+    store.select(a)
+    check(store.history.art["wind"] == "b" && SearchStore(defaults: defaults).history.art["wind"] == "c",
+          "search: the same query may have different artwork on two accounts")
+    store.forget("wind")
+    check(store.history.art.isEmpty && defaults.stringArray(forKey: "searchHistory") == ["unclaimed"],
+          "search: removing one item removes its art and leaves old data untouched")
+    check(LocalSpelling.matches(["муызка"], words: ["музыка"]) &&
+          !LocalSpelling.matches(["abc"], words: ["abd"]) &&
+          !LocalSpelling.matches(["wind", "nord"], words: ["wing", "word"]),
+          "search: one adjacent transposition, no short or repeated guesses")
+    var queue = PlaybackQueue(list: tracks, positions: [2,0,1], current: 0, shuffle: .normal, repeatMode: .off)
+    check(queue.following == 2 && queue[2].id == tracks[1].id, "queue: next uses actual shuffle order")
+    queue.repeatMode = .all
+    check(queue.following == 2, "queue: repeat all still advances")
+    queue.repeatMode = .one
+    check(queue.following == queue.index && queue.skipTarget == 2, "queue: repeat one preserves manual skip")
 }

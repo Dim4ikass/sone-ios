@@ -37,6 +37,7 @@ struct RootView: View {
             ZStack {
                 TabPages(pager: pager, drawer: drawer)
                     .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.playerHasEntered)
+                    .environment(\.playbackCovered, car.isPresented || router.menuRoot != nil || router.quickAdd != nil)
                     .accessibilityHidden(router.isDrawerOpen || router.menuRoot != nil || router.isPlayerPresented)
                 DrawerLayer(pull: drawer)
                     .environment(\.visualsPaused, car.isPresented || router.menuRoot != nil || router.playerHasEntered)
@@ -48,6 +49,7 @@ struct RootView: View {
             .modifier(BehindPlayer(sheet: lift.sheet))
             PlayerLayer()
                 .environment(\.visualsPaused, car.isPresented)
+                .environment(\.playbackCovered, car.isPresented || router.quickAdd != nil)
                 .accessibilityHidden(car.isPresented)
             CarModeLayer()
             ToastLayer()
@@ -60,9 +62,8 @@ struct RootView: View {
                 .tint(theme.accent(for: colorScheme))
         }
         .modifier(WhatsNewPresentation(isBlocked: $isBackupQuestionPresented, isLinkOpen: $isSyncQuestionPresented))
-        .tint(theme.accent(for: colorScheme))
         .modifier(DesignRoot())
-        .onChange(of: colorScheme, initial: true) { _, scheme in container.appearance.show(scheme) }
+        .modifier(PlayerStatusContrast(lift: lift))
     }
 
     @ViewBuilder private var surface: some View {

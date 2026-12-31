@@ -18,7 +18,10 @@ final class AppContainer: ObservableObject {
     let library = LibraryStore()
     let playlistOrders = PlaylistOrders()
     lazy var imports = ImportExecution(library: library, strings: localization)
-    let recommendations = RecommendationStore()
+    let recommendations: RecommendationStore = {
+        TasteFeedback.select(SyncAccount.load(from: .standard))
+        return RecommendationStore()
+    }()
     let search = SearchStore()
     let sound = SoundStore()
     let sleepTimer = SleepTimer()
@@ -34,7 +37,7 @@ final class AppContainer: ObservableObject {
     let toasts = ToastCenter()
     let sync = SyncService()
     let reset = DataResetService()
-    let router = AppRouter()
+    let router = AppRouter(defaults: .standard)
 
     /// What rows and buttons see of the player.
     let focus: PlaybackFocus
@@ -49,7 +52,8 @@ final class AppContainer: ObservableObject {
 
     /// See `rememberPlayback`.
     var isPlaybackRestored = false
-    var rememberedQueue: PlaybackMemory.Queue?
+    var queueSnapshot = PlaybackMemory.Snapshot()
+    var rememberedQueue: PlaybackMemory.Queue? { queueSnapshot.queue }
     var rememberedPlace: PlaybackMemory.Place?
     var memoryTask: Task<Void, Never>?
     var queueTask: Task<Void, Never>?
@@ -72,7 +76,10 @@ final class AppContainer: ObservableObject {
             )
         }
 
-        audio.onListen = { [library] session in library.record(session) }
+        audio.onListen = { [library, recommendations] session in
+            library.record(session)
+            if session.seconds > 0 { recommendations.noteKnown(session.track) }
+        }
 
         sound.onChange = { [audio] equalizer, enhancements in audio.apply(equalizer, enhancements) }
         Task { [sound] in await sound.load() }
@@ -127,13 +134,22 @@ final class AppContainer: ObservableObject {
 
         // The first value is the empty library before it was read.
         library.$data.dropFirst()
-            .sink { [pins, startPins] data in
+            .sink { [pins, startPins, recommendations] data in
+                recommendations.libraryChanged(data)
                 let playlists = Set(data.playlists.map(\.id))
                 pins.keep(playlists: playlists)
                 startPins.keep(playlists: playlists)
             }
             .store(in: &cancellables)
         library.onCovers = { [audio] covers in audio.show(covers: covers) }
+        library.onRemoval = { [weak library, toasts, localization] removed in
+            let undo = ToastCenter.Action(title: localization[.undo]) { [weak library] in
+                Task { await library?.change { try await $0.restoreRemoval(removed) } }
+            }
+            let liked = removed.playlist == nil
+            toasts.show(localization[liked ? .unliked : .removedSongs],
+                        symbolName: liked ? "heart.slash.fill" : "text.badge.minus", action: undo)
+        }
         downloads.onChange = { [library] in await library.reloadDownloads() }
         downloads.onLimit = { [toasts, localization] in toasts.show(localization[.quotaReached]) }
         downloads.onFinish = { [toasts, localization] count in
@@ -232,27 +248,30 @@ final class AppContainer: ObservableObject {
             return
         }
         let key = ThemeManager.trackSampleKey(id: track.id, source: source)
-        // The previous colors stay until the new ones are known, otherwise the player would flash.
         theme.awaitCover(key: key)
         coverTask = Task { [weak self, audio] in
-            await audio.waitForSkips()
             guard !Task.isCancelled else { return }
-            let neighbors = audio.queue.neighbors
             let image = await track.loadArtwork(.full)
-            guard !Task.isCancelled, let self, !isRadioShown else { return }
+            guard !Task.isCancelled, let self, !isRadioShown,
+                  audio.currentTrack?.id == track.id, audio.currentTrack?.coverKey == track.coverKey else { return }
             if let image {
                 theme.updateCover(image, key: key)
                 audio.updateNowPlaying()
             } else {
                 theme.clearCover()
             }
-            // The next steps through the queue then find their covers in memory, the nearest two in full size.
+            // Defer speculative work only. The new cover and its palette are already available.
+            await audio.waitForSkips()
+            guard !Task.isCancelled, audio.currentTrack?.id == track.id else { return }
+            let neighbors = audio.queue.neighbors
+            guard !ProcessInfo.processInfo.isLowPowerModeEnabled, !library.importConstrained else { return }
             for neighbor in neighbors.prefix(2) where !Task.isCancelled && neighbor.cachedArtwork(.full) == nil {
-                guard NetworkStatus.shared.isUnmeteredWiFi else { break }
+                guard NetworkStatus.shared.isUnmeteredWiFi, !library.isImporting else { break }
                 _ = await neighbor.loadArtwork(.full)
             }
             for neighbor in neighbors where !Task.isCancelled && neighbor.cachedArtwork(.row) == nil {
-                _ = await neighbor.loadArtwork(.row)
+                if library.isImporting { _ = await neighbor.localArtwork(.row) }
+                else { _ = await neighbor.loadArtwork(.row) }
             }
         }
     }

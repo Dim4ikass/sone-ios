@@ -4,6 +4,7 @@ import SwiftUI
 struct PlayerFocus<Artwork: View, Services: View>: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.appDesign) private var design
     @ObservedObject var model: LyricsModel
     let size: CGSize
     let bottom: CGFloat
@@ -54,10 +55,12 @@ struct PlayerFocus<Artwork: View, Services: View>: View {
                 Text(localization.title(of: track))
                     .font(.headline)
                     .lineLimit(1)
+                    .playerPaperLabel(design == .scrapbook)
                 Text(localization.artist(of: track))
                     .font(.subheadline)
                     .lineLimit(1)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(design == .scrapbook ? RGB(0x38291E).color : Color.secondary)
+                    .playerPaperLabel(design == .scrapbook)
             }
             SeekBar()
             HStack(spacing: 20) {

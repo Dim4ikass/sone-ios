@@ -31,7 +31,7 @@ enum AutoplayService {
 
     /// "Song (Official Video)" and "Song" are the same recording.
     private static func key(_ artist: String, _ title: String) -> String {
-        "\(SongText.fold(MixText.artistKey(Credits.primary(artist) ?? artist)))\u{1F}\(SongText.bareTitle(title))"
+        MixIdentity.key(artist, title).stored
     }
 
     private static func fromDeezer(_ seed: Track) async throws -> [OnlineTrack] {

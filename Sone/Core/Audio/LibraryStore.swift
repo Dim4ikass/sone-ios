@@ -41,16 +41,16 @@ final class LibraryStore: ObservableObject {
     @Published var duplicateQuestion: DuplicateQuestion?
     /// Screens that can show the question. The last one lies on top.
     var duplicateHosts: [UUID] = []
-    /// Receives the number of new songs after every import of files.
     var onFilesImported: ((Int) -> Void)?
     var onImport: ((ImportReport) -> Void)?
     var onImportFailure: ((L10nKey) -> Void)?
-    /// Receives covers that were found later, by the ID of the song.
     var onCovers: (([String: String]) -> Void)?
+    var onRemoval: ((LibraryRemoval) -> Void)?
     let db = LibraryDatabase.shared
     var coverTask: Task<Void, Never>?
     /// Songs that were asked for since the launch.
     var coverAttempts: Set<String> = []
+    var requestedCovers: [String] = []
     var tracks: [Track] { data.tracks }
     var isImporting: Bool { importID != nil }
 
@@ -136,8 +136,9 @@ final class LibraryStore: ObservableObject {
         isBusy = true
         defer { isBusy = false }
         do {
-            let favorites = try await db.toggleFavorite(id)
-            data.favorites = favorites
+            let result = try await db.editFavorite(id)
+            data.favorites = result.ids
+            if let removed = result.removed { onRemoval?(removed) }
             // A like brings a song from the internet into the library.
             if data.items[id] == nil { data = try await db.snapshot() }
         } catch { problem = .libraryFailure }
@@ -221,6 +222,7 @@ final class LibraryStore: ObservableObject {
         coverTask?.cancel()
         coverTask = nil
         coverAttempts = []
+        requestedCovers = []
         do {
             try await db.reset()
             problem = nil

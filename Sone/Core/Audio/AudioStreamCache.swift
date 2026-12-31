@@ -46,6 +46,7 @@ actor AudioStreamCache {
 
     /// Returns as soon as the first piece is there.
     func open(_ track: Track) async throws -> Stream {
+        try Task.checkCancellation()
         try prepare()
         let quality = NetworkStatus.shared.streamQuality
         guard let name = track.storageName else { throw OnlineFailure.unavailable }
@@ -92,6 +93,7 @@ actor AudioStreamCache {
 
     /// Protects these tracks and stops all other downloads.
     func keep(_ tracks: [Track]) {
+        if Task.isCancelled && !tracks.isEmpty { return }
         kept = Set(tracks.compactMap(\.storageName))
         for (name, download) in downloads where !kept.contains(name) {
             download.opening.cancel()
@@ -169,7 +171,9 @@ actor AudioStreamCache {
         do {
             while let piece = file.missingPiece() {
                 try Task.checkCancellation()
-                try file.write(try await audio.load(file.layout.range(of: piece)), piece: piece)
+                let bytes = try await audio.load(file.layout.range(of: piece))
+                try Task.checkCancellation()
+                try file.write(bytes, piece: piece)
             }
             // Open readers keep their access, renaming does not touch the content.
             return try store(file.url, as: name, audio.quality, audio.fileExtension)

@@ -1,24 +1,18 @@
 import SwiftUI
 
-/// The large cover of the player. A swipe to the side pulls the real cover of the neighbor in the queue along with the
-/// finger. Changes that do not come from the finger turn the page as before, see `TrackTurn`.
-///
-/// With "reduce motion" nothing follows the finger. The swipe still works and both covers fade into each other.
+/// Preview the actual neighbor under the finger. Release commits picture and metadata together.
 struct InteractiveCover<Cover: View>: View {
     /// The covers as they were when the finger took them.
     private struct Strip {
         let previous: Track?
         let current: Track?
         let next: Track?
-        /// 1 for the next track and -1 for the previous one, once the finger has let go to change it.
-        var step = 0
-
-        var incoming: Track? { step > 0 ? next : previous }
+        var revealed = 0
     }
 
     private struct Touch {
         /// The track that played when the finger went down.
-        let track: Track.ID?
+        let anchor: StudioAnchor
         /// Where the strip was at that moment, before any resistance.
         let grip: CGFloat
         /// The track has changed below the finger. The rest of this movement means nothing.
@@ -28,8 +22,11 @@ struct InteractiveCover<Cover: View>: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.visualsPaused) private var paused
+    @Environment(\.scenePhase) private var phase
 
     private let side: CGFloat
+    private let height: CGFloat
     private let peeks: Bool
     private let spacing: CGFloat
     private let content: (Track?) -> Cover
@@ -49,8 +46,9 @@ struct InteractiveCover<Cover: View>: View {
     ///   - peeks: The neighbors can be seen all the time, small and pale.
     ///   - spacing: Room between two covers on their way.
     ///   - content: One cover. Built for the neighbors as well.
-    init(side: CGFloat, peeks: Bool = false, spacing: CGFloat = 24, @ViewBuilder content: @escaping (Track?) -> Cover) {
+    init(side: CGFloat, height: CGFloat? = nil, peeks: Bool = false, spacing: CGFloat = 24, @ViewBuilder content: @escaping (Track?) -> Cover) {
         self.side = side
+        self.height = height ?? side
         self.peeks = peeks
         self.spacing = spacing
         self.content = content
@@ -63,26 +61,34 @@ struct InteractiveCover<Cover: View>: View {
         ZStack {
             // Without peeks the neighbors exist only while they move.
             if let shown = strip ?? (peeks ? neighbors : nil) {
-                neighbor(shown.previous, at: -1)
-                neighbor(shown.next, at: 1)
+                if peeks || shown.revealed < 0 { neighbor(shown.previous, at: -1) }
+                if peeks || shown.revealed > 0 { neighbor(shown.next, at: 1) }
             }
             placed(
                 TrackTurn(track: strip?.current ?? audio.currentTrack, handover: handover, style: .page, content: content),
                 at: 0
             )
         }
-        .frame(width: side, height: side)
+        .frame(width: side, height: height)
         .reports(shift, to: live)
         .contentShape(Rectangle())
         .gesture(DirectionalPan(
             axis: .horizontal,
             isExclusive: true,
-            canBegin: { _, _ in audio.currentTrack != nil },
+            canBegin: { value, _ in
+                !paused && phase == .active && audio.currentTrack != nil &&
+                    audio.currentTrack?.id == audio.queue.current?.id && StudioMotion.horizontal(value.velocity)
+            },
             onChange: drag,
             onEnd: release
         ))
         .sensoryFeedback(.impact(weight: .light), trigger: swipes)
         .onChange(of: audio.currentTrack?.id) { _, _ in trackChanged() }
+        .onChange(of: StudioAnchor(audio.queue)) { _, now in
+            if let touch, touch.anchor != now { invalidate() }
+        }
+        .onChange(of: paused || phase != .active) { _, stopped in if stopped { invalidate() } }
+        .onChange(of: reduceMotion) { _, _ in invalidate() }
         .onDisappear(perform: letGo)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(localization[.swipeArtCover])
@@ -94,6 +100,7 @@ struct InteractiveCover<Cover: View>: View {
             @unknown default: break
             }
         }
+        .modifier(OpenArtwork())
     }
 
     // MARK: - Covers
@@ -102,9 +109,9 @@ struct InteractiveCover<Cover: View>: View {
     private var neighbors: Strip {
         let queue = audio.queue
         return Strip(
-            previous: audio.canSkipToPrevious ? queue[queue.index - 1] : nil,
+            previous: audio.canSkipToPrevious ? StudioMotion.neighbor(-1, in: queue) : nil,
             current: audio.currentTrack,
-            next: queue.skipTarget.map { queue[$0] }
+            next: StudioMotion.neighbor(1, in: queue)
         )
     }
 
@@ -123,7 +130,7 @@ struct InteractiveCover<Cover: View>: View {
         let place = slot + shift / pitch
         let away = min(1, abs(place))
         return page
-            .frame(width: side, height: side)
+            .frame(width: side, height: height)
             .scaleEffect(peeks ? 1 - 0.3 * away : 1)
             .opacity(peeks ? 1 - 0.45 * Double(away) : 1)
             .offset(x: place * pitch)
@@ -136,19 +143,16 @@ struct InteractiveCover<Cover: View>: View {
         if touch == nil { grab() }
         guard let touch, !touch.isVoid, let strip else { return }
         let pull = touch.grip + value.translation.x
+        let direction = pull < 0 ? 1 : -1
+        if strip.revealed != direction { self.strip?.revealed = direction }
         let isOpen = (pull < 0 ? strip.next : strip.previous) != nil
-        shift = CoverSwipe.shift(pull: pull, isOpen: isOpen, limit: pitch)
+        shift = !isOpen && spacing == 0 ? 0 : CoverSwipe.shift(pull: pull, isOpen: isOpen, limit: pitch)
     }
 
     /// Takes the covers where they are, also in the middle of an animation.
     private func grab() {
         generation += 1
-        var start = reduceMotion ? 0 : live.value
-        if let strip, strip.step != 0 {
-            // Seen from the cover that is on its way in.
-            start += CGFloat(strip.step) * pitch
-            land()
-        }
+        let start = reduceMotion ? 0 : live.value
         var grip = start
         if !reduceMotion {
             let now = neighbors
@@ -160,7 +164,7 @@ struct InteractiveCover<Cover: View>: View {
             strip = nil
             shift = 0
         }
-        touch = Touch(track: audio.currentTrack?.id, grip: grip)
+        touch = Touch(anchor: StudioAnchor(audio.queue), grip: grip)
     }
 
     /// - Parameter value: Nil when the system took the finger away.
@@ -176,15 +180,17 @@ struct InteractiveCover<Cover: View>: View {
         let wanted = step > 0 ? now.next : now.previous
         let seen = step > 0 ? strip?.next : strip?.previous
         // Shuffle, repeat or the queue may have changed while the finger was down. Never open an unseen song.
-        guard step != 0, touch.track == audio.currentTrack?.id, let wanted, strip == nil || seen?.id == wanted.id else {
+        guard step != 0, strip == nil || strip?.revealed == step, touch.anchor == StudioAnchor(audio.queue),
+              touch.anchor.id == audio.currentTrack?.id,
+              let wanted, strip == nil || seen?.id == wanted.id else {
             if strip != nil { settle(to: 0, velocity: velocity) }
             return
         }
         swipes += 1
-        strip?.step = step
+        // A quick flick must not leave the old image dominant as the new track starts.
+        handover = TrackHandover(number: (handover?.number ?? 0) + 1, track: wanted)
         if step > 0 { audio.skipForward() } else { audio.skipToPrevious() }
-        // With "reduce motion" there is no strip, and `TrackTurn` fades to the new cover by itself.
-        if strip != nil { settle(to: -CGFloat(step) * pitch, velocity: velocity) }
+        letGo()
     }
 
     // MARK: - Rest
@@ -201,40 +207,28 @@ struct InteractiveCover<Cover: View>: View {
     private func settle(to target: CGFloat, velocity: CGFloat) {
         generation += 1
         let current = generation
-        withAnimation(reduceMotion ? nil : Motion.release(velocity: velocity, distance: target - shift)) {
+        withAnimation(reduceMotion ? nil : Motion.release(velocity: velocity, distance: target - shift, duration: 0.21)) {
             shift = target
         } completion: {
             if generation == current { land() }
         }
     }
 
-    /// The covers have come to rest. `TrackTurn` takes the new one over without turning the page a second time.
     private func land() {
-        if let strip, strip.step != 0 {
-            handover = TrackHandover(number: (handover?.number ?? 0) + 1, track: strip.incoming)
-        }
         strip = nil
         shift = 0
     }
 
-    /// The end of a song, a button or a remote control.
     private func trackChanged() {
-        let id = audio.currentTrack?.id
-        if let strip, strip.step != 0 {
-            // The swipe itself, or something that overtook it: then show its result first and turn on from there.
-            guard id != strip.incoming?.id else { return }
-            generation += 1
-            land()
-            return
-        }
-        if let touch, touch.track != id { self.touch?.isVoid = true }
-        if strip != nil {
-            generation += 1
-            withAnimation(reduceMotion ? nil : Motion.smooth) {
-                strip = nil
-                shift = 0
-            }
-        }
+        if touch != nil || strip != nil { invalidate() }
+    }
+
+    private func invalidate() {
+        generation += 1
+        touch?.isVoid = true
+        strip = nil
+        shift = 0
+        live.value = 0
     }
 }
 

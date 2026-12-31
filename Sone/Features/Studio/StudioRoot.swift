@@ -7,6 +7,8 @@ struct StudioRoot: View {
     @StateObject private var lift = PlayerLift(studio: true)
     @StateObject private var catalog = StudioCatalog()
     @StateObject private var tints = StudioTints()
+    @State private var pager = TabPager()
+    @State private var drawer = DrawerPull()
     @State private var barHeight: CGFloat = TabBar.studioHeight
     @State private var barDrop: CGFloat = 0
 
@@ -16,12 +18,13 @@ struct StudioRoot: View {
 
     var body: some View {
         ZStack {
-            StudioTabs(barHeight: $barHeight, barDrop: barDrop)
+            StudioTabs(pager: pager, drawer: drawer, barHeight: $barHeight, barDrop: barDrop)
                 .onGeometryChange(for: CGFloat.self) { TabBar.drop(for: $0.safeAreaInsets.bottom, studio: true) } action: { barDrop = $0 }
                 .environment(\.visualsPaused, obscured || lift.settled)
+                .environment(\.playbackCovered, obscured)
                 .accessibilityHidden(obscured || lift.mounted)
                 .allowsHitTesting(!obscured && !router.isPlayerPresented)
-            StudioDrawer()
+            DrawerLayer(pull: drawer, studio: true)
                 .accessibilityHidden(router.menuRoot != nil || lift.mounted)
                 .animation(Motion.overlay(reduced: reduced), value: router.isDrawerOpen)
             if let route = router.menuRoot {
@@ -32,6 +35,7 @@ struct StudioRoot: View {
                 .environment(\.visualsPaused, covered || router.quickAdd != nil)
         }
         .studioTrackMenus()
+        .environmentObject(pager)
         .environmentObject(lift)
         .environmentObject(catalog)
         .environmentObject(tints)
@@ -47,6 +51,8 @@ private struct StudioTabs: View {
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.visualsPaused) private var covered
+    let pager: TabPager
+    let drawer: DrawerPull
     @Binding var barHeight: CGFloat
     let barDrop: CGFloat
     @State private var visited: Set<AppTab> = []
@@ -60,6 +66,7 @@ private struct StudioTabs: View {
         }
         .background { StudioCatalogLoader() }
         .environment(\.barHeight, barHeight - barDrop)
+        .modifier(RootTabSwipes(pager: pager, drawer: drawer, visited: $visited))
         .overlay {
             VStack(spacing: TabBar.spacing) {
                 StudioMini()
@@ -77,7 +84,6 @@ private struct StudioTabs: View {
             .frame(maxWidth: TabBar.maxWidth)
             .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { barHeight = $0 }
             .padding(.bottom, -barDrop)
-            .navigationUnderlay()
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
             .opacity(router.menuRoot != nil ? 0 : 1)
             .ignoresSafeArea(.keyboard, edges: .bottom)
@@ -93,17 +99,15 @@ private struct StudioTabs: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .navigationDestination(for: AppRoute.self) { route in StudioCollectionRoute(route: route) }
         }
-        .environment(\.tabPresence, active ? .shown : .hidden)
         .environment(\.visualsPaused, covered || !active)
-        .opacity(active ? 1 : 0)
-        .allowsHitTesting(active)
-        .accessibilityHidden(!active)
+        .modifier(TabPagePlace(pager: pager, tab: tab, current: router.tab))
     }
 
     private func item(_ tab: AppTab?) -> some View {
         let selected = router.tab == tab
         let title = localization[tab?.titleKey ?? .create]
         return Button {
+            pager.cancelSwipe()
             defer { UIApplication.shared.endEditing() }
             guard let tab else { router.quickAdd = .menu; return }
             if selected && router.isAtFirstScreen { jumps[tab, default: 0] += 1 }

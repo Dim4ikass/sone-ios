@@ -1,12 +1,12 @@
 import Foundation
 
 enum MixKind: String, CaseIterable, Identifiable {
-    case daily, weekly, releases
+    case flow, daily, weekly, forYou, forgotten, releases
     // Only on iOS, `BackupExporter` leaves them out.
     case hipHop = "genre-hiphop", electronic = "genre-electronic", pop = "genre-pop"
     case rock = "genre-rock", chill = "genre-chill", energy = "genre-energy"
 
-    static let personal: [MixKind] = [.daily, .weekly, .releases]
+    static let personal: [MixKind] = [.flow, .daily, .weekly, .forYou, .forgotten, .releases]
     static let genres = allCases.filter { !personal.contains($0) }
 
     var id: String { rawValue }
@@ -16,9 +16,9 @@ enum MixKind: String, CaseIterable, Identifiable {
         return mixes.filter { Self.genres.contains($0.kind) }.firstIndex { $0.kind == self }.map { $0 + 1 }
     }
 
-    /// Days until the next version, number of songs.
-    fileprivate var days: Int { self == .weekly ? 7 : 1 }
-    fileprivate var length: Int {
+    var discovery: Bool { self == .weekly || self == .releases || self == .forYou }
+
+    var length: Int {
         switch self {
         case .daily: return 25
         case .weekly: return 35
@@ -28,10 +28,18 @@ enum MixKind: String, CaseIterable, Identifiable {
     }
 }
 
-struct Mix: Identifiable {
+struct Mix: Identifiable, Equatable {
     let kind: MixKind
     let tracks: [Track]
+    var inspiration: String? = nil
+    var seed: String? = nil
     var id: MixKind { kind }
+
+    func removingKnown(_ known: Set<MixText.SongKey>) -> Mix? {
+        guard kind.discovery, !known.isEmpty else { return self }
+        let remaining = tracks.filter { !known.contains(MixIdentity.key($0.artist ?? "", $0.title)) }
+        return remaining.isEmpty ? nil : Mix(kind: kind, tracks: remaining, inspiration: inspiration, seed: seed)
+    }
 }
 
 /// What the catalog offers for a new version of the mixes.
@@ -40,91 +48,11 @@ struct MixPicks {
     var related: [DeezerSong] = []
     var releases: [DeezerSong] = []
 
-    func select(_ kind: MixKind, for profile: MixProfile, limit: Int? = nil) -> [DeezerSong] {
-        let target = limit ?? kind.length
-        // The weekly mix starts behind the songs of the daily one and wraps for small catalogs.
-        func ordered(_ songs: [DeezerSong], daily: Int) -> ArraySlice<DeezerSong> {
-            let start = kind == .weekly ? min(daily, songs.count) : 0
-            return (songs[start...] + songs[..<start])[...]
-        }
-        var familiar = ordered(self.familiar, daily: 13)
-        var related = ordered(self.related, daily: 12)
-        var releases = self.releases[...]
-        var seen: Set<MixText.SongKey> = []
-        var result: [DeezerSong] = []
-        while result.count < target {
-            // Half discoveries in the daily mix, three quarters in the weekly one.
-            let wantsFamiliar = kind == .daily ? result.count % 2 == 0 : result.count % 4 == 3
-            let song: DeezerSong?
-            if kind == .releases {
-                song = releases.popFirst()
-            } else if wantsFamiliar {
-                song = familiar.popFirst() ?? related.popFirst()
-            } else {
-                song = related.popFirst() ?? familiar.popFirst()
-            }
-            guard let song else { break }
-            if kind == .releases && profile.heard.contains(MixText.key(song.artist, song.title)) { continue }
-            if profile.allows(artist: song.artist, title: song.title),
-               seen.insert(MixText.key(song.artist, song.title)).inserted {
-                result.append(song)
-            }
-        }
-        return result
-    }
+    var inspired: [DeezerSong] = []
+    var isEmpty: Bool { familiar.isEmpty && related.isEmpty && releases.isEmpty && inspired.isEmpty }
 }
 
-extension MixPicks {
-    /// - Parameters:
-    ///   - top: Load songs for the daily and the weekly mix.
-    ///   - fresh: Load new releases.
-    static func load(for profile: MixProfile, top: Bool, fresh: Bool, calendar: MixCalendar) async throws -> MixPicks {
-        var seen: Set<Int64> = []
-        var seeds: [Int64] = []
-        for id in try await Array(profile.artists.prefix(7)).concurrentMap(limit: 4, { try await Deezer.artistID($0) }) {
-            if let id, seeds.count < 4, seen.insert(id).inserted { seeds.append(id) }
-        }
-        var neighbors: [Int64] = []
-        for artists in try await seeds.concurrentMap(limit: 4, { try await Deezer.related($0, limit: 16) }) {
-            var added = 0
-            for artist in artists where added < 2 && neighbors.count < 6 {
-                let name = MixText.artistKey(artist.name)
-                if !profile.excluded.contains(name), !profile.artists.contains(name), seen.insert(artist.id).inserted {
-                    neighbors.append(artist.id)
-                    added += 1
-                }
-            }
-        }
-
-        var picks = MixPicks()
-        if top {
-            picks.familiar = try await songs(of: seeds, day: calendar.day)
-            picks.related = try await songs(of: neighbors, day: calendar.day)
-        }
-        if fresh {
-            let found = try await (seeds + neighbors).concurrentMap(limit: 4) { try await Deezer.releases($0) }
-            var visited: Set<Int64> = []
-            let releases = Deezer.newestFirst(found.flatMap { $0 }.filter { release in
-                guard let date = release.date, release.type != "compile" else { return false }
-                return date >= calendar.oldest && date <= calendar.today && visited.insert(release.id).inserted
-            })
-            picks.releases = try await Array(releases.prefix(12))
-                .concurrentMap(limit: 4) { try await Deezer.songs(of: $0, limit: 3) }
-                .flatMap { $0 }
-        }
-        return picks
-    }
-
-    /// One song of each artist after the other instead of one artist's top list first.
-    private static func songs(of artists: [Int64], day: Int) async throws -> [DeezerSong] {
-        let lists = try await artists.concurrentMap(limit: 4) { try await Deezer.top($0, limit: 20) }
-        return (0..<20).flatMap { place in
-            lists.compactMap { list in list.count > place ? list[(place + day % list.count) % list.count] : nil }
-        }
-    }
-}
-
-/// Dates as SQLite sees them, in UTC.
+/// The listener's local calendar day. A summer time change must not stretch today's mix into tomorrow.
 struct MixCalendar {
     let today: String
     /// Releases before this day are no news any more.
@@ -134,9 +62,31 @@ struct MixCalendar {
 }
 
 extension LibraryDatabase {
+    /// Schema v7 playlist triggers delete *all* mixes when even one uses fallback=1.
+    /// Carry the same 15-minute retry in updated_at and leave today's selection untouched.
+    func migrateMixRetries() throws {
+        try open().rows("""
+        UPDATE mixes SET fallback=0, updated_at=updated_at-CASE
+          WHEN kind='daily' THEN 0 WHEN kind IN ('weekly','flow') THEN 20700 ELSE 85500 END
+        WHERE fallback=1
+        """)
+    }
+
+    /// A cache built from favorite A cannot claim it was based on B, even after relaunch.
+    private func seedsMatch(_ profile: MixProfile?) throws -> Bool {
+        let db = try open()
+        guard let stored = try db.rows("SELECT value FROM settings WHERE key='ios:mix:seeds'").first?["value"],
+              !stored.isEmpty, profile == nil || stored == profile?.favoriteIDs else { return false }
+        for id in stored.split(separator: ",") {
+            if try db.rows("SELECT 1 FROM favorites WHERE track_id=?", [String(id)]).isEmpty { return false }
+        }
+        return true
+    }
+
     func calendar() throws -> MixCalendar {
         let row = try open().rows("""
-        SELECT date('now') AS today,date('now','-6 months') AS oldest,unixepoch()/86400 AS day
+        SELECT date('now','localtime') AS today,date('now','localtime','-6 months') AS oldest,
+               unixepoch('now','localtime')/86400 AS day
         """).first
         guard let today = row?["today"], let oldest = row?["oldest"], let day = row?["day"].flatMap(Int.init) else {
             throw LibraryFailure.invalid
@@ -144,38 +94,66 @@ extension LibraryDatabase {
         return MixCalendar(today: today, oldest: oldest, day: day)
     }
 
-    func mixes() throws -> [Mix] {
+    func mixes(using snapshot: MixProfile? = nil) throws -> [Mix] {
+        let profile = try snapshot ?? mixProfile(cached: [])
         let hidden = try hiddenMusic()
-        var tracks: [String: [Track]] = [:]
-        var known: [String: Int] = [:]
+        let calendar = try calendar()
+        let dormant = Set(profile.forgotten.map(\.key))
+        let validSeeds = try seedsMatch(profile)
+        var seen: [MixKind: Set<MixText.SongKey>] = [:]
+        var tracks: [MixKind: [Track]] = [:]
+        var affinity: [MixKind: Double] = [:]
         for row in try open().rows("""
-        SELECT \(Self.trackColumns),m.kind,t.artist IN (SELECT artist FROM tracks WHERE preview=0) AS known
+        SELECT \(Self.trackColumns),m.kind,m.release_date
         FROM mix_tracks m JOIN tracks t ON t.id=m.track_id
-        WHERE m.kind != 'releases' OR m.track_id NOT IN (
-            SELECT track_id FROM play_history WHERE listened_sec > 0 AND track_id IS NOT NULL
-        )
         ORDER BY m.kind,m.position
         """) {
-            guard let kind = row["kind"], let track = Self.track(row),
-                  !hidden.covers(artist: track.artist ?? "", title: track.title) else { continue }
+            guard let raw = row["kind"], let kind = MixKind(rawValue: raw), let track = Self.track(row) else { continue }
+            let artist = track.artist ?? ""
+            let key = MixIdentity.key(artist, track.title)
+            guard !hidden.covers(artist: artist, title: track.title),
+                  profile.allows(artist: artist, title: track.title) else { continue }
+            // Also revalidate old caches, imported mixes and previews promoted while waiting for the catalog.
+            if kind.discovery && (row["preview"] != "1" || profile.recognizes(artist, track.title, key: key)) { continue }
+            if kind == .releases {
+                guard let date = row["release_date"], date >= calendar.oldest, date <= calendar.today else { continue }
+            }
+            if kind == .forYou && !validSeeds { continue }
+            if kind == .forgotten && !dormant.contains(key) { continue }
+            guard seen[kind, default: []].insert(key).inserted else { continue }
             tracks[kind, default: []].append(track)
-            if row["known"] == "1" { known[kind, default: 0] += 1 }
+            affinity[kind, default: 0] += min(12, profile.affinity[MixText.artistKey(artist)] ?? 0)
         }
-        let all = MixKind.allCases.compactMap { kind in tracks[kind.rawValue].map { Mix(kind: kind, tracks: $0) } }
-        // The genres with the most songs of known artists come first, the others keep their order.
-        let genres = all.enumerated().filter { $0.element.kind.recipe != nil }
-            .map { (place: $0.offset, mix: $0.element, known: known[$0.element.kind.rawValue] ?? 0) }
-            .sorted { ($1.known, $0.place) < ($0.known, $1.place) }
-        return all.filter { $0.kind.recipe == nil } + genres.map(\.mix)
+        let all = MixKind.allCases.compactMap { kind -> Mix? in
+            guard let songs = tracks[kind], !songs.isEmpty else { return nil }
+            let inspiration = kind == .forYou ? profile.favorites.first?.title : nil
+            let seed = kind == .forYou ? profile.favorites.first?.id : nil
+            return Mix(kind: kind, tracks: songs, inspiration: inspiration, seed: seed)
+        }
+        let genres = all.filter { $0.kind.recipe != nil }.sorted {
+            affinity[$0.kind, default: 0] > affinity[$1.kind, default: 0]
+        }
+        return all.filter { $0.kind.recipe == nil } + genres
     }
 
-    /// A mix without songs from the internet is tried again after a quarter of an hour.
-    func dueMixes(_ kinds: [MixKind]) throws -> [MixKind] {
+    /// Manual refreshes, network recovery and feedback must not reshuffle an existing daily selection.
+    func dueMixes(_ kinds: [MixKind], force: Bool = false, profile: MixProfile? = nil) throws -> [MixKind] {
+        try migrateMixRetries()
         let db = try open()
         return try kinds.filter { kind in
-            try db.rows("""
-            SELECT 1 FROM mixes WHERE kind=?
-            AND updated_at+CASE WHEN fallback THEN 900 ELSE \(kind.days * 86400) END>unixepoch()
+            if kind == .daily {
+                return try db.rows("""
+                SELECT 1 FROM mixes WHERE kind='daily'
+                  AND date(updated_at,'unixepoch','localtime')=date('now','localtime')
+                  AND EXISTS(SELECT 1 FROM mix_tracks WHERE kind='daily')
+                """).isEmpty
+            }
+            if force { return true }
+            if kind == .forYou, try !seedsMatch(profile) { return true }
+            let seconds = kind == .flow || kind == .weekly ? 21600 : 86400
+            return try db.rows("""
+            SELECT 1 FROM mixes WHERE kind=? AND updated_at<=unixepoch()
+            AND updated_at+\(seconds)>unixepoch()
             """, [kind.rawValue]).isEmpty
         }
     }
@@ -184,32 +162,40 @@ extension LibraryDatabase {
         try open().rows("SELECT value FROM settings WHERE key='mix_revision'").first?["value"]
     }
 
-    /// Writes nothing when a playlist or a dislike has changed since `revision`: `picks` do not know about it.
+    /// A failed provider cannot turn a discovery list into an offline playlist.
     func save(_ picks: MixPicks, as kinds: [MixKind], profile: MixProfile, revision: String?) throws -> Bool {
         let db = try open()
+        let day = try calendar().day
         return try db.transaction {
-            guard try mixRevision() == revision else { return false }
+            guard try mixRevision() == revision, profile.feedbackRevision == TasteFeedback.revision else { return false }
+            var storedCatalog = false
             for kind in kinds {
-                let songs = picks.select(kind, for: profile)
+                if kind == .daily, try dueMixes([kind]).isEmpty { continue }
+                if picks.isEmpty, kind != .forgotten,
+                   try !db.rows("SELECT 1 FROM mix_tracks WHERE kind=? LIMIT 1", [kind.rawValue]).isEmpty { continue }
+                let ranked = picks.rank(kind, for: profile, day: day)
+                if ranked.isEmpty && kind != .forgotten && !(kind == .forYou && profile.favorites.isEmpty) { continue }
                 try db.rows("DELETE FROM mixes WHERE kind=?", [kind.rawValue])
-                try db.rows("INSERT INTO mixes(kind,updated_at,fallback) VALUES(?,unixepoch(),?)",
-                            [kind.rawValue, songs.isEmpty ? "1" : "0"])
+                let retry = kind == .flow && picks.isEmpty ? 20700 : 0
+                try db.rows("INSERT INTO mixes(kind,updated_at,fallback) VALUES(?,unixepoch()-?,0)",
+                            [kind.rawValue, String(retry)])
+                if kind == .forYou {
+                    try db.rows("INSERT OR REPLACE INTO settings(key,value) VALUES('ios:mix:seeds',?)",
+                                [profile.favoriteIDs])
+                }
                 var used: Set<String> = []
-                func add(_ id: String, date: String?) throws {
-                    guard used.insert(id).inserted else { return }
+                for item in ranked {
+                    var id = item.localID
+                    if let song = item.song {
+                        id = try save(song, profile: profile, in: db)
+                        if id != nil { storedCatalog = true }
+                    }
+                    guard let id, used.insert(id).inserted else { continue }
                     try db.rows("INSERT INTO mix_tracks(kind,track_id,position,release_date) VALUES(?,?,?,?)",
-                                [kind.rawValue, id, String(used.count), date])
+                                [kind.rawValue, id, String(used.count), item.song?.date])
                 }
-                for song in songs {
-                    if let id = try save(song, profile: profile, in: db) { try add(id, date: song.date) }
-                }
-                guard songs.isEmpty || kind != .releases else { continue }
-                // Without the network, and for a short list, what is on the device fills the mix.
-                let ids = profile.offline
-                let start = kind == .weekly ? ids.count / 2 : kind == .releases ? ids.count / 3 : 0
-                for id in ids[start...] + ids[..<start] where used.count < kind.length { try add(id, date: nil) }
             }
-            return true
+            return storedCatalog
         }
     }
 }

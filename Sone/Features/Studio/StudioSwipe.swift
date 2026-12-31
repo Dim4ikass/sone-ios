@@ -104,17 +104,11 @@ struct StudioSwipe<Content: View>: View {
             .onDisappear(perform: clear)
     }
 
-    /// Catch a settling strip at its visible position. After a skip the adjacent
-    /// item is already current, so use it as the new origin before moving again.
+    /// Catch a cancelled swipe at its visible position.
     private func resumeDrag() {
         generation += 1
         landing = nil
-        let target = shift.x
-        origin = StudioMotion.grip(live: shift.live.value, target: target, pitch: pitch)
-        if target != 0, let pair {
-            onHandover?(pair.adjacent)
-            self.pair = Pair(original: track, adjacent: pair.original, direction: -pair.direction)
-        }
+        origin = StudioMotion.grip(live: shift.live.value, target: 0, pitch: pitch)
         shift.x = origin
     }
 
@@ -146,19 +140,20 @@ struct StudioSwipe<Content: View>: View {
         let proposed = StudioMotion.step(value, started: started, queue: audio.queue, threshold: threshold)
         let seen = pair?.direction == proposed && pair?.adjacent.id == StudioMotion.neighbor(proposed, in: audio.queue)?.id
         let step = reduced || seen ? proposed : 0
-        if compact && step != 0 { swipeCount += 1 }
-        if step == 1 { audio.skipForward() }
-        if step == -1 { audio.skipToPrevious() }
+        if step != 0 {
+            swipeCount += 1
+            if let pair { onHandover?(pair.adjacent) }
+            if step == 1 { audio.skipForward() } else { audio.skipToPrevious() }
+            clear()
+            return
+        }
 
         guard !reduced else { clear(); return }
-        // The engine advances synchronously. Finish with the old pair, then show its new current item at zero offset.
         landing = StudioAnchor(audio.queue)
         let ticket = generation
-        let target = -CGFloat(step) * pitch
-        let movement = Motion.release(velocity: value?.velocity.x ?? 0, distance: target - shift.x, duration: 0.19)
-        withAnimation(movement) { shift.x = target } completion: {
+        let movement = Motion.release(velocity: value?.velocity.x ?? 0, distance: -shift.x, duration: 0.19)
+        withAnimation(movement) { shift.x = 0 } completion: {
             guard generation == ticket else { return }
-            if step != 0, let pair, landing == StudioAnchor(audio.queue) { onHandover?(pair.adjacent) }
             clear()
         }
     }

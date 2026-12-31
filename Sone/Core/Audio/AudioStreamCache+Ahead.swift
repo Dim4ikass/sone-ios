@@ -10,7 +10,8 @@ extension AudioStreamCache {
         try prepare()
         guard let name = track.storageName else { throw OnlineFailure.unavailable }
         guard stored(name) == nil else { return }
-        try await waitForStreams()
+        try await waitForStreams(name)
+        guard stored(name) == nil else { return }
         guard OfflineStorage.file(for: track) == nil else { return }
         var audio = try await SongResolver.audio(for: track, quality: NetworkStatus.shared.streamQuality)
         let part = folder.appendingPathComponent(UUID().uuidString + Self.partSuffix)
@@ -20,7 +21,7 @@ extension AudioStreamCache {
         defer { try? handle.close() }
         var start: Int64 = 0
         while start < audio.size {
-            try await waitForStreams()
+            try await waitForStreams(name)
             guard OfflineStorage.file(for: track) == nil else { return }
             let end = min(start + Self.aheadSize, audio.size)
             try handle.write(contentsOf: try await audio.load(start..<end))
@@ -38,9 +39,14 @@ extension AudioStreamCache {
     }
 
     /// Also makes sure that no piece is loaded over the mobile network, even before anybody has cancelled the download.
-    private func waitForStreams() async throws {
-        try Task.checkCancellation()
-        while await OfflineStorage.shared.isBusy || !downloads.isEmpty { try await Task.sleep(for: .seconds(1)) }
-        guard NetworkStatus.shared.isUnmeteredWiFi else { throw URLError(.dataNotAllowed) }
+    private func waitForStreams(_ name: String) async throws {
+        while true {
+            let busy = await OfflineStorage.shared.isBusy
+            try Task.checkCancellation()
+            guard NetworkStatus.shared.isUnmeteredWiFi, !ProcessInfo.processInfo.isLowPowerModeEnabled,
+                  downloads[name] == nil else { throw CancellationError() }
+            if !busy && downloads.isEmpty { return }
+            try await Task.sleep(for: .seconds(1))
+        }
     }
 }

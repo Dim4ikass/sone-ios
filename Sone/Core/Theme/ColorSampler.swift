@@ -49,6 +49,12 @@ enum ColorSampler {
         return Result(accent: accent, brightness: brightness, tones: tones)
     }
 
+    /// One tiny square per displayed image. Geometry and rotation only read the cached samples.
+    static func statusMap(_ image: UIImage) -> (values: [Double], side: Int)? {
+        guard let pixels = pixels(of: image, squareCrop: true) else { return nil }
+        return (pixels.map(\.luminance), side)
+    }
+
     /// Hue from 0 to 1.
     private static func hue(of pixel: RGB, high: Double, chroma: Double) -> Double {
         let sector: Double
@@ -62,7 +68,7 @@ enum ColorSampler {
         return (sector < 0 ? sector + 6 : sector) / 6
     }
 
-    private static func pixels(of image: UIImage) -> [RGB]? {
+    private static func pixels(of image: UIImage, squareCrop: Bool = false) -> [RGB]? {
         guard let cgImage = image.cgImage else { return nil }
         var bytes = [UInt8](repeating: 0, count: side * side * 4)
         let isDrawn = bytes.withUnsafeMutableBytes { buffer -> Bool in
@@ -76,7 +82,14 @@ enum ColorSampler {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
             ) else { return false }
             context.interpolationQuality = .medium
-            context.draw(cgImage, in: CGRect(x: 0, y: 0, width: side, height: side))
+            var rect = CGRect(x: 0, y: 0, width: side, height: side)
+            if squareCrop {
+                let scale = CGFloat(side) / CGFloat(max(1, min(cgImage.width, cgImage.height)))
+                let width = CGFloat(cgImage.width) * scale
+                let height = CGFloat(cgImage.height) * scale
+                rect = CGRect(x: rect.midX - width / 2, y: rect.midY - height / 2, width: width, height: height)
+            }
+            context.draw(cgImage, in: rect)
             return true
         }
         guard isDrawn else { return nil }

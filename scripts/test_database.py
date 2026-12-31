@@ -29,6 +29,12 @@ def queries():
             if not re.match(r"(SELECT|WITH)\b", sql) or "incoming." in sql or "sqlite_master" in sql:
                 continue
             sql = re.sub(r"\\\((?:Self|LibraryDatabase)\.trackColumns\)", lambda _: columns, sql)
+            if path.name == "CoverFinder.swift" and r"\(selection)" in sql:
+                # Exercise both the visible IDs and the background exclusions, with the real predicate.
+                predicate = re.search(r'var missingArtwork: String \{\s*"([^"]+)"', text)[1]
+                for operator in ("IN", "NOT IN"):
+                    yield path.name, sql.replace(r"\(Self.missingArtwork)", predicate).replace(r"\(selection)", operator)
+                continue
             yield path.name, re.sub(r"\\\([^()]*(?:\([^()]*\))?[^()]*\)", "1", sql)
 
 
@@ -42,7 +48,7 @@ FREQUENT = [
     ("SELECT playlist_id,track_id,position,added_at FROM playlist_tracks", ["sqlite_autoindex_playlist_tracks"]),
     ("SELECT coalesce(max(position),-1)+1 AS free", ["sqlite_autoindex_playlist_tracks"]),
     ("SELECT 1 FROM favorites WHERE track_id=?", ["sqlite_autoindex_favorites"]),
-    ("t.album FROM tracks t WHERE t.preview=0 ORDER BY t.title", ["track_title"]),
+    ("ORDER BY t.title COLLATE NOCASE,t.id", ["track_title"]),
     ("SELECT id FROM tracks WHERE source=? AND external_id=?", ["sqlite_autoindex_tracks"]),
 ]
 

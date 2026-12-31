@@ -1,10 +1,45 @@
 import SwiftUI
 
-/// Only publish the first few points of travel. The inset stays constant as the title leaves,
-/// so content can reach the display edge without moving the back and close buttons.
+/// Only publish the first few points of travel while a secondary title recedes.
 enum ScrollHeader {
+    static let start = "scroll.start"
+
+    /// A parent that has already consumed the status inset reports zero here.
+    /// Its global origin must never be added again as another inset.
+    static func tabInset(safeTop: CGFloat) -> CGFloat {
+        max(0, safeTop)
+    }
+
     static func visibility(at distance: CGFloat) -> Double {
         Double(min(1, max(0, 1 - distance / 12)))
+    }
+
+    /// Only screens with fixed actions need a boundary. Tabs scroll all the way to the display edge.
+    nonisolated static func viewport(in rect: CGRect, bottom: CGFloat) -> CGRect {
+        CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height + max(0, bottom))
+    }
+}
+
+/// One full-height viewport shared by the three main pages in both interfaces.
+/// The first row, its initial clearance and the feed always travel together.
+struct TabScroll<Header: View, Content: View>: View {
+    let header: Header
+    let content: Content
+
+    var body: some View {
+        GeometryReader { container in
+            let top = ScrollHeader.tabInset(safeTop: container.safeAreaInsets.top)
+            ScrollView {
+                VStack(spacing: 0) {
+                    Color.clear.frame(height: top).id(ScrollHeader.start)
+                    header
+                    content
+                }
+                .background { FeedMomentum() }
+            }
+            .withoutScrollEffects()
+            .ignoresSafeArea(edges: .top)
+        }
     }
 }
 
@@ -37,54 +72,48 @@ private struct FloatingHeader<Bar: View>: ViewModifier {
     init(bar: Bar) { self.bar = bar }
 
     func body(content: Content) -> some View {
-        content
-            .sheetScrollEdges()
-            .onScrollGeometryChange(for: Double.self) { geometry in
-                ScrollHeader.visibility(at: geometry.contentOffset.y + geometry.contentInsets.top)
-            } action: { _, value in visibility = value }
-            .safeAreaInset(edge: .top, spacing: 0) {
-                bar.environment(\.headerVisibility, visibility)
-                    .background { NavigationUnderlay(edge: .top) }
-            }
+        // Keep essential detail and player actions available while the list moves.
+        VStack(spacing: 0) {
+            bar.environment(\.headerVisibility, visibility)
+                .fixedSize(horizontal: false, vertical: true)
+            content
+                .sheetScrollEdges()
+                .onScrollGeometryChange(for: Double.self) { geometry in
+                    ScrollHeader.visibility(at: geometry.contentOffset.y + geometry.contentInsets.top)
+                } action: { _, value in visibility = value }
+        }
     }
 }
 
-/// Keep the entire measured control row clear of scrolling detail. Only the extension
-/// into the content fades out, so taller controls and the home indicator stay covered.
-private struct NavigationUnderlay: View {
-    @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
-    @Environment(\.appDesign) private var design
-    @Environment(\.colorScheme) private var scheme
-    @EnvironmentObject private var choice: InterfaceChoice
-    let edge: VerticalEdge
+private struct ScrollBoundary: Shape {
+    let bottom: CGFloat
 
-    private var length: CGFloat { edge == .bottom ? 40 : 24 }
-
-    var body: some View {
-        Group {
-            if reduceTransparency {
-                choice.mode == .studio ? Studio.background : design.tokens.palette(isDark: scheme == .dark).surface.color
-            } else {
-                Rectangle().fill(Material.regular)
-            }
-        }
-        .mask {
-            VStack(spacing: 0) {
-                if edge == .bottom { fade }
-                Rectangle()
-                if edge == .top { fade }
-            }
-        }
-        .padding(edge == .top ? .bottom : .top, -length)
-        .ignoresSafeArea(edges: edge == .top ? .top : .bottom)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    nonisolated func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.addRect(ScrollHeader.viewport(in: rect, bottom: bottom))
+        return path
     }
+}
 
-    private var fade: some View {
-        LinearGradient(colors: [.black, .black.opacity(0.86), .black.opacity(0.5), .black.opacity(0.14), .clear],
-                       startPoint: edge == .top ? .top : .bottom, endPoint: edge == .top ? .bottom : .top)
-            .frame(height: length)
+private struct ScrollEdges: ViewModifier {
+    @Environment(\.barHeight) private var barHeight
+
+    func body(content: Content) -> some View {
+        content.clipShape(ScrollBoundary(bottom: barHeight)).withoutScrollEffects()
+    }
+}
+
+private extension View {
+    @ViewBuilder func withoutScrollEffects() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26, *) {
+            scrollEdgeEffectHidden(true, for: .all)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
     }
 }
 
@@ -107,10 +136,6 @@ private struct NavigationHeader: ViewModifier {
 }
 
 extension View {
-    func navigationUnderlay() -> some View {
-        frame(maxWidth: .infinity).background { NavigationUnderlay(edge: .bottom) }
-    }
-
     func navigationTopEdge(title: String) -> some View {
         modifier(NavigationHeader(title: title))
     }
@@ -124,16 +149,7 @@ extension View {
     }
 
     /// Keep the system's edge effects off on both ends of a scrolling surface.
-    @ViewBuilder
     func sheetScrollEdges() -> some View {
-        #if compiler(>=6.2)
-        if #available(iOS 26, *) {
-            scrollEdgeEffectHidden(true, for: .all)
-        } else {
-            self
-        }
-        #else
-        self
-        #endif
+        modifier(ScrollEdges())
     }
 }

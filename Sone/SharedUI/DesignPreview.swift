@@ -4,6 +4,7 @@ import SwiftUI
 /// screens by cards shows two of them, a section with tiles and a list.
 struct DesignPreview: View {
     @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var appearance: AppearanceStore
 
     let design: AppDesignStyle
     /// Less detail for very small sizes.
@@ -33,7 +34,7 @@ struct DesignPreview: View {
         }
         .padding(isMini ? 6 : 10)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .background { WallpaperPreview(wallpaper: design.defaultWallpaper, isDark: colorScheme == .dark) }
+        .background { DesignBackdrop(style: design, dark: colorScheme == .dark) }
         .clipped()
         .environment(\.appDesign, design)
         .environment(\.colorScheme, design == .blockworld ? .dark : colorScheme)
@@ -43,7 +44,7 @@ struct DesignPreview: View {
 
     private var accent: Color {
         let isDark = design == .blockworld || colorScheme == .dark
-        return design.defaultWallpaper.accent.readable(on: design.tokens.palette(isDark: isDark).surface).color
+        return appearance.preferences(for: design).wallpaper.accent.readable(on: design.tokens.palette(isDark: isDark).surface).color
     }
 
     private func card(_ tokens: DesignTokens) -> some View {
@@ -84,8 +85,7 @@ struct DesignPreview: View {
                 }
             }
         }
-        .padding(8)
-        .modifier(PreviewSurface(shape: cardShape(tokens)))
+
     }
 
     /// Songs with a line between them, the first one plays.

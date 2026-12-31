@@ -51,6 +51,8 @@ private struct MiniPlayerBar: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var router: AppRouter
+    @EnvironmentObject private var lift: PlayerLift
+    @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.visualsPaused) private var visualsPaused
     @Environment(\.scenePhase) private var scenePhase
 
@@ -100,6 +102,7 @@ private struct MiniPlayerBar: View {
                             CoverView(track: track, cornerRadius: MiniPlayer.coverRadius, size: .row)
                         }
                         .frame(width: coverSide, height: coverSide)
+                        .modifier(ArtworkEndpoint(mini: true))
                         TrackTurn(track: visible, handover: shown, style: .text(duration: Self.titleChange)) {
                             title($0 ?? visible)
                         }
@@ -107,6 +110,7 @@ private struct MiniPlayerBar: View {
                         .clipped()
                     }
                 }
+                .overlay(alignment: .leading) { MiniArtworkAnchor() }
                 .padding(design == .aero ? 4 : 0)
                 .background {
                     if design == .aero {
@@ -165,8 +169,8 @@ private struct MiniPlayerBar: View {
     private var isSeen: Bool { !isCovered && !router.isPlayerPresented && !visualsPaused && scenePhase == .active }
 
     private var progressLine: some View {
-        TimelineView(.animation(minimumInterval: 0.5, paused: !audio.isPlaying || !isSeen)) { _ in
-            let fraction = audio.duration > 0 ? min(1, audio.currentTime / audio.duration) : 0
+        PlaybackClock(compact: true) { sample in
+            let fraction = sample.fraction
             if design == .aero {
                 GeometryReader { proxy in
                     let position = max(0, fraction)
@@ -210,7 +214,7 @@ private struct MiniPlayerBar: View {
     }
 
     private func open() {
-        router.isPlayerPresented = true
+        lift.move(open: true, router: router, reduced: reduced)
     }
 }
 

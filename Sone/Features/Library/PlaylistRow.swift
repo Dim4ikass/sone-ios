@@ -11,13 +11,20 @@ struct PlaylistRow: View {
     @Binding var folderDialogs: FolderDialogs
     /// Tells in which folder a found playlist lies.
     var showsFolder = false
+    var grid = false
+    @State private var preview = false
 
     var body: some View {
         NavigationLink(value: AppRoute.playlist(list.id)) {
-            CatalogRow(art: library.art(of: list), title: list.title, subtitle: subtitle)
+            if grid {
+                CoverCard(art: library.art(of: list), title: list.title, subtitle: subtitle, width: nil)
+            } else {
+                CatalogRow(art: library.art(of: list), title: list.title, subtitle: subtitle)
+            }
         }
         .buttonStyle(.pressable)
         .contextMenu {
+            Button { preview = true } label: { Label(localization[.coverPreview], systemImage: "photo") }
             PinButton(pin: Pin(list))
             StartPinButton(.playlist(list.id))
             Button { dialogs.rename(list) } label: { Label(localization[.rename], systemImage: "pencil") }
@@ -29,6 +36,7 @@ struct PlaylistRow: View {
                 Label(localization[.deletePlaylist], systemImage: "trash")
             }
         }
+        .fullScreenCover(isPresented: $preview) { ArtworkPreview(art: library.art(of: list), title: list.title) }
         .rowSwipe(left: RowAction(title: localization[.delete], symbolName: "trash", color: .red, isDestructive: true) {
             dialogs.delete(list)
         })

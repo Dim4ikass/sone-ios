@@ -11,6 +11,70 @@ final class PlayerSheet: ObservableObject {
     let live = LiveValue()
 }
 
+/// During a drag, a spring and a reduced-motion fade both surfaces can be visible.
+/// Only settled playback needs a slower clock for the few points travelled each second.
+enum PlaybackCadence {
+    case stopped, moving, steady
+
+    static func resolve(compact: Bool, mounted: Bool, settled: Bool, active: Bool) -> Self {
+        guard active, compact ? !settled : mounted else { return .stopped }
+        return mounted && !settled ? .moving : .steady
+    }
+
+    var interval: TimeInterval? { self == .moving ? nil : 0.1 }
+}
+
+/// Read the live engine once per meter update. A missing duration never erases a known position.
+struct PlaybackSample {
+    let time: TimeInterval
+    let duration: TimeInterval
+    let fraction: Double
+
+    init(position: TimeInterval, duration: TimeInterval, preview: Double? = nil) {
+        self.duration = duration.isFinite ? max(0, duration) : 0
+        let current = position.isFinite ? max(0, position) : 0
+        if self.duration > 0 {
+            if let preview, preview.isFinite {
+                fraction = min(1, max(0, preview))
+                time = fraction * self.duration
+            } else {
+                time = min(current, self.duration)
+                fraction = time / self.duration
+            }
+        } else {
+            time = current
+            fraction = 0
+        }
+    }
+}
+
+struct PlaybackClock<Content: View>: View {
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var lift: PlayerLift
+    @Environment(\.playbackCovered) private var covered
+    @Environment(\.scenePhase) private var phase
+    let compact: Bool
+    let scrub: SeekDrag?
+    let content: (PlaybackSample) -> Content
+
+    init(compact: Bool = false, scrub: SeekDrag? = nil, @ViewBuilder content: @escaping (PlaybackSample) -> Content) {
+        self.compact = compact
+        self.scrub = scrub
+        self.content = content
+    }
+
+    var body: some View {
+        let preview = scrub?.preview(in: audio.queue)
+        let cadence = PlaybackCadence.resolve(compact: compact, mounted: lift.mounted, settled: lift.settled,
+                                              active: audio.isPlaying && phase == .active && !covered && preview == nil)
+        TimelineView(.animation(minimumInterval: cadence.interval, paused: cadence == .stopped)) { _ in
+            let sample = PlaybackSample(position: audio.currentTime, duration: audio.duration, preview: preview)
+            content(sample)
+                .animation(nil, value: sample.fraction)
+        }
+    }
+}
+
 /// The numbers of the sheet, without any view.
 enum SheetMotion {
     /// The app behind the open player stays still at full size and only dims smoothly.
@@ -55,31 +119,39 @@ enum SheetMotion {
 /// recognizer and the view that hosts the player don't need updating with every drag sample.
 struct MovingPlayer: ViewModifier {
     @ObservedObject var sheet: PlayerSheet
+    @ObservedObject var slots: ArtworkSlots
+    @EnvironmentObject private var lift: PlayerLift
+    @EnvironmentObject private var audio: AudioEngineManager
+    @EnvironmentObject private var radio: LiveRadioPlayer
     let height: CGFloat
     let fades: Bool
     var docked = false
 
     func body(content: Content) -> some View {
-        content.modifier(SheetPlace(closure: sheet.closure, height: height, fades: fades, docked: docked, live: sheet.live))
+        let track = lift.mounted && radio.station == nil ? audio.currentTrack : nil
+        content
+            .coordinateSpace(.named(ArtworkSlots.surface))
+            .modifier(SheetPlace(closure: sheet.closure, height: height, fades: fades, docked: docked,
+                                 live: sheet.live, path: slots.path, track: track, slots: slots))
+            .overlay {
+                Color.clear
+                    .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { slots.host = $0 }
+                    .allowsHitTesting(false)
+            }
     }
 }
 
-/// One translation for the backdrop, header and body, with no animated clipping mask.
+/// A single animation sample controls the sheet, both artwork endpoints and controls.
+/// This also works when the expanded view first mounts during a running animation.
 struct SheetPlace: ViewModifier, Animatable {
-    private var closure: CGFloat
-    private let height: CGFloat
-    private let fades: Bool
-    private let docked: Bool
-    private let live: LiveValue
-
-    /// - Parameter fades: For Reduce Motion the player stays where it is.
-    init(closure: CGFloat, height: CGFloat, fades: Bool, docked: Bool, live: LiveValue) {
-        self.closure = closure
-        self.height = height
-        self.fades = fades
-        self.docked = docked
-        self.live = live
-    }
+    var closure: CGFloat
+    let height: CGFloat
+    let fades: Bool
+    let docked: Bool
+    let live: LiveValue
+    let path: ArtworkPath?
+    let track: Track?
+    let slots: ArtworkSlots
 
     var animatableData: CGFloat {
         get { closure }
@@ -88,13 +160,25 @@ struct SheetPlace: ViewModifier, Animatable {
 
     func body(content: Content) -> some View {
         // Record the actual interpolated position without a second animatable modifier.
-        let _ = live.value = closure
-        // The spring runs a little past its end, which must not leave a gap below the player.
-        let offset = fades ? 0 : SheetMotion.translation(closure, height: height)
+        let t = min(1, max(0, closure))
+        let _ = live.value = t
+        let offset = fades ? 0 : SheetMotion.translation(t, height: height)
+        let anchored = track != nil && path != nil && !fades
+        let flying = ArtworkPath.travelling(t, mounted: anchored, reduced: fades)
         content
+            .environment(\.artworkTravelling, track != nil && t > ArtworkPath.handoff)
+            .environment(\.liftHeaderOpacity, anchored ? ArtworkPath.headerOpacity(t) : 1)
             .clipShape(RoundedRectangle(cornerRadius: SheetMotion.cornerRadius(offset: offset), style: .continuous))
             .offset(y: offset)
-            .opacity(SheetMotion.opacity(at: closure, fades: fades, docked: docked))
+            .opacity(SheetMotion.opacity(at: t, fades: fades, docked: docked))
+            .overlay {
+                if flying, let path, let track {
+                    let image = slots.image(for: track) ?? PlaceholderArtwork.image(for: track)
+                    ArtworkFlight(studio: docked, path: path, picture: image, closure: t, travel: height)
+                        .id(track.id)
+                        .transition(.identity)
+                }
+            }
     }
 }
 

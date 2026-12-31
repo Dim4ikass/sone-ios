@@ -82,7 +82,7 @@ struct StudioPlayerLayer: View {
                 }
             }
             .frame(width: proxy.size.width + insets.leading + insets.trailing, height: height)
-            .modifier(MovingPlayer(sheet: lift.sheet, height: travel, fades: reduced, docked: true))
+            .modifier(MovingPlayer(sheet: lift.sheet, slots: lift.slots, height: travel, fades: reduced, docked: true))
             .ignoresSafeArea()
             .onChange(of: travel, initial: true) { _, value in lift.travel = value }
             .gesture(DirectionalPan(

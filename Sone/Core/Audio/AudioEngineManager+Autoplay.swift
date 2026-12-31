@@ -30,9 +30,9 @@ extension AudioEngineManager {
     func requestSimilar() {
         if let radioSource, let findRadioMore {
             guard !stopsAfterTrack, queue.repeatMode == .off, let seed = currentTrack else { return }
-            let remaining = max(0, queue.playingOrder.count - 1 - queue.index)
+            let remaining = max(0, queue.positions.count - 1 - queue.index)
             guard remaining <= Self.radioRefillThreshold else { return }
-            let marker = "radio:\(queue.playingOrder.count):\(seed.id)"
+            let marker = "radio:\(queue.positions.count):\(seed.id)"
             guard autoplayTask == nil, autoplaySeed != marker else { return }
             autoplaySeed = marker
             let known = queue.list

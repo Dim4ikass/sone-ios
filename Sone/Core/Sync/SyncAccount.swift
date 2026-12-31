@@ -20,6 +20,7 @@ struct SyncAccount: Codable, Equatable, Sendable {
     }
 
     static func save(_ account: SyncAccount?, to defaults: UserDefaults) {
+        if defaults === UserDefaults.standard { TasteFeedback.select(account) }
         if let data = account.flatMap({ try? JSONEncoder().encode($0) }) {
             defaults.set(data, forKey: key)
         } else {

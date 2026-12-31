@@ -1,6 +1,17 @@
 import SwiftUI
 import Combine
 
+private struct CoverRefreshKey: EnvironmentKey {
+    static let defaultValue = 0
+}
+
+extension EnvironmentValues {
+    var coverRefresh: Int {
+        get { self[CoverRefreshKey.self] }
+        set { self[CoverRefreshKey.self] = newValue }
+    }
+}
+
 /// One subscription per process. Only failed, visible artwork listens for a new route.
 @MainActor
 private final class CoverConnectivity: ObservableObject {
@@ -23,10 +34,10 @@ struct CoverView: View {
     var size = CoverImageCache.Size.full
     /// For large covers. In lists many spinners would only flicker.
     var showsProgress = false
+    var composition: CoverComposition? = nil
     /// Gets the address of a cover that did not load.
     var onFailure: ((String) -> Void)? = nil
 
-    var edgeFocus: ArtworkFocus? = nil
     /// During an interactive transition, reuse decoded artwork until the player settles.
     var deferLoading = false
 
@@ -35,16 +46,23 @@ struct CoverView: View {
     @State private var failedKey: String?
     @State private var retry = 0
     @Environment(\.scenePhase) private var phase
+    @Environment(\.coverRefresh) private var refresh
+    @Environment(\.libraryActions) private var library
+    @Environment(\.playerArtworkSlots) private var playerSlots
+    @Environment(\.engine) private var audio
+    @Environment(\.tabPresence) private var tab
 
     private struct Request: Equatable {
+        let trackID: String?
         let key: String?
         let address: String?
         let size: CoverImageCache.Size
         let retry: Int
+        let refresh: Int
     }
 
     /// Somebody who races through a long list or the queue does not ask the network for every cover on the way.
-    private static let pause = Duration.milliseconds(80)
+    private static let pause = Duration.milliseconds(42)
     /// Waits before every attempt, in seconds. Without a connection the first one fails at once.
     private static let waits = [0, 4, 20]
 
@@ -52,21 +70,15 @@ struct CoverView: View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
         // The holder tells nobody about its changes, this number does.
         let _ = arrivals
-        let picture = picture
+        let current = playerSlots != nil && track?.id == audio?.currentTrack?.id &&
+            track?.coverKey == audio?.currentTrack?.coverKey
+        let picture = picture ?? (current ? PlaceholderArtwork.image(for: track) : nil)
+        let active = !deferLoading && tab != .hidden && phase != .background
         Color.clear
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let picture {
-                    let artwork = Image(uiImage: picture).resizable().scaledToFill()
-                    artwork.overlay {
-                        if let edgeFocus {
-                            // Reuse the same decoded UIImage. No second loader, backdrop tint or snapshot.
-                            artwork.blur(radius: 21, opaque: true)
-                                .mask { edgeFocus.ramp }
-                                .allowsHitTesting(false)
-                        }
-                    }
-                    .transition(.opacity)
+                    Image(uiImage: picture).resizable().scaledToFill().transition(.opacity)
                 } else {
                     ZStack {
                         CoverSkeleton()
@@ -86,11 +98,15 @@ struct CoverView: View {
                     CoverReconnect { retry += 1 }
                 }
             }
+            .onChange(of: current ? picture : nil, initial: true) { _, image in
+                if let image, let track { playerSlots?.accept(image, for: track) }
+            }
             .onChange(of: phase) { _, value in
                 if value == .active, failedKey != nil, failedKey == track?.coverKey { retry += 1 }
             }
-            .task(id: deferLoading ? nil : Request(key: track?.coverKey, address: track?.coverURL, size: size, retry: retry)) {
-                if !deferLoading { await load() }
+            .task(id: active ? Request(trackID: track?.id, key: track?.coverKey, address: track?.coverURL,
+                                       size: size, retry: retry, refresh: refresh) : nil) {
+                if active { await load() }
             }
             .onDisappear { held.release() }
     }
@@ -106,7 +122,13 @@ struct CoverView: View {
     }
 
     private func load() async {
-        guard let track, let key = track.coverKey else { return }
+        guard let track else { return }
+        guard let key = track.coverKey else {
+            guard track.site != nil else { return }
+            do { try await Task.sleep(for: Self.pause) } catch { return }
+            library?.prioritizeCover(track)
+            return
+        }
         for wait in Self.waits {
             if wait > 0 { try? await Task.sleep(for: .seconds(wait)) }
             guard !Task.isCancelled else { return }
@@ -125,7 +147,8 @@ struct CoverView: View {
                 }
                 image = await sharp
             } else {
-                image = await track.loadArtwork(size, pause: size == .row && !showsProgress ? Self.pause : .zero)
+                let transient = size == .row && !showsProgress && composition == nil
+                image = await track.loadArtwork(size, pause: transient ? Self.pause : .zero)
             }
             guard !Task.isCancelled else { return }
             if let image {
@@ -134,6 +157,7 @@ struct CoverView: View {
                     held.hold(image, for: key)
                     arrivals += 1
                 }
+                await composition?.storeIfComplete()
                 return
             }
             failedKey = key
@@ -158,12 +182,13 @@ private struct CoverReconnect: View {
 struct CoverSkeleton: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.tabPresence) private var tab
 
     var body: some View {
         Rectangle()
             .fill(Color.primary.opacity(0.08))
             .overlay {
-                if !reduceMotion, scenePhase != .background {
+                if !reduceMotion, scenePhase == .active, tab == .shown {
                     GeometryReader { geometry in
                         let width = geometry.size.width
                         LinearGradient(
@@ -180,34 +205,5 @@ struct CoverSkeleton: View {
                 }
             }
             .clipped()
-    }
-}
-
-/// Coordinates are relative to the cropped portrait, converted back into its square source.
-/// Apply the mask after the filter so the center stays crisp and the edges sample real pixels.
-struct ArtworkFocus {
-    let side: CGFloat
-    let height: CGFloat
-    let header: CGFloat
-    let caption: CGFloat
-
-    var ramp: LinearGradient {
-        let inset = (side - height) / 2
-        let top = min(header, height * 0.30)
-        let bottom = max(height * 0.65, caption)
-        let width = min(112, (bottom - top) * 0.46)
-        func pos(_ y: CGFloat) -> CGFloat { (inset + y) / max(1, side) }
-        return LinearGradient(stops: [
-            .init(color: .white, location: pos(top)),
-            .init(color: .white.opacity(0.9), location: pos(top + width * 0.2)),
-            .init(color: .white.opacity(0.5), location: pos(top + width * 0.5)),
-            .init(color: .white.opacity(0.1), location: pos(top + width * 0.8)),
-            .init(color: .clear, location: pos(top + width)),
-            .init(color: .clear, location: pos(bottom - width)),
-            .init(color: .white.opacity(0.1), location: pos(bottom - width * 0.8)),
-            .init(color: .white.opacity(0.5), location: pos(bottom - width * 0.5)),
-            .init(color: .white.opacity(0.9), location: pos(bottom - width * 0.2)),
-            .init(color: .white, location: pos(bottom))
-        ], startPoint: .top, endPoint: .bottom)
     }
 }

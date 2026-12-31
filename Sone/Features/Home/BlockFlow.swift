@@ -1,12 +1,15 @@
 import SwiftUI
 
-/// Start with a cross-section of the listener's mixes. Track radio then replenishes
+/// Start with the ranked Flow selection. Track radio then replenishes
 /// the queue using the currently playing song and the usual dislike filters.
 struct HomeFlow: View {
     @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var toasts: ToastCenter
+    @EnvironmentObject private var router: AppRouter
+
+    private var flow: [Track] { recommendations.mixes.first { $0.kind == .flow }?.tracks ?? [] }
 
     private static let flowID = "sone:my-flow"
 
@@ -17,15 +20,21 @@ struct HomeFlow: View {
 
     var body: some View {
         let playing = isCurrent && audio.isActive
-        if isCurrent || recommendations.mixes.contains(where: { !$0.tracks.isEmpty }) {
+        if isCurrent || !flow.isEmpty {
             Button(action: play) {
                 MixCard(mix: nil, number: nil, playing: playing,
-                        flowTracks: isCurrent ? audio.queue.playingOrder : recommendations.mixes.flatMap { $0.tracks.prefix(3) })
+                        flowTracks: isCurrent ? audio.queue.playingOrder : flow)
                     .overlay(alignment: .topTrailing) {
                         if playing { FlowBars(playing: audio.isPlaying).padding(8) }
                     }
             }
             .buttonStyle(.pressable(haptic: true))
+            .contextMenu {
+                Button { router.open(.mix(.flow)) } label: {
+                    Label(localization[.mixWhy], systemImage: "info.circle")
+                }
+            }
+            .accessibilityHint(localization[.mixWhyFlow])
             .accessibilityLabel(localization[.myFlow] + ", " + localization[playing ? .pause : .play])
         }
     }
@@ -35,22 +44,7 @@ struct HomeFlow: View {
             audio.togglePlayPause()
             return
         }
-        let mixes = recommendations.mixes
-        let personal = mixes.filter { MixKind.personal.contains($0.kind) && !$0.tracks.isEmpty }
-        let pools = (personal.isEmpty ? mixes : personal).map { $0.tracks.shuffled() }
-        var seen = Set<MixText.SongKey>()
-        var ids = Set<Track.ID>()
-        var queue: [Track] = []
-        fill: for index in 0..<(pools.map(\.count).max() ?? 0) {
-            for pool in pools where index < pool.count {
-                let track = pool[index]
-                guard !recommendations.isDisliked(track),
-                      ids.insert(track.id).inserted,
-                      seen.insert(MixText.key(track.artist ?? "", track.title)).inserted else { continue }
-                queue.append(track)
-                if queue.count == 18 { break fill }
-            }
-        }
+        let queue = flow.filter { !recommendations.isDisliked($0) }
         guard !queue.isEmpty else {
             toasts.show(localization[.emptyList], symbolName: "music.note.list")
             return

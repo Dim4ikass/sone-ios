@@ -1,5 +1,33 @@
 import Foundation
 
+/// Only used for a search that returned no literal local match. One word
+/// may have one missing, additional, replaced or transposed character.
+enum LocalSpelling {
+    static func matches(_ query: [String], words: [String]) -> Bool {
+        var correction = false
+        for token in query where !words.contains(where: { $0.contains(token) }) {
+            guard !correction, (4...32).contains(token.count),
+                  token.contains(where: \.isLetter), words.contains(where: { close(token, $0) }) else { return false }
+            correction = true
+        }
+        return correction
+    }
+
+    private static func close(_ token: String, _ word: String) -> Bool {
+        let a = token.count, b = word.count
+        guard abs(a - b) <= 1 else { return false }
+        var first = token[...], second = word[...]
+        while let letter = first.first, letter == second.first {
+            first = first.dropFirst()
+            second = second.dropFirst()
+        }
+        if a != b { return a > b ? first.dropFirst() == second : first == second.dropFirst() }
+        if first.dropFirst() == second.dropFirst() { return true }
+        return first.first == second.dropFirst().first && second.first == first.dropFirst().first &&
+            first.dropFirst(2) == second.dropFirst(2)
+    }
+}
+
 /// Songs from the internet live in the same table as the files. `preview=1` marks those that were only
 /// found: they are not part of the library until somebody plays or likes them.
 extension LibraryDatabase {
@@ -83,24 +111,32 @@ extension LibraryDatabase {
     struct LibraryHit {
         let track: Track
         let print: SongPrint
-        /// 0 is an exact match, 4 fits only by its album.
+        /// 0 is an exact match, 4 fits only by album, 5 is a spelling suggestion.
         let rank: Int
     }
 
     /// Library songs that contain every word of the query, best first.
-    func search(_ query: [String]) throws -> [LibraryHit] {
+    func search(_ query: [String], suggest: Bool = false) throws -> [LibraryHit] {
         guard !query.isEmpty else { return [] }
         // The next letter was faster.
         try Task.checkCancellation()
         let whole = query.joined(separator: " ")
-        let rows = try open().rows("""
-        SELECT \(Self.trackColumns),t.album FROM tracks t WHERE t.preview=0 ORDER BY t.title COLLATE NOCASE,t.id
-        """)
-        var hits: [LibraryHit] = []
-        for row in rows {
-            guard let track = Self.track(row) else { continue }
-            let title = SongText.words(track.title).joined(separator: " ")
-            let artist = SongText.words(track.artist ?? "").joined(separator: " ")
+        let spelling = suggest && query.count <= 6 && query.contains { (4...40).contains($0.utf8.count) }
+        // Stream the index so a new keystroke can stop SQLite before the whole
+        // library is copied. Within each rank the title index is already stable.
+        var index = 0, matched = false
+        var buckets = Array(repeating: [LibraryHit](), count: 6)
+        try open().forEachRow("""
+        SELECT \(Self.trackColumns),t.album FROM tracks t
+        WHERE t.preview=0 OR EXISTS(SELECT 1 FROM playlist_tracks p WHERE p.track_id=t.id)
+          OR EXISTS(SELECT 1 FROM favorites f WHERE f.track_id=t.id)
+        ORDER BY t.title COLLATE NOCASE,t.id
+        """) { row in
+            if index.isMultiple(of: 64) { try Task.checkCancellation() }
+            index += 1
+            let song = SongText.words(row["title"] ?? ""), names = SongText.words(row["artist"] ?? "")
+            let title = song.joined(separator: " ")
+            let artist = names.joined(separator: " ")
             func fits(_ text: String) -> Bool { query.allSatisfy(text.contains) }
             let rank: Int
             if [title, "\(artist) \(title)", "\(title) \(artist)"].contains(whole) {
@@ -113,13 +149,18 @@ extension LibraryDatabase {
                 rank = 3
             } else if fits("\(artist) \(title) \(SongText.words(row["album"] ?? "").joined(separator: " "))") {
                 rank = 4
+            } else if spelling, !matched, buckets[5].count < 12, LocalSpelling.matches(query, words: song + names) {
+                rank = 5
             } else {
-                continue
+                return
             }
+            guard let track = Self.track(row) else { return }
             let print = SongPrint(artist: track.artist ?? "", title: track.title, duration: track.duration)
-            hits.append(LibraryHit(track: track, print: print, rank: rank))
+            buckets[rank].append(LibraryHit(track: track, print: print, rank: rank))
+            if rank < 5 { matched = true }
         }
-        return hits.enumerated().sorted { ($0.element.rank, $0.offset) < ($1.element.rank, $1.offset) }.map(\.element)
+        try Task.checkCancellation()
+        return matched ? buckets.prefix(5).flatMap { $0 } : buckets[5]
     }
 
     // MARK: - Where the audio comes from

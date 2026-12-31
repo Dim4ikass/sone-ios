@@ -1,7 +1,7 @@
 import Combine
 import Foundation
 
-enum AppTab: Hashable, CaseIterable {
+enum AppTab: String, Hashable, CaseIterable {
     case home
     case search
     case library
@@ -42,12 +42,21 @@ enum QuickAddPage: Identifiable {
 
 @MainActor
 final class AppRouter: ObservableObject {
-    @Published private(set) var tab: AppTab = .home
+    private let defaults: UserDefaults?
+    @Published private(set) var tab: AppTab {
+        didSet { defaults?.set(tab.rawValue, forKey: "navigation.lastTab") }
+    }
+
+    init(defaults: UserDefaults? = nil) {
+        self.defaults = defaults
+        tab = defaults?.string(forKey: "navigation.lastTab").flatMap(AppTab.init(rawValue:)) ?? .home
+    }
     /// What is open on top of each tab. A tab keeps its place while another one is shown.
     @Published private var paths: [AppTab: [AppRoute]] = [:]
     @Published var isPlayerPresented = false
     /// Orientation and the background follow completed presentations, not the tap that starts one.
     @Published var playerHasEntered = false
+    @Published var playerPanelPresented = false
     @Published var isDrawerOpen = false
     @Published var quickAdd: QuickAddPage?
     /// The screen that was opened from the menu of the profile. It covers the tabs together with their bar.
@@ -57,6 +66,11 @@ final class AppRouter: ObservableObject {
 
     /// Only the first screen of a tab can be swiped to the side.
     var isAtFirstScreen: Bool { menuRoot == nil && paths[tab, default: []].isEmpty }
+
+    var acceptsTabSwipe: Bool {
+        isAtFirstScreen && !isDrawerOpen && !isPlayerPresented && !playerHasEntered &&
+            !playerPanelPresented && quickAdd == nil
+    }
 
     /// What is open on top of a tab, for its `NavigationStack`.
     subscript(path tab: AppTab) -> [AppRoute] {
@@ -115,5 +129,17 @@ final class AppRouter: ObservableObject {
         guard menuRoot != nil else { return }
         menuRoot = nil
         menuPath = []
+    }
+
+    /// A settings page in an inactive Studio tab stays in that tab across design changes.
+    /// When it becomes visible, its back button must pop the same path as the native gesture.
+    func closeSettings(_ page: SettingsPage) {
+        let route = AppRoute.settings(page)
+        if let menuRoot {
+            guard (menuPath.last ?? menuRoot) == route else { return }
+            if menuPath.isEmpty { closeMenuScreen() } else { menuPath.removeLast() }
+        } else if paths[tab]?.last == route {
+            paths[tab]?.removeLast()
+        }
     }
 }

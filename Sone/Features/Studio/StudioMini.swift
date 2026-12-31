@@ -41,7 +41,7 @@ struct StudioMini: View {
                 .onGeometryChange(for: Bool.self) { TabBar.fitsMiniOutput(width: $0.size.width) } action: { showsOutput = $0 }
                 .background(StudioPalette.color(theme.coverTones, at: 0.335), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .bottom) {
-                    if radio.station == nil, audio.duration > 0 {
+                    if radio.station == nil {
                         StudioProgress(compact: true).padding(.horizontal, 9)
                     }
                 }
@@ -70,8 +70,11 @@ private struct StudioMiniTitle: View {
                     }
                 } else if let track = audio.currentTrack {
                     StudioSwipe(track: track, compact: true) { visible in
-                        label(localization.title(of: visible), subtitle(visible)) { StudioCover(track: visible) }
+                        label(localization.title(of: visible), subtitle(visible)) {
+                            StudioCover(track: visible).id(visible.id).modifier(ArtworkEndpoint(mini: true))
+                        }
                     }
+                    .overlay(alignment: .leading) { MiniArtworkAnchor() }
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
@@ -146,15 +149,13 @@ struct StudioPlay: View {
         return Button {
             if live { radio.togglePlayPause() } else { audio.togglePlayPause() }
         } label: {
-            Image(systemName: active ? "pause.fill" : "play.fill")
-                .font(.system(size: large ? 25 : 19, weight: .semibold))
+            PlaybackGlyph(active: active, side: large ? 25 : 19, studio: true)
                 .foregroundStyle(large ? Color.black : Color.white)
-                .offset(x: active ? 0 : (large ? 2 : 1))
                 .frame(width: side, height: side)
                 .background(large ? Color.white : Color.clear, in: Circle())
                 .contentShape(Rectangle())
         }
-        .buttonStyle(PressableButtonStyle(isHaptic: !large, scale: 0.96, spring: Motion.press))
+        .buttonStyle(.control)
         .accessibilityLabel(localization[active ? .pause : .play])
     }
 }

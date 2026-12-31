@@ -5,91 +5,54 @@ struct StudioDrawer: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var profile: UserProfileStore
     @EnvironmentObject private var updates: UpdatesService
-    @Environment(\.accessibilityReduceMotion) private var reduced
-    @State private var offset: CGFloat = 0
-    @State private var live = LiveValue()
     @State private var editing = false
     @State private var query = ""
 
     var body: some View {
-        GeometryReader { proxy in
-            if router.isDrawerOpen {
-                let width = min(420, proxy.size.width * 0.9)
-                Color.black.opacity(0.55 * Double(1 + offset / max(width, 1)))
-                    .ignoresSafeArea()
-                    .onTapGesture(perform: close)
-                    .accessibilityElement()
-                    .accessibilityLabel(localization[.closeMenu])
-                    .accessibilityAddTraits(.isButton)
-                    .transition(.opacity)
-                ScrollView {
-                    VStack(alignment: .leading, spacing: 0) {
-                        Button { editing = true } label: {
-                            HStack(spacing: 12) {
-                                StudioPortrait(size: 48)
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(profile.name.isEmpty ? "Sone" : profile.name)
-                                        .font(.body.weight(.bold)).lineLimit(2)
-                                    Text(localization[.myProfile])
-                                        .font(.caption).foregroundStyle(Studio.secondary)
-                                }
-                                Spacer(minLength: 0)
-                                Image(systemName: "chevron.right").font(.caption).foregroundStyle(Studio.secondary)
-                            }
-                            .padding(8)
-                            .background(RGB(0x252525).color, in: RoundedRectangle(cornerRadius: 8))
-                            .contentShape(Rectangle())
+        ScrollView {
+            VStack(alignment: .leading, spacing: 0) {
+                Button { editing = true } label: {
+                    HStack(spacing: 12) {
+                        StudioPortrait(size: 48)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(profile.name.isEmpty ? "Sone" : profile.name)
+                                .font(.body.weight(.bold)).lineLimit(2)
+                            Text(localization[.myProfile])
+                                .font(.caption).foregroundStyle(Studio.secondary)
                         }
-                        .buttonStyle(.pressable)
-                        .accessibilityHint(localization[.editProfile])
-                        .padding(.horizontal, 8).padding(.bottom, 8)
-                        row(.stats, "chart.xyaxis.line") { open(.stats) }
-                        row(.recents, "clock.arrow.circlepath") { open(.recents) }
-                        row(.updates, "bell.fill") { open(.updates) }
-                            .accessibilityValue(updates.unreadCount > 0 ? String(format: localization[.updatesUnread], updates.unreadCount) : "")
-                        Divider().padding(.horizontal, 16).padding(.vertical, 8)
-                        ForEach(SettingsPage.allCases.filter { $0.matches(query, language: localization.language) }) { page in
-                            row(page.title, page.symbol) { open(.settings(page)) }
-                        }
-                        StudioField(text: $query, prompt: .studioSearchSettings)
-                            .padding(.horizontal, 16).padding(.top, 8)
-                        if let version = AppVersion.installed?.version {
-                            Text(verbatim: version).font(.footnote).foregroundStyle(Studio.secondary)
-                                .frame(maxWidth: .infinity).padding(.top, 16)
-                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.caption).foregroundStyle(Studio.secondary)
                     }
-                    .padding(.vertical, 20)
+                    .padding(8)
+                    .background(RGB(0x252525).color, in: RoundedRectangle(cornerRadius: 8))
+                    .contentShape(Rectangle())
                 }
-                .sheetScrollEdges()
-                .frame(width: width)
-                .background { RGB(0x1C1C1C).color.ignoresSafeArea() }
-                .offset(x: reduced ? 0 : offset)
-                .opacity(reduced ? 1 + offset / max(width, 1) : 1)
-                .reports(offset, to: live)
-                .gesture(DirectionalPan(
-                    axis: .horizontal,
-                    canBegin: { value, _ in
-                        guard StudioMotion.horizontal(value.velocity), value.velocity.x < 0 || live.value < -1 else { return false }
-                        live.grab()
-                        return true
-                    },
-                    onChange: { offset = max(-width, min(0, live.grabbed + $0.translation.x)) },
-                    onEnd: { end in
-                        if let end, Motion.projected(offset, velocity: end.velocity.x) < -width / 3 {
-                            close()
-                        } else {
-                            let back = Motion.overlayRelease(velocity: end?.velocity.x ?? 0, distance: -offset, reduced: reduced)
-                            withAnimation(back) { offset = 0 }
-                        }
-                    }
-                ))
-                .transition(reduced ? .opacity : .move(edge: .leading))
-                .onDisappear { offset = 0; query = "" }
-                .accessibilityAction(.escape, close)
-                .sheet(isPresented: $editing) { StudioProfileEditor() }
+                .buttonStyle(.pressable)
+                .accessibilityHint(localization[.editProfile])
+                .padding(.horizontal, 8).padding(.bottom, 8)
+                row(.stats, "chart.xyaxis.line") { open(.stats) }
+                row(.recents, "clock.arrow.circlepath") { open(.recents) }
+                row(.updates, "bell.fill") { open(.updates) }
+                    .accessibilityValue(updates.unreadCount > 0 ? String(format: localization[.updatesUnread], updates.unreadCount) : "")
+                Divider().padding(.horizontal, 16).padding(.vertical, 8)
+                ForEach(SettingsPage.allCases.filter { $0.matches(query, language: localization.language) }) { page in
+                    row(page.title, page.symbol) { open(.settings(page)) }
+                }
+                StudioField(text: $query, prompt: .studioSearchSettings)
+                    .padding(.horizontal, 16).padding(.top, 8)
+                if let version = AppVersion.installed?.version {
+                    Text(verbatim: version).font(.footnote).foregroundStyle(Studio.secondary)
+                        .frame(maxWidth: .infinity).padding(.top, 16)
+                }
             }
+            .padding(.vertical, 20)
         }
-        .allowsHitTesting(router.isDrawerOpen)
+        .sheetScrollEdges()
+        .background { RGB(0x1C1C1C).color.ignoresSafeArea() }
+        .onChange(of: router.isDrawerOpen) { _, open in
+            if !open { query = ""; UIApplication.shared.endEditing() }
+        }
+        .sheet(isPresented: $editing) { StudioProfileEditor() }
     }
 
     private func row(_ key: L10nKey, _ symbol: String, action: @escaping () -> Void) -> some View {

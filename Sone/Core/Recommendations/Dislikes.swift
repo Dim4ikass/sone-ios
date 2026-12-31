@@ -9,6 +9,12 @@ struct Dislike: Identifiable, Equatable {
 
     var id: String { "\(type):\(key)" }
     var isArtist: Bool { type == "artist" }
+
+    func covers(_ track: Track) -> Bool {
+        let credit = track.artist ?? ""
+        if isArtist { return MixText.artistKeys(credit).contains(key) }
+        return MixIdentity.key(artist, title) == MixIdentity.key(credit, track.title)
+    }
 }
 
 extension LibraryDatabase {
@@ -39,12 +45,7 @@ extension LibraryDatabase {
                     )
                 }
             }
-            let hidden = try hiddenMusic()
-            for row in try db.rows("""
-            SELECT DISTINCT t.id,t.artist,t.title FROM mix_tracks m JOIN tracks t ON t.id=m.track_id
-            """) where hidden.covers(artist: row["artist"] ?? "", title: row["title"] ?? "") {
-                try db.rows("DELETE FROM mix_tracks WHERE track_id=?", [row["id"]])
-            }
+            // Mix reads apply the live filter. Retain the original positions so undo is lossless.
             // A refresh that is waiting for Deezer right now was filtered without this entry.
             try db.rows("UPDATE settings SET value=value+1 WHERE key='mix_revision'")
             return inserted

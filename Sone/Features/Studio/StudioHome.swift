@@ -60,6 +60,8 @@ struct StudioHome: View {
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var section = Section.music
+    @State private var layout = FeedOrder<StudioShelfKind>.load()
+    @State private var editing = false
     @State private var change = 0
     @ObservedObject private var resume = HomeResumeStore.shared
     let jump: Int
@@ -69,7 +71,7 @@ struct StudioHome: View {
     private var playlists: [LibraryPlaylist] { library.data.playlists }
 
     var body: some View {
-        StudioScroll(jump: jump + change) {
+        StudioScroll(jump: jump + change, placement: .tab) {
             HStack(spacing: 6) {
                 StudioAvatar()
                 StudioHomeFilters(section: $section)
@@ -79,11 +81,15 @@ struct StudioHome: View {
         } content: {
             LazyVStack(alignment: .leading, spacing: 16) {
                 if section == .music || section == .all {
-                    shortcuts
-                    if section == .all { StudioLiveShelf() }
                     music
+                    Button { editing = true } label: {
+                        Label(localization[.editHome], systemImage: "slider.horizontal.3")
+                            .font(.subheadline.weight(.semibold))
+                            .frame(maxWidth: .infinity, minHeight: 44)
+                    }
+                    .buttonStyle(.pressable)
                 }
-                if section == .following || section == .all { StudioFollowingShelves() }
+                if section == .following { StudioFollowingShelves() }
                 if section == .playlists {
                     if playlists.isEmpty {
                         StudioPill(title: .createPlaylist, selected: true) { router.quickAdd = .create }
@@ -116,6 +122,7 @@ struct StudioHome: View {
             if !Task.isCancelled { loadedHistory = revision }
         }
         .refreshable { await refresh() }
+        .sheet(isPresented: $editing) { HomeLayoutEditor(layout: $layout) }
     }
 
     private func refresh() async {
@@ -126,9 +133,7 @@ struct StudioHome: View {
         await recommendations.refresh(force: true)
     }
 
-    @ViewBuilder private var shortcuts: some View {
-        let tiles = StudioShortcut.tiles(pins: pins.pins, resume: resume.items, playlists: playlists,
-                                         recent: stats.recent, mixes: recommendations.mixes)
+    @ViewBuilder private func shortcuts(_ tiles: [StudioShortcut]) -> some View {
         if !tiles.isEmpty {
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible())], spacing: 8) {
                 ForEach(tiles) { StudioHomeTile(tile: $0) }
@@ -139,41 +144,32 @@ struct StudioHome: View {
 
     @ViewBuilder private var music: some View {
         let seeds = stats.recent.isEmpty ? Array(library.tracks.prefix(16)) : stats.recent
+        let tiles = layout[shows: .pins] ? StudioShortcut.tiles(pins: pins.pins, resume: resume.items, playlists: playlists,
+                                                               recent: stats.recent, mixes: []) : []
+        let used = Set(tiles.map(\.id))
         let mixes = recommendations.mixes.filter { !$0.tracks.isEmpty }
-        StudioArtistStations(seeds: seeds)
-        if !mixes.isEmpty {
-            StudioShelf(title: .mixes) {
-                ForEach(mixes) { mix in
-                    NavigationLink(value: AppRoute.mix(mix.kind)) {
-                        StudioCard(title: localization[mix.kind.titleKey],
-                                   detail: mix.tracks.prefix(3).compactMap(\.artist).joined(separator: ", ")) {
-                            ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: 4, size: .card)
-                        }
-                    }
-                    .buttonStyle(.pressable)
+        let recent = seeds.filter { !used.contains("track\n" + $0.id) }
+        let lists = playlists.filter { !used.contains(Pin($0).id) }
+        let albums = (catalog.snapshot?.albums ?? []).filter { !used.contains(Pin($0).id) }
+        ForEach(layout.visible, id: \.self) { part in
+            switch part {
+            case .pins: shortcuts(tiles)
+            case .live: if section == .all { StudioLiveShelf(excluding: used) }
+            case .following: if section == .all { StudioFollowingShelves() }
+            case .artists: StudioArtistStations(seeds: seeds)
+            case .mixes: if !mixes.isEmpty { mixShelf(mixes) }
+            case .recent:
+                if !recent.isEmpty {
+                    StudioTrackShelf(title: stats.recent.isEmpty ? .categorySongs : .recents,
+                                     route: stats.recent.isEmpty ? .category(.songs) : .recents, tracks: recent, small: true)
                 }
-            }
-        }
-        if !seeds.isEmpty {
-            StudioTrackShelf(title: stats.recent.isEmpty ? .categorySongs : .recents,
-                             route: stats.recent.isEmpty ? .category(.songs) : .recents, tracks: seeds, small: true)
-        }
-        if !playlists.isEmpty { StudioPlaylistShelf(all: false) }
-        if let mix = mixes.first(where: { $0.kind == .releases }) ?? mixes.first {
-            StudioTrackShelf(title: .studioForYou, route: .mix(mix.kind), tracks: mix.tracks)
-        }
-        if let seed = seeds.first { StudioRadioCard(seed: seed) }
-        if let albums = catalog.snapshot?.albums, !albums.isEmpty, !library.data.likedAlbums.isEmpty {
-            StudioShelf(title: .studioAlbums) {
-                ForEach(Array(albums.prefix(16))) { album in
-                    NavigationLink(value: album.route) {
-                        StudioCard(title: album.title, detail: album.artist) {
-                            ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 4, size: .card)
-                        }
-                    }
-                    .buttonStyle(.pressable)
-                    .studioHold(album: album)
+            case .playlists: if !lists.isEmpty { StudioPlaylistShelf(all: false, items: lists) }
+            case .favorites:
+                if let mix = mixes.first(where: { $0.kind == .forYou }) {
+                    StudioTrackShelf(title: .studioForYou, route: .mix(mix.kind), tracks: mix.tracks)
                 }
+            case .radio: if let seed = seeds.first { StudioRadioCard(seed: seed) }
+            case .albums: if !albums.isEmpty && !library.data.likedAlbums.isEmpty { albumShelf(albums) }
             }
         }
         if seeds.isEmpty && playlists.isEmpty && mixes.isEmpty && library.data.likedAlbums.isEmpty {
@@ -185,10 +181,39 @@ struct StudioHome: View {
             .padding(Studio.margin)
         }
     }
+
+    private func mixShelf(_ mixes: [Mix]) -> some View {
+            StudioShelf(title: .mixes) {
+                ForEach(mixes) { mix in
+                    NavigationLink(value: AppRoute.mix(mix.kind)) {
+                        StudioCard(title: mix.kind.displayName(localization, in: recommendations.mixes),
+                                   detail: mix.tracks.prefix(3).compactMap(\.artist).joined(separator: ", ")) {
+                            ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: 4, size: .card)
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                }
+            }
+    }
+
+    private func albumShelf(_ albums: [LibraryAlbum]) -> some View {
+            StudioShelf(title: .studioAlbums) {
+                ForEach(Array(albums.prefix(16))) { album in
+                    NavigationLink(value: album.route) {
+                        StudioCard(title: album.title, detail: album.artist) {
+                            ArtCover(art: CoverArt(library.picture(of: album)), cornerRadius: 4, size: .card)
+                        }
+                    }
+                    .buttonStyle(.pressable)
+                    .studioHold(album: album)
+                }
+            }
+    }
 }
 
 private struct StudioHomeTile: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @EnvironmentObject private var recommendations: RecommendationStore
     @EnvironmentObject private var library: LibraryStore
     @EnvironmentObject private var stats: ListeningStatsService
     @Environment(\.engine) private var audio
@@ -219,11 +244,13 @@ private struct StudioHomeTile: View {
                 .studioHold(album: album)
             case .mix(let mix):
                 NavigationLink(value: AppRoute.mix(mix.kind)) {
-                    card(localization[mix.kind.titleKey]) { ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: 0, size: .row) }
+                    card(mix.kind.displayName(localization, in: recommendations.mixes)) {
+                        ArtCover(art: CoverArt(collageOf: mix.tracks), cornerRadius: 0, size: .row)
+                    }
                 }
             case .track(let song):
                 Button { audio?.play(song, in: stats.recent) } label: {
-                    card(song.title) { StudioCover(track: song) }
+                    card(song.title) { StudioCover(track: song).modifier(PlayingMark(track: song)) }
                 }
                 .studioHold(track: song)
             }

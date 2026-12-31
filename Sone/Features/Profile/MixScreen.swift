@@ -2,7 +2,6 @@ import SwiftUI
 
 extension MixKind {
     @MainActor func displayName(_ localization: LocalizationManager, in mixes: [Mix]) -> String {
-        if self == .releases { return localization[.newFinds] }
         if let number = number(in: mixes) {
             return String(format: localization[.numberedMix], number)
         }
@@ -11,6 +10,9 @@ extension MixKind {
 
     var titleKey: L10nKey {
         switch self {
+        case .flow: return .myFlow
+        case .forYou: return .studioForYou
+        case .forgotten: return .mixForgotten
         case .daily: return .mixDaily
         case .weekly: return .mixWeekly
         case .releases: return .mixReleases
@@ -21,6 +23,46 @@ extension MixKind {
         case .chill: return .mixChill
         case .energy: return .mixEnergy
         }
+    }
+}
+
+/// Same explanation on the classic and Studio detail pages.
+struct MixExplanation: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    @State private var expanded = false
+    let mix: Mix
+
+    var reason: String { mix.explanation(localization) }
+}
+
+extension Mix {
+    @MainActor func explanation(_ localization: LocalizationManager) -> String {
+        switch kind {
+        case .flow: return localization[.mixWhyFlow]
+        case .daily: return localization[.mixWhyDaily]
+        case .weekly: return localization[.mixWhyDiscover]
+        case .forYou:
+            guard let title = inspiration else { return localization[.mixHint] }
+            return String(format: localization[.mixWhyFavorites], title)
+        case .forgotten: return localization[.mixWhyForgotten]
+        case .releases: return localization[.mixWhyReleases]
+        default: return localization[.mixWhyGenres]
+        }
+    }
+}
+
+extension MixExplanation {
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Button { expanded.toggle() } label: {
+                Label(localization[.mixWhy], systemImage: expanded ? "chevron.up" : "info.circle")
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.pressable)
+            if expanded { Text(reason).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+        }
+        .font(.footnote)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -48,7 +90,8 @@ struct MixScreen: View {
     }
 
     var body: some View {
-        let tracks = recommendations.mixes.first { $0.kind == kind }?.tracks ?? []
+        let mix = recommendations.mixes.first { $0.kind == kind }
+        let tracks = mix?.tracks ?? []
         ScreenScaffold(title: kind.displayName(localization, in: recommendations.mixes)) {
             if !tracks.isEmpty {
                 HStack(spacing: Metrics.margin) {
@@ -65,6 +108,7 @@ struct MixScreen: View {
                     }
                     Spacer(minLength: 0)
                 }
+                if let mix { MixExplanation(mix: mix) }
                 ListPlaybackActions(isMix: true) { tracks }
                 LazyVStack(spacing: 0) {
                     ForEach(tracks) { track in

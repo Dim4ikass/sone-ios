@@ -33,9 +33,7 @@ extension AppContainer {
     func rememberPlayback() {
         // Before the last state was read there is nothing worth keeping.
         guard isPlaybackRestored else { return }
-        let queue = audio.queue.memory
-        if queue != rememberedQueue {
-            rememberedQueue = queue
+        if let queue = queueSnapshot.update(audio.queue) {
             // One after another, so that an older queue never replaces a newer one.
             let last = queueTask
             queueTask = Task.detached(priority: .utility) {
@@ -54,11 +52,11 @@ extension AppContainer {
     private func restorePlayback() async {
         defer { isPlaybackRestored = true }
         guard let place = PlaybackMemory.place() else { return }
-        let memory = await Task.detached(priority: .userInitiated) { PlaybackMemory.queue() }.value
-        var queue: PlaybackQueue?
-        if let memory, let found = try? await LibraryDatabase.shared.tracks(memory.list.map(\.id)) {
-            queue = PlaybackQueue(memory, tracks: Dictionary(found.map { ($0.id, $0) }) { first, _ in first })
-        }
+        var queue = await Task.detached(priority: .userInitiated) { () -> PlaybackQueue? in
+            guard let memory = PlaybackMemory.queue(),
+                  let found = try? await LibraryDatabase.shared.tracks(memory.list.map(\.id)) else { return nil }
+            return PlaybackQueue(memory, tracks: Dictionary(found.map { ($0.id, $0) }) { first, _ in first })
+        }.value
         if queue?.current?.id != place.trackID, let id = place.trackID,
            let track = try? await LibraryDatabase.shared.tracks([id]).first {
             // The place is written more often than the queue. The track that was heard last counts.

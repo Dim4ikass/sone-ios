@@ -1,8 +1,7 @@
 import PhotosUI
 import SwiftUI
 
-/// Presets of the design, the user's photo, and the buttons for another photo and for the way back. Studio offers its
-/// black canvas instead of the presets.
+/// Studio uses a compact photo row. The classic designs retain their grids of presets.
 struct WallpaperPicker: View {
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var appearance: AppearanceStore
@@ -14,37 +13,34 @@ struct WallpaperPicker: View {
     @State private var cropping: PhotoToCrop?
     @State private var isErrorPresented = false
     @State private var columnCount = 3
+    @State private var target: AppDesignStyle?
+    @State private var originalID: UUID?
 
     private static let minTileWidth: CGFloat = 84
 
-    var body: some View {
-        let rows = wallpaperRows
-        VStack(alignment: .leading, spacing: 16) {
-            Text(localization[.wallpaper]).font(.subheadline.weight(.semibold))
-            // At most a handful of tiles: an eager grid prevents destroying and re-rendering previews mid-scroll.
-            VStack(spacing: Metrics.gap) {
-                ForEach(0..<rows.count, id: \.self) { index in
-                    let row = rows[index]
-                    HStack(alignment: .top, spacing: Metrics.gap) {
-                        ForEach(row, id: \.self) { wallpaper in
-                            tileView(for: wallpaper)
-                        }
-                        if row.count < columnCount {
-                            ForEach(0..<(columnCount - row.count), id: \.self) { _ in
-                                Color.clear.frame(height: 1).frame(maxWidth: .infinity)
-                            }
-                        }
-                    }
-                }
-            }
-            .onGeometryChange(for: Int.self) { geometry in
-                Self.columns(for: geometry.size.width)
-            } action: { count in
-                columnCount = count
-            }
+    private var isStudio: Bool { choice.mode == .studio }
+    private var currentPhoto: WallpaperPhoto? { isStudio ? appearance.studio.photo : appearance.photo }
 
-            WallpaperPhotoBar { isPickerPresented = true }
+    var body: some View {
+        Group {
+            if isStudio {
+                HStack(spacing: Metrics.gap) {
+                    if choice.showsStudioPhoto, let photo = appearance.studio.photo {
+                        Button { choose(.photo) } label: {
+                            WallpaperPhotoPreview(photo: photo, crop: appearance.studio.crop, isDark: true)
+                                .frame(width: 48, height: 56)
+                                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        }
+                        .buttonStyle(.pressable)
+                        .accessibilityLabel(localization[.wallpaperPhoto])
+                    }
+                    WallpaperPhotoBar(onChoose: pick)
+                }
+            } else {
+                presets.settingsCard()
+            }
         }
+        .disabled(appearance.photoBusy)
         .photosPicker(isPresented: $isPickerPresented, selection: $pickedItem, matching: .images)
         .onChange(of: pickedItem) { _, item in
             guard let item else { return }
@@ -64,9 +60,34 @@ struct WallpaperPicker: View {
 
     // MARK: - Tiles
 
-    /// Nil stands for the black canvas of Studio.
-    private var wallpaperRows: [[Wallpaper?]] {
-        var items: [Wallpaper?] = choice.mode == .studio ? [nil] : Wallpaper.presets(for: appearance.design)
+    private var presets: some View {
+        let rows = wallpaperRows
+        return VStack(alignment: .leading, spacing: 16) {
+            Text(localization[.wallpaper]).font(.subheadline.weight(.semibold))
+            VStack(spacing: Metrics.gap) {
+                ForEach(0..<rows.count, id: \.self) { index in
+                    let row = rows[index]
+                    HStack(alignment: .top, spacing: Metrics.gap) {
+                        ForEach(row, id: \.self) { wallpaper in tileView(for: wallpaper) }
+                        if row.count < columnCount {
+                            ForEach(0..<(columnCount - row.count), id: \.self) { _ in
+                                Color.clear.frame(height: 1).frame(maxWidth: .infinity)
+                            }
+                        }
+                    }
+                }
+            }
+            .onGeometryChange(for: Int.self) { geometry in
+                Self.columns(for: geometry.size.width)
+            } action: { count in
+                columnCount = count
+            }
+            WallpaperPhotoBar(onChoose: pick)
+        }
+    }
+
+    private var wallpaperRows: [[Wallpaper]] {
+        var items = Wallpaper.presets(for: appearance.design)
         if appearance.photo != nil { items.append(.photo) }
         let step = max(1, columnCount)
         return stride(from: 0, to: items.count, by: step).map {
@@ -80,12 +101,12 @@ struct WallpaperPicker: View {
     }
 
     @ViewBuilder
-    private func tileView(for wallpaper: Wallpaper?) -> some View {
+    private func tileView(for wallpaper: Wallpaper) -> some View {
         if wallpaper == .photo, let photo = appearance.photo {
             tile(for: .photo) {
                 WallpaperPhotoPreview(photo: photo, crop: appearance.crop, isDark: colorScheme == .dark)
             }
-        } else if let wallpaper {
+        } else {
             tile(for: wallpaper) {
                 WallpaperPreview(wallpaper: wallpaper, isDark: colorScheme == .dark, flattenScene: true)
                     .overlay(alignment: .topTrailing) {
@@ -99,21 +120,14 @@ struct WallpaperPicker: View {
                         }
                     }
             }
-        } else {
-            tile(for: nil) { Studio.background }
         }
     }
 
-    private func isShown(_ wallpaper: Wallpaper?) -> Bool {
-        guard choice.mode == .studio else { return appearance.wallpaper == wallpaper }
-        return (wallpaper == .photo) == (choice.showsStudioPhoto && appearance.photo != nil)
-    }
-
     private func tile<Preview: View>(
-        for wallpaper: Wallpaper?,
+        for wallpaper: Wallpaper,
         @ViewBuilder preview: () -> Preview
     ) -> some View {
-        let isSelected = isShown(wallpaper)
+        let isSelected = appearance.wallpaper == wallpaper
         let shape = RoundedRectangle(cornerRadius: Metrics.cardRadius, style: .continuous)
 
         return Button {
@@ -129,7 +143,7 @@ struct WallpaperPicker: View {
                             lineWidth: isSelected ? 3 : 1
                         )
                     }
-                Text(localization[wallpaper?.titleKey ?? .studioPlainBackground])
+                Text(localization[wallpaper.titleKey])
                     .font(.caption.weight(isSelected ? .semibold : .regular))
                     .fontDesign(.default)
                     .lineLimit(1)
@@ -142,17 +156,27 @@ struct WallpaperPicker: View {
     }
 
     /// A second tap on the photo leads to its crop.
-    private func choose(_ wallpaper: Wallpaper?) {
-        if wallpaper == .photo, isShown(.photo), let photo = appearance.photo {
-            cropping = PhotoToCrop(image: photo.image, crop: appearance.crop, isCurrent: true)
-        } else if choice.mode == .studio {
-            choice.showsStudioPhoto = wallpaper == .photo
-        } else if let wallpaper {
+    private func choose(_ wallpaper: Wallpaper) {
+        if wallpaper == .photo, isStudio || appearance.wallpaper == .photo, let photo = currentPhoto {
+            target = isStudio ? nil : appearance.design
+            originalID = photo.id
+            cropping = PhotoToCrop(image: photo.image, crop: isStudio ? appearance.studio.crop : appearance.crop, isCurrent: true)
+        } else if !isStudio {
             appearance.wallpaper = wallpaper
         }
     }
 
     // MARK: - Photo
+
+    private func pick() {
+        target = isStudio ? nil : appearance.design
+        originalID = currentPhoto?.id
+        isPickerPresented = true
+    }
+
+    private var sameTarget: Bool {
+        target == (isStudio ? nil : appearance.design) && originalID == currentPhoto?.id
+    }
 
     private func open(_ item: PhotosPickerItem) async {
         do {
@@ -165,7 +189,7 @@ struct WallpaperPicker: View {
             let limit = WallpaperPhotoStore.screenLimit
             let image = try await Task.detached(priority: .userInitiated) { try WallpaperPhotoStore.open(data, limit: limit) }.value
             await pause
-            cropping = PhotoToCrop(image: image)
+            if sameTarget { cropping = PhotoToCrop(image: image) }
         } catch {
             isErrorPresented = true
         }
@@ -173,15 +197,17 @@ struct WallpaperPicker: View {
 
     private func use(_ photo: PhotoToCrop, crop: WallpaperCrop) {
         cropping = nil
+        guard sameTarget else { return }
         if photo.isCurrent {
-            appearance.setCrop(crop)
+            if isStudio { appearance.studio.crop = crop } else { appearance.setCrop(crop) }
             return
         }
         Task {
+            guard sameTarget else { return }
             do {
-                let isStudio = choice.mode == .studio
-                try await appearance.setPhoto(photo.image, crop: crop, isWallpaper: !isStudio)
-                if isStudio { choice.showsStudioPhoto = true }
+                let studio = isStudio
+                try await appearance.setPhoto(photo.image, crop: crop, forStudio: studio)
+                if studio { choice.showsStudioPhoto = true }
             } catch {
                 isErrorPresented = true
             }

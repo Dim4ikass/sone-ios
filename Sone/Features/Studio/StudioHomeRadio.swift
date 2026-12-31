@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct StudioLiveShelf: View {
+    var excluding = Set<String>()
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var stations: RadioStore
     @EnvironmentObject private var pins: StartPinStore
@@ -10,9 +11,9 @@ struct StudioLiveShelf: View {
             if case .station(let station) = pin.target { return station }
             return nil
         }
-        let items = pinned + stations.favorites.prefix(16).filter { candidate in
+        let items = (pinned + stations.favorites.prefix(16).filter { candidate in
             !pinned.contains(where: { $0.id == candidate.id })
-        }
+        }).filter { !excluding.contains(StartPin(.station($0)).id) }
         if items.isEmpty {
             NavigationLink(value: AppRoute.category(.radio)) {
                 HStack(spacing: 12) {

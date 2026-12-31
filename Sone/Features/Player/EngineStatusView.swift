@@ -42,26 +42,35 @@ struct EngineStatusView: View {
 
     /// YYYY-MM-DD or only the year. Nil until it is known.
     @State private var released: String?
+    @State private var expanded = false
 
     var body: some View {
         VStack(spacing: 10) {
-            row(title: localization[.audioEngine]) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(audio.state.indicatorColor)
-                        .frame(width: 8, height: 8)
-                    Text(localization[audio.state.titleKey]).lineLimit(isFailed ? nil : 1)
+            Button { expanded.toggle() } label: {
+                row(title: localization[.audioEngine]) {
+                    HStack(spacing: 6) {
+                        Circle().fill(audio.state.indicatorColor).frame(width: 8, height: 8)
+                        Text(localization[audio.state.titleKey]).lineLimit(isFailed ? nil : 1)
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    }
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            row(title: localization[.source]) { Text(sourceText).lineLimit(1) }
-            row(title: localization[.output]) { Text(outputText).lineLimit(1) }
-            row(title: localization[.released]) { Text(released.map { localization.releaseDate($0) } ?? "–").lineLimit(1) }
+            .buttonStyle(.pressable)
+            .accessibilityValue(localization[expanded ? .expanded : .collapsed])
+            if expanded {
+                row(title: localization[.source]) { Text(sourceText) }
+                row(title: localization[.output]) { Text(outputText) }
+                row(title: localization[.released]) { Text(released.map { localization.releaseDate($0) } ?? "–") }
+            }
         }
         .font(.footnote)
         .monospacedDigit()
         .minimumScaleFactor(0.8)
-        .task(id: audio.currentTrack?.id) {
+        .task(id: expanded ? audio.currentTrack?.id : nil) {
             released = nil
+            guard expanded else { return }
             await audio.waitForSkips()
             guard !Task.isCancelled, let track = audio.currentTrack else { return }
             let date = await ReleaseDates.shared.date(of: track)

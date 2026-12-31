@@ -66,7 +66,10 @@ extension LibraryStore {
 
     @discardableResult
     func remove(_ tracks: Set<String>, fromPlaylist id: String) async -> Bool {
-        await change { try await $0.remove(tracks, fromPlaylist: id) }
+        var removed: LibraryRemoval?
+        let success = await change { removed = try await $0.remove(tracks, fromPlaylist: id) }
+        if success, let removed { onRemoval?(removed) }
+        return success
     }
 
     /// - Parameter tracks: All songs of the playlist in their new order.

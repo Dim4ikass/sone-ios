@@ -7,6 +7,7 @@ final class PlayerLift: ObservableObject {
     init(studio: Bool = false) { self.studio = studio }
 
     let sheet = PlayerSheet()
+    let slots = ArtworkSlots()
     @Published private(set) var mounted = false
     @Published private(set) var settled = false
     // Keep the system route picker alive during a cancelled dismissal.
@@ -26,6 +27,7 @@ final class PlayerLift: ObservableObject {
         if mounted { mounted = false }
         if settled { settled = false }
         sheet.closure = 1
+        slots.reset()
         if router.playerHasEntered { router.playerHasEntered = false }
         if router.isPlayerPresented { router.isPlayerPresented = false }
     }
@@ -56,6 +58,7 @@ final class PlayerLift: ObservableObject {
         let ticket = generation
         start = nil
         opening = open
+        if !open && router.playerHasEntered { router.playerHasEntered = false }
         if !mounted { mounted = true }
         if settled { settled = false }
         if open {
@@ -75,6 +78,7 @@ final class PlayerLift: ObservableObject {
             if router.playerHasEntered != open { router.playerHasEntered = open }
             if self.mounted != open { self.mounted = open }
             if self.settled != open { self.settled = open }
+            if !open { self.slots.reset() }
             if !open, router.isPlayerPresented { router.isPlayerPresented = false }
         }
     }
@@ -102,7 +106,7 @@ struct PlayerLayer: View {
                 }
             }
             .frame(width: geometry.size.width + insets.leading + insets.trailing, height: height)
-            .modifier(MovingPlayer(sheet: lift.sheet, height: height, fades: reduceMotion))
+            .modifier(MovingPlayer(sheet: lift.sheet, slots: lift.slots, height: height, fades: reduceMotion))
             .ignoresSafeArea()
             .onChange(of: height, initial: true) { _, value in lift.travel = value }
             .gesture(DirectionalPan(
@@ -130,15 +134,23 @@ struct PlayerLayer: View {
     }
 }
 
-/// Everything on the sheet. Does not change while the sheet moves.
+/// Only playback clocks and the sheet transform tick during a lift.
 private struct PlayerSurface: View {
+    @Environment(\.appDesign) private var design
     let station: RadioStation?
     let insets: EdgeInsets
     let pauseControls: Bool
 
     var body: some View {
         ZStack {
-            PlayerBackdrop()
+            if design == .scrapbook && station == nil {
+                WallpaperView(showsMotion: false)
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+                    .accessibilityHidden(true)
+            } else {
+                PlayerBackdrop().environment(\.visualsPaused, pauseControls)
+            }
             Group {
                 if let station {
                     RadioPlayerScreen(station: station, insets: insets)

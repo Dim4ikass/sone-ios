@@ -1,19 +1,93 @@
 // What keeps the app fast, as far as it is made of numbers: series of skips, the sheet of the player, and the memory for
 // pictures. Built and started together with tests.swift.
 import Foundation
+import UIKit
 
 @MainActor
 func testPerformance() {
     testSkips()
+    testQueueProgressCost()
     testSheet()
+    testArtworkFlight()
+    testProgress()
+    testHeader()
+    testScrapbookLayout()
     testPictures()
     testMeters()
 }
 
+@MainActor
+private func testArtworkFlight() {
+    let slots = ArtworkSlots()
+    let original = song(1, cover: nil, file: "A")
+    let replacement = song(1, cover: nil, file: "B")
+    guard let first = UIImage(systemName: "music.note"), let late = UIImage(systemName: "star") else {
+        return check(false, "flight: synthetic artwork")
+    }
+    check(slots.image(for: original) == nil, "flight: no stale artwork before loading")
+    slots.accept(first, for: original)
+    check(slots.image(for: original) === first && slots.image(for: replacement) == nil &&
+          slots.image(for: song(2, cover: nil, file: "A")) == nil, "flight: the song and source must both match")
+    slots.accept(late, for: replacement)
+    check(slots.image(for: replacement) === late, "flight: late artwork replaces its placeholder while held")
+    slots.reset()
+    check(slots.image(for: replacement) == nil, "flight: releasing the sheet releases the image")
+    let mini = CGRect(x: 38, y: 742, width: 44, height: 44)
+    let full = CGRect(x: 24, y: 105, width: 340, height: 340)
+    let host = CGRect(x: 14, y: 12, width: 390, height: 840)
+    guard let path = ArtworkPath(mini: mini, full: full, host: host) else { return check(false, "flight: valid anchors") }
+    func frame(_ t: CGFloat) -> CGRect { path.frame(at: t, travel: 840) }
+    check(frame(-0.02) == full && frame(1.02) == CGRect(x: 24, y: 730, width: 44, height: 44),
+          "flight: interpolated endpoints include safe areas and clamp spring overshoot")
+    let travel: [CGFloat] = [1, 0.75, 0.2, 0.65, 0.75, 0.5, 0]
+    let frames = travel.map(frame)
+    check(frames[1] == frames[4] && frames[2].width > frames[3].width && frames[1].width < 192 && frames[1].width > 44,
+          "flight: reversing a drag retraces the same geometry")
+    check(!ArtworkPath.travelling(0.75, mounted: true, reduced: true) &&
+          !ArtworkPath.travelling(0.75, mounted: false, reduced: false),
+          "flight: only the regular cover for reduced motion or unavailable anchors")
+    check(ArtworkPath(mini: .zero, full: full, host: host) == nil,
+          "flight: no ghost artwork when the mini player is absent")
+    for t: CGFloat in [0.001, 0.05, 0.1, 0.25, 0.45, 0.5, 0.5001, 0.75, 0.45, 0.25, 0.99, 1] {
+        let moving = frame(t)
+        let flying = ArtworkPath.travelling(t, mounted: true, reduced: false)
+        check(flying == (t > 0.5) && (!flying || ArtworkPath.headerOpacity(t) == 0),
+              "flight: exclusive ownership after the header and rail have cleared")
+        check(flying || moving == full.offsetBy(dx: 0, dy: t * 840),
+              "flight: no drift relative to the header")
+    }
+    let crop = CGRect(x: 0, y: 0, width: 390, height: 325)
+    let neon = ArtworkPath(mini: mini, full: crop, host: host)
+    let expected = 325 - (325 - 44) * path.progress(0.75, travel: 840)
+    let actual = neon?.frame(at: 0.75, travel: 840).height ?? 0
+    check(neon?.frame(at: 0, travel: 840) == crop && abs(actual - expected) < 0.001,
+          "flight: a full-width crop keeps its top and interpolates its height")
+    for landscape in [true, false] {
+        let arc = SilkArc(side: 320, landscape: landscape)
+        let picture = arc.coverFrame
+        guard let vinyl = ArtworkPath(mini: mini, full: picture, host: host) else { return check(false, "vinyl anchor") }
+        check(vinyl.frame(at: 0, travel: 840) == picture && vinyl.frame(at: 1, travel: 840) == path.mini,
+              "vinyl: the oversized offscreen picture is the actual anchor")
+        check(abs(picture.width / arc.discFrame.width - 0.952) < 0.00001,
+              "vinyl: preserve the narrow rim around the full motif")
+        for t: CGFloat in [0.05, 0.25, 0.5, 0.5001, 0.75, 0.99] {
+            let roof = vinyl.clipTop(at: t, travel: 840)
+            check(roof >= min(path.mini.minY, t * 840) - 0.001 && vinyl.frame(at: t, travel: 840).maxY > roof,
+                  "vinyl: clip the upper crop at handoff without hiding the picture")
+        }
+    }
+    check(frame(0.87) == path.mini && frame(0.98) == path.mini, "flight: the mini title never sits under a moving cover")
+    check(ArtworkPath.angle(time: 195, origin: 195, closure: 0) == 90 &&
+          ArtworkPath.angle(time: 195, origin: 195, closure: 0.5) == 0 &&
+          ArtworkPath.angle(time: 195, origin: 195, closure: 0.25) == 45,
+          "vinyl: unwind only the visible angle, before the mask leaves the circle")
+    check(SeekPreview.horizontal(0, width: 320) == 52 && SeekPreview.horizontal(320, width: 320) == 268,
+          "seek: keep the time preview inside both edges")
+}
+
 // MARK: - Series of skips
 
-/// Which songs are opened, and when, for taps at the given times. Follows the rule of `AudioEngineManager.skip`: a later step waits
-/// for `window` and is called off by the next tap.
+/// Only secondary metadata is coalesced. The transport and visible artwork follow each tap immediately.
 private func opened(tapsAt times: [TimeInterval]) -> [(song: Int, time: TimeInterval)] {
     var skips = SkipCoalescer()
     var queue = PlaybackQueue()
@@ -36,14 +110,43 @@ private func opened(tapsAt times: [TimeInterval]) -> [(song: Int, time: TimeInte
 
 private func testSkips() {
     let single = opened(tapsAt: [5])
-    check(single.map(\.song) == [1] && single.first?.time == 5, "skips: a single tap opens its song at once")
+    check(single.map(\.song) == [1] && single.first?.time == 5, "skips: a single tap requests metadata at once")
     let series = opened(tapsAt: (0..<10).map { 5 + Double($0) * 0.12 })
-    check(series.map(\.song) == [1, 10], "skips: a series opens its first song and the one on which it ends")
-    check(abs((series.last?.time ?? 0) - (5 + 9 * 0.12 + SkipCoalescer.window)) < 0.0001, "skips: the last one opens after the pause")
-    check(opened(tapsAt: (0..<8).map { Double($0) * 0.239 }).map(\.song) == [1, 8], "skips: a slow series opens nothing in the middle")
+    check(series.map(\.song) == [1, 10], "skips: only the first and final metadata requests survive a burst")
+    check(abs((series.last?.time ?? 0) - (5 + 9 * 0.12 + SkipCoalescer.window)) < 0.0001, "skips: the last metadata request runs after the pause")
+    check(opened(tapsAt: (0..<8).map { Double($0) * 0.239 }).map(\.song) == [1, 8], "skips: a slow series skips intermediate metadata requests")
     check(opened(tapsAt: [0, 0.24, 0.48]).map(\.song) == [1, 2, 3], "skips: from 240 ms on every tap stands alone")
     check(opened(tapsAt: [0, 0.1, 1, 1.1]).map(\.song) == [1, 2, 3, 4], "skips: the next series begins at once again")
     check((0.2...0.25).contains(SkipCoalescer.window), "skips: the pause is about 200 ms")
+}
+
+private func testQueueProgressCost() {
+    let a = song(1, cover: nil)
+    let b = song(2, cover: nil)
+    var queue = PlaybackQueue()
+    queue.start([a, b, a, b], at: 0)
+    check(queue.neighbors.map(\.id) == [b.id], "cover prefetch: skip duplicates and the playing track")
+    queue.start(Array(repeating: a, count: 50_000), at: 24_999)
+    var snapshot = PlaybackMemory.Snapshot()
+    let first = snapshot.update(queue)
+    check(first?.list.count == 50_000 && snapshot.layoutID == queue.layoutID, "resume: capture the original large queue")
+    let key = queue.layoutID
+    check((0..<100).allSatisfy { _ in snapshot.update(queue) == nil }, "resume: progress never serializes the same queue again")
+    queue.move(to: 25_000)
+    check(snapshot.update(queue)?.index == 25_000 && key == snapshot.layoutID, "resume: repeated IDs preserve their position")
+    queue.repeatMode = .all
+    check(snapshot.update(queue)?.repeatMode == .all && key == snapshot.layoutID, "resume: repeat updates metadata only")
+    queue.show(covers: [a.id: "test"])
+    check(snapshot.update(queue) == nil, "resume: artwork repair does not write a playback queue")
+    queue.start([b, a], at: 0)
+    check(snapshot.update(queue)?.list.first?.id == b.id && key != snapshot.layoutID, "resume: a new queue invalidates the snapshot")
+    let before = queue.layoutID
+    queue.apply([1, 0])
+    check(snapshot.update(queue)?.order == [1, 0] && before != snapshot.layoutID, "resume: late smart shuffle updates the saved order")
+    var corrupt = queue.memory
+    corrupt.order = [1, 1]
+    let repaired = PlaybackQueue(corrupt, tracks: [a.id: a, b.id: b])
+    check(repaired?.positions == [0, 1], "resume: corrupt duplicate positions fall back to the original order")
 }
 
 // MARK: - Sheet of the player
@@ -59,6 +162,78 @@ private func testSheet() {
     check(!SheetMotion.closes(offset: 110, velocity: 0) && SheetMotion.closes(offset: 110.5, velocity: 0), "sheet: closes beyond 110 points")
     check(!SheetMotion.closes(offset: 50, velocity: 400) && SheetMotion.closes(offset: 50, velocity: 401), "sheet: a flick that would lead beyond 150")
     check(!SheetMotion.closes(offset: 300, velocity: -400), "sheet: a flick up keeps it open")
+}
+
+@MainActor
+private func testProgress() {
+    func cadence(_ lift: PlayerLift, mini: Bool, active: Bool = true) -> PlaybackCadence {
+        PlaybackCadence.resolve(compact: mini, mounted: lift.mounted, settled: lift.settled, active: active)
+    }
+    let router = AppRouter()
+    let unknown = PlaybackSample(position: 76, duration: 0)
+    check(unknown.time == 76 && unknown.fraction == 0, "progress: preserve restored time before duration arrives")
+    check(PlaybackSample(position: 76, duration: 200, preview: 0.8).time == 160 &&
+          PlaybackSample(position: 77, duration: 200).time == 77, "progress: cancelled drag returns to the live time")
+    check(PlaybackSample(position: .nan, duration: .infinity).fraction == 0 &&
+          PlaybackSample(position: 301, duration: 300).time == 300, "progress: handle invalid and end positions")
+    check(PlaybackCadence.resolve(compact: true, mounted: true, settled: true, active: true) == .stopped &&
+          PlaybackCadence.resolve(compact: false, mounted: true, settled: true, active: true) == .steady,
+          "progress: only the visible clock ticks once open")
+    for studio in [false, true] {
+        let lift = PlayerLift(studio: studio)
+        lift.travel = 800
+        for cycle in 0..<10 {
+            check(cadence(lift, mini: true) == .steady && cadence(lift, mini: false) == .stopped,
+                  "progress: closed player leaves only the mini clock")
+            var previous = 73.0 + Double(cycle)
+            for offset in [-40, -255, -640, -450, -710, -55] {
+                let pan = PanValue(start: .zero, screenStart: .zero, translation: CGPoint(x: 0, y: CGFloat(offset)), velocity: .zero)
+                lift.pull(pan, fromMini: true)
+                let time = previous + 1.0 / 120
+                let sample = PlaybackSample(position: time, duration: 240)
+                check(cadence(lift, mini: true) == .moving && cadence(lift, mini: false) == .moving &&
+                      PlaybackCadence.moving.interval == nil && sample.time == time && sample.fraction > previous / 240,
+                      "progress: the first frame and both directions of a lift use the live position")
+                check(cadence(lift, mini: true, active: false) == .stopped &&
+                      cadence(lift, mini: false, active: false) == .stopped, "progress: no ticks while inactive or paused")
+                check(SheetMotion.opacity(at: lift.sheet.closure, fades: true, docked: studio) > 0,
+                      "progress: reduce motion reveals the same live controls")
+                previous = sample.time
+            }
+            lift.dismissIfEmpty(track: nil, live: false, router: router)
+        }
+    }
+}
+
+private func testHeader() {
+    check(ScrollHeader.tabInset(safeTop: 59) == 59 && 44 + ScrollHeader.tabInset(safeTop: 0) == 44,
+          "tabs: reserve status space once even when the parent already moved by 44")
+    check(ScrollHeader.tabInset(safeTop: -8) == 0 && ScrollHeader.tabInset(safeTop: 0) == 0,
+          "tabs: no artificial strip in landscape or a displaced window")
+    for top: CGFloat in [0, 52, 116, 164] {
+        let frame = CGRect(x: 0, y: top, width: 390, height: 600)
+        check(ScrollHeader.viewport(in: frame, bottom: 0) == frame,
+              "header: a fixed control row and sheet use disjoint bounds")
+        let viewport = ScrollHeader.viewport(in: frame, bottom: 118)
+        check(viewport.minY == top && viewport.maxY == frame.maxY + 118 && viewport.width == frame.width,
+              "header: stop at the header and preserve visible content between floating bottom controls")
+    }
+}
+
+private func testScrapbookLayout() {
+    let phone = ScrapbookLayout(width: 390, height: 699, bodySize: 17)
+    let small = ScrapbookLayout(width: 320, height: 496, bodySize: 17)
+    let largeText = ScrapbookLayout(width: 375, height: 595, bodySize: 34)
+    check(abs(phone.side / 390 - 0.76) < 0.001 && abs(phone.tapeWidth / phone.side - 0.27) < 0.001,
+          "Scrapbook: the print and tape keep their proportions")
+    check(small.side < phone.side && small.captionGap < phone.captionGap && small.transportGap < phone.transportGap,
+          "Scrapbook: short screens reclaim space for the transport")
+    check(largeText.side < ScrapbookLayout(width: 375, height: 595, bodySize: 17).side,
+          "Scrapbook: larger type receives more vertical space")
+    for layout in [small, phone, largeText] {
+        check(layout.top + 8 > layout.tapeWidth * 0.14 && layout.transportGap > 8,
+              "Scrapbook: both tape strips clear the preceding controls")
+    }
 }
 
 // MARK: - Pictures
