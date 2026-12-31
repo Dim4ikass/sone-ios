@@ -5,7 +5,22 @@ private struct CoverRefreshKey: EnvironmentKey {
     static let defaultValue = 0
 }
 
+/// Enlarge only the incoming pixels. The mask, vinyl rim and flight anchor stay fixed.
+struct CoverEntrance: EnvironmentKey {
+    static let defaultValue = CoverEntrance(entering: false, back: false)
+    let entering: Bool
+    let back: Bool
+
+    var scale: CGFloat { entering ? 1.04 : 1 }
+    var anchor: UnitPoint { back ? .trailing : .leading }
+}
+
 extension EnvironmentValues {
+    var coverEntrance: CoverEntrance {
+        get { self[CoverEntrance.self] }
+        set { self[CoverEntrance.self] = newValue }
+    }
+
     var coverRefresh: Int {
         get { self[CoverRefreshKey.self] }
         set { self[CoverRefreshKey.self] = newValue }
@@ -47,6 +62,7 @@ struct CoverView: View {
     @State private var retry = 0
     @Environment(\.scenePhase) private var phase
     @Environment(\.coverRefresh) private var refresh
+    @Environment(\.coverEntrance) private var entrance
     @Environment(\.libraryActions) private var library
     @Environment(\.playerArtworkSlots) private var playerSlots
     @Environment(\.engine) private var audio
@@ -78,7 +94,9 @@ struct CoverView: View {
             .aspectRatio(1, contentMode: .fit)
             .overlay {
                 if let picture {
-                    Image(uiImage: picture).resizable().scaledToFill().transition(.opacity)
+                    Image(uiImage: picture).resizable().scaledToFill()
+                        .scaleEffect(entrance.scale, anchor: entrance.anchor)
+                        .transition(.opacity)
                 } else {
                     ZStack {
                         CoverSkeleton()

@@ -71,7 +71,7 @@ private struct StudioMiniTitle: View {
                 } else if let track = audio.currentTrack {
                     StudioSwipe(track: track, compact: true) { visible in
                         label(localization.title(of: visible), subtitle(visible)) {
-                            StudioCover(track: visible).id(visible.id).modifier(ArtworkEndpoint(mini: true))
+                            StudioCover(track: visible).modifier(ArtworkEndpoint(mini: true))
                         }
                     }
                     .overlay(alignment: .leading) { MiniArtworkAnchor() }

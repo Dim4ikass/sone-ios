@@ -6,6 +6,7 @@ import UIKit
 @MainActor
 func testPerformance() {
     testSkips()
+    testPlayerColors()
     testQueueProgressCost()
     testSheet()
     testArtworkFlight()
@@ -14,6 +15,40 @@ func testPerformance() {
     testScrapbookLayout()
     testPictures()
     testMeters()
+}
+
+@MainActor
+private func testPlayerColors() {
+    let theme = ThemeManager()
+    func sample(_ color: RGB) -> ColorSampler.Result {
+        .init(accent: color, brightness: 0.5, tones: CoverTones(pixels: [color]))
+    }
+    let warm = sample(RGB(0xCD6132))
+    let cool = sample(RGB(0x207ACD))
+    theme.awaitCover(key: "first")
+    check(theme.cover == nil, "palette: initial load has no previous color")
+    theme.finishCover(warm, key: "first")
+    theme.awaitCover(key: "second")
+    check(theme.cover == warm, "palette: a cache miss does not reveal the wallpaper")
+    theme.awaitCover(key: "third")
+    theme.finishCover(cool, key: "second")
+    theme.finishCover(nil, key: "second")
+    check(theme.cover == warm, "palette: late artwork and failures cannot change the background")
+    theme.finishCover(cool, key: "third")
+    check(theme.cover == cool, "palette: the latest skip replaces the held colors directly")
+    theme.awaitCover(key: "first")
+    theme.finishCover(nil, key: "first")
+    check(theme.cover == warm, "palette: cached colors survive a failed reload")
+    theme.awaitCover(key: "missing")
+    theme.finishCover(nil, key: "missing")
+    check(theme.cover == nil, "palette: confirmed missing artwork restores the fallback")
+    theme.awaitCover(key: "third")
+    theme.awaitCover(key: "pending")
+    theme.clearCover()
+    theme.finishCover(warm, key: "pending")
+    check(theme.cover == nil, "palette: a track without artwork invalidates in-flight colors")
+    check(CoverEntrance(entering: true, back: true).scale > 1 && CoverEntrance.defaultValue.scale == 1,
+          "skip: cover pixels fill the mask from the first frame")
 }
 
 @MainActor
@@ -162,6 +197,12 @@ private func testSheet() {
     check(!SheetMotion.closes(offset: 110, velocity: 0) && SheetMotion.closes(offset: 110.5, velocity: 0), "sheet: closes beyond 110 points")
     check(!SheetMotion.closes(offset: 50, velocity: 400) && SheetMotion.closes(offset: 50, velocity: 401), "sheet: a flick that would lead beyond 150")
     check(!SheetMotion.closes(offset: 300, velocity: -400), "sheet: a flick up keeps it open")
+    check(SheetMotion.resumesOpen(start: 0.81, translation: -42, velocity: 0) &&
+          !SheetMotion.resumesOpen(start: 0.17, translation: 10, velocity: 150),
+          "sheet: a reverse gesture starts at the displayed position in either direction")
+    check(SheetMotion.resumesOpen(start: 0.36, translation: 2, velocity: 0) &&
+          !SheetMotion.resumesOpen(start: 0.76, translation: -2, velocity: 0),
+          "sheet: releasing a caught spring with no momentum settles at its nearer endpoint")
 }
 
 @MainActor

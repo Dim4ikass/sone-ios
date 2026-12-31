@@ -15,22 +15,23 @@ struct TrackTurn<Content: View>: View {
         case thumbnail
         case page
 
-        fileprivate var moves: Bool {
-            if case .page = self { return false }
-            return true
+        fileprivate var isPage: Bool {
+            if case .page = self { return true }
+            return false
         }
 
         fileprivate var duration: TimeInterval {
             switch self {
             case .text(let duration): return min(0.16, duration)
-            case .thumbnail: return 0.12
-            case .page: return 0.16
+            case .thumbnail: return 0.14
+            case .page: return 0.22
             }
         }
     }
 
     @Environment(\.engine) private var audio
     @Environment(\.accessibilityReduceMotion) private var reduced
+    @Environment(\.visualsPaused) private var paused
     @State private var displayed: Track.ID?
     @State private var taken = 0
 
@@ -49,14 +50,16 @@ struct TrackTurn<Content: View>: View {
 
     var body: some View {
         let landed = handover?.number != taken && handover?.track?.id == track?.id
-        let entering = !reduced && !landed && track?.id != displayed && style.moves
+        let entering = !reduced && !paused && !landed && track?.id != displayed
         let direction: CGFloat = audio?.queue.isSteppingBack == true ? -1 : 1
+        let shift = entering && !style.isPage
         content(track)
             .id(track?.id)
             .transition(.identity)
+            .environment(\.coverEntrance, CoverEntrance(entering: entering && style.isPage, back: direction < 0))
             .frame(maxWidth: .infinity, alignment: .leading)
-            .opacity(entering ? 0.84 : 1)
-            .offset(x: entering ? direction * 5 : 0)
+            .opacity(shift ? 0.84 : 1)
+            .offset(x: shift ? direction * 5 : 0)
             .onChange(of: track?.id) { _, newID in
                 if let handover { taken = handover.number }
                 withAnimation(entering ? .easeOut(duration: style.duration) : nil) { displayed = newID }

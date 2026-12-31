@@ -38,18 +38,15 @@ struct StudioSwipe<Content: View>: View {
     @State private var shift = StudioShift()
     @State private var origin: CGFloat = 0
     @State private var generation = 0
-    @State private var swipeCount = 0
+    @State private var handover: TrackHandover?
 
     private let track: Track
     private let compact: Bool
-    private let onHandover: ((Track) -> Void)?
     private let content: (Track) -> Content
 
-    init(track: Track, compact: Bool = false, onHandover: ((Track) -> Void)? = nil,
-         @ViewBuilder content: @escaping (Track) -> Content) {
+    init(track: Track, compact: Bool = false, @ViewBuilder content: @escaping (Track) -> Content) {
         self.track = track
         self.compact = compact
-        self.onHandover = onHandover
         self.content = content
     }
 
@@ -57,7 +54,9 @@ struct StudioSwipe<Content: View>: View {
     private var active: Bool { !paused && phase == .active }
 
     var body: some View {
-        content(pair?.original ?? track)
+        TrackTurn(track: pair?.original ?? track, handover: handover, style: compact ? .thumbnail : .page) { visible in
+            content(visible ?? track)
+        }
             .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { value in
                 if width != value { clear(); width = value }
             }
@@ -100,7 +99,7 @@ struct StudioSwipe<Content: View>: View {
             }
             .onChange(of: active) { _, ready in if !ready { clear() } }
             .onChange(of: reduced) { _, _ in clear() }
-            .sensoryFeedback(.impact(weight: .light), trigger: swipeCount)
+            .sensoryFeedback(.impact(weight: .light), trigger: handover?.number ?? 0)
             .onDisappear(perform: clear)
     }
 
@@ -144,8 +143,7 @@ struct StudioSwipe<Content: View>: View {
         let seen = pair?.direction == proposed && pair?.adjacent.id == StudioMotion.neighbor(proposed, in: audio.queue)?.id
         let step = reduced || seen ? proposed : 0
         if step != 0 {
-            swipeCount += 1
-            if let pair { onHandover?(pair.adjacent) }
+            handover = TrackHandover(number: (handover?.number ?? 0) + 1, track: pair?.adjacent)
             if step == 1 { audio.skipForward() } else { audio.skipToPrevious() }
             guard !reduced, audio.currentTrack?.id == pair?.adjacent.id else { clear(); return }
         }

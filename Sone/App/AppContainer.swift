@@ -254,11 +254,11 @@ final class AppContainer: ObservableObject {
             let image = await track.loadArtwork(.full)
             guard !Task.isCancelled, let self, !isRadioShown,
                   audio.currentTrack?.id == track.id, audio.currentTrack?.coverKey == track.coverKey else { return }
-            if let image {
+            if let image = image ?? track.cachedArtwork(.full) {
                 theme.updateCover(image, key: key)
                 audio.updateNowPlaying()
             } else {
-                theme.clearCover()
+                theme.finishCover(nil, key: key)
             }
             // Defer speculative work only. The new cover and its palette are already available.
             await audio.waitForSkips()
