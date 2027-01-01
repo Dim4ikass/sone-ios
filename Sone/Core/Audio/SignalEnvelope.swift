@@ -4,6 +4,20 @@ import AVFoundation
 final class SignalEnvelope: @unchecked Sendable {
     typealias Levels = SIMD32<Float>
     private let lock = NSLock()
+    private var observing = false
+
+    func setObserving(_ enabled: Bool) {
+        lock.lock()
+        observing = enabled
+        lock.unlock()
+    }
+
+    private func shouldMeasure() -> Bool {
+        guard lock.try() else { return false }
+        defer { lock.unlock() }
+        return observing
+    }
+
     private var latest = Levels.zero
     private var previous = Levels.zero
     private var updated = 0.0
@@ -29,7 +43,7 @@ final class SignalEnvelope: @unchecked Sendable {
 
     func attach(to node: AVAudioNode) {
         node.installTap(onBus: 0, bufferSize: 1024, format: nil) { [weak self] buffer, _ in
-            guard let self, let channels = buffer.floatChannelData, buffer.format.channelCount > 0 else { return }
+            guard let self, self.shouldMeasure(), let channels = buffer.floatChannelData, buffer.format.channelCount > 0 else { return }
             let levels = Self.measure(channels[0], channels[buffer.format.channelCount > 1 ? 1 : 0],
                                       frames: Int(buffer.frameLength), stride: buffer.stride)
             self.publish(levels, at: ProcessInfo.processInfo.systemUptime)

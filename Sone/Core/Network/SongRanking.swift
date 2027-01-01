@@ -12,9 +12,16 @@ struct SongPrint {
         self.duration = duration
     }
 
-    func matches(_ other: SongPrint) -> Bool {
+    fileprivate init(searchTitle: String, artist: [String], duration: TimeInterval) {
+        self.title = searchTitle
+        self.artist = artist
+        self.duration = duration
+    }
+
+    func matches(_ other: SongPrint, strictArtist: Bool = false) -> Bool {
         guard title == other.title else { return false }
         guard duration <= 0 || other.duration <= 0 || abs(duration - other.duration) <= 10 else { return false }
+        if strictArtist { return !artist.isEmpty && artist == other.artist }
         // "MACAN" and the channel "MACAN Official" are one artist.
         func isWithin(_ part: [String], _ whole: [String]) -> Bool { !part.isEmpty && part.allSatisfy(whole.contains) }
         return isWithin(artist, other.artist) || isWithin(other.artist, artist)
@@ -24,6 +31,23 @@ struct SongPrint {
 enum SongRanking {
     /// Podcasts, full albums and hour-long mixes begin about here.
     private static let long: TimeInterval = 30 * 60
+    private static let otherVersions: Set<String> = [
+        "cover", "кавер", "karaoke", "караоке", "slowed", "sped", "nightcore",
+        "reaction", "реакция", "live", "remix", "ремикс", "mix", "лаив", "концерт", "reverb",
+        "spedup", "speedup", "акустика", "acoustic", "akustik", "instrumental", "unplugged", "demo",
+        "extended", "edit", "remaster", "remastered", "ускоренная", "замедленная"
+    ]
+    private static let promo: Set<String> = ["official", "video", "audio", "lyric", "lyrics", "music", "visualizer", "hd", "hq"]
+
+    // Keep named versions even when promotional text shares the same brackets.
+    static func searchPrint(artist: String, title: String, duration: TimeInterval) -> SongPrint {
+        var name = SongText.words(Credits.primary(artist) ?? "")
+        while name.count > 1, let last = name.last, ["official", "topic", "vevo"].contains(last) { name.removeLast() }
+        let words = SongText.words(title)
+        let version = words.contains(where: otherVersions.contains)
+            ? words.filter { !promo.contains($0) }.joined(separator: " ") : SongText.bareTitle(title)
+        return SongPrint(searchTitle: version, artist: name, duration: duration)
+    }
 
     /// Best first, every recording once.
     /// - Parameters:
@@ -36,10 +60,6 @@ enum SongRanking {
             let score: [Int]
             let track: OnlineTrack
         }
-        let otherVersions = [
-            "cover", "кавер", "karaoke", "караоке", "slowed", "sped", "nightcore", "reaction", "реакция", "live",
-            "remix", "ремикс"
-        ]
         // Whoever looks for a podcast or a mix wants the long ones.
         let wantsLong = [
             "podcast", "подкаст", "mix", "микс", "set", "album", "альбом", "сборник", "compilation", "hour", "hours",
@@ -49,13 +69,15 @@ enum SongRanking {
         var entries: [Entry] = []
         for (site, tracks) in lists.enumerated() {
             for (place, track) in tracks.enumerated() {
-                let words = SongText.words("\(track.artist) \(track.title)")
+                let title = SongText.words(track.title)
+                let words = SongText.words(track.artist) + title
                 let missing = query.filter { !words.contains($0) }.count
-                let isOther = otherVersions.contains { !query.contains($0) && words.contains($0) }
+                let isOther = title.contains { otherVersions.contains($0) && !query.contains($0) }
+                let exact = title == query || words == query
                 let isLong = !wantsLong && track.duration >= long
                 entries.append(Entry(
                     isLong: isLong,
-                    score: [isLong ? 1 : 0, missing, isOther ? 1 : 0, place, site],
+                    score: [isLong ? 1 : 0, missing, isOther ? 1 : 0, exact ? 0 : 1, place, site],
                     track: track
                 ))
             }
@@ -66,8 +88,8 @@ enum SongRanking {
         var prints = known
         var result: [OnlineTrack] = []
         for entry in entries where !(entry.isLong && hidesLong) {
-            let print = SongPrint(artist: entry.track.artist, title: entry.track.title, duration: entry.track.duration)
-            guard !prints.contains(where: { $0.matches(print) }) else { continue }
+            let print = searchPrint(artist: entry.track.artist, title: entry.track.title, duration: entry.track.duration)
+            guard !prints.contains(where: { $0.matches(print, strictArtist: true) }) else { continue }
             prints.append(print)
             result.append(entry.track)
         }

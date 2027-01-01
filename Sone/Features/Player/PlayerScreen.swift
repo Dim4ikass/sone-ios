@@ -39,33 +39,37 @@ struct PlayerScreen: View {
                     PlayerFocus(model: lyrics, size: geometry.size, bottom: insets.bottom, coverOnly: coverFocus,
                                 artwork: { cover(side: $0) }, services: { services })
                 } else {
-                    let spacing: CGFloat = design == .blockworld || design.isStudio ? 16 : 22
+                    let spacing: CGFloat = 16
                     let header = usesScrollHeader ? insets.top + PlayerHeader.barHeight : 0
+                    let top = floats ? 0 : header + (design == .silk ? 0 : 8)
+                    let first = PlayerSpacing.firstSection(geometry.size.height - top, bottom: insets.bottom, after: spacing)
                     ScrollView {
                         VStack(spacing: spacing) {
                             let side = PlayerSpacing.coverSide(width: geometry.size.width, height: geometry.size.height - header - insets.bottom, design: design)
                             let crop = floats ? PlayerSpacing.neonCrop(width: side, height: geometry.size.height) : nil
-                            let extra = PlayerSpacing.extra(height: geometry.size.height - insets.bottom,
-                                                            header: floats ? 0 : header, cover: crop ?? side, design: design)
-                            if design == .scrapbook {
-                                ScrapbookPlayer(width: min(560, geometry.size.width), height: geometry.size.height - header - insets.bottom)
-                                services
-                            } else if design == .silk {
-                                SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom)
-                                PlayerCredits()
-                                transport
-                                services
-                            } else {
-                                cover(side: side, crop: crop)
-                                PlayerCredits().padding(.top, floats ? 2 : extra * 0.6)
-                                SeekBar().padding(.top, floats ? extra * 0.3 : 0)
-                                transport.padding(.top, extra * 0.4)
-                                services
+                            let artRoom = max(0, first - PlayerSpacing.controlHeight - spacing)
+                            VStack(spacing: 0) {
+                                if design == .scrapbook {
+                                    ScrapbookPlayer(width: min(560, geometry.size.width), height: geometry.size.height - header - insets.bottom, artRoom: artRoom)
+                                } else if design == .silk {
+                                    SilkPlayer(size: geometry.size, available: geometry.size.height - header - insets.bottom)
+                                        .frame(minHeight: artRoom, alignment: .top)
+                                    PlayerCredits().frame(minHeight: 52).padding(.top, spacing)
+                                    LiveEnvelope().frame(height: 32).padding(.top, 36)
+                                } else {
+                                    cover(side: side, crop: crop)
+                                        .frame(minHeight: artRoom, alignment: .top)
+                                    PlayerCredits().frame(minHeight: 52).padding(.top, spacing)
+                                    SeekBar().padding(.top, 20)
+                                }
+                                Spacer(minLength: design == .scrapbook ? 0 : spacing)
+                                transport.frame(minHeight: 64)
+                                services.frame(minHeight: 48).padding(.top, spacing)
                             }
+                            .frame(minHeight: first)
                             LazyVStack(spacing: spacing) {
                                 if audio.currentTrack != nil {
                                     LyricsCard(content: lyrics.content(for: audio.currentTrack?.id), textID: lyrics.textID, shareTitle: shareText) { panel = .lyrics }
-                                        .padding(.top, 24)
                                 }
                                 if ready {
                                     EngineStatusView().padding(Metrics.margin).glassPanel()
@@ -76,7 +80,7 @@ struct PlayerScreen: View {
                         }
                         .frame(width: design.isStudio ? max(0, min(560, geometry.size.width) - 2 * PlayerSpacing.sideMargin) : nil)
                         .padding(.horizontal, PlayerSpacing.sideMargin)
-                        .padding(.top, floats ? 0 : header + (design == .silk ? 0 : 8))
+                        .padding(.top, top)
                         .padding(.bottom, 24 + insets.bottom)
                         .frame(maxWidth: 560)
                         .frame(maxWidth: .infinity)
@@ -199,21 +203,23 @@ struct PlayerScreen: View {
         if design == .blockworld {
             HStack(spacing: 0) {
                 ShuffleButton(iconSize: 22).frame(width: 48, height: 48)
-                    .background { BlockSlot() }
+                    .modifier(PlayerIconContrast())
                 Spacer(minLength: 0)
-                SkipButton(direction: .back, iconSize: 24, targetSize: 48)
-                    .background { BlockSlot() }
+                SkipButton(direction: .back, iconSize: 29, targetSize: 48)
+                    .modifier(PlayerIconContrast())
                 Spacer(minLength: 0)
-                PlayPauseButton(iconSize: 28, targetSize: 64)
+                PlayPauseButton(iconSize: 34, targetSize: 64)
                     .foregroundStyle(theme.onAccent(for: colorScheme))
                     .background { BlockSlot(selected: true) }
                 Spacer(minLength: 0)
-                SkipButton(direction: .forward, iconSize: 24, targetSize: 48)
-                    .background { BlockSlot() }
+                SkipButton(direction: .forward, iconSize: 29, targetSize: 48)
+                    .modifier(PlayerIconContrast())
                 Spacer(minLength: 0)
                 RepeatButton(iconSize: 22).frame(width: 48, height: 48)
-                    .background { BlockSlot() }
+                    .modifier(PlayerIconContrast())
             }
+        } else if design == .scrapbook {
+            PlayerTransport().modifier(LiftControls())
         } else {
             PlayerTransport()
         }
@@ -221,7 +227,7 @@ struct PlayerScreen: View {
 
     private var services: some View {
         HStack(spacing: 6) {
-            OutputPill(borderless: design != .silk, album: design == .scrapbook)
+            OutputPill(borderless: true)
             Spacer(minLength: 0)
             GlassGroup(spacing: 8) {
                 HStack(spacing: 8) {

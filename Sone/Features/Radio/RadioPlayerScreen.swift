@@ -105,7 +105,7 @@ struct RadioPlayerScreen: View {
 
     private var services: some View {
         HStack(spacing: 10) {
-            OutputPill()
+            OutputPill(borderless: true)
             Spacer(minLength: 0)
             GlassGroup(spacing: 10) {
                 HStack(spacing: 10) {

@@ -180,6 +180,14 @@ struct PlayerScrollEdge<Header: View>: ViewModifier {
 /// Keep the service row within reach on short screens, use spare space on tall ones.
 enum PlayerSpacing {
     static let sideMargin: CGFloat = 24
+    // Measured from the first line of credits through the end of the service row.
+    static let controlHeight: CGFloat = 320
+
+    /// The two button rows settle just above the lyrics heading. A minimum
+    /// leaves the scroll view free to grow for long text and small screens.
+    static func firstSection(_ viewport: CGFloat, bottom: CGFloat, after: CGFloat) -> CGFloat {
+        max(0, viewport - max(52, bottom + 12) - after)
+    }
 
     /// Independent of image availability: the placeholder, preview and full image share a crop.
     static func neonCrop(width: CGFloat, height: CGFloat) -> CGFloat {
@@ -203,7 +211,7 @@ enum PlayerSpacing {
     }
 
     static func extra(height: CGFloat, header: CGFloat, cover: CGFloat, design: AppDesignStyle) -> CGFloat {
-        let controls: CGFloat = design == .silk ? 262 : (design == .neon ? 280 : 314)
+        let controls: CGFloat = design == .silk ? 262 : (design == .neon ? 314 : 368)
         return min(56, max(0, height - header - cover - controls))
     }
 }

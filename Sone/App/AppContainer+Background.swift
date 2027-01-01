@@ -3,21 +3,32 @@ import Foundation
 
 /// The helpers that work without being asked: repairs of broken songs and the cache for Wi-Fi.
 extension AppContainer {
-    func warmNeighborCovers() async {
+    func warmNeighborCovers(after current: Task<Void, Never>?) async {
         let revision = audio.queue.revision
         // Smart shuffle can change the neighbors without moving the playhead.
         let layout = audio.queue.layoutID
-        let neighbors = audio.queue.neighbors
+        let mode = audio.queue.repeatMode
+        var seen = Set<String>()
+        if let key = audio.currentTrack?.coverKey { seen.insert(key) }
+        let neighbors = audio.queue.neighbors.filter { track in
+            guard let key = track.coverKey else { return false }
+            return seen.insert(key).inserted
+        }
+        func canWarm() -> Bool {
+            !Task.isCancelled && !isRadioShown && audio.queue.revision == revision &&
+                audio.queue.layoutID == layout && audio.queue.repeatMode == mode &&
+                !ProcessInfo.processInfo.isLowPowerModeEnabled && !library.importConstrained
+        }
         // Show local previews first, even when the next full cover is slow.
         for neighbor in neighbors where neighbor.cachedArtwork(.row) == nil {
-            guard !Task.isCancelled, audio.queue.revision == revision, audio.queue.layoutID == layout,
-                  !ProcessInfo.processInfo.isLowPowerModeEnabled, !library.importConstrained else { return }
+            guard canWarm() else { return }
             _ = await neighbor.localArtwork(.row)
         }
+        // Give the current image the first transfer. A restored song without artwork stays local.
+        guard let current, canWarm() else { return }
+        await current.value
         for (index, neighbor) in neighbors.enumerated() {
-            guard !Task.isCancelled, audio.queue.revision == revision, audio.queue.layoutID == layout, !library.isImporting,
-                  !library.importConstrained, !ProcessInfo.processInfo.isLowPowerModeEnabled,
-                  NetworkStatus.shared.isUnmeteredWiFi else { return }
+            guard canWarm(), !library.isImporting, NetworkStatus.shared.isUnmeteredWiFi else { return }
             let size: CoverImageCache.Size = index < 2 ? .full : .row
             if !neighbor.hasCachedArtwork(size) { _ = await neighbor.loadArtwork(size) }
         }

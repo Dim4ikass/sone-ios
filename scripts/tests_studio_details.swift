@@ -80,7 +80,10 @@ func testStudioDetails() {
     let album = "https://cdn-images.dzcdn.net/images/cover/album/250.jpg"
     let song = Track.picture(album, seed: "Song")
     var page = ArtistPage(library: [song, song], savedPortrait: portrait, loadingPopular: false, complete: true)
-    let gallery = ArtistPortrait(name: "North", page: page, height: 108, progress: StudioFraction())
+    check(ArtistPortrait.clearHeight(in: 844) == CGFloat(844) / 3 &&
+          ArtistPortrait.clearHeight(in: 600) == 200 && ArtistPortrait.clearHeight(in: 300) == 128,
+          "Artist: one third of the viewport stays clear above the independent caption")
+    let gallery = ArtistPortrait(name: "North", page: page, height: 288, studio: true)
     check(gallery.slides.count == 2 && gallery.slides[0]?.coverKey == portrait && gallery.slides[1]?.coverKey == album,
           "Artist: real portrait first and no duplicate album in the shared gallery")
     page.savedPortrait = nil

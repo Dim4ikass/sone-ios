@@ -118,8 +118,7 @@ struct PlayerTransport: View {
     var body: some View {
         HStack(spacing: 0) {
             ShuffleButton(iconSize: 20)
-                .modifier(PlayerIconContrast(hasAeroDisc: true))
-                .background { AeroTransportGlass() }
+                .modifier(PlayerIconContrast())
             Spacer(minLength: 0)
             skip(.back)
             Spacer(minLength: 0)
@@ -128,30 +127,26 @@ struct PlayerTransport: View {
             } else if design == .scrapbook {
                 ScrapbookPlay()
             } else {
-                PlayPauseButton(iconSize: isGlass ? 27 : 24, targetSize: isGlass ? 66 : 58)
+                PlayPauseButton(iconSize: 34, targetSize: 64)
                     .foregroundStyle(Color.primary)
                     .glassSurface(in: ControlShape(), interactive: true, isDense: true)
                     // The larger glass reaches over its place, so that no button of the row moves.
-                    .frame(width: 58, height: 58)
+                    .frame(width: 64, height: 64)
             }
             Spacer(minLength: 0)
             skip(.forward)
             Spacer(minLength: 0)
             RepeatButton(iconSize: 20)
-                .modifier(PlayerIconContrast(hasAeroDisc: true))
-                .background { AeroTransportGlass() }
+                .modifier(PlayerIconContrast())
         }
         .frame(maxWidth: 420)
         .frame(maxWidth: .infinity)
     }
 
-    private var isGlass: Bool { design == .liquidGlass }
-
     private func skip(_ direction: SkipButton.Direction) -> some View {
-        SkipButton(direction: direction, iconSize: design == .aero ? 20 : (isGlass ? 25 : 22), targetSize: isGlass ? 54 : 48)
+        SkipButton(direction: direction, iconSize: 29, targetSize: 48)
             .frame(width: 48, height: 48)
-            .modifier(PlayerIconContrast(hasAeroDisc: true))
-            .background { if design == .aero { AeroDisc().frame(width: 42, height: 42) } }
+            .modifier(PlayerIconContrast())
     }
 }
 
@@ -161,7 +156,7 @@ private struct StudioPlayButton: View {
     let design: AppDesignStyle
 
     var body: some View {
-        PlayPauseButton(iconSize: design == .aero ? 22 : 24, targetSize: design == .aero ? 56 : 58)
+        PlayPauseButton(iconSize: 34, targetSize: 64)
             .foregroundStyle(ink)
             .background {
                 if design == .aero {
@@ -202,20 +197,5 @@ private struct AeroDisc: View {
         .overlay { Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 1).padding(2) }
         .shadow(color: .black.opacity(0.26), radius: 2, y: 2)
         .allowsHitTesting(false)
-    }
-}
-
-private struct AeroTransportGlass: View {
-    @Environment(\.appDesign) private var design
-
-    var body: some View {
-        if design == .aero {
-            Circle()
-                .fill(LinearGradient(colors: [.white, RGB(0xC4E7F7).color, .white.opacity(0.92)],
-                                     startPoint: .top, endPoint: .bottom))
-                .overlay { Circle().strokeBorder(Color.white.opacity(0.68), lineWidth: 1) }
-                .frame(width: 40, height: 40)
-                .allowsHitTesting(false)
-        }
     }
 }

@@ -65,5 +65,16 @@ final class HeldImage {
 
     func hold(_ image: UIImage, for key: String) { held = (key, image) }
 
+    /// A late thumbnail should never replace a sharper cover already on the lock screen.
+    @discardableResult
+    func upgrade(_ candidate: UIImage, for key: String) -> Bool {
+        if let current = image(for: key),
+           current === candidate || current.size.width * current.scale >= candidate.size.width * candidate.scale {
+            return false
+        }
+        hold(candidate, for: key)
+        return true
+    }
+
     func release() { held = nil }
 }

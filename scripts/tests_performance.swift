@@ -59,6 +59,17 @@ private func testArtworkFlight() {
     guard let first = UIImage(systemName: "music.note"), let late = UIImage(systemName: "star") else {
         return check(false, "flight: synthetic artwork")
     }
+    let pinned = HeldImage()
+    check(pinned.upgrade(first, for: "A") && !pinned.upgrade(first, for: "A"),
+          "Control Center: only refreshed artwork republishes metadata")
+    ImageMemory.keep(first, "A", .full)
+    ImageMemory.remove("A")
+    check(pinned.image(for: "A") === first && pinned.image(for: "B") == nil,
+          "Control Center: eviction keeps the current cover and never leaks into another song")
+    check(pinned.upgrade(late, for: "B") && pinned.image(for: "A") == nil,
+          "Control Center: a different key replaces the retained image")
+    pinned.release()
+    check(pinned.image(for: "B") == nil, "Control Center: stop releases artwork")
     check(slots.image(for: original) == nil, "flight: no stale artwork before loading")
     check(slots.displayed(for: original) == nil, "flight: an unresolved image stays a skeleton")
     slots.rememberMini(late, for: original)
@@ -182,6 +193,16 @@ private func testQueueProgressCost() {
     var queue = PlaybackQueue()
     queue.start([a, b, a, b], at: 0)
     check(queue.neighbors.map(\.id) == [b.id], "cover prefetch: skip duplicates and the playing track")
+    let distinct = (0..<12).map { song($0, cover: nil) }
+    queue.start(distinct, at: 2)
+    check(queue.neighbors.map(\.id) == ["3", "1", "4", "5", "6", "7", "8", "9", "10"],
+          "cover prefetch: both swipe targets before the remaining forward skips")
+    queue.move(to: 11)
+    check(queue.neighbors.map(\.id) == ["10"], "cover prefetch: no wrap with repeat off")
+    queue.repeatMode = .all
+    check(queue.neighbors.map(\.id) == ["0", "10", "1", "2", "3", "4", "5", "6", "7"],
+          "cover prefetch: eight forward skips across the repeat boundary")
+    queue.repeatMode = .off
     queue.start(Array(repeating: a, count: 50_000), at: 24_999)
     var snapshot = PlaybackMemory.Snapshot()
     let first = snapshot.update(queue)
@@ -291,7 +312,7 @@ private func testScrapbookLayout() {
     let phone = ScrapbookLayout(width: 390, height: 699, bodySize: 17)
     let small = ScrapbookLayout(width: 320, height: 496, bodySize: 17)
     let largeText = ScrapbookLayout(width: 375, height: 595, bodySize: 34)
-    check(abs(phone.side / 390 - 0.78) < 0.001 && abs(phone.tapeWidth / phone.side - 0.25) < 0.001,
+    check(abs(phone.side / 390 - 0.84) < 0.001 && abs(phone.tapeWidth / phone.side - 0.25) < 0.001,
           "Scrapbook: the print and tape keep their proportions")
     check(small.side < phone.side && small.captionGap < phone.captionGap && small.transportGap < phone.transportGap,
           "Scrapbook: short screens reclaim space for the transport")

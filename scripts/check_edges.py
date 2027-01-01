@@ -133,6 +133,11 @@ def parity():
         require("SmartArtwork(" in source("Features/" + path), "Shared smart art " + path)
     for path in ("Player/ArtistScreen", "Studio/StudioCollectionHero"):
         require("ArtistPortrait(" in source("Features/" + path), "Shared profile gallery " + path)
+    for path in ("Player/PlayerScreen", "Studio/StudioPlayer"):
+        require("PlayerSpacing.firstSection(" in source("Features/" + path), "Portrait lyrics preview " + path)
+    portrait = source("Features/Player/ArtistPortrait")
+    require(".overlay { captionBlur.padding(.top, max(0, height - 48)) }" in portrait and ".mask {" in portrait,
+            "Blend the portrait and its material without masking artist details")
     backdrop = source("SharedUI/AppBackground").split("struct PlayerBackdrop:", 1)[1]
     require(backdrop.index("design == .neon") < backdrop.index("!appearance.isAdaptive"), "Neon has no app photo")
     neon = backdrop.split("design == .neon", 1)[1].split("else if design == .milk", 1)[0]
@@ -146,8 +151,20 @@ def parity():
     require(".overlay(alignment: .top)" in bar and ".offset(y: compact ? 0 : -travel)" in bar,
             "Keep the full player viewport and move controls with the artwork")
     clock = source("Features/Player/SeekBar").split("private func clock(", 1)[1].split("private func bar(", 1)[0]
-    require("let clearClock = paper || design == .silk" in clock and "if !clearClock" in clock,
-            "Transparent elapsed and remaining time for Silk and Sketchbook")
+    require(".background" not in clock, "Keep elapsed and remaining time transparent in every design")
+    require("fadesAtSides" not in "".join(source(path) for path in
+            ("SharedUI/CoverShelf", "Features/Home/HomeScreen", "Features/Search/SearchFilter")),
+            "No side fades on the carousels or source chips")
+    require(".padding(.bottom, max(0, barHeight))" in source("SharedUI/ScrollHeader")
+            and ".clearsBars()" not in source("SharedUI/ScreenScaffold").split("struct TabScaffold")[1],
+            "Keep dock clearance inside tab content, never on the outer viewport")
+    require(".background" not in source("Features/Player/PlayerDetails").split("struct PlayerTextContrast:")[1]
+            and "AeroTransportGlass" not in source("Features/Player/PlayerArtwork")
+            and ".background { BlockSlot() }" not in source("Features/Player/PlayerScreen")
+            and "Capsule().fill" not in source("Features/Player/RoutePicker"),
+            "No backing plates on credits, side transport controls or output route")
+    require(".offset(y: -offset)" in source("Features/Player/PlayerSheet"),
+            "Anchor the background to the same presentation sample as the moving clip")
 
 if __name__ == "__main__":
     for check in (scroll, edges, tiles, vinyl, rotation, outputs, parity):

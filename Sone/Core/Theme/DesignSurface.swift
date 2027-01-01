@@ -87,10 +87,12 @@ struct AeroChrome<S: InsettableShape>: View {
     let shape: S
     var selected = false
 
+    static var silver: [Color] { [Color.white, RGB(0xDCEAFB).color, RGB(0xA6BFE4).color] }
+
     var body: some View {
         let colors = selected
             ? [RGB(0x507BB7).color, RGB(0x143972).color, RGB(0x2875A8).color]
-            : [Color.white, RGB(0xDCEAFB).color, RGB(0xA6BFE4).color]
+            : Self.silver
         shape.fill(LinearGradient(colors: colors, startPoint: .top, endPoint: .bottom))
             .overlay {
                 shape.strokeBorder(RGB(0x244D86).color.opacity(0.64), lineWidth: 1)

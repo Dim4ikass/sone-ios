@@ -77,7 +77,6 @@ private struct SilkFavorites: View {
             OutputPill(iconOnly: true)
         }
         .padding(.horizontal, 6)
-        .background(Color.primary.opacity(0.09), in: Capsule())
     }
 }
 
@@ -86,11 +85,11 @@ private struct SilkTransport: View {
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         HStack(spacing: 16) {
-            SkipButton(direction: .back, iconSize: 21, targetSize: 48)
-            PlayPauseButton(iconSize: 23, targetSize: 54)
+            SkipButton(direction: .back, iconSize: 29, targetSize: 48)
+            PlayPauseButton(iconSize: 32, targetSize: 58)
                 .foregroundStyle(theme.onAccent(for: scheme))
                 .background(theme.accent(for: scheme), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-            SkipButton(direction: .forward, iconSize: 21, targetSize: 48)
+            SkipButton(direction: .forward, iconSize: 29, targetSize: 48)
         }
     }
 }
@@ -113,7 +112,7 @@ struct SilkLandscape: View {
                 SeekBar(diameter: side, landscape: true).modifier(LiftControls())
             }
             PlayerColumn {
-                InlinePlayerLyrics(model: model)
+                InlinePlayerLyrics(model: model).padding(.vertical, 8)
             } controls: {
                 VStack(spacing: 6) {
                     SilkCredits()

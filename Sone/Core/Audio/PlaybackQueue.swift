@@ -91,12 +91,14 @@ struct PlaybackQueue {
         return repeatMode == .off || order.isEmpty ? nil : 0
     }
 
-    /// Tracks that a few taps on the buttons would reach, the nearest first.
+    /// Both swipe targets first, then the remaining forward skips. Never walk the entire queue.
     var neighbors: [Track] {
         guard let current else { return [] }
         var seen = Set([current.id])
-        return [1, -1, 2, -2, 3].compactMap { distance in
-            let target = index + distance
+        return [1, -1, 2, 3, 4, 5, 6, 7, 8].compactMap { distance in
+            guard distance < order.count else { return nil }
+            var target = index + distance
+            if target >= order.count, repeatMode != .off { target -= order.count }
             guard order.indices.contains(target), seen.insert(self[target].id).inserted else { return nil }
             return self[target]
         }

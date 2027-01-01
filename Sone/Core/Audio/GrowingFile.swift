@@ -16,6 +16,12 @@ final class GrowingFile: @unchecked Sendable {
             first = fastStart && size > Self.stride ? Self.stride / 2 : min(size, Self.stride)
         }
 
+        /// A queued track can already have its larger, speculative first range in memory.
+        init(size: Int64, cachedBytes: Int) {
+            self.size = size
+            first = min(size, Int64(cachedBytes))
+        }
+
         var count: Int { 1 + Int((size - first + Self.stride - 1) / Self.stride) }
 
         func piece(at offset: Int64) -> Int {

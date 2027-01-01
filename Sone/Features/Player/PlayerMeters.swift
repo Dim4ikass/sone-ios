@@ -10,7 +10,7 @@ struct SilkArc {
 
     init(side: CGFloat, landscape: Bool) {
         // The record bleeds out of the corner, but the entire 44 pt seek target stays inside.
-        center = CGPoint(x: side * 0.29, y: side * (landscape ? 0.22 : 0.26))
+        center = CGPoint(x: side * (landscape ? 0.29 : 0.235), y: side * (landscape ? 0.22 : 0.235))
         radius = max(1, side - max(center.x, center.y) - 23)
         let disc = max(1, radius - 12)
         stylus = CGPoint(x: center.x + disc * (landscape ? 0.875 : 0.936),
@@ -19,6 +19,15 @@ struct SilkArc {
         let safeAngle = acos(min(1, max(-1, leftLimit)))
         start = landscape ? min(108 * Double.pi / 180, safeAngle) : 95 * Double.pi / 180
         end = start - (landscape ? 68.0 : 72.0) * Double.pi / 180
+    }
+
+    // A long remaining time can wrap around the curve when clamped to the right edge.
+    func remainingClock(side: CGFloat, width: CGFloat) -> CGPoint {
+        let tip = point(1)
+        let left = min(side - width, tip.x + 10)
+        let dx = max(0, left - center.x)
+        let bottom = center.y + max(0, radius * radius - dx * dx).squareRoot()
+        return CGPoint(x: left + width / 2, y: max(tip.y + 27, bottom + 19))
     }
 
     var discFrame: CGRect {

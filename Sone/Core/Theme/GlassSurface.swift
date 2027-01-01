@@ -96,8 +96,7 @@ private struct GlassSurface<S: InsettableShape>: ViewModifier {
     }
 }
 
-/// Floating bottom controls keep their own colors and outlines on both OS
-/// versions. They must never sample the scrolling content underneath.
+/// One tint per floating control, without an outer frame or a live blur.
 private struct BottomBarFill<S: InsettableShape>: View {
     @Environment(\.appDesign) private var design
     @Environment(\.colorScheme) private var scheme
@@ -105,13 +104,12 @@ private struct BottomBarFill<S: InsettableShape>: View {
     let shape: S
 
     var body: some View {
-        if design == .liquidGlass {
-            let palette = design.tokens.palette(isDark: scheme == .dark)
-            shape.fill(palette.surface.color.opacity(reduced ? 1 : 0.93))
-                .overlay { shape.strokeBorder(palette.edge, lineWidth: design.tokens.lineWidth) }
+        let palette = design.tokens.palette(isDark: scheme == .dark)
+        if design == .aero {
+            shape.fill(LinearGradient(colors: AeroChrome<S>.silver, startPoint: .top, endPoint: .bottom))
+                .opacity(reduced ? 1 : 0.86)
         } else {
-            SurfaceFill(shape: shape, isDense: true, isFrosted: false)
-                .overlay { SurfaceEdge(shape: shape, isDense: true) }
+            shape.fill(palette.surface.color.opacity(reduced ? 1 : (scheme == .dark ? 0.88 : 0.90)))
         }
     }
 }

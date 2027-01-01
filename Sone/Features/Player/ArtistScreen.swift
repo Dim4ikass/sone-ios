@@ -9,6 +9,13 @@ struct ArtistScreen: View {
 }
 
 private struct ArtistPageContent: View {
+    @EnvironmentObject private var portraitAppearance: AppearanceStore
+    @Environment(\.colorScheme) private var portraitScheme
+    private var profileColor: Color {
+        let dark = portraitScheme == .dark
+        let scene = portraitAppearance.resolvedWallpaper.scene(isDark: dark)
+        return (scene?.base ?? Wallpaper.plainColor(isDark: dark)).color
+    }
     @Environment(\.engine) private var audio
     @EnvironmentObject private var localization: LocalizationManager
     @EnvironmentObject private var recommendations: RecommendationStore
@@ -42,11 +49,16 @@ private struct ArtistPageContent: View {
 
     var body: some View {
         GeometryReader { frame in
-            let height = max(88, min(144, frame.size.width * 0.31, frame.size.height * 0.21))
-            ScreenScaffold(title: "") {
+            let height = ArtistPortrait.clearHeight(in: frame.size.height)
+            ScreenScaffold(title: "", solidBackground: profileColor) {
                 VStack(alignment: .leading, spacing: Metrics.gap) {
                     ArtistPortrait(name: name, page: page, height: height, scroll: scroll)
+                        .padding(.horizontal, -Metrics.margin)
+                        .padding(.top, -Metrics.gap)
                     actions
+                    if page?.artist != nil || page?.complete == true {
+                        ArtistBiography(artist: page?.artist, name: name)
+                    }
                 }
                 sections
             }
@@ -216,9 +228,6 @@ private struct ArtistPageContent: View {
         }
         if let listening, !listening.isEmpty {
             ArtistListeningSection(listening: listening)
-        }
-        if page.artist != nil || page.complete {
-            ArtistBiography(artist: page.artist, name: name)
         }
         ForEach(releaseGroups) { group in
             ArtistReleaseSection(group: group, artist: name)

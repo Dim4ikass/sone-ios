@@ -170,45 +170,23 @@ struct PlayerCredits: View {
     }
 }
 
-/// A compact backing for text on unadapted photos, kept off the rest of the player.
+/// Keep contrast on the glyphs without covering artwork with individual plates.
 struct PlayerTextContrast: ViewModifier {
     @Environment(\.appDesign) private var design
     @Environment(\.colorScheme) private var scheme
     @EnvironmentObject private var appearance: AppearanceStore
 
     @ViewBuilder func body(content: Content) -> some View {
-        if design == .scrapbook {
+        if design == .scrapbook || design == .aero || design == .blockworld || (!appearance.isAdaptive && design != .neon) {
             content.shadow(color: (scheme == .dark ? Color.black : Color.white).opacity(0.9), radius: 2, y: 1)
-        } else if design == .aero || design == .blockworld || (!appearance.isAdaptive && design != .neon) {
-            content
-                .padding(.horizontal, 7)
-                .padding(.vertical, 3)
-                .background((scheme == .dark ? Color.black : Color.white).opacity(0.78),
-                            in: RoundedRectangle(cornerRadius: design == .blockworld ? 0 : 7))
         } else {
             content
         }
     }
 }
 
-/// Keep contrast inside each control, also over a user-selected photo.
 struct PlayerIconContrast: ViewModifier {
-    @Environment(\.appDesign) private var design
-    @Environment(\.colorScheme) private var scheme
-    @EnvironmentObject private var appearance: AppearanceStore
-    var hasAeroDisc = false
-
-    @ViewBuilder func body(content: Content) -> some View {
-        if design == .scrapbook {
-            content.foregroundStyle(RGB(0x38291E).color)
-                .tint(RGB(0x983722).color)
-                .background(RGB(0xFFF3D8).color, in: RoundedRectangle(cornerRadius: 8))
-        } else if design == .aero && hasAeroDisc {
-            content.foregroundStyle(RGB(0x084C86).color).tint(RGB(0x084C86).color)
-        } else if design == .aero || design == .blockworld || (!appearance.isAdaptive && design != .neon) {
-            content.background((scheme == .dark ? Color.black : Color.white).opacity(0.8), in: ControlShape())
-        } else {
-            content
-        }
+    func body(content: Content) -> some View {
+        content.modifier(PlayerTextContrast())
     }
 }

@@ -8,7 +8,7 @@ final class SearchStore: ObservableObject {
             guard query != oldValue else { return }
             queryRevision += 1
             let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty {
+            if text.isEmpty || PlaylistLink.isLink(text) {
                 if filter != .all { filter = .all }
             } else if text == oldValue.trimmingCharacters(in: .whitespacesAndNewlines) {
                 return
@@ -82,11 +82,12 @@ final class SearchStore: ObservableObject {
         guard !Task.isCancelled else { return }
         approximate = hits.first?.rank == 5
         library = hits.map(\.track)
+        guard filter != .library else { return }
 
         do {
             try await Task.sleep(for: .milliseconds(300))
-            let found = try await OnlineSearch.search(query, library: hits) { tracks in
-                if !Task.isCancelled { self.online.all = tracks }
+            let found = try await OnlineSearch.search(query, library: hits) { partial in
+                if !Task.isCancelled { self.online = partial }
             }
             try Task.checkCancellation()
             online = found
@@ -203,6 +204,6 @@ final class SearchStore: ObservableObject {
         finished = nil
         if approximate { approximate = false }
         if !library.isEmpty { library = [] }
-        if !online.all.isEmpty || !online.failed.isEmpty { online = OnlineSearch.Results() }
+        if !online.all.isEmpty || !online.failed.isEmpty || !online.bySite.isEmpty { online = OnlineSearch.Results() }
     }
 }

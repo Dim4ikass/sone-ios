@@ -24,6 +24,7 @@ enum ScrollHeader {
 /// The first row, its initial clearance and the feed always travel together.
 struct TabScroll<Header: View, Content: View>: View {
     @Environment(\.homeStatusClearance) private var home
+    @Environment(\.barHeight) private var barHeight
     let header: Header
     let content: Content
 
@@ -36,6 +37,7 @@ struct TabScroll<Header: View, Content: View>: View {
                     header
                     content
                 }
+                .padding(.bottom, max(0, barHeight))
                 .background { FeedMomentum() }
             }
             .withoutScrollEffects()
@@ -187,7 +189,7 @@ private struct ScrollEdges: ViewModifier {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder func withoutScrollEffects() -> some View {
         #if compiler(>=6.2)
         if #available(iOS 26, *) {

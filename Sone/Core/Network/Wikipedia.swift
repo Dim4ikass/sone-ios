@@ -1,7 +1,7 @@
 import Foundation
 
 /// The beginning of an article about a musician.
-struct Biography: Equatable {
+struct Biography: Equatable, Codable {
     let text: String
     /// The article itself. The license of the text asks for this link.
     let page: URL?

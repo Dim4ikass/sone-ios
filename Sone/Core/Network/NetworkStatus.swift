@@ -10,6 +10,7 @@ final class NetworkStatus: @unchecked Sendable {
     private let monitor = NWPathMonitor()
     private let lock = NSLock()
     private var isMobile = false
+    private var allowsMobile = false
     private var isFree = false
     private var isUp = false
     private var qualities: (wifi: StreamQuality, cellular: StreamQuality) = (.max, .standard)
@@ -20,6 +21,7 @@ final class NetworkStatus: @unchecked Sendable {
             let isUp = path.status == .satisfied
             self?.update(
                 isMobile: isUp && path.usesInterfaceType(.cellular),
+                allowsMobile: !path.isConstrained,
                 isFree: isUp && path.usesInterfaceType(.wifi) && !path.isExpensive && !path.isConstrained,
                 isUp: isUp
             )
@@ -29,6 +31,9 @@ final class NetworkStatus: @unchecked Sendable {
 
     /// The internet comes over the mobile network. False while there is none.
     var isCellular: Bool { lock.withLock { isMobile } }
+    var canWarmCellular: Bool {
+        lock.withLock { isMobile && allowsMobile } && PlaybackPreferences.allowsCellularPrefetch
+    }
     var isOnline: Bool { lock.withLock { isUp } }
 
     /// Wi-Fi that costs nothing: no hotspot of a phone, and no Low Data Mode.
@@ -46,10 +51,11 @@ final class NetworkStatus: @unchecked Sendable {
         lock.withLock { observers.append(action) }
     }
 
-    private func update(isMobile: Bool, isFree: Bool, isUp: Bool) {
+    private func update(isMobile: Bool, allowsMobile: Bool, isFree: Bool, isUp: Bool) {
         let observers = lock.withLock {
             let hasChanged = self.isMobile != isMobile || self.isFree != isFree || self.isUp != isUp
             (self.isMobile, self.isFree, self.isUp) = (isMobile, isFree, isUp)
+            self.allowsMobile = allowsMobile
             return hasChanged ? self.observers : []
         }
         for observer in observers { Task { @MainActor in observer() } }

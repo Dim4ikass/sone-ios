@@ -82,12 +82,22 @@ extension AudioEngineManager {
     /// Over free Wi-Fi the next track comes to the disk while the current one still plays. A tap on "next" then opens a file.
     /// Whoever hurries through the queue loads nothing, and a track that is played always goes first.
     private func cacheNext(behind voice: Voice) {
-        guard !stopsAfterTrack, next == nil, voice.position - voice.start > 8, let place = queue.skipTarget else { return }
+        guard !stopsAfterTrack, next == nil, voice.position - voice.start > 3 * speed.rate,
+              let place = queue.skipTarget else { return }
         let track = queue[place]
         guard !track.hasSameAudio(as: ahead?.track), !track.hasSameAudio(as: voice.item.track), track.site != nil else { return }
-        guard NetworkStatus.shared.isUnmeteredWiFi, !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
+        guard NetworkStatus.shared.isUnmeteredWiFi || NetworkStatus.shared.canWarmCellular,
+              !ProcessInfo.processInfo.isLowPowerModeEnabled else { return }
         ahead?.task.cancel()
-        ahead = (track, Task(priority: .utility) { try? await AudioStreamCache.shared.cacheAhead(track) })
+        let following = place + 1 < queue.positions.count ? queue[place + 1] : nil
+        ahead = (track, Task(priority: .utility) {
+            do {
+                try await AudioStreamCache.shared.cacheAhead(track, nextInQueue: true)
+                if let following, following.site != nil, !following.hasSameAudio(as: track) {
+                    try await AudioStreamCache.shared.prepareAddress(following)
+                }
+            } catch { return }
+        })
     }
 
     private func prepareNext(behind voice: Voice) {

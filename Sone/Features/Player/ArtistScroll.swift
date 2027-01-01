@@ -18,11 +18,12 @@ struct ArtistParallax: ViewModifier {
     @ObservedObject var scroll: ArtistScroll
 
     func body(content: Content) -> some View {
+        // Keep the moving crop inside the portrait even when scrolling back to the top.
         content.offset(y: reduced ? 0 : min(6, max(0, scroll.distance) * 0.08))
     }
 }
 
-/// A compact portrait has to stay inside the header's side margins.
+/// Anchor the photo to its caption during a short pull.
 struct ArtistStretch: ViewModifier {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @ObservedObject var scroll: ArtistScroll

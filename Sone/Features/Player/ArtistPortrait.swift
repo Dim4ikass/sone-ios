@@ -19,12 +19,10 @@ struct ArtistMonogram: View {
     }
 }
 
-/// Keep the artist identity separate from the optional, swipeable album gallery.
+/// The caption grows independently of the visible portrait, including at large Dynamic Type sizes.
 struct ArtistPortrait: View {
     @EnvironmentObject private var localization: LocalizationManager
     @Environment(\.accessibilityReduceMotion) private var reduced
-    @Environment(\.appDesign) private var design
-    @Environment(\.colorScheme) private var scheme
     @State private var index = 0
     @State private var drag: CGFloat = 0
 
@@ -33,15 +31,19 @@ struct ArtistPortrait: View {
     let fans: Int64
     let height: CGFloat
     let scroll: ArtistScroll?
-    let progress: StudioFraction?
+    let studio: Bool
 
-    init(name: String, page: ArtistPage?, height: CGFloat, scroll: ArtistScroll? = nil, progress: StudioFraction? = nil) {
+    init(name: String, page: ArtistPage?, height: CGFloat, scroll: ArtistScroll? = nil, studio: Bool = false) {
         self.name = name
         self.slides = Self.images(page: page, name: name)
         self.fans = page?.artist?.fans ?? 0
         self.height = height
         self.scroll = scroll
-        self.progress = progress
+        self.studio = studio
+    }
+
+    nonisolated static func clearHeight(in viewport: CGFloat) -> CGFloat {
+        max(128, viewport / 3)
     }
 
     private static func images(page: ArtistPage?, name: String) -> [Track?] {
@@ -64,32 +66,75 @@ struct ArtistPortrait: View {
     }
 
     var body: some View {
-        HStack(spacing: Metrics.margin) {
-            if let progress {
-                picture.modifier(StudioArtworkTransform(progress: progress))
-            } else if let scroll {
-                picture.modifier(ArtistParallax(scroll: scroll))
-                    .modifier(ArtistStretch(scroll: scroll, height: height))
-            }
+        VStack(spacing: 0) {
+            Color.clear.frame(height: height).allowsHitTesting(false)
             caption(count: slides.count)
                 .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, studio ? Studio.margin : Metrics.margin)
+                .padding(.top, 22)
+                .padding(.bottom, 66)
         }
-    }
-
-    @ViewBuilder private var picture: some View {
-        let gallery = ZStack {
-            ForEach(slides.indices, id: \.self) { item in
-                if abs(item - index) <= 1 {
-                    slide(item)
-                        .frame(width: height, height: height)
-                        .offset(x: CGFloat(item - index) * height + drag)
+        .background {
+            GeometryReader { frame in
+                if let scroll {
+                    picture(size: frame.size)
+                        .modifier(ArtistParallax(scroll: scroll))
+                        .modifier(ArtistStretch(scroll: scroll, height: height))
+                } else {
+                    picture(size: frame.size)
+                }
+            }
+            .overlay { captionBlur.padding(.top, max(0, height - 48)) }
+            // Only the image and the material taper away. The solid color below is
+            // the actual page, and the name and fan count remain fully opaque.
+            .mask {
+                VStack(spacing: 0) {
+                    Color.white
+                    LinearGradient(colors: [.white, .white.opacity(0.97), .white.opacity(0.90),
+                                            .white.opacity(0.78), .white.opacity(0.63), .white.opacity(0.43),
+                                            .white.opacity(0.22), .white.opacity(0.06), .clear], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 148)
                 }
             }
         }
-        .frame(width: height, height: height)
-        .clipShape(Circle())
+        .clipped()
+        .onChange(of: slides.count) { _, count in
+            if index >= count { move(0, count: count) }
+        }
+    }
+
+    /// Only sample pixels inside the lower band of the gallery. The mask travels with the caption.
+    private var captionBlur: some View {
+        Rectangle().fill(Material.ultraThin)
+            .environment(\.colorScheme, .dark)
+            .overlay { Color.black.opacity(0.54) }
+            .mask {
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .white], startPoint: .top, endPoint: .bottom)
+                        .frame(height: 88)
+                    Color.white
+                }
+            }
+            .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private func picture(size: CGSize) -> some View {
+        let width = max(1, size.width)
+        let side = max(width, size.height)
+        let gallery = ZStack {
+            ForEach(slides.indices, id: \.self) { item in
+                if abs(item - index) <= 1 {
+                    slide(item, side: side)
+                        .frame(width: width, height: size.height)
+                        .clipped()
+                        .offset(x: CGFloat(item - index) * width + drag)
+                }
+            }
+        }
+        .frame(width: width, height: size.height)
+        .clipped()
         .contentShape(Rectangle())
-        .gesture(paging(width: height, count: slides.count))
+        .gesture(paging(width: width, count: slides.count))
         if slides.indices.contains(index), let track = slides[index] {
             gallery.accessibilityElement(children: .ignore)
                 .modifier(PreviewArtwork(art: CoverArt(track), title: name))
@@ -98,12 +143,15 @@ struct ArtistPortrait: View {
         }
     }
 
-    @ViewBuilder private func slide(_ item: Int) -> some View {
+    @ViewBuilder private func slide(_ item: Int, side: CGFloat) -> some View {
         if let track = slides[item] {
-            CoverView(track: track, cornerRadius: 0, size: .card, deferLoading: item != index && drag == 0,
+            CoverView(track: track, cornerRadius: 0, size: .full, deferLoading: item != index && drag == 0,
                       portraitName: item == 0 ? name : nil)
+                .frame(width: side, height: side)
         } else {
-            ArtistMonogram(name: name)
+            RGB(0x303644).color.overlay {
+                ArtistMonogram(name: name).frame(width: height * 0.6, height: height * 0.6)
+            }
         }
     }
 
@@ -112,7 +160,7 @@ struct ArtistPortrait: View {
             if count > 1 {
                 HStack(spacing: 5) {
                     ForEach(0..<count, id: \.self) { item in
-                        Capsule().fill(Color.primary.opacity(item == index ? 1 : 0.46))
+                        Capsule().fill(Color.white.opacity(item == index ? 1 : 0.46))
                             .frame(width: item == index ? 22 : 6, height: 6)
                     }
                 }
@@ -127,17 +175,17 @@ struct ArtistPortrait: View {
                     }
                 }
             }
-            Text(name).font(.title2.weight(progress == nil ? ActiveDesign.tokens.titleWeight : .heavy))
+            Text(name).font(.largeTitle.weight(studio ? .heavy : ActiveDesign.tokens.titleWeight))
                 .tracking(ActiveDesign.tokens.titleTracking)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
             if fans > 0 {
                 Text(String(format: localization[.artistFans], fans.formatted(.number.notation(.compactName).locale(localization.locale))))
-                    .font(.subheadline)
+                    .font(.subheadline.weight(.medium))
             }
         }
-        .playerPaperLabel(design == .scrapbook)
-        .shadow(color: (scheme == .dark ? Color.black : Color.white).opacity(0.7), radius: 2)
+        .foregroundStyle(Color.white)
+        .shadow(color: Color.black.opacity(0.86), radius: 2)
     }
 
     private func paging(width: CGFloat, count: Int) -> DirectionalPan {

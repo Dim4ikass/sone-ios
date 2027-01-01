@@ -2,8 +2,6 @@ import SwiftUI
 
 /// Horizontal row of covers with two lines of text.
 struct CoverShelf<Item: Identifiable, Card: View>: View {
-    @Environment(\.isInCard) private var isInCard
-
     let items: [Item]
     private let card: (Item) -> Card
 
@@ -18,9 +16,7 @@ struct CoverShelf<Item: Identifiable, Card: View>: View {
                 PaperForEach(items) { item in card(item) }
             }
         }
-        .scrollClipDisabled()
-        // On a card the covers fade out at its edge instead of the edge of the display.
-        .fadesAtSides(margin: isInCard ? Metrics.cardPadding : Metrics.margin)
+        .sharpShelf()
     }
 }
 

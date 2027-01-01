@@ -22,7 +22,7 @@ final class TabScrollTests: XCTestCase {
         root.layoutIfNeeded()
     }
 
-    /// The centred record and the flight anchor must use the same local origin.
+    /// The corner record and the flight anchor must use the same local origin.
     func testSilkArtworkUsesViewportOrigin() {
         let engine = AudioEngineManager()
         let labels = LocalizationManager()
@@ -43,7 +43,12 @@ final class TabScrollTests: XCTestCase {
             defer { window.isHidden = true }
             settle(window)
             let expected = SilkArc(side: side, landscape: wide).coverFrame.offsetBy(dx: 0, dy: top)
-            XCTAssertTrue(CGRect(x: 0, y: top, width: side, height: side).contains(expected))
+            let viewport = CGRect(x: 0, y: top, width: side, height: side)
+            XCTAssertLessThan(expected.minX, viewport.minX)
+            XCTAssertLessThan(expected.minY, viewport.minY)
+            XCTAssertTrue(viewport.contains(CGPoint(x: expected.midX, y: expected.midY)))
+            XCTAssertLessThanOrEqual(expected.maxX, viewport.maxX)
+            XCTAssertLessThanOrEqual(expected.maxY, viewport.maxY)
             XCTAssertEqual(lift.slots.full.minX, expected.minX, accuracy: 0.5)
             XCTAssertEqual(lift.slots.full.minY, expected.minY, accuracy: 0.5)
             XCTAssertEqual(lift.slots.full.width, expected.width, accuracy: 0.5)

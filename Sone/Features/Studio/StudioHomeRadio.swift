@@ -134,30 +134,16 @@ struct StudioHomePortrait: View {
     @Environment(\.accessibilityReduceMotion) private var reduced
     @State private var visible = false
     @State private var loaded: (request: Request, image: UIImage)?
+    @State private var retry = 0
 
     private struct Request: Equatable {
         let link: ArtistLink
         let address: String?
+    }
 
-        func photo() async -> UIImage? {
-            let profiles = ArtistProfiles.shared
-            let cached = await profiles.cachedArtist(named: link.name, id: link.deezerID)
-            let known = cached?.cover ?? address
-            if let known, let hit = await Track.picture(known, seed: link.name).localArtwork(.card) {
-                return hit
-            }
-            do { try await Task.sleep(for: .milliseconds(120)) } catch { return nil }
-            guard !Task.isCancelled else { return nil }
-            return await RequestLimiter.$isBulk.withValue(true) {
-                var url = known
-                if url == nil {
-                    let artist = try? await profiles.artist(named: link.name, id: link.deezerID)
-                    url = artist?.cover
-                }
-                guard let url, !Task.isCancelled else { return nil }
-                return await Track.picture(url, seed: link.name).loadArtwork(.card)
-            }
-        }
+    private struct Load: Equatable {
+        let request: Request
+        let retry: Int
     }
 
     private let request: Request
@@ -185,6 +171,7 @@ struct StudioHomePortrait: View {
                     Image(uiImage: image).resizable().scaledToFill().transition(.opacity)
                 } else {
                     ArtistMonogram(name: request.link.name)
+                    if load { CoverReconnect { retry += 1 } }
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: radius))
@@ -194,8 +181,10 @@ struct StudioHomePortrait: View {
                 guard let size else { return true }
                 return Self.isVisible(proxy.frame(in: .named(Self.space)), in: size)
             } action: { visible = $0 }
-            .task(id: load ? request : nil, priority: .utility) {
-                guard load, image == nil, let found = await request.photo(), !Task.isCancelled else { return }
+            .task(id: load ? Load(request: request, retry: retry) : nil, priority: .utility) {
+                guard load, image == nil,
+                      let found = await ArtistProfiles.shared.portrait(request.link, saved: request.address),
+                      !Task.isCancelled else { return }
                 loaded = (request, found)
             }
             .onDisappear { loaded = nil }

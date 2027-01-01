@@ -64,15 +64,18 @@ final class AppContainer: ObservableObject {
     var cancellables = Set<AnyCancellable>()
     var feedbackInProgress = false
     private var coverTask: Task<Void, Never>?
+    private var neighborTask: Task<Void, Never>?
 
     init() {
         focus = PlaybackFocus(audio)
         let localization = self.localization
-        audio.presentation = { track in
-            TrackPresentation(
+        audio.presentation = { [cover = audio.playingArtwork] track in
+            let key = track.coverKey
+            if let key, let image = track.cachedArtwork(.full) { cover.upgrade(image, for: key) }
+            return TrackPresentation(
                 title: localization.title(of: track),
                 artist: localization.artist(of: track),
-                artwork: PlaceholderArtwork.image(for: track)
+                artwork: cover.image(for: key) ?? PlaceholderArtwork.image(for: track)
             )
         }
 
@@ -241,29 +244,39 @@ final class AppContainer: ObservableObject {
     /// Colors and lock screen follow the cover, which may still have to be loaded.
     func show(_ track: Track?) {
         coverTask?.cancel()
+        neighborTask?.cancel()
+        if audio.playingArtwork.image(for: track?.coverKey) == nil { audio.playingArtwork.release() }
         // The colors belong to the station then.
         guard !isRadioShown else { return }
-        guard let track, let source = track.coverName ?? track.coverURL else {
+        guard let track else {
+            theme.clearCover()
+            return
+        }
+        // A missing or slow current cover must not block local previews of the queue.
+        defer {
+            neighborTask = Task(priority: .utility) { [weak self, audio] in
+                await audio.waitForSkips()
+                guard !Task.isCancelled, let self, audio.currentTrack?.id == track.id else { return }
+                await warmNeighborCovers(after: track.coverKey == nil ? nil : coverTask)
+            }
+        }
+        guard let source = track.coverName ?? track.coverURL else {
             theme.clearCover()
             return
         }
         let key = ThemeManager.trackSampleKey(id: track.id, source: source)
         theme.awaitCover(key: key)
-        coverTask = Task { [weak self, audio] in
+        coverTask = Task(priority: .userInitiated) { [weak self, audio] in
             guard !Task.isCancelled else { return }
             let image = await track.loadArtwork(.full)
             guard !Task.isCancelled, let self, !isRadioShown,
                   audio.currentTrack?.id == track.id, audio.currentTrack?.coverKey == track.coverKey else { return }
             if let image = image ?? track.cachedArtwork(.full) {
                 theme.updateCover(image, key: key)
-                audio.updateNowPlaying()
+                audio.acceptArtwork(image, for: track)
             } else {
                 theme.finishCover(nil, key: key)
             }
-            // Defer speculative work only. The new cover and its palette are already available.
-            await audio.waitForSkips()
-            guard !Task.isCancelled, audio.currentTrack?.id == track.id else { return }
-            await warmNeighborCovers()
         }
     }
 }

@@ -45,6 +45,7 @@ final class PlaybackPreferences: ObservableObject {
         case wifiQuality = "playback.quality.wifi"
         case cellularQuality = "playback.quality.cellular"
         case downloadsOnlyOnWiFi = "downloads.onlyWiFi"
+        case cellularPrefetch = "playback.cellularPrefetch"
     }
 
     /// Similar songs follow when the queue ends. The setting lasts for this session.
@@ -58,6 +59,11 @@ final class PlaybackPreferences: ObservableObject {
     @Published var wifiQuality: StreamQuality { didSet { save(wifiQuality.rawValue, .wifiQuality) } }
     @Published var cellularQuality: StreamQuality { didSet { save(cellularQuality.rawValue, .cellularQuality) } }
     @Published var downloadsOnlyOnWiFi: Bool { didSet { save(downloadsOnlyOnWiFi, .downloadsOnlyOnWiFi) } }
+    @Published var cellularPrefetch: Bool { didSet { save(cellularPrefetch, .cellularPrefetch) } }
+
+    nonisolated static var allowsCellularPrefetch: Bool {
+        UserDefaults.standard.bool(forKey: Key.cellularPrefetch.rawValue)
+    }
 
     private let defaults: UserDefaults
 
@@ -73,6 +79,7 @@ final class PlaybackPreferences: ObservableObject {
         wifiQuality = quality(.wifiQuality) ?? .max
         cellularQuality = quality(.cellularQuality) ?? .standard
         downloadsOnlyOnWiFi = defaults.bool(forKey: Key.downloadsOnlyOnWiFi.rawValue)
+        cellularPrefetch = defaults.bool(forKey: Key.cellularPrefetch.rawValue)
     }
 
     /// For the slider.
@@ -92,6 +99,7 @@ final class PlaybackPreferences: ObservableObject {
         wifiQuality = .max
         cellularQuality = .standard
         downloadsOnlyOnWiFi = false
+        cellularPrefetch = false
         for key in Key.allCases { defaults.removeObject(forKey: key.rawValue) }
     }
 

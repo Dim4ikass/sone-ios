@@ -4,7 +4,7 @@ import SwiftUI
 struct StudioResults: View {
     private struct Request: Equatable {
         let query: String
-        let namesOnly: Bool
+        let scope: SearchFilter
         let revision: Int
         let catalog: Int?
         let local: [Track]
@@ -40,20 +40,25 @@ struct StudioResults: View {
 
     var body: some View {
         let filter = search.filter
-        let request = Request(query: search.query, namesOnly: filter != .artists, revision: library.revision,
-                              catalog: catalog.snapshot?.revision, local: search.library, online: search.online.all)
-        let valid = matches.query == search.query
+        let request = Request(query: search.query, scope: filter, revision: library.revision,
+                              catalog: catalog.snapshot?.revision, local: filter.site == nil ? search.library : [],
+                              online: filter == .library ? [] : search.online.tracks(on: filter.site))
+        let valid = matches.query == search.query && answered?.scope == filter
         let filters = matches.filters
+        let failures = search.online.failures(on: filter.site)
         LazyVStack(alignment: .leading, spacing: 12) {
-            if valid {
+            if !PlaylistLink.isLink(search.query) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(SearchFilter.allCases.filter { filters.contains($0) || $0 == filter }) { item in
+                        ForEach(filter.choices) { item in
                             StudioPill(title: item.titleKey, selected: filter == item) { search.filter = item }
                         }
                     }
                 }
-                if filter.shows(.tracks) { tracks(matches.local, search.approximate ? .similarSpelling : .inLibrary) }
+                if filter == .all { ExternalSearchMenu(query: search.query) }
+            }
+            if valid {
+                if filter.showsLibrary { tracks(matches.local, search.approximate ? .similarSpelling : .inLibrary) }
                 if filter.shows(.artists) && !matches.artists.isEmpty {
                     section(.artists, count: matches.artists.count)
                     ForEach(filter.visible(matches.artists, of: .artists)) { artist in
@@ -90,17 +95,17 @@ struct StudioResults: View {
                         .studioHold(list: list)
                     }
                 }
-                if filter.shows(.tracks) { tracks(matches.online, .searchOnline) }
+                if filter.showsOnline { tracks(matches.online, filter.site == nil ? .searchOnline : filter.titleKey) }
             }
-            let empty = filter == .all ? filters.count == 1 : !filters.contains(filter)
+            let empty = filter == .all ? filters.count == 1 : !filters.contains(filter.site != nil || filter == .library ? .tracks : filter)
             if valid && empty && filter != .all && !search.isSearching {
                 Button(localization[.studioResetFilters]) { search.filter = .all }
                     .frame(minHeight: 44).foregroundStyle(Studio.green)
             }
             if !valid || (search.isSearching && filter.asksSites) {
                 ProgressView().frame(maxWidth: .infinity, minHeight: 44)
-            } else if !search.online.failed.isEmpty && filter.asksSites {
-                let failed = search.online.failed.map(\.title).joined(separator: ", ")
+            } else if !failures.isEmpty && filter.asksSites {
+                let failed = failures.map(\.title).joined(separator: ", ")
                 Text(String(format: localization[.searchPartly], failed)).font(.footnote).foregroundStyle(Studio.secondary)
                 Button(localization[.tryAgain], action: retry).frame(minHeight: 44)
             } else if empty {
@@ -127,7 +132,10 @@ struct StudioResults: View {
             return StudioCollectionSongs.prepare(query, list: nil, snapshot: data)
         }
         let query = request.query
-        let artists = index.artists(query, among: request.local + request.online, namesOnly: request.namesOnly)
+        if request.scope.site != nil || request.scope == .library {
+            return Matches(query: query, local: songs(request.local), online: songs(request.online))
+        }
+        let artists = index.artists(query, among: request.local + request.online, namesOnly: request.scope != .artists)
         guard !Task.isCancelled else { return Matches() }
         return Matches(query: query, albums: index.albums(query), artists: artists,
                        lists: SearchIndex.playlists(query, in: data.playlists),

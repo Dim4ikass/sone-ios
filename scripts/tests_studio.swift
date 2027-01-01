@@ -28,8 +28,8 @@ func testStudio() {
     check(router[path: .search] == [.playlist("b")], "Studio: one back navigation restores the playlist")
 
     let portrait = StudioLayout(width: 402, height: 874, top: 62, bottom: 34)
-    check(!portrait.landscape && portrait.cover == 354 && abs(portrait.above - 52) < 1 &&
-          abs(portrait.below - 70) < 1, "Studio: cover and spacing at reference size")
+    check(!portrait.landscape && portrait.cover == 354 && portrait.above == 8 &&
+          portrait.below == 24, "Studio: compact cover spacing at reference size")
     let compact = StudioLayout(width: 320, height: 568, top: 20, bottom: 0)
     check(compact.above == 0 && compact.below == 0 && compact.cover <= 272, "Studio: short screen sheds gaps first")
     let wide = StudioLayout(width: 790, height: 402, top: 0, bottom: 20)

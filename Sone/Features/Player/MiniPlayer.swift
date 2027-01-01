@@ -73,14 +73,15 @@ private struct MiniPlayerBar: View {
             if design == .aero {
                 row.padding(.horizontal, 6)
                     .frame(minHeight: coverSide + 2 * padding)
-                    .background { AeroChrome(shape: RoundedRectangle(cornerRadius: 13, style: .continuous)) }
+                    .bottomBarSurface(in: RoundedRectangle(cornerRadius: 13, style: .continuous))
             } else {
                 row.padding(padding)
                     .overlay(alignment: .bottom) { progressLine }
                     .bottomBarPanel()
                     .background {
                         if design == .neon || design == .milk {
-                            MilkCoverGradient().clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
+                            MilkCoverGradient().opacity(0.25)
+                                .clipShape(RoundedRectangle(cornerRadius: Metrics.panelRadius, style: .continuous))
                         }
                     }
             }

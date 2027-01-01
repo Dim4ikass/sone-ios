@@ -343,7 +343,13 @@ private func testSearchFilters() {
     let items = Array(1...9)
     check(SearchFilter.all.visible(items, of: .albums) == [1, 2, 3] && SearchFilter.albums.visible(items, of: .albums) == items
         && SearchFilter.albums.visible(items, of: .artists).isEmpty, "filter: a part is short between others and whole on its own")
-    check(SearchFilter.allCases.filter(\.asksSites) == [.all, .tracks, .artists], "filter: albums and playlists do not wait for the internet")
+    check(SearchFilter.allCases.filter(\.asksSites) == [.all, .tracks, .artists, .youtube, .soundcloud, .deezer],
+          "filter: albums, playlists and library do not wait for the internet")
+    check(SearchFilter.all.choices == [.all, .youtube, .soundcloud, .deezer, .library] &&
+          SearchFilter.artists.choices.contains(.artists), "filter: sources first and entity drills stay accessible")
+    check(SearchFilter.library.showsLibrary && !SearchFilter.library.showsOnline &&
+          !SearchFilter.youtube.showsLibrary && SearchFilter.youtube.showsOnline, "filter: sources never mix with the local list")
+    testSearchProviders()
 
     let index = SearchIndex(
         artists: [
@@ -368,6 +374,37 @@ private func testSearchFilters() {
     check(SearchIndex.playlists("кофе morn", in: lists).map(\.id) == ["Morning Кофе"], "filter: playlists by title")
     check(index.artists("?", among: tracks, namesOnly: false).isEmpty && index.albums("").isEmpty
         && SearchIndex.playlists(" ", in: lists).isEmpty, "filter: nothing without words")
+}
+
+private func testSearchProviders() {
+    func upload(_ id: String, _ title: String, _ artist: String = "Test") -> OnlineTrack {
+        OnlineTrack(soundcloud: id, page: "", title: title, artist: artist, user: artist, duration: 200, cover: nil)
+    }
+    let rows = [upload("a", "Example (Acoustic)"), upload("b", "Example (Official Live Video Paris)"),
+                upload("c", "Example (Live Berlin)"), upload("d", "Example (Official Video)", "Test Official"),
+                upload("e", "Example"), upload("f", "Example", "Test Band")]
+    let ranked = SongRanking.rank([rows], query: ["example"], known: [], matching: 0)
+    check(ranked.map(\.id) == ["e", "f", "a", "b", "c"], "search: original first, venues and distinct artists preserved")
+    let live = SongRanking.rank([rows], query: ["example", "live", "berlin"], known: [], matching: 0)
+    check(live.first?.id == "c", "search: an explicit version wins")
+    let known = SongRanking.searchPrint(artist: "Test", title: "Example", duration: 200)
+    let rest = SongRanking.rank([rows], query: ["example"], known: [known], matching: 1)
+    check(rest.map(\.id) == ["f", "a", "b", "c"], "search: only the known recording disappears")
+    check(ExternalSearch.amazon.rawValue == "https://music.amazon.com/search/", "search: Amazon Music destination")
+    let yt = OnlineTrack(youtube: "1", title: "Song", channel: "Test", duration: 200)
+    let sc = OnlineTrack(soundcloud: "1", page: "", title: "Song", artist: "Test", user: "Test", duration: 200, cover: nil)
+    let localYT = track("1", "Test")
+    let localSC = Track(id: "2", source: .online(OnlineReference(site: .soundcloud, id: "1")),
+                        title: "Song", artist: "Test", duration: 200, coverName: nil)
+    let result = OnlineSearch.project(merged: [], lists: [[yt, yt], [sc], []],
+                                      stored: [localSC, localYT], failed: [.deezer])
+    check(result.all.isEmpty && result.tracks(on: .youtube) == [localYT] && result.tracks(on: .soundcloud) == [localSC],
+          "search: two provider IDs survive cross-site and library deduplication")
+    check(result.failures(on: .youtube).isEmpty && result.failures(on: .deezer) == [.deezer],
+          "search: each provider reports only its own failures")
+    check(ExternalSearch.term("И /A+B?&") == "%D0%98%20%2FA%2BB%3F%26" &&
+          ExternalSearch.term("https://open.spotify.com/track/1") == nil && ExternalSearch.term(" ") == nil &&
+          ExternalSearch.term(String(repeating: "x", count: 1025)) == nil, "search: encode words only in external navigation")
 }
 
 // MARK: - Swipes over a song

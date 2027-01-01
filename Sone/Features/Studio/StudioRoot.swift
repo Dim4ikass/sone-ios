@@ -20,7 +20,7 @@ struct StudioRoot: View {
         ZStack {
             StudioTabs(pager: pager, drawer: drawer, barHeight: $barHeight, barDrop: barDrop)
                 .onGeometryChange(for: CGFloat.self) { TabBar.drop(for: $0.safeAreaInsets.bottom, studio: true) } action: { barDrop = $0 }
-                .environment(\.visualsPaused, obscured || lift.settled)
+                .environment(\.visualsPaused, obscured || lift.mounted)
                 .environment(\.playbackCovered, obscured)
                 .accessibilityHidden(obscured || lift.mounted)
                 .allowsHitTesting(!obscured && !router.isPlayerPresented)
@@ -78,7 +78,7 @@ private struct StudioTabs: View {
                 }
                 .accessibilityAddTraits(.isTabBar)
                 .sensoryFeedback(.selection, trigger: router.tab)
-                .background(Studio.background.opacity(reduceTransparency ? 1 : 0.94), in: Capsule())
+                .background(Studio.background.opacity(reduceTransparency ? 1 : 0.88), in: Capsule())
             }
             .modifier(PlayerDock())
             .padding(.horizontal, TabBar.margin)

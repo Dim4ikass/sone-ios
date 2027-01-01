@@ -18,6 +18,19 @@ final class AudioSwitchTests: XCTestCase {
         return engine
     }
 
+    func testSkipContinuesAtFirstUncachedByte() {
+        let chunk: Int64 = 256 * 1024
+        let prefix = 2 * chunk
+        for size in [prefix + 1, prefix + chunk, prefix + chunk + 1] {
+            let layout = GrowingFile.Layout(size: size, cachedBytes: Int(prefix))
+            XCTAssertEqual(layout.range(of: 0), 0..<prefix)
+            XCTAssertEqual(layout.piece(at: prefix - 1), 0)
+            XCTAssertEqual(layout.piece(at: prefix), 1)
+            XCTAssertEqual(layout.range(of: 1).lowerBound, prefix)
+            XCTAssertEqual(layout.range(of: layout.count - 1).upperBound, size)
+        }
+    }
+
     func testImmediateReversalDuringPrefetchAndPauseWhileSeeking() throws {
         let engine = restoredPlayer()
         defer {
