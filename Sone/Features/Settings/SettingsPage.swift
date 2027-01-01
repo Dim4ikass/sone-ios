@@ -33,9 +33,9 @@ enum SettingsPage: String, Hashable, CaseIterable, Identifiable {
         case .appearance: return [.design, .shellStudio, .theme, .wallpaper, .wallpaperSharpness, .wallpaperAdaptive]
         case .language: return []
         case .playback: return [.equalizer, .gapless, .normalization, .crossfade, .autoplay, .qualityWiFi,
-                                .qualityCellular, .speed, .carMode, .sleepTimer, .downloadsOnlyWiFi]
+                                .qualityCellular, .cellularPrefetch, .speed, .carMode, .sleepTimer, .downloadsOnlyWiFi]
         case .library: return [.storage, .storageDownloads, .storageAudio, .storageCovers, .autoCache, .importMusic,
-                               .importBackup, .exportBackup, .resetAll, .dislikes, .diagnostics]
+                               .audioCacheLimit, .importBackup, .exportBackup, .resetAll, .dislikes, .diagnostics]
         case .sync: return [.syncHint, .remoteTitle]
         case .news: return [.version]
         }

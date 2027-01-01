@@ -149,8 +149,7 @@ private struct HomeMixes: View {
                     }
                 }
             }
-            .scrollClipDisabled()
-            .fadesAtSides(margin: Metrics.margin)
+            .sharpShelf()
             if mixes.isEmpty { HomeHint(key: .mixHint) }
             if let problem = recommendations.problem {
                 Text(localization[problem]).font(.footnote).foregroundStyle(.secondary)

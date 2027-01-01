@@ -10,6 +10,7 @@ struct SearchScreen: View {
     private struct Request: Equatable {
         let query: String
         let attempt: Int
+        let localOnly: Bool
     }
 
     private var isIdle: Bool { search.query.allSatisfy(\.isWhitespace) }
@@ -26,12 +27,18 @@ struct SearchScreen: View {
             } else if search.hasPlaylistLink {
                 LinkImportCard(link: search.query).transition(.opacity)
             } else {
-                SearchFilterChips(selection: $search.filter).transition(.opacity)
+                if !PlaylistLink.isLink(search.query) {
+                    VStack(alignment: .leading, spacing: 0) {
+                        SearchFilterChips(selection: $search.filter)
+                        if search.filter == .all { ExternalSearchMenu(query: search.query) }
+                    }
+                    .transition(.opacity)
+                }
                 SearchResults { attempt += 1 }.transition(.opacity)
             }
         }
         .animation(Motion.reveal, value: isIdle)
-        .task(id: Request(query: search.query, attempt: attempt)) { await search.search() }
+        .task(id: Request(query: search.query, attempt: attempt, localOnly: search.filter == .library)) { await search.search() }
     }
 }
 

@@ -86,6 +86,7 @@ final class AudioEngineManager: ObservableObject {
 
     let session = AudioSessionController()
     let nowPlaying = NowPlayingController()
+    let playingArtwork = HeldImage()
     // Neither a restored queue nor late artwork represents a new playback session.
     var stoppedBySystem = false
     let graph = AudioGraph()

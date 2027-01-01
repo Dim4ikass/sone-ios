@@ -1,6 +1,6 @@
 import Foundation
 
-struct DeezerArtist: Identifiable, Equatable {
+struct DeezerArtist: Identifiable, Equatable, Codable {
     let id: Int64
     let name: String
     let cover: String?

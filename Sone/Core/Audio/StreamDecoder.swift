@@ -1,8 +1,8 @@
 import AudioToolbox
 import AVFoundation
 
-/// Decodes a file that is still loading and feeds a player node with it. Only two seconds of
-/// sound are in memory at a time.
+/// Decodes a file that is still loading and feeds a player node with it. Keep four seconds
+/// of decoded sound in flight so 2x playback still has two seconds of scheduling headroom.
 ///
 /// `@unchecked Sendable`: the Core Audio objects belong to `queue`, `lock` guards the rest.
 final class StreamDecoder: @unchecked Sendable {
@@ -15,10 +15,10 @@ final class StreamDecoder: @unchecked Sendable {
     }
 
     private static let bufferLength: TimeInterval = 0.5
-    private static let bufferCount = 4
+    private static let bufferCount = 8
     // Start with two buffers, then fill the remaining slots on the decoder queue.
-    // Keep the full safety margin when recovering from a stall or seeking.
-    static func initialBufferCount(at time: TimeInterval) -> Int { time == 0 ? 2 : bufferCount }
+    // Keep seek and recovery latency unchanged. Extra buffers never gate startup.
+    static func initialBufferCount(at time: TimeInterval) -> Int { time == 0 ? 2 : 4 }
 
     let format: AVAudioFormat
 

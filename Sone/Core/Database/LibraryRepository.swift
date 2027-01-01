@@ -158,6 +158,11 @@ extension LibraryDatabase {
         return limit
     }
 
+    func saveCacheLimit(_ bytes: Int64) throws {
+        guard bytes >= 32 * 1024 * 1024 else { throw LibraryFailure.invalid }
+        try open().rows("INSERT OR REPLACE INTO settings(key,value) VALUES('cache_limit_bytes',?)", [String(bytes)])
+    }
+
     // MARK: - Sound
 
     /// Only this app has the key, it does not travel with a backup.

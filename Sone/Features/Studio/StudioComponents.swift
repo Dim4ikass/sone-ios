@@ -90,16 +90,15 @@ struct StudioScroll<Header: View, Content: View>: View {
                 case .tab:
                     TabScroll(header: row, content: content)
                 case .scrolling:
-                    scroll.sheetScrollEdges()
+                    scroll.sheetScrollEdges().clearsBars()
                 case .player:
-                    scroll.playerTopBar(compact: compactPlayer) { row }
+                    scroll.playerTopBar(compact: compactPlayer) { row }.clearsBars()
                 case .navigation:
                     // This destination owns the only back button. NavigationStack still owns the edge gesture.
-                    scroll.floatingTopBar { row }
+                    scroll.floatingTopBar { row }.clearsBars()
                         .toolbar(.hidden, for: .navigationBar)
                 }
             }
-            .clearsBars()
             .onChange(of: jump) { _, _ in reader.scrollTo(ScrollHeader.start, anchor: .top) }
         }
     }

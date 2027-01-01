@@ -1,8 +1,17 @@
 import Foundation
+import UIKit
 
 /// Lock screen, play history and the events of the system.
 extension AudioEngineManager {
     // MARK: - Lock screen
+
+    /// Visible covers can recover after the initial lock screen request failed.
+    func acceptArtwork(_ image: UIImage, for track: Track) {
+        guard !stoppedBySystem, !nowPlaying.isBroadcast, track.id == currentTrack?.id,
+              let key = track.coverKey, key == currentTrack?.coverKey,
+              playingArtwork.upgrade(image, for: key) else { return }
+        updateNowPlaying()
+    }
 
     /// Call after a language change.
     func updateNowPlaying() {
@@ -86,6 +95,7 @@ extension AudioEngineManager {
             basePosition = 0
             state = .idle
         }
+        playingArtwork.release()
         nowPlaying.clear()
         if !nowPlaying.isBroadcast { session.deactivate() }
     }

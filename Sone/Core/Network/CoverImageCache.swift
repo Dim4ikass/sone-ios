@@ -44,7 +44,7 @@ enum CoverImageCache {
     /// never decodes more pixels than it shows. Not for the main thread, see `cached`.
     static func image(_ address: String, _ size: Size) -> UIImage? {
         if let hit = ImageMemory.image(address, size) { return hit }
-        let stored = UIImage(contentsOfFile: file(address, size).path).map(decoded)
+        let stored = storedImage(address, size)
         guard let image = stored ?? shrunk(address, size) else { return nil }
         ImageMemory.keep(image, address, size)
         if stored == nil { persist(image, address, size) }
@@ -61,16 +61,15 @@ enum CoverImageCache {
 
     /// Only read a smaller file when the requested size really needs the network.
     /// Avoid downsampling a full-size file already being decoded in parallel.
-    static func preview(_ address: String, for size: Size) async -> UIImage? {
+    static func preview(_ address: String, for size: Size, sharpFailed: Bool = false) async -> UIImage? {
         guard size != .row, RemoteCovers.isAllowed(address), !Task.isCancelled else { return nil }
         if let hit = cached(address, size) { return hit }
-        guard !size.sharp.contains(where: { FileManager.default.fileExists(atPath: file(address, $0).path) }) else {
+        guard sharpFailed || !size.sharp.contains(where: { existingFile(address, $0) != nil }) else {
             return nil
         }
         for smaller in size.substitutes where smaller.rawValue < size.rawValue {
             guard !Task.isCancelled else { return nil }
-            if let stored = UIImage(contentsOfFile: file(address, smaller).path) {
-                let image = decoded(stored)
+            if let image = storedImage(address, smaller) {
                 ImageMemory.keep(image, address, smaller)
                 return image
             }
@@ -120,10 +119,25 @@ enum CoverImageCache {
 
     // MARK: - Pictures
 
+    /// Old library snapshots can name the same public artwork on the other CDN.
+    private static func existingFile(_ address: String, _ size: Size) -> URL? {
+        let original = file(address, size)
+        if FileManager.default.fileExists(atPath: original.path) { return original }
+        guard let mirror = CoverAddress.alternate(address) else { return nil }
+        let alternate = file(mirror, size)
+        return FileManager.default.fileExists(atPath: alternate.path) ? alternate : nil
+    }
+
+    private static func storedImage(_ address: String, _ size: Size) -> UIImage? {
+        guard let stored = existingFile(address, size) else { return nil }
+        return UIImage(contentsOfFile: stored.path).map(decoded)
+    }
+
     private static func shrunk(_ address: String, _ size: Size) -> UIImage? {
-        let larger = size.sharp.dropFirst().lazy.map { file(address, $0) }.first { FileManager.default.fileExists(atPath: $0.path) }
-        guard let larger else { return nil }
-        return thumbnail(of: larger, size)
+        for larger in size.sharp.dropFirst() {
+            if let source = existingFile(address, larger), let image = thumbnail(of: source, size) { return image }
+        }
+        return nil
     }
 
     /// Publish decoded pixels first. A fast scroll must not retain an unbounded queue of images.

@@ -138,7 +138,7 @@ struct MovingPlayer: ViewModifier {
         content
             .coordinateSpace(.named(ArtworkSlots.surface))
             .modifier(SheetPlace(closure: sheet.closure, height: height, fades: fades, docked: docked,
-                                 live: sheet.live, path: slots.path, track: track, slots: slots))
+                                 live: sheet.live, path: slots.path, track: track, slots: slots, mounted: lift.mounted))
             .onChange(of: lift.mounted && track == nil && radio.station == nil, initial: true) { _, empty in
                 // Either source may disappear mid-lift. A paused queue still owns the player.
                 if empty { lift.dismissIfEmpty(track: audio.currentTrack, live: radio.station != nil, router: router) }
@@ -162,6 +162,7 @@ struct SheetPlace: ViewModifier, Animatable {
     let path: ArtworkPath?
     let track: Track?
     let slots: ArtworkSlots
+    let mounted: Bool
 
     var animatableData: CGFloat {
         get { closure }
@@ -178,6 +179,15 @@ struct SheetPlace: ViewModifier, Animatable {
         content
             .environment(\.artworkTravelling, flying || (!anchored && track != nil && t > ArtworkPath.handoff))
             .environment(\.liftHeaderOpacity, anchored ? ArtworkPath.headerOpacity(t) : 1)
+            // The moving clip reveals a stationary wallpaper. Both offsets use this
+            // exact presentation sample, even when a spring is caught mid-flight.
+            .background {
+                if mounted {
+                    PlayerBackdrop(studio: docked, live: track == nil)
+                        .offset(y: -offset)
+                        .transition(.identity)
+                }
+            }
             .clipShape(RoundedRectangle(cornerRadius: SheetMotion.cornerRadius(offset: offset), style: .continuous))
             .offset(y: offset)
             .opacity(SheetMotion.opacity(at: t, fades: fades, docked: docked))

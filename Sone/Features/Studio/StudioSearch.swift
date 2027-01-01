@@ -15,6 +15,7 @@ struct StudioSearch: View {
     private struct Request: Equatable {
         let query: String
         let retry: Int
+        let localOnly: Bool
     }
 
     var body: some View {
@@ -59,7 +60,7 @@ struct StudioSearch: View {
             .padding(.bottom, 20)
         }
         .scrollDismissesKeyboard(.immediately)
-        .task(id: active ? Request(query: search.query, retry: retry) : nil) {
+        .task(id: active ? Request(query: search.query, retry: retry, localOnly: search.filter == .library) : nil) {
             if active { await search.search() }
         }
         .onChange(of: search.query) { _, _ in

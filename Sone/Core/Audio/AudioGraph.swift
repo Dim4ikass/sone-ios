@@ -103,19 +103,8 @@ final class AudioGraph {
 
     func observeSignal(_ id: UUID, active: Bool) {
         if active { listeners.insert(id) } else { listeners.remove(id) }
-        updateSignalTap()
-    }
-
-    private func updateSignalTap() {
-        let needed = isWired && !listeners.isEmpty
-        if needed && signal == nil {
-            let meter = SignalEnvelope()
-            meter.attach(to: limiter)
-            signal = meter
-        } else if !needed && signal != nil {
-            limiter.removeTap(onBus: 0)
-            signal = nil
-        }
+        // Changing presentation must not reconnect nodes on a running engine.
+        signal?.setObserving(!listeners.isEmpty)
     }
 
     private var isWired = false
@@ -133,9 +122,10 @@ final class AudioGraph {
     /// Needed when the audio hardware changes. All decks are new afterwards.
     func rebuild() {
         decks.forEach { $0.halt() }
-        isWired = false
-        updateSignalTap()
         engine.stop()
+        if signal != nil { limiter.removeTap(onBus: 0) }
+        signal = nil
+        isWired = false
         engine = AVAudioEngine()
         mixer = AVAudioMixerNode()
         timePitch = AVAudioUnitTimePitch()
@@ -176,6 +166,7 @@ final class AudioGraph {
     }
 
     func apply(_ curve: EqualizerCurve) {
+        guard !isWired || self.curve != curve else { return }
         self.curve = curve
         for (band, gain) in zip(equalizer.bands, curve.bands) {
             band.gain = Float(gain)
@@ -226,8 +217,11 @@ final class AudioGraph {
         }
         apply(curve)
         apply(speed)
+        let meter = SignalEnvelope()
+        meter.setObserving(!listeners.isEmpty)
+        meter.attach(to: limiter)
+        signal = meter
         isWired = true
-        updateSignalTap()
     }
 
     /// Apple's look-ahead limiter. Below full scale it changes nothing.

@@ -36,7 +36,7 @@ struct TabBar: View {
     static let margin: CGFloat = Metrics.gap
     static let height: CGFloat = 56
     static let studioHeight: CGFloat = 52
-    static let spacing: CGFloat = 8
+    static let spacing: CGFloat = 5
 
     // Leave room for the home indicator and keep the original position on flat screens.
     nonisolated static func drop(for bottomInset: CGFloat, studio: Bool = false) -> CGFloat {
@@ -61,7 +61,7 @@ struct TabBar: View {
         )
         Group {
             if design == .aero {
-                bar.background { AeroChrome(shape: Capsule()) }
+                bar.bottomBarSurface(in: Capsule())
             } else {
                 bar.bottomBarSurface(in: ControlShape())
             }

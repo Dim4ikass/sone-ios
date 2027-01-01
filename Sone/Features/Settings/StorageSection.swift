@@ -9,6 +9,8 @@ struct StorageSection: View {
     /// Nil until it was measured for the first time.
     @State private var usage: StorageUsage?
     @State private var clearing: StorageUsage.Kind?
+    @State private var cacheLimit: Int64?
+    @State private var savingLimit = false
 
     init() {}
 
@@ -24,6 +26,25 @@ struct StorageSection: View {
                 OfflineQuotaRow(used: usage?[.downloads])
                 Divider()
                 row(.audio, title: .storageAudio, symbolName: "waveform")
+                if let cacheLimit {
+                    Menu {
+                        ForEach([256, 512, 1024, 2048, 4096, 8192], id: \.self) { mb in
+                            let bytes = Int64(mb) * 1024 * 1024
+                            Button(Self.text(bytes)) { Task { await updateLimit(bytes) } }
+                        }
+                    } label: {
+                        HStack {
+                            Text(localization[.audioCacheLimit])
+                            Spacer(minLength: Metrics.gap)
+                            size(cacheLimit)
+                            Image(systemName: "chevron.up.chevron.down")
+                        }
+                        .font(.subheadline)
+                        .frame(minHeight: Metrics.touchTarget)
+                        .padding(.leading, 26 + Metrics.gap)
+                    }
+                    .disabled(savingLimit || clearing != nil)
+                }
                 Divider()
                 row(.covers, title: .storageCovers, symbolName: "photo.on.rectangle")
             }
@@ -91,8 +112,25 @@ struct StorageSection: View {
     static func text(_ bytes: Int64) -> String { formatter.string(fromByteCount: bytes) }
 
     private func measure() async {
+        let limit = try? await LibraryDatabase.shared.cacheLimit()
         let measured = await StorageUsage.measure()
-        if !Task.isCancelled { usage = measured }
+        if !Task.isCancelled {
+            cacheLimit = limit
+            usage = measured
+        }
+    }
+
+    private func updateLimit(_ bytes: Int64) async {
+        guard !savingLimit, cacheLimit != bytes else { return }
+        savingLimit = true
+        defer { savingLimit = false }
+        do {
+            try await LibraryDatabase.shared.saveCacheLimit(bytes)
+            await AudioStreamCache.shared.trim()
+            await measure()
+        } catch {
+            toasts.show(localization[.audioCacheSaveFailed], symbolName: "exclamationmark.triangle")
+        }
     }
 
     private func clear(_ kind: StorageUsage.Kind) async {

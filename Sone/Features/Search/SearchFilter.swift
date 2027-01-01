@@ -1,14 +1,38 @@
+import Foundation
 import SwiftUI
 
 /// Which part of the results is shown. Only chooses from what was found, nobody is asked again.
 enum SearchFilter: CaseIterable, Identifiable {
     case all, tracks, artists, albums, playlists
+    case youtube, soundcloud, deezer, library
+
+    var site: OnlineSite? {
+        switch self {
+        case .youtube: return .youtube
+        case .soundcloud: return .soundcloud
+        case .deezer: return .deezer
+        default: return nil
+        }
+    }
+
+    var choices: [Self] {
+        var row: [Self] = [.all, .youtube, .soundcloud, .deezer, .library]
+        if !row.contains(self) { row.insert(self, at: 1) }
+        return row
+    }
+
+    var showsLibrary: Bool { self == .library || shows(.tracks) }
+    var showsOnline: Bool { site != nil || shows(.tracks) }
 
     var id: Self { self }
 
     var titleKey: L10nKey {
         switch self {
         case .all: return .filterAll
+        case .youtube: return .searchYouTube
+        case .soundcloud: return .searchSoundCloud
+        case .deezer: return .searchDeezer
+        case .library: return .library
         case .tracks: return .filterTracks
         case .artists: return .categoryArtists
         case .albums: return .categoryAlbums
@@ -20,7 +44,7 @@ enum SearchFilter: CaseIterable, Identifiable {
     static let preview = 3
 
     /// Albums and playlists are found in the library alone, so nothing has to be waited for.
-    var asksSites: Bool { self != .albums && self != .playlists }
+    var asksSites: Bool { self != .albums && self != .playlists && self != .library }
 
     func shows(_ part: SearchFilter) -> Bool { self == .all || self == part }
 
@@ -114,11 +138,10 @@ struct SearchFilterChips: View {
     var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
-                ForEach(SearchFilter.allCases) { chip($0) }
+                ForEach(selection.choices) { chip($0) }
             }
         }
-        .scrollClipDisabled()
-        .fadesAtSides()
+        .sharpShelf()
         .sensoryFeedback(.selection, trigger: selection)
     }
 
@@ -137,5 +160,51 @@ struct SearchFilterChips: View {
         }
         .buttonStyle(.pressable)
         .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+/// Only used for explicit external navigation. Never queried by OnlineSearch.
+enum ExternalSearch: String, CaseIterable {
+    case spotify = "https://open.spotify.com/search/"
+    case apple = "https://music.apple.com/search?term="
+    case yandex = "https://music.yandex.ru/search?text="
+    case amazon = "https://music.amazon.com/search/"
+
+    @MainActor func title(_ localization: LocalizationManager) -> String {
+        switch self {
+        case .spotify: return localization[.searchSpotify]
+        case .apple: return localization[.searchAppleMusic]
+        case .yandex: return localization[.searchYandex]
+        case .amazon: return "Amazon Music"
+        }
+    }
+
+    static func term(_ query: String) -> String? {
+        let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard text.utf8.count <= 1024, !text.contains("://"), !SongText.words(text).isEmpty, !PlaylistLink.isLink(text) else { return nil }
+        return text.addingPercentEncoding(withAllowedCharacters: CharacterSet(charactersIn:
+            "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_~"))
+    }
+}
+
+struct ExternalSearchMenu: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    let query: String
+
+    var body: some View {
+        if let term = ExternalSearch.term(query) {
+            Menu {
+                ForEach(ExternalSearch.allCases, id: \.self) { site in
+                    if let url = URL(string: site.rawValue + term) {
+                        Link(destination: url) { Text(site.title(localization)) }
+                    }
+                }
+            } label: {
+                Label(localization[.searchExternally], systemImage: "arrow.up.right.square")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.primary)
+                    .frame(minHeight: Metrics.touchTarget)
+            }
+        }
     }
 }

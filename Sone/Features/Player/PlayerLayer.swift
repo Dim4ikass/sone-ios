@@ -167,29 +167,18 @@ struct PlayerPull: ViewModifier {
 
 /// Only playback clocks and the sheet transform tick during a lift.
 private struct PlayerSurface: View {
-    @Environment(\.appDesign) private var design
     let station: RadioStation?
     let insets: EdgeInsets
     let pauseControls: Bool
 
     var body: some View {
-        ZStack {
-            if design == .scrapbook && station == nil {
-                WallpaperView(showsMotion: false)
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
+        Group {
+            if let station {
+                RadioPlayerScreen(station: station, insets: insets)
             } else {
-                PlayerBackdrop().environment(\.visualsPaused, pauseControls)
+                PlayerScreen(insets: insets)
             }
-            Group {
-                if let station {
-                    RadioPlayerScreen(station: station, insets: insets)
-                } else {
-                    PlayerScreen(insets: insets)
-                }
-            }
-            .environment(\.visualsPaused, pauseControls)
         }
+        .environment(\.visualsPaused, pauseControls)
     }
 }

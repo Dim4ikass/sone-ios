@@ -27,8 +27,11 @@ private struct StudioArtistPage: View {
             if let problem {
                 StudioExploreStatus(title: name, problem: problem) { attempt += 1 }
             } else {
-                StudioCollectionView(model(page), loading: page.waitingForSongs) {
-                    StudioArtistSections(page: page, name: name, lists: lists, listening: listening, releases: releases)
+                GeometryReader { frame in
+                    StudioCollectionView(model(page), loading: page.waitingForSongs,
+                                         portraitHeight: ArtistPortrait.clearHeight(in: frame.size.height)) {
+                        StudioArtistSections(page: page, name: name, lists: lists, listening: listening, releases: releases)
+                    }
                 }
             }
         }
@@ -96,6 +99,23 @@ struct StudioArtistActions: View {
     }
 }
 
+struct StudioArtistHeading: View {
+    @EnvironmentObject private var localization: LocalizationManager
+    let local: Bool
+    let count: Int?
+    @Binding var expanded: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text(localization[local ? .inLibrary : .popular])
+                .font(.headline.weight(.bold)).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            if let count { ArtistDisclosure(count: count, expanded: $expanded) }
+        }
+        .frame(minHeight: Metrics.touchTarget)
+    }
+}
+
 extension StudioCollectionSongs {
     /// Keep the full playback order even when only the first few rows are visible.
     func artistPreview() -> StudioCollectionSongs {
@@ -107,7 +127,6 @@ extension StudioCollectionSongs {
 
 private struct StudioArtistSections: View {
     @EnvironmentObject private var localization: LocalizationManager
-    @Environment(\.isActiveTab) private var active
     let page: ArtistPage
     let name: String
     let lists: [LibraryPlaylist]
@@ -117,9 +136,6 @@ private struct StudioArtistSections: View {
     var body: some View {
         if let listening, !listening.isEmpty {
             ArtistListeningSection(listening: listening, studio: true)
-        }
-        if active, page.artist != nil || page.complete {
-            LazyVStack(alignment: .leading, spacing: 0) { ArtistBiography(artist: page.artist, name: name) }
         }
         ForEach(releases) { group in
             heading(group.kind.title)

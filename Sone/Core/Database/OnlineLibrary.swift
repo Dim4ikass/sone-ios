@@ -155,7 +155,7 @@ extension LibraryDatabase {
                 return
             }
             guard let track = Self.track(row) else { return }
-            let print = SongPrint(artist: track.artist ?? "", title: track.title, duration: track.duration)
+            let print = SongRanking.searchPrint(artist: track.artist ?? "", title: track.title, duration: track.duration)
             buckets[rank].append(LibraryHit(track: track, print: print, rank: rank))
             if rank < 5 { matched = true }
         }

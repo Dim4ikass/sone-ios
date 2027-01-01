@@ -41,11 +41,13 @@ struct StudioCollectionView<Extra: View>: View {
 
     let model: StudioCollectionData
     let loading: Bool
+    let portraitHeight: CGFloat
     let extra: Extra
 
-    init(_ model: StudioCollectionData, loading: Bool = false, @ViewBuilder extra: () -> Extra) {
+    init(_ model: StudioCollectionData, loading: Bool = false, portraitHeight: CGFloat = 0, @ViewBuilder extra: () -> Extra) {
         self.model = model
         self.loading = loading
+        self.portraitHeight = portraitHeight
         self.extra = extra()
     }
 
@@ -70,19 +72,16 @@ struct StudioCollectionView<Extra: View>: View {
         } content: {
             VStack(alignment: .leading, spacing: 10) {
                 if !searching {
-                    StudioCollectionHero(motion: motion, model: model, total: ready ? songs.total : nil, loading: loading)
+                    StudioCollectionHero(motion: motion, model: model, total: ready ? songs.total : nil,
+                                         loading: loading, portraitHeight: portraitHeight)
                     controls(ready: ready)
+                    if active, let page = model.profile, page.artist != nil || page.complete {
+                        ArtistBiography(artist: page.artist, name: model.title)
+                    }
                     if songs.canDownload, let ids = model.ids { DownloadNote(songs: ids) }
                     if model.artistPage && (loading || !model.tracks.isEmpty) {
-                        HStack(spacing: 8) {
-                            Text(localization[model.localArtist ? .inLibrary : .popular])
-                                .font(.headline.weight(.bold)).fixedSize(horizontal: false, vertical: true)
-                            Spacer(minLength: 0)
-                            if canFold && !changingArtistRows {
-                                ArtistDisclosure(count: songs.rows.count, expanded: $showAllArtist)
-                            }
-                        }
-                        .frame(minHeight: Metrics.touchTarget)
+                        StudioArtistHeading(local: model.localArtist, count: canFold && !changingArtistRows ? songs.rows.count : nil,
+                                            expanded: $showAllArtist)
                     }
                 }
                 if loading || changingArtistRows || results.answered == nil || (!ready && songs.rows.isEmpty) {

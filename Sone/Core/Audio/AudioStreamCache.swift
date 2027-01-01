@@ -36,6 +36,10 @@ actor AudioStreamCache {
     static let folder = URL.cachesDirectory.appendingPathComponent("AudioCache", isDirectory: true)
     let folder = AudioStreamCache.folder
     private(set) var downloads: [String: Download] = [:]
+    // Never persist a temporary playback address.
+    var upcoming: (name: String, quality: StreamQuality, audio: RemoteAudio, until: TimeInterval)?
+    // One bounded prefix survives a skip that cancels a speculative disk write.
+    var prefix: (name: String, requested: StreamQuality, audio: RemoteAudio, bytes: Data)?
     /// Names of the tracks that must not be deleted now.
     private var kept: Set<String> = []
     private var isPrepared = false
@@ -95,6 +99,8 @@ actor AudioStreamCache {
     func keep(_ tracks: [Track]) {
         if Task.isCancelled && !tracks.isEmpty { return }
         kept = Set(tracks.compactMap(\.storageName))
+        if kept.isEmpty { upcoming = nil }
+        if let prefix, !kept.contains(prefix.name) { self.prefix = nil }
         for (name, download) in downloads where !kept.contains(name) {
             download.opening.cancel()
             download.filling?.cancel()
@@ -127,6 +133,8 @@ actor AudioStreamCache {
 
     /// Deletes everything that is not needed for the current and the next track.
     func removeUnused() {
+        prefix = nil
+        upcoming = nil
         let parts = Set(downloads.values.map { $0.id.uuidString + Self.partSuffix })
         let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         for url in urls where !parts.contains(url.lastPathComponent) && !kept.contains(Self.name(of: url)) {
@@ -137,6 +145,8 @@ actor AudioStreamCache {
     /// Also ends its download.
     func remove(_ track: Track) {
         guard let name = track.storageName else { return }
+        if prefix?.name == name { prefix = nil }
+        if upcoming?.name == name { upcoming = nil }
         let download = downloads.removeValue(forKey: name)
         download?.opening.cancel()
         download?.filling?.cancel()
@@ -146,10 +156,21 @@ actor AudioStreamCache {
     // MARK: - Network
 
     private func begin(_ track: Track, name: String, id: UUID, quality: StreamQuality) async throws -> Stream {
-        var audio = try await SongResolver.audio(for: track, quality: quality)
-        try Task.checkCancellation()
-        let layout = GrowingFile.Layout(size: audio.size, fastStart: NetworkStatus.shared.isUnmeteredWiFi)
-        let first = try await audio.load(layout.range(of: 0))
+        var audio: RemoteAudio
+        let layout: GrowingFile.Layout
+        let first: Data
+        // A partial download still needs the network. Respect a change to cellular quality.
+        if let prefix, prefix.name == name, prefix.requested == quality {
+            self.prefix = nil
+            audio = prefix.audio
+            first = prefix.bytes
+            layout = GrowingFile.Layout(size: audio.size, cachedBytes: first.count)
+        } else {
+            audio = try await resolveUpcoming(track, name: name, quality: quality)
+            try Task.checkCancellation()
+            layout = GrowingFile.Layout(size: audio.size, fastStart: NetworkStatus.shared.isUnmeteredWiFi)
+            first = try await audio.load(layout.range(of: 0))
+        }
 
         guard downloads[name]?.id == id else { throw CancellationError() }
         let part = folder.appendingPathComponent(id.uuidString + Self.partSuffix)
@@ -236,7 +257,7 @@ actor AudioStreamCache {
         return url
     }
 
-    private func trim() async {
+    func trim() async {
         guard let limit = try? await LibraryDatabase.shared.cacheLimit() else { return }
         let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
         let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: Array(keys))) ?? []

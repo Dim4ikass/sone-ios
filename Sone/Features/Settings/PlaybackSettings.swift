@@ -40,6 +40,12 @@ struct QualitySettings: View {
             quality(.qualityCellular, $playback.cellularQuality)
             Divider()
             HintedToggle(
+                title: localization[.cellularPrefetch],
+                hint: localization[.cellularPrefetchHint],
+                isOn: $playback.cellularPrefetch
+            )
+            Divider()
+            HintedToggle(
                 title: localization[.downloadsOnlyWiFi],
                 hint: localization[.downloadsOnlyWiFiHint],
                 isOn: $playback.downloadsOnlyOnWiFi

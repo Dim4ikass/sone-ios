@@ -132,11 +132,13 @@ struct StudioCollectionHero: View {
     let model: StudioCollectionData
     let total: TimeInterval?
     let loading: Bool
+    let portraitHeight: CGFloat
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if let profile = model.profile {
-                ArtistPortrait(name: model.title, page: profile, height: 108, progress: motion.progress)
+                ArtistPortrait(name: model.title, page: profile, height: portraitHeight, studio: true)
+                    .padding(.horizontal, -Studio.margin)
             } else {
                 artwork
                     .aspectRatio(1, contentMode: .fit)
@@ -166,7 +168,7 @@ struct StudioCollectionHero: View {
                     .opacity(loading ? 0 : 1)
             }
         }
-        .padding(.top, 4)
+        .padding(.top, model.artistPage ? 0 : 4)
     }
 
     @ViewBuilder private var artwork: some View {

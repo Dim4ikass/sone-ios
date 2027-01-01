@@ -3,10 +3,10 @@
 gen_index.py: File(+Part) ≥150 lines, ~ folder, {.props methods}.
 { = file type, +Type extension. First 2 props, no private, * more.
 DB LibraryDatabase, Env EnvironmentValues, L10n LocalizationManager, Lib LibraryStore, V View.
-ARCHITECTURE.md · Core/Localization/L10nKey.swift (760) · Strings+RU/DE/EN.swift
+ARCHITECTURE.md · Core/Localization/L10nKey.swift (771) · Strings+RU/DE/EN.swift
 
 ## App
-~Container 269{.rememberedQueue show}
+~Container 282{.rememberedQueue show}
 +Background{warmNeighborCovers*}
 +Feedback{.playingApp*}+RecommendationStore{hiddenSong}
 +Launch{launch didBecomeActive}
@@ -30,19 +30,19 @@ TabPager{.shift.neighbor begin*}+~Tab{neighbor}TabPagePlace;StillBackground
 TabPages 152 RootTabSwipes
 
 ## Core/Audio
-~EngineManager 269{.state.currentTrack*}
+~EngineManager 270{.state.currentTrack*}
 +Autoplay{playRadio setAutoplay*}
-+Crossfade 221{startMonitor*}
++Crossfade 231{startMonitor*}
 +Loading{loadCurrent load prime*}
-+NowPlaying 163{updateNowPlaying*}
++NowPlaying 173{acceptArtwork*}
 +Playback 212{start schedule suspend*}
 +Queue{jump playNext enqueue*}
 +Recovery{recover}
-~Graph 249 PlaybackDeck{.volume.elapsed play*}{.isRunning*}
+~Graph 243 PlaybackDeck{.volume.elapsed play*}{.isRunning*}
 ~Importer{copyIntoSandbox}
 ~SessionController 152 BluetoothDevice;{.onEvent.outputInfo*}
-~StreamCache 254 actor{open file loadedFile*}
-+Ahead{cacheAhead usedBytes}
+~StreamCache 275 actor{open file loadedFile*}
++Ahead{resolveUpcoming*}
 AutoCachePlan{size next}
 AutoCacheService 183{.saveFavorites.isOn*}+DB{favoriteOnlineSongs*}
 CrossfadeCurve{saved save}
@@ -67,9 +67,9 @@ PlaybackFocus{.trackID.isPlaying}PlayHistory{.revision didChange}ImportMeter{.pr
 PlaybackMemory{Snapshot{update}*}+PlaybackQueue{.memory}
 PlaybackModels PlaybackState{seekTarget}PlaybackError;~Platform;SourceInfo;OutputInfo;*
 PlaybackPreferences PlaybackSpeed{rate}StreamQuality;{.autoplays.speed reset}
-PlaybackQueue 240 ShuffleMode;RepeatMode;{start move select*}
+PlaybackQueue 242 ShuffleMode;RepeatMode;{start move select*}
 ScreenAwake{set}
-SignalEnvelope{measure attach publish read}
+SignalEnvelope{setObserving measure*}
 SkipCoalescer{tap}+PlaybackQueue{canUsePrepared}+~EngineManager{skip waitForSkips}
 SleepTimer{.mode.end set*}
 SmartShuffle 150{order weight arrange*}
@@ -89,7 +89,7 @@ ImportLookup +SongLine{.importKey}+DB{importLookup*}
 ImportRepository 245 +DB{enqueueImport*}
 ImportWriter 152 +DB{writeImport}
 LibraryCatalog LibraryAlbum{localID liked}LibraryArtist{followed}+DB{likedAlbums*}
-LibraryRepository 242 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
+LibraryRepository 247 LibraryItem;PlaylistEntry;LibraryPlaylist;LibrarySnapshot;+DB{.loudnessKey snapshot*}
 LocalLibraryScanner 174 CoverCache{image save clear}ScannedAudio;{url scan}+DB{fileIndex synchronize}
 OnlineLibrary 220 LocalSpelling{matches}+DB{.trackColumns track*}
 PlaylistCoverStore{has image save delete clear}
@@ -120,19 +120,19 @@ AppLanguage
 ~Manager 161 +ImportPhase{.importLabel}{.language.locale*}
 
 ## Core/Network
-ArtistProfiles actor{cachedArtist artist*}+Subscription{.portraitURL}
+ArtistProfiles 165 actor{cachedArtist portrait*}+Subscription{.portraitURL}
 CoverAddress{alternate best*}
 CoverFinder CoverlessSong;{cover}+DB{songsWithoutCover*}
-CoverImageCache 161{Size{covering}image*}
+CoverImageCache 175{Size{covering}image*}
 Deezer 192 DeezerArtist;DeezerRelease;DeezerSong;{get rows artist*}+DeezerSong{.track}
 ExportifyCSV{tracks}
 FragmentedAudio 278{defaults fragment index}
 HTTP 174 OnlineFailure;{data exchange*}JSON;+Sequence{concurrentMap}
-ImageMemory{cost image keep remove clear}ByteCache{value keep remove clear}HeldImage{image hold release}
+ImageMemory{cost image keep remove clear}ByteCache{value keep remove clear}HeldImage{image hold upgrade release}
 LinkRepair RepairLimits{mayRepair maySkip didPlay}{reconnectDelay*}actor LinkRepairer{repair}
 Lyrics 155 LRCLIB{lyrics}LyricLine;LyricsParser{lines activeLine}LyricsLoader{lines lyrics}
-~Status{.isCellular.isOnline*}
-OnlineSearch{tracks search}
+~Status{.isCellular*}
+OnlineSearch{Results{tracks failures}*}
 OnlineTrack OnlineSite
 PlaylistImporter 224 ImportedPlaylist;ImportSource;PlaylistImportFailure;*;{isCSV isZip load*}Spotify{playlist}
 PlaylistLink 174{isLink resolve*}
@@ -141,7 +141,7 @@ ReleaseDates actor{date}
 RemoteAudio{bytes load renewed}
 RemoteCovers{isAllowed stored*}
 RequestLimiter 245 actor{Policy{standard}bulk*}
-SongRanking SongPrint{matches}{rank candidates}
+SongRanking SongPrint{matches}{searchPrint rank*}
 SongResolver{audio platform}
 SongText 183{fold words query split*}Credits{key primary split}
 SoundCloud actor{search playlist get}
@@ -187,10 +187,10 @@ AppearanceStore 279{.chosenDesign.design*}
 ColorSampler{sample statusMap}
 CoverTones ToneCurve{color}
 DesignPreferences +AppearanceStore{StorageKey{restore}}{save removeAll resolve}
-DesignSurface 213 SurfaceFill;AeroChrome;SurfaceEdge;PrintFrame;SheetBackdrop
+DesignSurface 215 SurfaceFill;AeroChrome;SurfaceEdge;PrintFrame;SheetBackdrop
 DesignSwitch{run}
 DesignTokens 179{palette}
-GlassSurface 205 SurfaceTone{rgb}GlassGroup;+V{glassSheet*}
+GlassSurface 203 SurfaceTone{rgb}GlassGroup;+V{glassSheet*}
 LCH{turn}
 Metrics{innerRadius playShift}Motion{overlay overlayRelease*}
 PlaceholderArtwork{clear image}
@@ -213,12 +213,12 @@ BlockTap actor;BlockClickSetting
 BlockTitle
 BlockWeather
 CoverArt +Track{.coverKey}CoverComposition
-CoverShelf 169 CoverCard;CardGrid;CompactCard;+Track{picture}
-CoverView 254 CoverEntrance;+Env{.coverEntrance*}CoverSkeleton;NeonCoverEdge
+CoverShelf 165 CoverCard;CardGrid;CompactCard;+Track{picture}
+CoverView 257 CoverEntrance;+Env{.coverEntrance*}CoverReconnect;CoverSkeleton;NeonCoverEdge
 Crossfade
 DesignPreview 168
 DirectionalPan PanValue;+UIView{.usesSidewaysTouches*}
-EdgeFade +V{fadesAtSides}
+EdgeFade +V{sharpShelf}
 FeedMomentum
 LensBar 228 LensPicker
 LiveValue +V{reports}
@@ -235,8 +235,8 @@ RowSwipe RowAction;+V{rowSwipe}
 RowSwipeRule
 ScaleTicks ScaleBar
 ScreenEnvironment TabPresence;+Env{.playbackCovered*}+UIApplication{endEditing}+V{tabEntrance clearsBars*}
-ScreenScaffold 244 TabScaffold;ScreenStack;SectionView;SectionLink;*
-ScrollHeader 244 TabScroll;+Env{.homeStatusClearance}HomeStatusCutouts;+V{navigationTopEdge*}
+ScreenScaffold 249 TabScaffold;ScreenStack;SectionView;SectionLink;*
+ScrollHeader 246 TabScroll;+Env{.homeStatusClearance}HomeStatusCutouts;+V{withoutScrollEffects}+V{navigationTopEdge*}
 SearchField ListTools
 SectionCard +Env{.isInCard}+V{listCard}
 SettingControls ValueSlider;HintedToggle;TransitionControls
@@ -267,7 +267,7 @@ BlockFlow ~Flow
 ~ResumeQueries +DB{recentlyPlayedPlaylists}
 ~ResumeShelf +V{recordsHomeResume}
 ~ResumeStore{.items}
-~Screen 280 ~Refresh
+~Screen 279 ~Refresh
 MixCard ~Art
 MixLook
 MixMotif MixFinish
@@ -308,40 +308,40 @@ TrackSwipes +RowAction{playNext like}
 
 ## Features/Player
 AboutArtistCard 255
-ArtistDetails 161 ArtistDisclosure;ArtistBioPlaceholder;ArtistBioActions;*
+ArtistDetails 181 ArtistDisclosure;ArtistBioPlaceholder;ArtistBioActions;*
 ArtistListening ArtistPlay;+DB{artistListening}ArtistListeningSection
-ArtistPortrait 164 ArtistMonogram
+ArtistPortrait 212 ArtistMonogram
 ArtistReleases ArtistReleaseKind;ArtistReleaseGroup;ArtistReleaseSection;*;+L10n{details day releaseDate}
-ArtistScreen 256 ArtistCard;ArtistCardLink
+ArtistScreen 265 ArtistCard;ArtistCardLink
 ArtistScroll{.distance}ArtistParallax;ArtistStretch
 ArtworkFlight 277 ArtworkSlots{.mini.full}ArtworkPath;+Env{.playerArtworkSlots*}LiftControls;ArtworkEndpoint;MiniArtworkAnchor;+Env{.miniArtworkSlots}
 BlockJukebox 244 BlockSprite;BlockHeart;BlockSlot;BlockMeter;BlockInventory
 DeviceEqualizerPanel
 EngineStatusView +PlaybackError{.messageKey}+PlaybackState{.indicatorColor}
-EqualizerScreen 279 SoundChoice;SoundRail
+EqualizerScreen 283 SoundChoice;SoundRail
 InteractiveCover 278 CoverAdjustment;CoverSwipe
 LocalSoundProfiles
 LyricsCard 218 LyricsModel{.textID.attempt}+[LyricLine]{.joinedText.isSynced}LyricsClock
 LyricsScreen 279 +V{playerPaperLabel}
-MiniPlayer 231 MiniLift
+MiniPlayer 232 MiniLift
 PlaybackControls 265 PlayPauseButton;PlaybackGlyph;SkipButton;LikeButton;*
 ~Actions ~Panel
-~Artwork 221 ArtworkLight;VinylRotation;~Transport
-~Details 214 DetailPosition;ReadingHeader;ReadingControls;OpenArtwork;*
+~Artwork 201 ArtworkLight;VinylRotation;~Transport
+~Details 192 DetailPosition;ReadingHeader;ReadingControls;OpenArtwork;*
 ~Focus ~ControlRows;~Column;InlinePlayerLyrics
-~Header 209 +Env{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
-~Layer 195 ~Lift{.mounted.settled}~Pull
-~Meters 277 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
-~Screen 260
-~Sheet 226{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
+~Header 217 +Env{.closePlayer}~Title;~Frame;~ScrollEdge;~Spacing
+~Layer 184 ~Lift{.mounted.settled}~Pull
+~Meters 286 SilkArc;SilkPortraitVinyl;SilkMeter;NeonMeter;LEDClock;*
+~Screen 266
+~Sheet 236{.closure}PlaybackCadence;PlaybackSample;PlaybackClock;SheetMotion;*
 ~Status 152{.light}~StatusContrast
 QueueSheet 218
 ResumeOffer
 RoutePicker OutputPill
-ScrapbookPlayer 172 ScrapbookLayout;ScrapbookPlay
-SeekBar 200 +TimeInterval{.playbackText}
+ScrapbookPlayer 175 ScrapbookLayout;ScrapbookPlay
+SeekBar 215 +TimeInterval{.playbackText}LiveEnvelope
 SeekGesture SeekPreview;SeekDrag;SeekHandle
-SilkPlayer 218 SilkLandscape
+SilkPlayer 217 SilkLandscape
 SleepTimerMenu SleepTimerNote
 SleepTimerSheet
 SpeedSheet SpeedControls
@@ -386,11 +386,11 @@ Deezer+Explore{chartCountries genres*}
 ExploreModels ChartCountry;DeezerGenre;DeezerPlaylist;ExploreTopic;*
 ExploreService 217{.countries.country}+DB{mostPlayedPlaylists}
 LinkImportCard
-~Filter FoundArtist;~Index;~FilterChips
+~Filter 210 FoundArtist;~Index;~FilterChips;ExternalSearch;*
 ~History 152 RecentQuery;~HistoryList
 ~Results
 ~Screen TrackList
-~Store 208{.query.library}
+~Store 209{.query.library}
 
 ## Features/Search/Explore
 ~Overview
@@ -426,14 +426,14 @@ WallpaperPhotoBar
 WallpaperPicker 216
 
 ## Features/Studio
-~Artist 170 ~ArtistActions;+~CollectionSongs{artistPreview}
+~Artist 186 ~ArtistActions;~ArtistHeading;+~CollectionSongs{artistPreview}
 ~Catalog 204 ~Tints;{.snapshot.failed}~CatalogLoader;~LibraryEntry
-~CollectionHero 257 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;*
+~CollectionHero 259 ~Fraction{.value}~ArtworkTransform;~CollectionMotion{.compact}~CollectionTitle;~CollectionPlay;*
 ~CollectionModel 203 ~CollectionData;~CollectionPlayback;*
 ~CollectionPanel ~LibraryPin
 ~CollectionRoute 193 ~ExplorePage;~ExploreStatus
 ~CollectionSongs ~CollectionRows;~CollectionSave
-~CollectionView 277
+~CollectionView 276
 ~Components ~;~Icon;~Cover;~Button;~Palette;*
 ~Content 226 ~Backdrop;~Avatar;~Portrait;~Pill;*
 ~Create
@@ -444,22 +444,22 @@ WallpaperPicker 216
 ~ExploreRadio 199 ~ExploreStation
 ~Home 275 ~Shortcut
 ~HomeFilters
-~HomeRadio 280 ~LiveShelf;~ArtistStations;~StationCard;*
+~HomeRadio 269 ~LiveShelf;~ArtistStations;~StationCard;*
 ~Library 247 ~LibraryRow
 ~ListPanel ~AlbumPanel
-~Mini 185 ~Save;~Play;~Output
+~Mini 186 ~Save;~Play;~Output
 ~Motion ~Anchor;~PlayerLayer
 ~Panel 166 +V{studioPanel*}~ActionRow;~ActionLabel;~ActionHeader;*
 ~PlaybackPanel 156 +~Sheet{.label tools options}~PlayerTools
-~Player 279 ~Layout;~Sheet
+~Player 280 ~Layout;~Sheet
 ~Profile 166 +~{.panel}~ProfileDestination;~ProfilePage
 ~ProfileEditor
 ~Progress
 ~Queue 198
 ~QueuePlan ~QueueKey
-~Results 170
+~Results 178
 ~Root
-~Search 208
+~Search 209
 ~SeedPage ~RadioSeed
 ~Shelves 167 ~Shelf;~Card;~TrackShelf;*
 ~StationPanel ~StartPin

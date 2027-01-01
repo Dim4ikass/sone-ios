@@ -11,7 +11,7 @@ struct SeekBar: View {
     @State private var scrub: SeekDrag?
 
     private var isScrubbing: Bool { scrub?.preview(in: audio.queue) != nil }
-    /// The square shared with the Silk record. The time row lies directly below it.
+    /// The square shared with the Silk record and the endpoint clocks.
     let diameter: CGFloat?
 
     let landscape: Bool
@@ -31,28 +31,46 @@ struct SeekBar: View {
             let fraction = sample.fraction
             let remaining = duration > 0 ? "-" + (duration - time).playbackText : "--:--"
             VStack(spacing: 2) {
-                bar(fraction: fraction, time: time)
-                HStack(spacing: 4) {
-                    clock(time.playbackText)
-                    Spacer(minLength: 0)
-                    if diameter == nil {
-                        LiveEnvelope()
+                if let diameter {
+                    bar(fraction: fraction, time: time)
+                        .overlay {
+                            endpointClocks(diameter, elapsed: time.playbackText, remaining: remaining)
+                                .allowsHitTesting(false)
+                        }
+                } else {
+                    bar(fraction: fraction, time: time)
+                    HStack(spacing: 4) {
+                        clock(time.playbackText)
                         Spacer(minLength: 0)
+                        if design != .neon {
+                            LiveEnvelope()
+                            Spacer(minLength: 0)
+                        }
+                        clock(remaining)
                     }
-                    clock(remaining)
+                    .allowsHitTesting(false)
                 }
-                .padding(.horizontal, diameter == nil ? 0 : (landscape ? 8 : PlayerSpacing.sideMargin))
-                .frame(width: diameter)
-                .allowsHitTesting(false)
             }
             .modifier(spoken)
         }
         .sensoryFeedback(.impact(weight: .light), trigger: isScrubbing) { _, active in active }
     }
 
+    private func endpointClocks(_ side: CGFloat, elapsed: String, remaining: String) -> some View {
+        let arc = SilkArc(side: side, landscape: landscape)
+        let start = arc.point(0)
+        let width = min(side / 2, remaining.count > 6 ? 78.0 : 52.0)
+        let end = arc.remainingClock(side: side, width: width)
+        return ZStack {
+            clock(elapsed).frame(width: width)
+                .position(x: max(width / 2, start.x), y: start.y + 24)
+            clock(remaining).frame(width: width)
+                .position(x: end.x, y: end.y)
+        }
+    }
+
     private func clock(_ text: String) -> some View {
         let paper = design == .scrapbook
-        let clearClock = paper || design == .silk
         let dark = scheme == .dark
         let edge = dark ? Color.black : Color.white
         return ViewThatFits(in: .horizontal) {
@@ -64,12 +82,9 @@ struct SeekBar: View {
                 .minimumScaleFactor(0.65)
         }
         .foregroundStyle(dark ? Color.white : Color.black)
-        .shadow(color: clearClock ? edge.opacity(0.85) : Color.clear, radius: clearClock ? 2 : 0, y: 1)
+        .shadow(color: edge.opacity(0.85), radius: 2, y: 1)
         .padding(.horizontal, paper ? 0 : 6)
         .padding(.vertical, 3)
-        .background {
-            if !clearClock { RoundedRectangle(cornerRadius: 8).fill(edge.opacity(0.82)) }
-        }
     }
 
     private func bar(fraction: Double, time: TimeInterval) -> some View {
@@ -155,7 +170,7 @@ extension TimeInterval {
     }
 }
 
-private struct LiveEnvelope: View {
+struct LiveEnvelope: View {
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var router: AppRouter
     @Environment(\.visualsPaused) private var visualsPaused

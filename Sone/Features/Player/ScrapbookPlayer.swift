@@ -11,7 +11,7 @@ struct ScrapbookLayout {
 
     init(width: CGFloat, height: CGFloat, bodySize: CGFloat) {
         let controls = 336 + min(88, max(0, bodySize - 17) * 3)
-        side = max(1, min(width * 0.78, 414, max(164, height - controls)))
+        side = max(1, min(width * 0.84, width - 48, 414, max(164, height - controls)))
         let slack = min(84, max(0, height - side - controls))
         top = 11 + slack * 0.18
         captionGap = 14 + slack * 0.22
@@ -27,7 +27,10 @@ struct ScrapbookPlayer: View {
     let width: CGFloat
     let height: CGFloat
 
-    init(width: CGFloat, height: CGFloat) {
+    let artRoom: CGFloat
+
+    init(width: CGFloat, height: CGFloat, artRoom: CGFloat = 0) {
+        self.artRoom = artRoom
         self.width = width
         self.height = height
     }
@@ -43,9 +46,9 @@ struct ScrapbookPlayer: View {
             .animation(reduced ? nil : Motion.smooth, value: audio.isActive)
             .padding(.top, layout.top)
             .padding(.bottom, layout.captionGap)
-            credits.modifier(LiftControls())
-            SeekBar().padding(.top, 4)
-            PlayerTransport().padding(.top, layout.transportGap).modifier(LiftControls())
+            .frame(minHeight: artRoom + 16, alignment: .top)
+            credits.modifier(LiftControls()).frame(minHeight: 52)
+            SeekBar().padding(.top, 4).padding(.bottom, layout.transportGap)
         }
     }
 
@@ -121,7 +124,7 @@ private struct ScrapbookCaption: View {
 
 struct ScrapbookPlay: View {
     var body: some View {
-        PlayPauseButton(iconSize: 24, targetSize: 58)
+        PlayPauseButton(iconSize: 34, targetSize: 64)
             .foregroundStyle(Color.white)
             .background {
                 RoundedRectangle(cornerRadius: 14, style: .continuous)

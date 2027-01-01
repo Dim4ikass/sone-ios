@@ -19,9 +19,11 @@ struct StudioLayout {
             above = 6
             below = 6
         } else {
-            cover = max(1, min(width - 48, max(144, available - 302)))
-            let slack = min(122, max(0, available - cover - 302))
-            above = slack * 0.43
+            // Header, title, seek bar, transport, services and the first 52 pt of lyrics.
+            let controls: CGFloat = 376
+            cover = max(1, min(width - 48, 512, max(144, available - controls)))
+            let slack = min(32, max(0, available - cover - controls))
+            above = slack * 0.25
             below = slack - above
         }
         coverViewport = landscape ? cover : min(width, cover * 1.5)
@@ -40,7 +42,6 @@ struct StudioPlayer: View {
     @EnvironmentObject private var router: AppRouter
     @EnvironmentObject private var lift: PlayerLift
     @EnvironmentObject private var car: CarModeController
-    @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var library: LibraryStore
     @Environment(\.accessibilityReduceMotion) private var reduced
     @Environment(\.visualsPaused) private var paused
@@ -68,16 +69,20 @@ struct StudioPlayer: View {
                         .padding(.top, layout.above)
                         .padding(.bottom, layout.below)
                     } else {
+                        let height = proxy.size.height - insets.top - PlayerHeader.barHeight - layout.cover - layout.above
+                        let first = radio.station == nil ? PlayerSpacing.firstSection(height, bottom: insets.bottom, after: 16) : 0
+                        let below = max(layout.below, first - PlayerSpacing.controlHeight)
                         cover(layout)
                             .padding(.top, layout.above)
-                            .padding(.bottom, layout.below)
+                            .padding(.bottom, below)
                         controls(landscape: false)
+                            .frame(minHeight: max(0, first - below))
                     }
                     if radio.station == nil, let track = audio.currentTrack {
                         StudioDetails(track: track, sheet: $sheet, lyrics: lyrics, ready: lift.entered)
                             .modifier(DetailPosition(compact: $compact, top: insets.top))
                             .padding(.horizontal, 16)
-                            .padding(.top, 4)
+                            .padding(.top, layout.landscape ? 4 : 16)
                     }
                 }
                 .padding(.top, insets.top + PlayerHeader.barHeight)
@@ -88,12 +93,6 @@ struct StudioPlayer: View {
             .coordinateSpace(.named(DetailPosition.space))
             .environment(\.visualsPaused, paused || sheet != nil)
             .environment(\.playbackCovered, car.isPresented || router.quickAdd != nil || sheet != nil)
-        }
-        .background {
-            Crossfade(theme.coverTones, animation: { _ in Motion.playerColor }) { tones in
-                LinearGradient(colors: [StudioPalette.color(tones, at: 0.40), StudioPalette.color(tones, at: 0.34),
-                                        StudioPalette.color(tones, at: 0.27)], startPoint: .top, endPoint: .bottom)
-            }
         }
         .task(id: lyricRequest) {
             guard let request = lyricRequest, let track = audio.currentTrack, request.track == track.id else { return }
@@ -239,19 +238,20 @@ struct StudioPlayer: View {
                         .padding(.horizontal, Studio.margin)
                 }
                 StudioProgress(compact: false).padding(.horizontal, landscape ? 20 : 25)
-                    .padding(.top, landscape ? 0 : 4)
+                    .padding(.top, landscape ? 0 : 26)
+                if !landscape { Spacer(minLength: 0) }
             }
             HStack(spacing: 0) {
                 if radio.station == nil {
                     ShuffleButton(iconSize: 20)
                     Spacer(minLength: 0)
-                    SkipButton(direction: .back, iconSize: 22)
+                    SkipButton(direction: .back, iconSize: 29)
                     Spacer(minLength: 0)
                 }
                 StudioPlay(large: true)
                 if radio.station == nil {
                     Spacer(minLength: 0)
-                    SkipButton(direction: .forward, iconSize: 22)
+                    SkipButton(direction: .forward, iconSize: 29)
                     Spacer(minLength: 0)
                     RepeatButton(iconSize: 20)
                 }
@@ -272,7 +272,8 @@ struct StudioPlayer: View {
             }
             .padding(.leading, 12)
             .padding(.trailing, 10)
-            .padding(.top, landscape ? 4 : 8)
+            .frame(minHeight: landscape ? 44 : 48)
+            .padding(.top, landscape ? 4 : 16)
         }
         .modifier(LiftControls())
     }

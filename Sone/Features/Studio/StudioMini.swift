@@ -2,6 +2,7 @@ import SwiftUI
 
 /// A single bar host for all tabs. The resume offer has priority only when nothing is playing.
 struct StudioMini: View {
+    @Environment(\.accessibilityReduceTransparency) private var solidBars
     @EnvironmentObject private var audio: AudioEngineManager
     @EnvironmentObject private var radio: LiveRadioPlayer
     @EnvironmentObject private var sync: SyncService
@@ -36,7 +37,7 @@ struct StudioMini: View {
                 .padding(.horizontal, 8)
                 .frame(minHeight: 60)
                 .modifier(MiniLift())
-                .background(StudioPalette.color(theme.coverTones, at: 0.335), in: RoundedRectangle(cornerRadius: 8))
+                .background(StudioPalette.color(theme.coverTones, at: 0.335).opacity(solidBars ? 1 : 0.88), in: RoundedRectangle(cornerRadius: 8))
                 .overlay(alignment: .bottom) {
                     if radio.station == nil {
                         StudioProgress(compact: true).padding(.horizontal, 9)
@@ -145,7 +146,7 @@ struct StudioPlay: View {
         return PlaybackButton {
             if live { radio.togglePlayPause() } else { audio.togglePlayPause() }
         } label: {
-            PlaybackGlyph(active: active, side: large ? 25 : 19, studio: true)
+            PlaybackGlyph(active: active, side: large ? 34 : 19, studio: true)
                 .foregroundStyle(large ? Color.black : Color.white)
                 .frame(width: side, height: side)
                 .background(large ? Color.white : Color.clear, in: Circle())

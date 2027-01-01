@@ -142,7 +142,7 @@ struct CoverView: View {
         }
         if let cached = track.cachedArtwork(size) {
             // A sharp one is not given up for a small one.
-            if held.image(for: key) == nil || track.hasCachedArtwork(size) { held.hold(cached, for: key) }
+            held.upgrade(cached, for: key)
         }
         let failed = key == failedKey && playerSlots == nil && miniSlots == nil && portraitName == nil
         return held.image(for: key) ?? (failed ? PlaceholderArtwork.image(for: track) : nil)
@@ -180,10 +180,10 @@ struct CoverView: View {
             guard !Task.isCancelled else { return }
             if let image {
                 if failedKey == key { failedKey = nil }
-                if held.image(for: key) !== image {
-                    held.hold(image, for: key)
-                    arrivals += 1
+                if playerSlots != nil || miniSlots != nil {
+                    audio?.acceptArtwork(image, for: track)
                 }
+                if held.upgrade(image, for: key) { arrivals += 1 }
                 await composition?.storeIfComplete()
                 return
             }
@@ -196,9 +196,12 @@ struct CoverView: View {
     }
 }
 
-private struct CoverReconnect: View {
+struct CoverReconnect: View {
     @ObservedObject private var network = CoverConnectivity.shared
     let restored: () -> Void
+
+    init(restored: @escaping () -> Void) { self.restored = restored }
+
     var body: some View {
         Color.clear.allowsHitTesting(false)
             .onChange(of: network.generation) { _, _ in restored() }

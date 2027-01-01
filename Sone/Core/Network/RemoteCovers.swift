@@ -102,6 +102,6 @@ enum RemoteCovers {
             if let image { return image }
         }
         // A smaller local copy remains useful even when fetching sharper artwork fails.
-        return await CoverImageCache.preview(address, for: size)
+        return await CoverImageCache.preview(address, for: size, sharpFailed: true)
     }
 }

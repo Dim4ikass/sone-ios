@@ -173,7 +173,6 @@ struct EqualizerScreen: View {
                 .frame(width: 52, alignment: .trailing)
                 .accessibilityHidden(true)
         }
-        .sensoryFeedback(.selection, trigger: gain == 0)
         .font(.caption.weight(.semibold))
         .monospacedDigit()
         .minimumScaleFactor(0.7)
@@ -242,7 +241,12 @@ struct SoundRail: UIViewRepresentable {
             let start = parent.range.lowerBound
             let amount = ((Double(sender.value) - start) / parent.step).rounded()
             let next = min(parent.range.upperBound, max(start, start + amount * parent.step))
-            if next != parent.value { parent.value = next }
+            if next != parent.value {
+                if next == 0, parent.range.lowerBound < 0, parent.range.upperBound > 0 {
+                    UISelectionFeedbackGenerator().selectionChanged()
+                }
+                parent.value = next
+            }
         }
     }
 

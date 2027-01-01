@@ -73,6 +73,13 @@ enum L10nKey: String, CaseIterable {
     case searchEmptyText
     case searchHistory
     case filterAll
+    case searchYouTube
+    case searchSoundCloud
+    case searchDeezer
+    case searchExternally
+    case searchAppleMusic
+    case searchSpotify
+    case searchYandex
     case filterTracks
 
     // Player
@@ -528,6 +535,10 @@ enum L10nKey: String, CaseIterable {
     case storage
     case storageDownloads
     case storageAudio
+    case audioCacheLimit
+    case audioCacheSaveFailed
+    case cellularPrefetch
+    case cellularPrefetchHint
     case storageCovers
     case storageHint
     case storageCleared

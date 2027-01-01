@@ -5,8 +5,11 @@ struct ScreenScaffold<Content: View>: View {
     let title: String
     let content: Content
 
-    init(title: String, @ViewBuilder content: () -> Content) {
+    let solidBackground: Color?
+
+    init(title: String, solidBackground: Color? = nil, @ViewBuilder content: () -> Content) {
         self.title = title
+        self.solidBackground = solidBackground
         self.content = content()
     }
 
@@ -15,7 +18,10 @@ struct ScreenScaffold<Content: View>: View {
             .navigationTopEdge(title: title)
             .clearsBars()
             .tabEntrance()
-            .background { AppBackground() }
+            .background {
+                if let solidBackground { solidBackground.ignoresSafeArea() }
+                else { AppBackground() }
+            }
     }
 
     private var scroll: some View {
@@ -55,7 +61,6 @@ struct TabScaffold<Actions: View, Content: View>: View {
                 tabScroll
             }
         }
-        .clearsBars()
         .tabEntrance()
         .background {
             AppBackground(allowsVideo: true)

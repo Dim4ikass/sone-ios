@@ -15,6 +15,14 @@ struct AppBackground: View {
 
 /// Neon uses a solid player surface. Other designs keep their own background treatment.
 struct PlayerBackdrop: View {
+    let studio: Bool
+    let live: Bool
+
+    init(studio: Bool = false, live: Bool = false) {
+        self.studio = studio
+        self.live = live
+    }
+
     @EnvironmentObject private var theme: ThemeManager
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.appDesign) private var design
@@ -23,7 +31,14 @@ struct PlayerBackdrop: View {
     var body: some View {
         let isDark = colorScheme == .dark
         Group {
-            if design == .neon {
+            if studio {
+                Crossfade(theme.coverTones, animation: { _ in Motion.playerColor }) { tones in
+                    LinearGradient(colors: [StudioPalette.color(tones, at: 0.40), StudioPalette.color(tones, at: 0.34),
+                                            StudioPalette.color(tones, at: 0.27)], startPoint: .top, endPoint: .bottom)
+                }
+            } else if design == .scrapbook && !live {
+                WallpaperView(showsMotion: false)
+            } else if design == .neon {
                 Crossfade(appearance.isAdaptive ? theme.coverTones : nil, animation: { _ in Motion.playerColor }) { tones in
                     if let tones {
                         ToneCurve(tones, isDark: isDark).color(at: isDark ? 0.29 : 0.63).rgb.color

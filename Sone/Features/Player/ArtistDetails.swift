@@ -89,26 +89,46 @@ struct ArtistBioActions: View {
 /// Only resolved catalog names start a request. Unresolved names can reuse an offline article.
 struct ArtistBiography: View {
     @EnvironmentObject private var localization: LocalizationManager
+    @Environment(\.accessibilityReduceMotion) private var reduced
     let artist: DeezerArtist?
     let name: String
     @State private var answer: (key: String, biography: Biography?)?
     @State private var expanded = false
 
     private var key: String { "\(artist?.id ?? 0)-\(name)-\(localization.language.rawValue)" }
+    private var availableOrLoading: Bool {
+        answer?.key == key ? answer?.biography != nil : artist != nil
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if answer?.key != key, artist != nil {
-                SectionView(localization[.aboutArtist]) { ArtistBioPlaceholder() }
-            } else if answer?.key == key, let biography = answer?.biography, let source = biography.page {
-                SectionView(localization[.aboutArtist]) {
-                    VStack(alignment: .leading, spacing: 8) {
+        VStack(alignment: .leading, spacing: 8) {
+            if availableOrLoading {
+                Button {
+                    withAnimation(reduced ? nil : Motion.snappy) { expanded.toggle() }
+                } label: {
+                    HStack(spacing: 8) {
+                        Text(localization[.aboutArtist]).multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Image(systemName: expanded ? "chevron.up" : "chevron.down")
+                    }
+                    .font(.headline)
+                    .frame(minHeight: Metrics.touchTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.pressable(haptic: true))
+                .accessibilityHint(localization[expanded ? .showLess : .showMore])
+                if expanded {
+                    if answer?.key == key, let biography = answer?.biography, let source = biography.page {
                         Text(biography.text)
                             .font(.subheadline)
                             .lineSpacing(3)
-                            .lineLimit(expanded ? nil : 4)
                             .fixedSize(horizontal: false, vertical: true)
-                        ArtistBioActions(source: source, expanded: expanded, showsToggle: true) { expanded.toggle() }
+                        Link(destination: source) {
+                            Text(verbatim: "Wikipedia · CC BY-SA").font(.caption)
+                                .frame(minHeight: Metrics.touchTarget)
+                        }
+                    } else {
+                        ArtistBioPlaceholder()
                     }
                 }
             }

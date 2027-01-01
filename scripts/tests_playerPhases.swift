@@ -1,6 +1,10 @@
 import Foundation
 
 func testPlayerPhases() {
+    check(PlayerSpacing.firstSection(814, bottom: 24, after: 22) == 740 &&
+          PlayerSpacing.firstSection(814, bottom: 48, after: 22) == 732 &&
+          PlayerSpacing.firstSection(60, bottom: 48, after: 22) == 0,
+          "player: reserve a hint of lyrics without shrinking controls or ignoring a deep system bar")
     testSilkVinyl()
     testSeekHandle()
     check(PlayerPanel.lyrics.requiresTrack && PlayerPanel.playlist.requiresTrack &&
@@ -221,6 +225,13 @@ private func testSilkVinyl() {
         check(abs(label - (side - 16) * 0.905) < 0.001, "Silk focus: flight starts at the visible label diameter")
         for wide in [false, true] {
             let arc = SilkArc(side: side, landscape: wide)
+            for width: CGFloat in [52, 78] {
+                let clock = arc.remainingClock(side: side, width: width)
+                let dx = clock.x - width / 2 - arc.center.x
+                let dy = clock.y - 14 - arc.center.y
+                check(clock.x + width / 2 <= side + 0.001 && clock.y + 14 <= side &&
+                      hypot(dx, dy) > arc.radius, "Silk: remaining time fits outside the seek rail")
+            }
             let slot = CGRect(x: 0, y: 0, width: side, height: side)
             check(arc.coverFrame.minX < 0 && arc.coverFrame.minY < 0 && slot.contains(arc.center),
                   "Silk: the record extends beyond the upper left corner")

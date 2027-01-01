@@ -25,10 +25,11 @@ struct SearchResults: View {
         )
         let albums = filter.shows(.albums) ? search.index.albums(search.query) : []
         let playlists = filter.shows(.playlists) ? SearchIndex.playlists(search.query, in: library.data.playlists) : []
-        let hasTracks = filter.shows(.tracks) && !(search.library.isEmpty && search.online.all.isEmpty)
+        let online = filter.showsOnline ? search.online.tracks(on: filter.site) : []
+        let hasTracks = (filter.showsLibrary && !search.library.isEmpty) || !online.isEmpty
 
         VStack(alignment: .leading, spacing: Metrics.sectionSpacing) {
-            if filter.shows(.tracks) { libraryTracks(showsAll: filter == .tracks) }
+            if filter.showsLibrary { libraryTracks(showsAll: filter != .all) }
             part(.artists, artists) { artist in
                 NavigationLink(value: AppRoute.artist(ArtistLink(name: artist.name))) {
                     CatalogRow(
@@ -51,9 +52,9 @@ struct SearchResults: View {
                     CatalogRow(art: library.art(of: list), title: list.title, subtitle: count(list.entries.count))
                 }
             }
-            if filter.shows(.tracks), !search.online.all.isEmpty {
-                SectionView(localization[.searchOnline]) {
-                    TrackList(tracks: search.online.all, queue: search.online.all, allowsSwipes: true,
+            if !online.isEmpty {
+                SectionView(localization[filter.site == nil ? .searchOnline : filter.titleKey]) {
+                    TrackList(tracks: online, queue: online, allowsSwipes: true,
                               onPlay: search.captureSelection())
                 }
             }
@@ -111,7 +112,7 @@ struct SearchResults: View {
 
     @ViewBuilder
     private func status(_ filter: SearchFilter, isEmpty: Bool) -> some View {
-        let failed = search.online.failed.map(\.title).joined(separator: ", ")
+        let failed = search.online.failures(on: filter.site).map(\.title).joined(separator: ", ")
         if !filter.asksSites {
             if isEmpty { NothingFound() }
         } else if search.isSearching, isEmpty {
